@@ -302,5 +302,9 @@
     {
         "gameId": "amazons",
         "packageId": "amazons"
+    },
+    {
+        "gameId": "mexica",
+        "packageId": "mexica"
     }
 ]
