@@ -240,6 +240,10 @@
         "packageId": "feudum"
     },
     {
+        "gameId": "tak",
+        "packageId": "tak"
+    },
+    {
         "gameId": "1848",
         "packageId": "1848"
     },
