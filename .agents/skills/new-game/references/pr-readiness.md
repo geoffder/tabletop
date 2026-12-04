@@ -5,12 +5,13 @@ The `game-pr-readiness` skill is the gate; this is what the nine GIPF project ti
 ## Before running the review
 
 1. **Rebase onto a freshly fetched upstream `main`** and keep the PR range clean. Always rebase right before the first review, never on a base fetched days earlier: the review reads upstream's rules from the tree, so an old base reviews against old gates. Before a later round, rebase again when upstream has changed the gate since the base (`git log <base>..upstream/main -- .agents/skills/game-pr-readiness`). Ponte del Diavolo's first review ran on a base three days old, and a gate 7 exemption landed upstream in between. A title's PR is the range from its first commit to the tip. Commits that never go upstream, such as this skill and the devcontainer's `turbo.json` allowed-host fix, sit below it. Outside `games/<slug>` and `games/<slug>-ui`, the range touches only the title's `games.json` entry and its own lockfile importers. A rebase does not resolve `games.json` or the lockfile: append the title's entry to upstream's file, then take upstream's lockfile and run `pnpm install` in the container. A merged lockfile installs as broken (`no entry for …`).
-2. **Run every check against fresh builds.** The UI package reads `@tabletop/frontend-components` from its `dist/`, so build all of its dependencies first (`pnpm --filter @tabletop/<slug>-ui^... build`). A stale `dist/` type-checks and tests the title against the old shared code, and every UI check then means nothing. Then run:
+2. **Read the `game-pr-readiness` skill from the review tree**, never from the checkout you happen to start in. A skill loaded by name comes from the main checkout, which can be on an older branch: Ponte del Diavolo's first review read a copy that lacked gate 16 and ran 15 gates. Diff the loaded copy against the base (`git diff <base> -- .agents/skills/game-pr-readiness`) and follow the base's.
+3. **Run every check against fresh builds.** The UI package reads `@tabletop/frontend-components` from its `dist/`, so build all of its dependencies first (`pnpm --filter @tabletop/<slug>-ui^... build`). A stale `dist/` type-checks and tests the title against the old shared code, and every UI check then means nothing. Then run:
    - `lint` and `check` in both packages;
    - Vitest over `games/<slug>` and `games/<slug>-ui/src`;
    - the UI's Playwright `test`;
    - `bundle` and `bundle-check.mjs`.
-3. **Format the tracked files.** Upstream's pre-commit hook formats staged files with prettier and never blocks a commit. A rebase or a commit from a checkout without `node_modules` skips it, so check with `prettier --list-different` over the title's tracked files.
+4. **Format the tracked files.** Upstream's pre-commit hook formats staged files with prettier and never blocks a commit. A rebase or a commit from a checkout without `node_modules` skips it, so check with `prettier --list-different` over the title's tracked files.
 
 ## What the first review failed, and where the fix lives
 
