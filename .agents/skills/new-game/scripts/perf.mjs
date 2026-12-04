@@ -4,10 +4,15 @@
 // Opens the scenario from the harness's Scenarios menu, waits for BOARD (a CSS selector, default
 // 'svg [aria-label]'), then taps each selector in turn, timing the frames for MOVE_MS after each.
 // THROTTLE slows Chromium's CPU; WebKit cannot be throttled. PROFILE adds a CPU profile (Chromium)
-// of the opening or of the last tap.
+// of the opening or of the last tap. CSS is injected as a style tag (a no-op rule when unset, so
+// every run carries one: WebKit's first frame of a move changed with whether the page had one).
+// A selector starting with ! dispatches a click rather than tapping, for a target another layer
+// covers. PRE is evaluated in the page before the taps; TOP sets how many profile rows to print.
 const ui = process.env.GAME_UI
 if (!ui) throw Error('Set GAME_UI to the game UI package folder, e.g. GAME_UI=matrx-ui')
-const pw = await import(`/workspace/games/${ui}/node_modules/@playwright/test/index.mjs`)
+// ROOT: the checkout the title is in, as the container sees it (a worktree: /workspace/tmp/<slug>-wt).
+const root = process.env.ROOT ?? '/workspace'
+const pw = await import(`${root}/games/${ui}/node_modules/@playwright/test/index.mjs`)
 const engine = process.env.BROWSER ?? 'chromium'
 const throttle = Number(process.env.THROTTLE ?? 1)
 const board = process.env.BOARD ?? 'svg [aria-label]'
@@ -25,6 +30,7 @@ const context = await browser.newContext({
 })
 const page = await context.newPage()
 await page.goto(`http://localhost:${process.env.PORT ?? 5173}/`, { waitUntil: 'networkidle' })
+await page.addStyleTag({ content: process.env.CSS || '.perf-noop{color:red}' })
 await page.waitForTimeout(1500)
 const cdp = engine === 'chromium' ? await context.newCDPSession(page) : undefined
 
@@ -104,7 +110,7 @@ async function profiled(run) {
         [...map]
             .filter(([key]) => !key.startsWith('(idle)'))
             .sort((a, b) => b[1] - a[1])
-            .slice(0, 15)
+            .slice(0, Number(process.env.TOP ?? 15))
             .map(([key, ms]) => `${String(Math.round(ms)).padStart(6)} ${key}`)
     console.log('phases (ms, style is UpdateLayoutTree)', JSON.stringify(phases))
     console.log('self time\n' + top(self).join('\n'))
@@ -127,10 +133,12 @@ if (profileWhat === 'open') await profiled(open)
 else await open()
 const openLong = await page.evaluate(() => window.__long.splice(0))
 
+if (process.env.PRE) console.error('PRE', await page.evaluate(process.env.PRE))
 const moves = []
 for (const [index, selector] of taps.entries()) {
     const tap = async () => {
-        await page.locator(selector).first().tap()
+        if (selector.startsWith('!')) await page.locator(selector.slice(1)).first().dispatchEvent('click')
+        else await page.locator(selector).first().tap()
         moves.push({ tap: selector, ...(await frames(moveMs)) })
     }
     if (profileWhat === 'move' && index === taps.length - 1) await profiled(tap)
