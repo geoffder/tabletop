@@ -13,6 +13,7 @@
         chosen = false,
         dimmed = false,
         liftable = true,
+        lifted = false,
         onclick
     }: {
         cardId: number
@@ -22,6 +23,8 @@
         dimmed?: boolean
         // Whether hovering lifts it.
         liftable?: boolean
+        // Lifted as hovering would, as by a tap where there is no hover.
+        lifted?: boolean
         onclick?: () => void
     } = $props()
 
@@ -36,7 +39,7 @@
 
 <!-- The face lifts on hover while the hit area stays where the card sits, so the pointer moves
      on to a neighbour as soon as it leaves the card's own place in the fan. -->
-<div class="hand-card" class:choosable class:chosen class:dimmed class:liftable>
+<div class="hand-card" class:choosable class:chosen class:dimmed class:liftable class:lifted>
     <div class="face" aria-hidden="true">
         <svg viewBox="-72 -122 144 244">
             <CardDrawing {cardId} width={140} height={240} {plain} {coins} coinRadius={RADIUS} />
@@ -120,15 +123,21 @@
         opacity: 0.55;
     }
 
+    /* How far a lifted face rises and grows: --gn-lift-rise and --gn-lift-scale. */
+    .liftable.lifted .face {
+        z-index: 5;
+        transform: translateY(var(--gn-lift-rise, -30%)) scale(var(--gn-lift-scale, 1.12));
+    }
+
     @media (hover: hover) {
         .liftable:has(.hit:hover) .face {
             z-index: 5;
-            transform: translateY(-30%) scale(1.12);
+            transform: translateY(var(--gn-lift-rise, -30%)) scale(var(--gn-lift-scale, 1.12));
         }
 
         /* Reaching up into the lifted face keeps it lifted. */
         .liftable .hit:hover {
-            top: -34%;
+            top: calc(var(--gn-lift-rise, -30%) - 4%);
         }
     }
 </style>

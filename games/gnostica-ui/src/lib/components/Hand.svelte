@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Popover } from 'flowbite-svelte'
     import { MachineState } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { factionLabel } from '$lib/model/names.js'
@@ -7,6 +8,9 @@
     import { prefersReducedMotion } from 'svelte/motion'
     import HandCard from './HandCard.svelte'
     import { receiveCard, sendCard } from './handFlight.js'
+    import PowerCoin from './PowerCoin.svelte'
+    import { evenRows, pileGroups } from '$lib/model/pileGroups.js'
+    import { MediaQuery } from 'svelte/reactivity'
 
     // Along the bottom of the table: the hand fanned, the bid cards waiting to be taken, the
     // piles. A card played rises over the hand while its powers are used, then goes to the
@@ -21,6 +25,20 @@
     // The top of the discard pile, deep enough that every card discarded at once lands on it.
     const PILE_SHOWN = 8
     const pileTop = $derived(discard.slice(-PILE_SHOWN))
+    // The whole discard pile laid out to look through, by suit and rank: its order plays no
+    // part in the rules, as Judgement, the Tower and the Star take any card from it.
+    const discardGroups = $derived(pileGroups(discard))
+    // Each group's cards overlap as the hand's do, in rows no wider than the view.
+    const narrow = new MediaQuery('max-width: 639px')
+    const perRow = $derived(narrow.current ? 10 : 13)
+    // Where there is no hover, a tap lifts a card in the view to see it whole.
+    let frontCard: number | undefined = $state()
+    function tapViewCard(event: MouseEvent, cardId: number) {
+        if (event instanceof PointerEvent && event.pointerType === 'mouse') return
+        frontCard = frontCard === cardId ? undefined : cardId
+    }
+    const uid = $props.id()
+    const discardOpener = `gn-discard-${uid}`
 
     // A card that arrives here sent from nowhere else was drawn when the draw pile shrank in the
     // change shown, for the same colour: it flies from the draw pile. Noted before the cards
@@ -191,9 +209,12 @@
         }
     }
 
-    // A tap on the strip away from its cards lets go, as a tap off the board does.
+    // A tap on the strip away from its cards lets go, as a tap off the board does; a tap in the
+    // discard pile's view is no tap off.
     function tapOff(event: MouseEvent) {
-        if (event.target instanceof Element && event.target.closest('button')) return
+        if (event.target instanceof Element && event.target.closest('button, .discard-view')) {
+            return
+        }
         session.letGo()
     }
     const deckLabel = $derived.by(() => {
@@ -338,7 +359,7 @@
                 >
                 <span class="caption">Draw</span>
             </div>
-            <div class="pile" title="Discard pile, {discard.length} cards">
+            <div class="pile discard-pile">
                 <div class="empty-pile"></div>
                 {#each pileTop as cardId (cardId)}
                     <div
@@ -349,11 +370,62 @@
                         <HandCard {cardId} plain={session.plainFaces} />
                     </div>
                 {/each}
+                <!-- Over the pile's cards, which hold buttons of their own: a tap looks through it. -->
+                <button
+                    type="button"
+                    id={discardOpener}
+                    class="open-pile"
+                    disabled={discard.length === 0}
+                    aria-label="Look through the discard pile, {discard.length} cards"
+                    title="Discard pile, {discard.length} cards"
+                ></button>
                 <span class="count">{discard.length}</span>
                 <span class="caption">Discards</span>
             </div>
         </div>
     </div>
+    {#if discard.length > 0}
+        <Popover
+            triggeredBy="#{discardOpener}"
+            trigger="click"
+            placement="top-end"
+            offset={10}
+            arrow={false}
+            class="discard-view"
+            classes={{ content: 'p-0' }}
+        >
+            <div class="view-title">Discard pile · {discard.length}</div>
+            <div class="view-groups">
+                {#each discardGroups as group (group.key)}
+                    <section class="view-group" aria-label="{group.label} discarded">
+                        <h3 class="group-label">
+                            <svg viewBox="-13 -13 27 27" width="16" height="16" aria-hidden="true">
+                                <PowerCoin kind={group.power} />
+                            </svg>
+                            {group.label}<span class="group-count">{group.cards.length}</span>
+                        </h3>
+                        {#each evenRows(group.cards, perRow) as row, index (index)}
+                            <div class="view-row">
+                                {#each row as cardId (cardId)}
+                                    <div
+                                        class="view-card"
+                                        role="presentation"
+                                        onclick={(event) => tapViewCard(event, cardId)}
+                                    >
+                                        <HandCard
+                                            {cardId}
+                                            plain={session.plainFaces}
+                                            lifted={frontCard === cardId}
+                                        />
+                                    </div>
+                                {/each}
+                            </div>
+                        {/each}
+                    </section>
+                {/each}
+            </div>
+        </Popover>
+    {/if}
 </div>
 
 <style>
@@ -549,6 +621,104 @@
         border: 1.5px dashed var(--gn-panel-rule);
     }
 
+    .discard-pile {
+        isolation: isolate;
+    }
+
+    .open-pile {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 7;
+        width: var(--gn-card-width);
+        aspect-ratio: 144 / 244;
+        padding: 0;
+        border: none;
+        border-radius: 6px;
+        background: none;
+        cursor: pointer;
+    }
+
+    .open-pile:disabled {
+        cursor: default;
+    }
+
+    .open-pile:focus-visible {
+        outline: 2px solid white;
+    }
+
+    @media (hover: hover) {
+        .open-pile:not(:disabled):hover {
+            box-shadow: 0 0 0 2px var(--gn-gold);
+        }
+    }
+
+    .fit :global(.discard-view) {
+        background: var(--gn-panel) !important;
+        border: none !important;
+        border-radius: 10px !important;
+        box-shadow:
+            inset 0 0 0 1px var(--gn-panel-edge),
+            0 8px 22px rgb(0 0 0 / 0.45) !important;
+        color: var(--gn-ink);
+    }
+
+    .view-title {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 9px 12px 0;
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--gn-ink-quiet);
+    }
+
+    /* A group to each suit, side by side while they fit, a long one in rows of thirteen at
+       most (ten on a phone); the groups scroll when the pile is deep. A card lifts only a
+       little, to stay inside the view. */
+    .view-groups {
+        --gn-card-width: 66px;
+        --gn-lift-rise: -8%;
+        --gn-lift-scale: 1.08;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 10px 18px;
+        max-width: min(calc(100vw - 32px), calc(var(--gn-card-width) * (1 + 12 * 0.52) + 24px));
+        max-height: min(56dvh, 480px);
+        overflow-y: auto;
+        padding: 8px 12px 12px;
+        box-sizing: border-box;
+    }
+
+    .group-label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 5px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--gn-ink);
+    }
+
+    .group-count {
+        font-weight: 400;
+        color: var(--gn-ink-quiet);
+    }
+
+    /* Each card covers the right half of the one before, its coins still showing. */
+    .view-row {
+        display: flex;
+        padding-top: 4px;
+    }
+
+    .view-card + .view-card {
+        margin-left: calc(var(--gn-card-width) * -0.48);
+    }
+
     /* The pile to tap to draw: marked as a choosable card is, and raised a little. */
     .back.live {
         cursor: pointer;
@@ -575,6 +745,11 @@
     }
 
     @media (max-width: 639px) {
+        .view-groups {
+            --gn-card-width: 56px;
+            max-width: min(calc(100vw - 32px), calc(var(--gn-card-width) * (1 + 9 * 0.52) + 24px));
+        }
+
         .strip {
             --gn-card-width: min(84px, calc((100cqi - 32px) / 6));
             gap: 8px;
