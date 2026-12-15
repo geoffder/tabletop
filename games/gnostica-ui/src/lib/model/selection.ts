@@ -1,0 +1,119 @@
+import {
+    getStagedSelectionValue,
+    pushStagedSelectionValue,
+    setStagedSelectionValue,
+    type StagedSelectionSource,
+    type StagedSelectionState
+} from '@tabletop/frontend-components'
+import type { Facing } from '@tabletop/gnostica'
+
+// A power's use, or an option on the board, chosen in stages: the minion acting, what it acts on
+// (a pyramid or a space), which of the things it could do there, and the way a pyramid of the
+// player's own is turned. An option needs only its target and a turn.
+export type PlaySelectionValues = {
+    minion: number
+    target: string
+    choice: string
+    // After the first half of a shortcut: the minion using the second power, and the use
+    // that finishes it.
+    partner: number
+    finish: string
+    facing: Facing
+}
+
+export type PlaySelection = StagedSelectionState<PlaySelectionValues>
+
+export const PlayStageOrder = [
+    'minion',
+    'target',
+    'choice',
+    'partner',
+    'finish',
+    'facing'
+] as const satisfies readonly (keyof PlaySelectionValues)[]
+type MissingPlayStages = Exclude<keyof PlaySelectionValues, (typeof PlayStageOrder)[number]>
+const playStageCoverage: MissingPlayStages extends never ? true : never = true
+void playStageCoverage
+
+export function chosenMinion(selection: PlaySelection): number | undefined {
+    return getStagedSelectionValue<PlaySelectionValues, 'minion'>(selection, 'minion')
+}
+
+export function chosenTarget(selection: PlaySelection): string | undefined {
+    return getStagedSelectionValue<PlaySelectionValues, 'target'>(selection, 'target')
+}
+
+export function chosenChoice(selection: PlaySelection): string | undefined {
+    return getStagedSelectionValue<PlaySelectionValues, 'choice'>(selection, 'choice')
+}
+
+export function chosenPartner(selection: PlaySelection): number | undefined {
+    return getStagedSelectionValue<PlaySelectionValues, 'partner'>(selection, 'partner')
+}
+
+export function chosenFinish(selection: PlaySelection): string | undefined {
+    return getStagedSelectionValue<PlaySelectionValues, 'finish'>(selection, 'finish')
+}
+
+export function withPartner(
+    selection: PlaySelection,
+    partner: number,
+    source: StagedSelectionSource
+): PlaySelection {
+    return setStagedSelectionValue(selection, PlayStageOrder, 'partner', partner, source)
+}
+
+export function withFinish(selection: PlaySelection, finish: string): PlaySelection {
+    return setStagedSelectionValue(selection, PlayStageOrder, 'finish', finish, 'manual')
+}
+
+export function withMinion(
+    selection: PlaySelection,
+    minion: number,
+    source: StagedSelectionSource
+): PlaySelection {
+    return setStagedSelectionValue(selection, PlayStageOrder, 'minion', minion, source)
+}
+
+export function withTarget(selection: PlaySelection, target: string): PlaySelection {
+    return setStagedSelectionValue(selection, PlayStageOrder, 'target', target, 'manual')
+}
+
+export function withChoice(
+    selection: PlaySelection,
+    choice: string,
+    source: StagedSelectionSource
+): PlaySelection {
+    return setStagedSelectionValue(selection, PlayStageOrder, 'choice', choice, source)
+}
+
+// Cards picked one tap at a time: discards before a draw, bid cards taken back, cards drawn from
+// the discard pile. Each tap is its own Undo step.
+export type PickSelectionValues = {
+    picks: number[]
+}
+
+export type PickSelection = StagedSelectionState<PickSelectionValues>
+
+export const PickStageOrder = ['picks'] as const satisfies readonly (keyof PickSelectionValues)[]
+
+export function chosenPicks(selection: PickSelection): number[] {
+    return getStagedSelectionValue<PickSelectionValues, 'picks'>(selection, 'picks') ?? []
+}
+
+export function withPicks(selection: PickSelection, picks: number[]): PickSelection {
+    return pushStagedSelectionValue(selection, PickStageOrder, 'picks', picks)
+}
+
+// The discard-and-draw panel opened as a turn's option, before any card is picked.
+export type DrawSelectionValues = { open: true }
+export type DrawSelection = StagedSelectionState<DrawSelectionValues>
+export const DrawStageOrder = ['open'] as const satisfies readonly (keyof DrawSelectionValues)[]
+
+export function isDrawOpen(selection: DrawSelection): boolean {
+    return getStagedSelectionValue<DrawSelectionValues, 'open'>(selection, 'open') === true
+}
+
+export function opened(selection: DrawSelection): DrawSelection {
+    return setStagedSelectionValue(selection, DrawStageOrder, 'open', true, 'manual')
+}

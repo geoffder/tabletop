@@ -1,0 +1,209 @@
+import {
+    cardName,
+    cardValue,
+    Facing,
+    type HydratedGnosticaGameState,
+    pieceSize,
+    type PowerUse,
+    sizeName,
+    type Space,
+    stepFrom,
+    targetSpaceOf,
+    UseKind
+} from '@tabletop/gnostica'
+
+export function spaceKey(space: Space): string {
+    return `${space.x},${space.y}`
+}
+
+export function pieceKey(pieceId: number): string {
+    return `piece:${pieceId}`
+}
+
+export function spaceTargetKey(space: Space): string {
+    return `space:${spaceKey(space)}`
+}
+
+// The minion acting in a use: the first, for uses two minions share.
+export function minionOf(use: PowerUse): number | undefined {
+    switch (use.kind) {
+        case UseKind.Move:
+            return use.legs[0]?.minionId
+        case UseKind.GrowPyramid:
+        case UseKind.GrowTerritory:
+        case UseKind.AttackPyramid:
+        case UseKind.AttackTerritory:
+            return use.minionIds[0]
+        case UseKind.Copy:
+            return undefined
+        default:
+            return use.minionId
+    }
+}
+
+// What the player taps on the board to choose a use, after its minion: a pyramid or a space.
+export function targetOf(state: HydratedGnosticaGameState, use: PowerUse): string {
+    switch (use.kind) {
+        case UseKind.CreatePyramid:
+            return use.copyOf === undefined ? spaceTargetKey(use) : pieceKey(use.copyOf)
+        case UseKind.Move:
+        case UseKind.GrowPyramid:
+        case UseKind.AttackPyramid:
+        case UseKind.Orient:
+        case UseKind.Replace:
+        case UseKind.RelocatePyramid:
+        case UseKind.Trade:
+            return pieceKey(use.pieceId)
+        case UseKind.PushTerritory:
+        case UseKind.RelocateTerritory:
+            return spaceTargetKey(targetSpaceOf(state.board.requirePyramid(use.minionId)))
+        case UseKind.Recall:
+            return 'discard'
+        default:
+            return spaceTargetKey(use)
+    }
+}
+
+// Where a use sends something, when the player chooses it by tapping that space.
+export function destinationOf(state: HydratedGnosticaGameState, use: PowerUse): Space | undefined {
+    switch (use.kind) {
+        case UseKind.Move: {
+            const piece = state.board.requirePyramid(use.pieceId)
+            let at: Space = piece
+            let facing = piece.facing
+            for (const leg of use.legs) {
+                const mover =
+                    leg.minionId === use.pieceId
+                        ? { ...piece, facing }
+                        : state.board.requirePyramid(leg.minionId)
+                if (mover.facing === Facing.Up) return undefined
+                at = stepFrom(at, mover.facing, leg.distance)
+                if (leg.facing !== undefined) facing = leg.facing
+            }
+            return at
+        }
+        case UseKind.PushTerritory: {
+            const pusher = state.board.requirePyramid(use.minionId)
+            if (pusher.facing === Facing.Up) return undefined
+            return stepFrom(targetSpaceOf(pusher), pusher.facing, use.distance)
+        }
+        case UseKind.RelocatePyramid:
+        case UseKind.RelocateTerritory:
+            return { x: use.x, y: use.y }
+        default:
+            return undefined
+    }
+}
+
+// The use without its new orientation, as the key of the choice it is.
+export function choiceKey(use: PowerUse): string {
+    if (use.kind === UseKind.Move) {
+        return stableKey({ ...use, legs: use.legs.map(({ facing: _facing, ...leg }) => leg) })
+    }
+    if ('facing' in use) {
+        const { facing: _facing, ...rest } = use
+        return stableKey(rest)
+    }
+    return stableKey(use)
+}
+
+// JSON with every object's keys in order and false flags left out, so two descriptions of
+// one use give one key however they were built.
+function stableKey(value: unknown): string {
+    return JSON.stringify(value, (_key, field: unknown) => {
+        if (field === null || typeof field !== 'object' || Array.isArray(field)) return field
+        return Object.fromEntries(
+            Object.entries(field)
+                .filter(([, entry]) => entry !== false && entry !== undefined)
+                .sort(([a], [b]) => a.localeCompare(b))
+        )
+    })
+}
+
+function sizeWord(pieceId: number, change: number): string {
+    const size = pieceSize(pieceId) + change
+    return size >= 1 && size <= 3 ? sizeName(size) : 'nothing'
+}
+
+// A short label for a use among others on the same target.
+export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): string {
+    switch (use.kind) {
+        case UseKind.CreatePyramid:
+            return use.grown ? 'Add a medium pyramid (cup and disc)' : 'Add a small pyramid'
+        case UseKind.CreateTerritory:
+            return use.fromDrawPile
+                ? 'Lay the top card of the draw pile'
+                : `Lay ${use.cardId === undefined ? 'a card' : cardName(use.cardId)}`
+        case UseKind.Move:
+            return use.legs.length === 2 ? 'Move with both rods' : `Move ${use.legs[0]?.distance}`
+        case UseKind.PushTerritory:
+            return `Push the territory ${use.distance}`
+        case UseKind.GrowPyramid:
+            return `Grow to ${sizeWord(use.pieceId, use.minionIds.length)}`
+        case UseKind.GrowTerritory:
+            return `Grow into ${cardName(use.cardId)}${use.fromDiscard ? ' (discards)' : ''}`
+        case UseKind.AttackPyramid:
+            return use.damage >= pieceSize(use.pieceId)
+                ? 'Destroy it'
+                : `Shrink to ${sizeWord(use.pieceId, -use.damage)}`
+        case UseKind.AttackTerritory: {
+            const territory = state.board.territoryAt(use)
+            const value = territory ? cardValue(territory.cardId) - use.damage : 0
+            if (value <= 0 || use.cardId === undefined) return 'Destroy the territory'
+            return `Shrink into ${cardName(use.cardId)}${use.fromDiscard ? ' (discards)' : ''}`
+        }
+        case UseKind.Orient:
+            return 'Turn it'
+        case UseKind.Replace:
+            return 'Replace it with yours'
+        case UseKind.RelocatePyramid:
+            return 'Send the pyramid'
+        case UseKind.RelocateTerritory:
+            return 'Send the territory'
+        case UseKind.Trade:
+            return 'Trade hands'
+        case UseKind.Recall:
+            return `Take ${use.cardIds.map(cardName).join(', ')}`
+        case UseKind.Copy: {
+            const territory = state.board.territoryAt(use)
+            return territory ? `Use ${cardName(territory.cardId)}` : 'Copy'
+        }
+    }
+}
+
+// The pyramid a use may turn as it acts, which the facing step orients.
+export function turnedPiece(use: PowerUse): number | undefined {
+    switch (use.kind) {
+        case UseKind.Move:
+        case UseKind.GrowPyramid:
+        case UseKind.AttackPyramid:
+        case UseKind.RelocatePyramid:
+        case UseKind.Orient:
+        case UseKind.Replace:
+            return use.pieceId
+        default:
+            return undefined
+    }
+}
+
+// The use with a new orientation for the pyramid it turns.
+export function withFacing(use: PowerUse, facing: Facing): PowerUse {
+    switch (use.kind) {
+        case UseKind.Move:
+            return {
+                ...use,
+                legs: use.legs.map((leg, index) =>
+                    index === use.legs.length - 1 ? { ...leg, facing } : leg
+                )
+            }
+        case UseKind.CreatePyramid:
+        case UseKind.GrowPyramid:
+        case UseKind.AttackPyramid:
+        case UseKind.RelocatePyramid:
+        case UseKind.Orient:
+        case UseKind.Replace:
+            return { ...use, facing }
+        default:
+            return use
+    }
+}
