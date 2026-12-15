@@ -78,6 +78,10 @@
     <button type="button" class="inline" class:quiet {onclick}>{label}</button>
 {/snippet}
 
+{#snippet noUndo()}
+    <em class="note">(can't be undone)</em>
+{/snippet}
+
 <div class="panel" {@attach holdTallest}>
     {#if ended}
         <span class="ending">{endText}</span>
@@ -100,10 +104,14 @@
         <span
             >{machineState === MachineState.RefreshingFirst
                 ? 'The last turn repeated a position. '
-                : ''}Tap cards to discard, then
-            {@render button(`Draw ${session.drawRoom}`, () => session.draw(session.drawRoom))}
-            {#if session.drawRoom > 0 && machineState === MachineState.ChoosingOption && session.picks.length === 0}or
-                {@render button('Pass', () => session.draw(0), true)}{/if}
+                : ''}{#if session.deckAction === 'draw'}Tap cards to discard, then tap the draw pile
+                to draw {session.drawRoom}
+                {@render noUndo()}{:else}Tap cards to discard{/if}
+            {#if machineState === MachineState.ChoosingOption && session.picks.length === 0}{@render button(
+                    'Pass',
+                    () => session.draw(0),
+                    true
+                )}{/if}
             {#if machineState !== MachineState.ChoosingOption}{@render button(
                     'Skip',
                     () => session.skipPower(),
@@ -141,6 +149,8 @@
             {POWER_NAMES[step.step.kind]}:
             {#if state.currentTurn().moonSpace}
                 thin the space the Moon filled
+            {:else if session.deckAction === 'turnOver'}
+                tap the draw pile to turn over its top card {@render noUndo()}
             {:else if session.recallLimit > 0}
                 pick cards from the discards below
                 {#if session.picks.length > 0}{@render button(`Take ${session.picks.length}`, () =>
@@ -175,11 +185,17 @@
                 {/if}
             {/if}
         </span>
-        {#if session.selectedTarget !== undefined && !session.facingFor && session.listedChoices.length > 0}
+        {#if session.selectedTarget !== undefined && !session.facingFor && (session.listedChoices.length > 0 || session.deckAction === 'lay')}
             <span class="choices">
                 {#each session.listedChoices as choice (choice.key)}
                     {@render button(choice.label, () => session.chooseChoice(choice.key))}
                 {/each}
+                {#if session.deckAction === 'lay'}
+                    <span
+                        >{session.listedChoices.length > 0 ? 'or tap' : 'Tap'} the draw pile to lay its
+                        top card {@render noUndo()}</span
+                    >
+                {/if}
             </span>
         {/if}
     {:else if machineState === MachineState.FinishingTurn}
@@ -229,6 +245,11 @@
         flex-wrap: wrap;
         gap: 6px;
         justify-content: center;
+    }
+
+    .note {
+        font-size: 0.85em;
+        color: var(--gn-table-ink-quiet);
     }
 
     .ending {

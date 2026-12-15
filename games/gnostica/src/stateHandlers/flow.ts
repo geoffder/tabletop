@@ -4,7 +4,6 @@ import { RollZodiac } from '../actions/rollZodiac.js'
 import { Repetition, repetitionFromConfig } from '../definition/config.js'
 import { MachineState } from '../definition/states.js'
 import { EndReason, HydratedGnosticaGameState } from '../model/gameState.js'
-import { PowerKind } from '../model/powers.js'
 import { positionKey } from '../model/position.js'
 import { segmentPower } from '../model/starWheel.js'
 import { newTurn } from '../model/turn.js'
@@ -47,10 +46,6 @@ export function afterPowers(state: HydratedGnosticaGameState): MachineState {
         }
     }
     return MachineState.FinishingTurn
-}
-
-export function needsTurnOver(state: HydratedGnosticaGameState): boolean {
-    return state.currentStep()?.step.kind === PowerKind.Reveal
 }
 
 // The position before the first turn counts towards repetition too.

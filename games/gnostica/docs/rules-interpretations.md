@@ -30,7 +30,7 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 ## Major arcana
 
 - **Shortcuts.** The Chariot's two rods, Strength's two discs, Death's two swords and the Sun's cup then disc may act on one target as a single use, skipping the intermediate step.
-- **Fool.** Each card turned over is played as if from the hand: every pyramid of the player's colour is a minion, even when the Fool was activated on the board (the user's choice, 2026-12-14). Turned-over cards go to the discard pile.
+- **Fool.** Each card turned over is played as if from the hand: every pyramid of the player's colour is a minion, even when the Fool was activated on the board (the user's choice, 2026-12-14). Turned-over cards go to the discard pile. Each turn-over is the player's own action (TurnOverCard), as a draw is, and the only one open to them until they take it.
 - **Wheel of Fortune.** Its cup may create a territory from the top card of the draw pile, of any value, instead of a spot card from the hand.
 - **Justice and the Hanged Man.** The hands are swapped only when the minion targets a pyramid of another colour. Otherwise the swap is skipped and the sword or rod can still be used.
 - **Tower and Star.** The replacement territory may come from anywhere in the discard pile instead of the hand.

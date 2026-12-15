@@ -134,6 +134,10 @@ export class Table {
         return this.act({ type: ActionType.SkipPower, rest })
     }
 
+    turnOver() {
+        return this.act({ type: ActionType.TurnOverCard, revealsInfo: true })
+    }
+
     endTurn(challenge = false) {
         return this.act({ type: ActionType.EndTurn, challenge })
     }

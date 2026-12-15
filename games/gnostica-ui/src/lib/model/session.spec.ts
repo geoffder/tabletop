@@ -18,6 +18,7 @@ import {
 } from '@tabletop/frontend-components'
 import type { GameUIRuntime } from '@tabletop/frontend-components/definition/gameUiDefinition'
 import {
+    ActionType,
     Facing,
     GnosticaRuntime,
     Major,
@@ -206,10 +207,23 @@ describe('drawing', () => {
         flushSync()
         expect(session.picks).toEqual([first, second])
         expect(session.drawRoom).toBe(2)
-        session.draw(session.drawRoom)
+        expect(session.deckAction).toBe('draw')
+        session.tapDeck()
         await landed(session, 1)
         expect(session.gameState.discard).toEqual(expect.arrayContaining([first, second]))
         expect(session.gameState.machineState).toBe(MachineState.FinishingTurn)
+    })
+
+    it('waits for a tap on the draw pile to turn over a card for the Fool', async () => {
+        const session = await sessionFor(scenario('major-arcana'))
+        session.tapHandCard(Major.Fool)
+        await landed(session, 1)
+        expect(session.deckAction).toBe('turnOver')
+        expect(session.gameState.activePlayerIds).toHaveLength(1)
+        session.tapDeck()
+        await landed(session, 2)
+        const turned = session.actions.at(-1)
+        expect(turned?.type).toBe(ActionType.TurnOverCard)
     })
 })
 
@@ -235,6 +249,29 @@ function arranged(
 const at = (id: number, x: number, y: number, facing = Facing.Up): Placed => ({ id, x, y, facing })
 // Colour 1's five small pyramids, all on the board, so none is left to shrink to.
 const enemySmalls = [at(15, -1, -1), at(16, 1, -1), at(17, -1, 1), at(18, 1, 1), at(19, 1, 0)]
+
+describe('laying a territory from the draw pile', () => {
+    it('lays it by a tap on the pile rather than a listed choice', async () => {
+        const session = await sessionFor(
+            arranged(
+                [at(0, 0, 0, Facing.East)],
+                [Major.WheelOfFortune],
+                [{ x: 0, y: 0, cardId: 25 }]
+            )
+        )
+        session.tapHandCard(Major.WheelOfFortune)
+        await landed(session, 1)
+        session.tapPiece(0)
+        session.tapSpace({ x: 1, y: 0 })
+        flushSync()
+        expect(session.listedChoices.map((choice) => choice.label)).toEqual(['Add a small pyramid'])
+        expect(session.selectedChoice).toBeUndefined()
+        expect(session.deckAction).toBe('lay')
+        session.tapDeck()
+        await landed(session, 2)
+        expect(session.gameState.board.territoryAt({ x: 1, y: 0 })).toBeDefined()
+    })
+})
 
 describe('shortcuts, one power at a time', () => {
     it('lets Death shrink a medium with no small left, the second sword finishing it', async () => {

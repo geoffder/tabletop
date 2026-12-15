@@ -178,6 +178,18 @@
         if (event.target instanceof Element && event.target.closest('button')) return
         session.letGo()
     }
+    const deckLabel = $derived.by(() => {
+        switch (session.deckAction) {
+            case 'draw':
+                return `Draw ${session.drawRoom}`
+            case 'turnOver':
+                return 'Turn over the top card'
+            case 'lay':
+                return 'Lay the top card'
+            default:
+                return undefined
+        }
+    })
     const swatch = $derived(
         faction ? (gnosticaPlayerColorPalette[faction.color]?.fill ?? faction.color) : undefined
     )
@@ -287,8 +299,17 @@
             </div>
         {/if}
         <div class="piles">
-            <div class="pile" title="Draw pile, {game.deck.remaining} cards">
-                <div class="back"><span>{game.deck.remaining}</span></div>
+            <div class="pile">
+                <!-- Every draw is a tap here: a draw shows hidden cards and cannot be undone. -->
+                <button
+                    type="button"
+                    class="back"
+                    class:live={deckLabel !== undefined}
+                    aria-disabled={deckLabel === undefined}
+                    aria-label={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
+                    title={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
+                    onclick={() => session.tapDeck()}><span>{game.deck.remaining}</span></button
+                >
                 <span class="caption">Draw</span>
             </div>
             <div class="pile" title="Discard pile, {discard.length} cards">
@@ -493,6 +514,11 @@
     .back {
         display: grid;
         place-items: center;
+        padding: 0;
+        font: inherit;
+        transition:
+            transform 0.15s ease,
+            box-shadow 0.15s ease;
         background:
             radial-gradient(circle at 50% 45%, #6b4fa6 0 18%, transparent 19%),
             repeating-linear-gradient(45deg, #3a2a62 0 6px, #2c1f4c 6px 12px);
@@ -504,6 +530,23 @@
 
     .empty-pile {
         border: 1.5px dashed var(--gn-panel-rule);
+    }
+
+    /* The pile to tap to draw: marked as a choosable card is, and raised a little. */
+    .back.live {
+        cursor: pointer;
+        transform: translateY(-6px);
+        outline: 2px solid var(--gn-mark);
+        outline-offset: 2px;
+        box-shadow:
+            0 3px 6px rgb(0 0 0 / 0.45),
+            0 0 14px 2px rgb(94 240 255 / 0.45);
+    }
+
+    @media (hover: hover) {
+        .back.live:hover {
+            transform: translateY(-9px);
+        }
     }
 
     .caption {
