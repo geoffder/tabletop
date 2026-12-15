@@ -524,6 +524,17 @@ export class GnosticaGameSession extends GameSession<
         }
     )
 
+    private turningIsThePower: boolean = $derived(
+        !this.isChoosingOption && this.selectedChoice?.use?.kind === UseKind.Orient
+    )
+
+    // Whether the picker offers to leave the pyramid as it points: where turning it is optional,
+    // and where turning it is the power itself, which leaving it skips.
+    facingOptional: boolean = $derived(
+        this.facingFor !== undefined &&
+            (!this.facingFor.required || (this.turningIsThePower && this.canSkip))
+    )
+
     // Facings the step allows: every one for a new or turned pyramid; for Orient and the Devil,
     // the ones it does not already have.
     facingChoices: Facing[] = $derived.by(() => {
@@ -759,6 +770,10 @@ export class GnosticaGameSession extends GameSession<
                     })
                 )
             }
+            return
+        }
+        if (facing === undefined && this.turningIsThePower) {
+            this.skipPower()
             return
         }
         const choice = this.selectedChoice
