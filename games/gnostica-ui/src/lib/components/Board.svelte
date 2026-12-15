@@ -125,20 +125,10 @@
         const reach = PYRAMID_BASE[pieceSize(pyramid.id)] * 0.95 * layout.pieceScale
         return { rx: reach, ry: reach * view.tilt }
     }
-
-    // A tap on nothing choosable lets go of what is chosen; Undo does the same from the keyboard.
-    function tapOff(event: MouseEvent) {
-        if (
-            event.target instanceof Element &&
-            event.target.closest('[role="button"]:not([aria-disabled="true"])')
-        ) {
-            return
-        }
-        session.letGo()
-    }
 </script>
 
-<div class="tap-off" role="presentation" onclick={tapOff} {@attach animator.attach}>
+<!-- A tap here on nothing choosable is caught by the table round the board, which lets go. -->
+<div class="tap-off" {@attach animator.attach}>
     <svg
         class="board"
         viewBox="{bounds.x} {bounds.y} {bounds.width} {bounds.height}"

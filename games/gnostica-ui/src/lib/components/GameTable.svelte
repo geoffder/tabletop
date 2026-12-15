@@ -40,6 +40,19 @@
             )
             fetchAllLooks(session.view, new Set(colors))
         })
+
+    // A tap anywhere on the board's area that is not on something to tap, on the board or the
+    // wasteland round it or the table beyond, lets go of what is chosen. A drag to pan the board
+    // is no tap: the scaling wrapper swallows the click that ends it.
+    function tapOff(event: MouseEvent) {
+        if (
+            event.target instanceof Element &&
+            event.target.closest('button, a, input, [role="button"]:not([aria-disabled="true"])')
+        ) {
+            return
+        }
+        session.letGo()
+    }
 </script>
 
 <div class="gn-table">
@@ -93,6 +106,8 @@
             <div
                 class="grow-0 overflow-hidden pt-1"
                 style="flex:1; min-height: 34dvh;"
+                role="presentation"
+                onclick={tapOff}
                 {@attach preload}
             >
                 <ScalingWrapper
