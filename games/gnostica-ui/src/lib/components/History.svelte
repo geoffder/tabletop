@@ -1,12 +1,15 @@
 <script lang="ts">
+    import type { Facing } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
+    import { tableFacing } from '$lib/board/geometry.js'
     import { describeAction } from '$lib/history/describe.js'
     import { factionLabel, pieceLabel } from '$lib/model/names.js'
 
     const session = getGameSession()
     const names = $derived({
         factionName: (factionId: number) => factionLabel(session, factionId),
-        pieceName: (pieceId: number) => pieceLabel(session, pieceId)
+        pieceName: (pieceId: number) => pieceLabel(session, pieceId),
+        tableFacing: (facing: Facing) => tableFacing(session.layout, facing)
     })
     const lines = $derived(
         session.actions

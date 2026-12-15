@@ -10,6 +10,7 @@
         reach,
         choices,
         optional,
+        toTable,
         onchoose
     }: {
         at: Point
@@ -17,6 +18,8 @@
         reach: number
         choices: Facing[]
         optional: boolean
+        // Which way each facing points on the table as it is seen.
+        toTable: (facing: Facing) => Facing
         onchoose: (facing: Facing | undefined) => void
     } = $props()
 
@@ -36,7 +39,8 @@
 <g class="picker" transform="translate({at.x} {at.y})">
     <ellipse class="halo" rx={reach * 1.45} ry={reach * 1.45 * tilt}></ellipse>
     {#each ARROWS as arrow (arrow.facing)}
-        {#if choices.includes(arrow.facing)}
+        {@const facing = choices.find((choice) => toTable(choice) === arrow.facing)}
+        {#if facing !== undefined}
             <g
                 class="choice"
                 role="button"
@@ -45,9 +49,9 @@
                 transform="translate({arrow.dx * reach} {arrow.dy *
                     reach *
                     tilt}) scale(1 {tilt}) rotate({arrow.angle})"
-                onclick={(event) => choose(event, arrow.facing)}
+                onclick={(event) => choose(event, facing)}
                 onkeydown={(event) => {
-                    if (event.key === 'Enter') choose(event, arrow.facing)
+                    if (event.key === 'Enter') choose(event, facing)
                 }}
             >
                 <circle class="button" r="25"></circle>

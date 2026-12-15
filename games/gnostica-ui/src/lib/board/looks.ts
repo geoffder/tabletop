@@ -1,6 +1,5 @@
 import { FACINGS, type Facing, PYRAMID_SIZES, type PyramidSize } from '@tabletop/gnostica'
 import { Color } from '@tabletop/common'
-import { TAROT_LAYOUT } from './geometry.js'
 import { poseOfFacing } from './placement.js'
 import { drawPyramid, type PyramidColor, type PyramidPose, type RestingPose } from './pyramid.js'
 import { FLAT_VIEW, TILTED_VIEW, type BoardView } from './view.js'
@@ -28,10 +27,10 @@ export const PYRAMID_COLORS: readonly PyramidColor[] = [
     Color.Black
 ]
 
-// Pixels per pyramid unit: twice the largest the board draws one at its fitted scale
-// (GameTable's maxFitScale 1.6, the tarot layout's pieceScale), about 2x HiDPI. Zoomed in further
-// the pieces are a little soft.
-export const LOOK_SCALE = 2 * 1.6 * TAROT_LAYOUT.pieceScale
+// Pixels per pyramid unit: two and a half times the largest the board draws one at its fitted
+// scale (GameTable's maxFitScale 1.6, the tarot layout's pieceScale 1.23), for HiDPI screens and
+// a little zoom. Changing it means rendering the looks again.
+export const LOOK_SCALE = 4.96
 // Beyond the silhouette: half the widest edge stroke, and a little for anti-aliasing.
 const PAD = 2
 

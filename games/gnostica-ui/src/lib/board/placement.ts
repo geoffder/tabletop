@@ -3,21 +3,25 @@ import {
     Facing,
     type HydratedGnosticaGameState,
     pieceFaction,
+    pieceSize,
+    type PyramidSize,
     type Pyramid,
     type Space
 } from '@tabletop/gnostica'
 import {
     CARD_LONG,
     CARD_SHORT,
+    cardFootprint,
     type CardLayout,
     headingOf,
     liesAcross,
     planCentre,
-    slotOffsets,
     SQUARE_SIDE,
-    STANDING_YAW
+    STANDING_YAW,
+    tableFacing
 } from './geometry.js'
-import type { PyramidColor, PyramidPose } from './pyramid.js'
+import { PYRAMID_BASE, shipFootprint, type PyramidColor, type PyramidPose } from './pyramid.js'
+import { type Footprint, slotOffsets } from './slots.js'
 import { onTable, type BoardView } from './view.js'
 
 export type PlacedPiece = {
@@ -68,6 +72,21 @@ export function poseOfFacing(facing: Facing): PyramidPose {
         : { kind: 'ship', heading: headingOf(facing) }
 }
 
+// The room a pyramid takes on the table, drawn `scale` times its size: a standing one's base a
+// little more than its side, turned as it stands; a lying one's length and width.
+export function footprintOf(
+    size: PyramidSize,
+    pose: PyramidPose | undefined,
+    scale: number
+): Footprint {
+    if (pose?.kind === 'ship') {
+        const { across, deep } = shipFootprint(size, pose.heading)
+        return { across: across * scale, deep: deep * scale }
+    }
+    const side = PYRAMID_BASE[size] * 1.1 * scale
+    return { across: side, deep: side }
+}
+
 // Every pyramid where the board draws it, far ones first.
 export function placePieces(
     state: HydratedGnosticaGameState,
@@ -83,7 +102,13 @@ export function placePieces(
     for (const group of bySpace.values()) {
         const first = group[0]
         if (!first) continue
-        const offsets = slotOffsets(layout, first, group.length)
+        const poses = group.map((pyramid) => poseOfFacing(tableFacing(layout, pyramid.facing)))
+        const offsets = slotOffsets(
+            cardFootprint(layout, first),
+            group.map((pyramid, index) =>
+                footprintOf(pieceSize(pyramid.id), poses[index], layout.pieceScale)
+            )
+        )
         const centre = planCentre(layout, first)
         group.forEach((pyramid, index) => {
             const offset = offsets[index] ?? { x: 0, y: 0 }
@@ -93,7 +118,7 @@ export function placePieces(
                 at: onTable(view, plan.x, plan.y),
                 depth: plan.y,
                 color: pyramidColor(state, pyramid.id),
-                pose: poseOfFacing(pyramid.facing)
+                pose: poses[index] ?? poseOfFacing(pyramid.facing)
             })
         })
     }

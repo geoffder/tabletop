@@ -1,6 +1,7 @@
 import type { GameAction } from '@tabletop/common'
 import {
     cardName,
+    type Facing,
     ChallengeOutcome,
     isActivateCard,
     isBid,
@@ -26,6 +27,8 @@ import {
 export type Describer = {
     factionName: (factionId: number) => string
     pieceName: (pieceId: number) => string
+    // Which way a facing points on the table as it is seen, for words like "right".
+    tableFacing: (facing: Facing) => Facing
 }
 
 const FACING_WORDS: Record<string, string> = {
@@ -67,7 +70,7 @@ function describeUse(use: PowerUse, names: Describer): string {
                 ? `destroyed the territory at ${where(use)}`
                 : `shrank the territory at ${where(use)} into ${cardName(use.cardId)}`
         case UseKind.Orient:
-            return `turned ${names.pieceName(use.pieceId)} ${FACING_WORDS[use.facing] ?? ''}`
+            return `turned ${names.pieceName(use.pieceId)} ${FACING_WORDS[names.tableFacing(use.facing)] ?? ''}`
         case UseKind.Replace:
             return `replaced ${names.pieceName(use.pieceId)} with their own`
         case UseKind.RelocatePyramid:
