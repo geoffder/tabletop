@@ -166,15 +166,25 @@
                       ? 'choose where it ends'
                       : session.facingFor
                         ? 'which way should it point?'
-                        : 'choose how'}
+                        : session.cardPrompt && session.listedChoices.length === 0
+                          ? session.cardPrompt
+                          : 'choose how'}
             {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
                 choose a minion
+            {:else if session.selectedTarget === undefined && session.cardPrompt}
+                {session.boardTargets.size > 0
+                    ? `choose a target, or ${session.cardPrompt}`
+                    : session.cardPrompt}
             {:else if session.selectedTarget === undefined}
                 choose a target
             {:else if session.facingFor}
                 which way should it point?
             {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
                 choose where it goes
+            {:else if session.cardPrompt}
+                {session.listedChoices.length > 0
+                    ? `choose what to do, or ${session.cardPrompt}`
+                    : session.cardPrompt}
             {:else}
                 choose what to do
             {/if}
