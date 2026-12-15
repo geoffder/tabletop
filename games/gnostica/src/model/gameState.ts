@@ -1,0 +1,396 @@
+import {
+    assert,
+    assertExists,
+    DrawBag,
+    GameResult,
+    GameState,
+    HydratableGameState,
+    HydratedDrawBag,
+    HydratedTurnManager,
+    PlayerState,
+    type PrngState,
+    shuffle,
+    Visibility
+} from '@tabletop/common'
+import * as Type from 'typebox'
+import { Compile } from 'typebox/compile'
+import { MachineState } from '../definition/states.js'
+import { Board, HydratedBoard, type Pyramid, type Space } from './board.js'
+import { CardId, HAND_LIMIT } from './cards.js'
+import { Faction, HydratedFaction } from './faction.js'
+import { cardPowers, hasShortcut, PowerKind, type PowerStep, type SuitPower } from './powers.js'
+import {
+    FactionId,
+    pieceFaction,
+    piecesOf,
+    pieceSize,
+    pips,
+    PyramidSize,
+    zodiacPiece
+} from './pyramids.js'
+import { Challenge, type CardFrame, type Frame, isCardFrame, Turn } from './turn.js'
+
+export enum EndReason {
+    Challenge = 'Challenge',
+    LastStanding = 'LastStanding',
+    Repetition = 'Repetition',
+    // The bidding tied until nobody had a card left to bid: everyone loses.
+    BiddingExhausted = 'BiddingExhausted'
+}
+
+export const DECK_SCHEMA = DrawBag(CardId)
+const DeckValidator = Compile(DECK_SCHEMA)
+
+export class HydratedDeck extends HydratedDrawBag<number, typeof DECK_SCHEMA> {
+    constructor(data: Type.Static<typeof DECK_SCHEMA>) {
+        super(data, DeckValidator)
+    }
+}
+
+export type GnosticaGameState = Type.Static<typeof GnosticaGameState>
+export const GnosticaGameState = Type.Object({
+    ...Type.Omit(GameState, ['players', 'machineState']).properties,
+    players: Type.Array(PlayerState, { minItems: 2, maxItems: 6 }),
+    machineState: Type.Enum(MachineState),
+    factions: Type.Array(Faction, { minItems: 2, maxItems: 6 }),
+    // Colour ids in turn order.
+    seats: Type.Array(FactionId, { minItems: 2, maxItems: 6 }),
+    board: Board,
+    deck: DECK_SCHEMA,
+    discard: Type.Array(CardId),
+    // Bid cards revealed and waiting to be taken back.
+    bidPool: Type.Array(CardId),
+    turn: Type.Optional(Turn),
+    challenge: Type.Optional(Challenge),
+    // A position key each time a turn ends, for the repetition options.
+    positions: Type.Array(Type.String()),
+    // The colour that may discard and draw before its turn, after a repeated position.
+    refreshFor: Type.Optional(FactionId),
+    target: Type.Integer({ minimum: 8, maximum: 10 }),
+    starWheel: Type.Boolean(),
+    endReason: Type.Optional(Type.Enum(EndReason))
+})
+
+export const GnosticaGameStateValidator = Compile(GnosticaGameState)
+export const GnosticaProjectedState = Visibility.createProjectionSchema(GnosticaGameState)
+export type GnosticaProjectedState = Type.Static<typeof GnosticaProjectedState>
+const GnosticaProjectedStateValidator = Compile(GnosticaProjectedState)
+
+// The step a turn is on: the power to use next and the frame it belongs to.
+export type CurrentStep = {
+    frame: Frame
+    step: PowerStep
+    // The Chariot, Strength, Death and Sun: this step and the next may act as one.
+    combinable: boolean
+    // The Star Wheel's extra rod and sword act as a one-pip minion.
+    singlePip: boolean
+}
+
+export class HydratedGnosticaGameState
+    extends HydratableGameState<typeof GnosticaProjectedState, PlayerState>
+    implements GnosticaProjectedState
+{
+    declare id: string
+    declare gameId: string
+    declare prng: PrngState
+    declare activePlayerIds: string[]
+    declare actionCount: number
+    declare actionChecksum: number
+    declare players: PlayerState[]
+    declare turnManager: HydratedTurnManager
+    declare machineState: MachineState
+    declare result?: GameResult
+    declare winningPlayerIds: string[]
+    declare factions: HydratedFaction[]
+    declare seats: number[]
+    declare board: HydratedBoard
+    declare deck: HydratedDeck
+    declare discard: number[]
+    declare bidPool: number[]
+    declare turn?: Turn
+    declare challenge?: Challenge
+    declare positions: string[]
+    declare refreshFor?: number
+    declare target: number
+    declare starWheel: boolean
+    declare endReason?: EndReason
+
+    constructor(data: GnosticaProjectedState) {
+        super(data, GnosticaProjectedStateValidator)
+        this.factions = data.factions.map((faction) => new HydratedFaction(faction))
+        this.board = new HydratedBoard(data.board)
+        this.deck = new HydratedDeck(data.deck)
+    }
+
+    faction(factionId: number): HydratedFaction {
+        const faction = this.factions.find((candidate) => candidate.id === factionId)
+        assertExists(faction, `Colour ${factionId} is at the table`)
+        return faction
+    }
+
+    factionsOf(playerId: string): HydratedFaction[] {
+        return this.factions.filter((faction) => faction.playerId === playerId)
+    }
+
+    // Separate colours are enemies, teammates and a two-colour player's colours included.
+    areEnemies(a: number, b: number): boolean {
+        return a !== b
+    }
+
+    teamOf(factionId: number): number {
+        return this.faction(factionId).team
+    }
+
+    currentTurn(): Turn {
+        assertExists(this.turn, 'A turn is under way')
+        return this.turn
+    }
+
+    turnFaction(): HydratedFaction {
+        return this.faction(this.currentTurn().factionId)
+    }
+
+    // ---- Pyramids and stashes ----
+
+    isOnBoard(pieceId: number): boolean {
+        return this.board.pyramid(pieceId) !== undefined
+    }
+
+    isInStash(pieceId: number): boolean {
+        if (this.isOnBoard(pieceId)) return false
+        return !(this.starWheel && pieceId === zodiacPiece(pieceFaction(pieceId)))
+    }
+
+    stash(factionId: number, size: PyramidSize): number[] {
+        return piecesOf(factionId, size).filter((pieceId) => this.isInStash(pieceId))
+    }
+
+    freePiece(factionId: number, size: PyramidSize): number | undefined {
+        return this.stash(factionId, size)[0]
+    }
+
+    hasPyramids(factionId: number): boolean {
+        return this.board.piecesOf(factionId).length > 0
+    }
+
+    // Pyramids in the void go back to their stashes.
+    clearVoid(): Pyramid[] {
+        const lost = this.board.piecesInVoid()
+        for (const pyramid of lost) this.board.removePyramid(pyramid.id)
+        return lost
+    }
+
+    // ---- Cards ----
+
+    // Draws from the top of the pile, shuffling the discards into a new one when it runs out.
+    drawCards(count: number): number[] {
+        const drawn: number[] = []
+        for (let index = 0; index < count; index++) {
+            if (this.deck.isEmpty()) this.reshuffle()
+            if (this.deck.isEmpty()) break
+            drawn.push(this.deck.draw())
+        }
+        return drawn
+    }
+
+    drawableCount(): number {
+        return this.deck.count() + this.discard.length
+    }
+
+    private reshuffle() {
+        if (this.discard.length === 0) return
+        const cards = this.discard.splice(0)
+        shuffle(cards, this.getProtectedPrng().random)
+        this.deck.items = cards
+        this.deck.remaining = cards.length
+    }
+
+    takeFromDiscard(cardIds: readonly number[]) {
+        for (const cardId of cardIds) {
+            const index = this.discard.indexOf(cardId)
+            if (index < 0) throw Error(`Card ${cardId} is not in the discard pile`)
+            this.discard.splice(index, 1)
+        }
+    }
+
+    // ---- The turn's powers ----
+
+    currentFrame(): Frame | undefined {
+        return this.turn?.frames.at(-1)
+    }
+
+    currentStep(): CurrentStep | undefined {
+        const frame = this.currentFrame()
+        if (frame === undefined) return undefined
+        if (!isCardFrame(frame)) {
+            const singlePip =
+                frame.bonus.power === PowerKind.Rod || frame.bonus.power === PowerKind.Sword
+            return { frame, step: { kind: frame.bonus.power }, combinable: false, singlePip }
+        }
+        const powers = cardPowers(frame.cardId)
+        const step = powers[frame.step]
+        assertExists(step, 'A frame holds an unused power')
+        const combinable = hasShortcut(frame.cardId) && frame.step === 0 && powers.length > 1
+        return { frame, step, combinable, singlePip: false }
+    }
+
+    // The power after the current one on a card with a shortcut, used together with it.
+    combinedStep(): PowerStep | undefined {
+        const current = this.currentStep()
+        if (!current?.combinable || !isCardFrame(current.frame)) return undefined
+        return cardPowers(current.frame.cardId)[1]
+    }
+
+    minionIds(): number[] {
+        const turn = this.currentTurn()
+        const frame = this.currentFrame()
+        if (frame === undefined) return []
+        const own = this.board.piecesOf(turn.factionId).map((pyramid) => pyramid.id)
+        if (!isCardFrame(frame)) return own.filter((id) => frame.bonus.minionIds.includes(id))
+        if (frame.allMinions) return own
+        return own.filter((id) => turn.minionIds.includes(id))
+    }
+
+    isMinion(pieceId: number): boolean {
+        return this.minionIds().includes(pieceId)
+    }
+
+    minionPips(pieceId: number): number {
+        if (this.currentStep()?.singlePip) return 1
+        return pips(pieceSize(pieceId))
+    }
+
+    // A pyramid of the turn's colour that a minion affected becomes a minion for the turn.
+    affect(pieceId: number) {
+        const turn = this.currentTurn()
+        if (pieceFaction(pieceId) !== turn.factionId) return
+        if (!turn.minionIds.includes(pieceId)) turn.minionIds.push(pieceId)
+    }
+
+    // A pyramid swapped for another size keeps its standing as a minion and its uses.
+    renamePiece(from: number, to: number) {
+        const turn = this.currentTurn()
+        const rename = (ids: number[]) => ids.map((id) => (id === from ? to : id))
+        turn.minionIds = rename(turn.minionIds)
+        turn.used = {
+            cup: rename(turn.used.cup),
+            rod: rename(turn.used.rod),
+            disc: rename(turn.used.disc),
+            sword: rename(turn.used.sword)
+        }
+        for (const frame of turn.frames) {
+            if (!isCardFrame(frame)) frame.bonus.minionIds = rename(frame.bonus.minionIds)
+        }
+    }
+
+    recordUse(power: SuitPower, minionId: number) {
+        const used = this.currentTurn().used[power]
+        if (!used.includes(minionId)) used.push(minionId)
+    }
+
+    // Moves past the current power (or the current two, for a shortcut) and drops spent frames.
+    advance(steps: 1 | 2 = 1) {
+        const turn = this.currentTurn()
+        const frame = turn.frames.at(-1)
+        assertExists(frame, 'A power is being used')
+        if (isCardFrame(frame)) {
+            frame.step += steps
+            if (frame.step < cardPowers(frame.cardId).length) return
+        }
+        turn.frames.pop()
+        turn.moonSpace = undefined
+        this.dropSpentFrames()
+    }
+
+    private dropSpentFrames() {
+        const turn = this.currentTurn()
+        for (;;) {
+            const frame = turn.frames.at(-1)
+            if (frame === undefined || !isCardFrame(frame)) return
+            if (frame.step < cardPowers(frame.cardId).length) return
+            turn.frames.pop()
+        }
+    }
+
+    pushCard(cardId: number, allMinions: boolean) {
+        const frame: CardFrame = { cardId, step: 0, allMinions }
+        this.currentTurn().frames.push(frame)
+        this.dropSpentFrames()
+    }
+
+    // ---- Scoring and winning ----
+
+    scoreOf(factionId: number): number {
+        return this.board.scoreOf(factionId)
+    }
+
+    activeFactions(): HydratedFaction[] {
+        return this.factions.filter((faction) => faction.isActive())
+    }
+
+    nextFaction(after: number): number {
+        const index = this.seats.indexOf(after)
+        assert(index >= 0, `Colour ${after} has a seat`)
+        for (let offset = 1; offset <= this.seats.length; offset++) {
+            const candidate = this.seats[(index + offset) % this.seats.length]
+            assertExists(candidate, 'A seat')
+            if (this.faction(candidate).isActive()) return candidate
+        }
+        throw Error('No colour is left to play')
+    }
+
+    eliminate(factionId: number): Pyramid[] {
+        const faction = this.faction(factionId)
+        faction.eliminated = true
+        const removed = this.board.piecesOf(factionId).map((pyramid) => ({ ...pyramid }))
+        for (const pyramid of removed) this.board.removePyramid(pyramid.id)
+        this.discard.push(...faction.knownHand())
+        faction.hand = []
+        faction.handCount = 0
+        return removed
+    }
+
+    // The one team every remaining colour belongs to, once only one is left.
+    lastTeamStanding(): number | undefined {
+        const teams = new Set(this.activeFactions().map((faction) => faction.team))
+        if (teams.size !== 1) return undefined
+        return [...teams][0]
+    }
+
+    declareTeamWinner(team: number, reason: EndReason) {
+        this.endReason = reason
+        this.result = GameResult.Win
+        const winners = new Set(
+            this.factions.filter((faction) => faction.team === team).map((f) => f.playerId)
+        )
+        this.winningPlayerIds = [...winners]
+        this.turn = undefined
+        this.challenge = undefined
+        this.refreshFor = undefined
+        this.activePlayerIds = []
+    }
+
+    declareDraw(reason: EndReason) {
+        this.endReason = reason
+        this.result = GameResult.Draw
+        this.winningPlayerIds = []
+        this.turn = undefined
+        this.challenge = undefined
+        this.refreshFor = undefined
+        this.activePlayerIds = []
+    }
+
+    // A copy to try a use on without touching this state.
+    trialCopy(): HydratedGnosticaGameState {
+        return new HydratedGnosticaGameState(this.dehydrate())
+    }
+
+    handRoom(factionId: number): number {
+        return HAND_LIMIT - this.faction(factionId).handCount
+    }
+
+    spaceOf(pieceId: number): Space {
+        const pyramid = this.board.requirePyramid(pieceId)
+        return { x: pyramid.x, y: pyramid.y }
+    }
+}

@@ -1,0 +1,22 @@
+import * as Type from 'typebox'
+import type { TitlePreferenceDefinition } from '@tabletop/common'
+
+export const GnosticaPreferences = Type.Object(
+    {
+        // Looked at from straight above instead of from the near side of the table.
+        flatBoard: Type.Boolean(),
+        // Square tiles in place of tarot-shaped cards, for a more compact board.
+        squareCards: Type.Boolean(),
+        // Plain faces with the powers' icons in place of the tarot art.
+        plainFaces: Type.Boolean()
+    },
+    { additionalProperties: false }
+)
+
+export const GnosticaPreferenceDefinition = {
+    title: {
+        schema: GnosticaPreferences,
+        defaults: { flatBoard: false, squareCards: false, plainFaces: false },
+        version: 1
+    }
+} satisfies TitlePreferenceDefinition<typeof GnosticaPreferences>
