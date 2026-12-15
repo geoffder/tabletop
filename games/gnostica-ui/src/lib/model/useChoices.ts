@@ -41,6 +41,21 @@ export function minionOf(use: PowerUse): number | undefined {
     }
 }
 
+// The card a use takes, from the hand or (the Star and the Tower) the discard pile: the one a
+// territory is laid as, grows into or shrinks into.
+export function takenCardOf(use: PowerUse): { card: number; fromDiscard?: true } | undefined {
+    switch (use.kind) {
+        case UseKind.CreateTerritory:
+            return use.cardId === undefined ? undefined : { card: use.cardId }
+        case UseKind.GrowTerritory:
+        case UseKind.AttackTerritory:
+            if (use.cardId === undefined) return undefined
+            return use.fromDiscard ? { card: use.cardId, fromDiscard: true } : { card: use.cardId }
+        default:
+            return undefined
+    }
+}
+
 // What the player taps on the board to choose a use, after its minion: a pyramid or a space.
 export function targetOf(state: HydratedGnosticaGameState, use: PowerUse): string {
     switch (use.kind) {

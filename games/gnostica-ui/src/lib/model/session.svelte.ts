@@ -52,6 +52,7 @@ import {
     choiceLabel,
     destinationOf,
     minionOf,
+    takenCardOf,
     pieceKey,
     spaceKey,
     spaceTargetKey,
@@ -87,7 +88,7 @@ type SessionOptions = ConstructorParameters<
 >[0]
 
 // A choice offered for the target picked: a use, labelled, chosen on the board when it sends
-// something to a space.
+// something to a space, or in the hand or the discards when it takes a card from there.
 export type Choice = {
     key: string
     label: string
@@ -96,6 +97,8 @@ export type Choice = {
     use?: PowerUse
     half?: Half
     destination?: Space
+    card?: number
+    fromDiscard?: true
 }
 
 export class GnosticaGameSession extends GameSession<
@@ -275,7 +278,8 @@ export class GnosticaGameSession extends GameSession<
                 target: targetOf(this.gameState, use),
                 use,
                 ...(minion === undefined ? {} : { minion }),
-                ...(destination ? { destination } : {})
+                ...(destination ? { destination } : {}),
+                ...takenCardOf(use)
             }
         }),
         ...this.halves.map((half) => ({
@@ -284,7 +288,8 @@ export class GnosticaGameSession extends GameSession<
             target: half.target,
             minion: half.minion,
             half,
-            ...(half.destination ? { destination: half.destination } : {})
+            ...(half.destination ? { destination: half.destination } : {}),
+            ...(half.card === undefined ? {} : { card: half.card })
         }))
     ])
 
@@ -318,7 +323,19 @@ export class GnosticaGameSession extends GameSession<
 
     selectedTarget: string | undefined = $derived.by(() => {
         const target = chosenTarget(this.ownPlay)
-        return target !== undefined && this.targetChoices.has(target) ? target : undefined
+        if (target !== undefined && this.targetChoices.has(target)) return target
+        return this.onlyTarget
+    })
+
+    // The one pyramid or space a chosen minion can act on, chosen with it so it needs no second
+    // tap, as when the minion can only turn or move itself. Not where a card is to be chosen, as
+    // the cards are offered with the minion anyway.
+    private onlyTarget: string | undefined = $derived.by(() => {
+        if (this.selectedMinion === undefined) return undefined
+        const [only, ...more] = this.targetChoices
+        if (only === undefined || more.length > 0) return undefined
+        if (!only.startsWith('piece:') && !only.startsWith('space:')) return undefined
+        return this.minionChoicesOf.some((choice) => choice.card !== undefined) ? undefined : only
     })
 
     // What the player may do first to the target chosen, one entry per use apart from
@@ -377,7 +394,8 @@ export class GnosticaGameSession extends GameSession<
                 label: choiceLabel(this.gameState, use),
                 target: half.target,
                 use,
-                ...(destination ? { destination } : {})
+                ...(destination ? { destination } : {}),
+                ...takenCardOf(use)
             })
         }
         return [...seen.values()]
@@ -396,9 +414,73 @@ export class GnosticaGameSession extends GameSession<
         return destinations
     })
 
-    // Choices offered as a list beside the target: everything not chosen by a space or the pile.
+    // Choices made by tapping a card: the card a territory is laid as, grows into or shrinks
+    // into, from the hand or (the Star and the Tower) the discard pile. A minion has one target
+    // space, so once the minion is chosen these are offered without a tap on the board. A card
+    // that could be used more than one way stays listed.
+    private cardChoices: Choice[] = $derived.by(() => {
+        if (this.selectedChoice) return []
+        const offered = this.selectedTarget === undefined ? this.minionChoicesOf : this.choices
+        const byCard = new Map<number, Choice[]>()
+        for (const choice of offered) {
+            if (choice.card !== undefined) {
+                byCard.set(choice.card, [...(byCard.get(choice.card) ?? []), choice])
+            }
+        }
+        return [...byCard.values()].flatMap(([only, ...more]) =>
+            only && more.length === 0 ? [only] : []
+        )
+    })
+
+    handChoices: ReadonlyMap<number, Choice> = $derived(cardMap(this.cardChoices, false))
+    // Shown in a row of their own, as Judgement's picks are, in card order.
+    discardChoices: ReadonlyMap<number, Choice> = $derived(cardMap(this.cardChoices, true))
+
+    private byCard(choice: Choice): boolean {
+        return this.cardChoices.some((offered) => offered.key === choice.key)
+    }
+
+    // Targets to tap on the board: those with something to choose beyond a card.
+    boardTargets: ReadonlySet<string> = $derived(
+        new Set(
+            this.minionChoicesOf
+                .filter((choice) => !this.byCard(choice))
+                .map((choice) => choice.target)
+        )
+    )
+
+    // What a tap on an offered card does now, for the prompt.
+    cardPrompt: string | undefined = $derived.by(() => {
+        const kinds = new Set(
+            this.cardChoices.map((choice) => (choice.use ?? choice.half?.completions[0]?.use)?.kind)
+        )
+        if (kinds.size === 0) return undefined
+        const fromHand = this.handChoices.size > 0
+        const fromDiscard = this.discardChoices.size > 0
+        const where =
+            fromHand && fromDiscard
+                ? 'a card in your hand or the discard pile'
+                : fromHand
+                  ? 'a card in your hand'
+                  : 'a card in the discard pile'
+        const [kind] = kinds
+        if (kinds.size > 1) return `tap ${where} to use it`
+        switch (kind) {
+            case UseKind.GrowTerritory:
+                return `tap ${where} to grow the territory into`
+            case UseKind.AttackTerritory:
+                return `tap ${where} to shrink the territory into`
+            default:
+                return `tap ${where} to lay it`
+        }
+    })
+
+    // Choices offered as a list beside the target: everything not chosen by a space, the pile or
+    // a card.
     listedChoices: Choice[] = $derived(
-        this.choices.filter((choice) => !choice.destination && !fromPile(choice))
+        this.choices.filter(
+            (choice) => !choice.destination && !fromPile(choice) && !this.byCard(choice)
+        )
     )
 
     // Laying the top card of the draw pile on the target, chosen by tapping the pile.
@@ -468,7 +550,13 @@ export class GnosticaGameSession extends GameSession<
     })
 
     tapDiscard(cardId: number) {
-        if (this.quiet || this.recallLimit === 0) return
+        if (this.quiet) return
+        const offered = this.discardChoices.get(cardId)
+        if (offered) {
+            this.chooseCard(offered)
+            return
+        }
+        if (this.recallLimit === 0) return
         if (this.picks.includes(cardId)) {
             this.selectPicks(
                 withPicks(
@@ -580,7 +668,7 @@ export class GnosticaGameSession extends GameSession<
             return
         }
         const key = pieceKey(pieceId)
-        if (this.selectedMinion !== undefined && this.targetChoices.has(key)) {
+        if (this.selectedMinion !== undefined && this.boardTargets.has(key)) {
             this.chooseTarget(key)
             return
         }
@@ -607,7 +695,7 @@ export class GnosticaGameSession extends GameSession<
             return
         }
         const target = spaceTargetKey(space)
-        if (this.targetChoices.has(target)) this.chooseTarget(target)
+        if (this.boardTargets.has(target)) this.chooseTarget(target)
     }
 
     private chooseTarget(target: string) {
@@ -616,6 +704,21 @@ export class GnosticaGameSession extends GameSession<
             selection = withMinion(selection, this.selectedMinion, 'auto')
         }
         this.selectPlay(withTarget(selection, target))
+        this.commitIfReady()
+    }
+
+    // A card tapped in the hand or the discards chooses its use, and the target with it if none
+    // was tapped.
+    private chooseCard(choice: Choice) {
+        if (this.selectedTarget !== undefined) {
+            this.chooseChoice(choice.key)
+            return
+        }
+        let selection = this.ownPlay
+        if (this.selectedMinion !== undefined && chosenMinion(selection) === undefined) {
+            selection = withMinion(selection, this.selectedMinion, 'auto')
+        }
+        this.selectPlay(withChoice(withTarget(selection, choice.target), choice.key, 'manual'))
         this.commitIfReady()
     }
 
@@ -713,7 +816,10 @@ export class GnosticaGameSession extends GameSession<
             this.selectPicks(withPicks(this.ownPicks, picks))
             return
         }
-        if (this.canBid) {
+        const handChoice = this.handChoices.get(cardId)
+        if (handChoice) {
+            this.chooseCard(handChoice)
+        } else if (this.canBid) {
             this.act(this.createPlayerAction(Bid, { factionId: faction.id, cardId }))
         } else if (this.canTakeBackPlay) {
             void this.swapPlay(cardId)
@@ -944,7 +1050,7 @@ export class GnosticaGameSession extends GameSession<
         }
         if (this.selectedTarget !== undefined) return new Set()
         return new Set(
-            [...this.targetChoices]
+            [...this.boardTargets]
                 .filter((target) => target.startsWith('piece:'))
                 .map((target) => Number(target.slice(6)))
         )
@@ -955,7 +1061,7 @@ export class GnosticaGameSession extends GameSession<
         if (this.selectedTarget !== undefined) return new Set(this.destinationChoices.keys())
         if (this.selectedMinion === undefined && this.minionChoices.length > 0) return new Set()
         return new Set(
-            [...this.targetChoices]
+            [...this.boardTargets]
                 .filter((target) => target.startsWith('space:'))
                 .map((target) => target.slice(6))
         )
@@ -973,7 +1079,7 @@ export class GnosticaGameSession extends GameSession<
             return new Set(hand)
         }
         if (this.canTakeBackPlay) return new Set(hand)
-        return new Set()
+        return new Set(this.handChoices.keys())
     })
 
     isOwnPiece(pieceId: number): boolean {
@@ -989,6 +1095,17 @@ export class GnosticaGameSession extends GameSession<
 
     private sending = $state(false)
     choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
+}
+
+function cardMap(choices: Choice[], fromDiscard: boolean): ReadonlyMap<number, Choice> {
+    return new Map(
+        choices
+            .filter((choice) => (choice.fromDiscard === true) === fromDiscard)
+            .flatMap((choice) =>
+                choice.card === undefined ? [] : [[choice.card, choice] as const]
+            )
+            .sort(([a], [b]) => a - b)
+    )
 }
 
 function fromPile(choice: Choice): boolean {
