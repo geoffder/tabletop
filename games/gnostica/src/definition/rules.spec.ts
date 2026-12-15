@@ -403,9 +403,13 @@ describe('major arcana', () => {
             deck: [CUPS(7), RODS(8)]
         })
         table.activate(0, 0)
+        // The player turns each card over, as a draw.
+        expect(table.state.discard).toEqual([])
+        table.turnOver()
         expect(table.state.discard).toEqual([RODS(8)])
         expect(table.hydrated.minionIds().sort()).toEqual([1, 10])
         table.use({ kind: UseKind.Move, pieceId: 1, legs: [{ minionId: 1, distance: 1 }] })
+        table.turnOver()
         expect(table.state.discard).toEqual([RODS(8), CUPS(7)])
         expect(table.state.machineState).toBe(MachineState.UsingPowers)
     })

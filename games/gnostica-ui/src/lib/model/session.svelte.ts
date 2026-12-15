@@ -36,6 +36,7 @@ import {
     SkipPower,
     spacesInPlay,
     TakeBidCards,
+    TurnOverCard,
     UseKind,
     UsePower,
     wouldRepeat,
@@ -171,6 +172,7 @@ export class GnosticaGameSession extends GameSession<
     canActivate = $derived(this.canAct(ActionType.ActivateCard))
     canPlay = $derived(this.canAct(ActionType.PlayCard))
     canDraw = $derived(this.canAct(ActionType.DrawCards))
+    canTurnOver = $derived(this.canAct(ActionType.TurnOverCard))
     canOrient = $derived(this.canAct(ActionType.Orient))
     canUsePower = $derived(this.canAct(ActionType.UsePower))
     canSkip = $derived(this.canAct(ActionType.SkipPower))
@@ -334,7 +336,10 @@ export class GnosticaGameSession extends GameSession<
         const chosen = this.targetedChoices.find((choice) => choice.key === key)
         if (chosen) return chosen
         const [only] = this.targetedChoices
-        return this.targetedChoices.length === 1 && only && !only.destination ? only : undefined
+        // A card laid from the draw pile is drawn only by tapping the pile.
+        return this.targetedChoices.length === 1 && only && !only.destination && !fromPile(only)
+            ? only
+            : undefined
     })
 
     // The first half chosen of a combined use, which the second power must finish.
@@ -389,8 +394,13 @@ export class GnosticaGameSession extends GameSession<
         return destinations
     })
 
-    // Choices offered as a list beside the target: everything not chosen by a space.
-    listedChoices: Choice[] = $derived(this.choices.filter((choice) => !choice.destination))
+    // Choices offered as a list beside the target: everything not chosen by a space or the pile.
+    listedChoices: Choice[] = $derived(
+        this.choices.filter((choice) => !choice.destination && !fromPile(choice))
+    )
+
+    // Laying the top card of the draw pile on the target, chosen by tapping the pile.
+    pileChoice: Choice | undefined = $derived(this.choices.find(fromPile))
 
     // The use chosen and ready to send but for its orientation.
     selectedChoice: Choice | undefined = $derived.by(() => {
@@ -759,6 +769,36 @@ export class GnosticaGameSession extends GameSession<
         )
     }
 
+    // What tapping the draw pile does now. Every draw is the player's own tap on the pile, as a
+    // draw reveals cards and cannot be taken back.
+    deckAction: 'draw' | 'turnOver' | 'lay' | undefined = $derived.by(() => {
+        if (this.canTurnOver) return 'turnOver'
+        if (this.drawing && this.canDraw && this.drawRoom > 0) return 'draw'
+        if (this.pileChoice && !this.facingFor) return 'lay'
+        return undefined
+    })
+
+    tapDeck() {
+        const faction = this.actingFaction
+        if (this.quiet || !faction) return
+        switch (this.deckAction) {
+            case 'turnOver':
+                this.act(
+                    this.createPlayerAction(TurnOverCard, {
+                        factionId: faction.id,
+                        revealsInfo: true
+                    })
+                )
+                return
+            case 'draw':
+                this.draw(this.drawRoom)
+                return
+            case 'lay':
+                if (this.pileChoice) this.chooseChoice(this.pileChoice.key)
+                return
+        }
+    }
+
     skipPower(rest = false) {
         const faction = this.actingFaction
         if (this.quiet || !faction || !this.canSkip) return
@@ -929,4 +969,8 @@ export class GnosticaGameSession extends GameSession<
 
     private sending = $state(false)
     choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
+}
+
+function fromPile(choice: Choice): boolean {
+    return choice.use?.kind === UseKind.CreateTerritory && choice.use.fromDrawPile === true
 }
