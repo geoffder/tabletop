@@ -1,0 +1,129 @@
+<script lang="ts">
+    import { Facing } from '@tabletop/gnostica'
+    import type { Point } from '@tabletop/common'
+
+    // The ways a pyramid may be turned, around its space on the board: an arrow lying towards
+    // each side, a standing pyramid above, and when turning is optional, a mark to leave it be.
+    let {
+        at,
+        tilt,
+        reach,
+        choices,
+        optional,
+        onchoose
+    }: {
+        at: Point
+        tilt: number
+        reach: number
+        choices: Facing[]
+        optional: boolean
+        onchoose: (facing: Facing | undefined) => void
+    } = $props()
+
+    const ARROWS: { facing: Facing; dx: number; dy: number; angle: number; label: string }[] = [
+        { facing: Facing.North, dx: 0, dy: -1, angle: 0, label: 'Point away' },
+        { facing: Facing.East, dx: 1, dy: 0, angle: 90, label: 'Point right' },
+        { facing: Facing.South, dx: 0, dy: 1, angle: 180, label: 'Point towards you' },
+        { facing: Facing.West, dx: -1, dy: 0, angle: 270, label: 'Point left' }
+    ]
+
+    function choose(event: Event, facing: Facing | undefined) {
+        event.stopPropagation()
+        onchoose(facing)
+    }
+</script>
+
+<g class="picker" transform="translate({at.x} {at.y})">
+    <ellipse class="halo" rx={reach * 1.45} ry={reach * 1.45 * tilt}></ellipse>
+    {#each ARROWS as arrow (arrow.facing)}
+        {#if choices.includes(arrow.facing)}
+            <g
+                class="choice"
+                role="button"
+                tabindex="0"
+                aria-label={arrow.label}
+                transform="translate({arrow.dx * reach} {arrow.dy *
+                    reach *
+                    tilt}) scale(1 {tilt}) rotate({arrow.angle})"
+                onclick={(event) => choose(event, arrow.facing)}
+                onkeydown={(event) => {
+                    if (event.key === 'Enter') choose(event, arrow.facing)
+                }}
+            >
+                <circle class="button" r="25"></circle>
+                <path class="glyph" d="M0 -14 L12 6 H4 V14 H-4 V6 H-12 Z"></path>
+            </g>
+        {/if}
+    {/each}
+    {#if choices.includes(Facing.Up)}
+        <g
+            class="choice"
+            role="button"
+            tabindex="0"
+            aria-label="Stand upright"
+            onclick={(event) => choose(event, Facing.Up)}
+            onkeydown={(event) => {
+                if (event.key === 'Enter') choose(event, Facing.Up)
+            }}
+        >
+            <circle class="button" r="25"></circle>
+            <path class="glyph" d="M0 -14 L12 12 H-12 Z"></path>
+        </g>
+    {/if}
+    {#if optional}
+        <g
+            class="choice keep"
+            role="button"
+            tabindex="0"
+            aria-label="Leave it as it points"
+            transform="translate({reach * 1.05} {-reach * 1.05 * tilt})"
+            onclick={(event) => choose(event, undefined)}
+            onkeydown={(event) => {
+                if (event.key === 'Enter') choose(event, undefined)
+            }}
+        >
+            <circle class="button" r="22"></circle>
+            <path class="tick" d="M-9 1 L-2 8 L10 -7"></path>
+        </g>
+    {/if}
+</g>
+
+<style>
+    .halo {
+        fill: rgb(10 4 24 / 0.38);
+        pointer-events: none;
+    }
+
+    .choice {
+        cursor: pointer;
+        outline: none;
+    }
+
+    .button {
+        fill: rgb(14 8 30 / 0.92);
+        stroke: var(--gn-mark);
+        stroke-width: 3;
+    }
+
+    .glyph {
+        fill: var(--gn-mark);
+    }
+
+    .tick {
+        fill: none;
+        stroke: var(--gn-mark);
+        stroke-width: 4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    @media (hover: hover) {
+        .choice:hover .button {
+            fill: rgb(40 30 70 / 0.95);
+        }
+    }
+
+    .choice:focus-visible .button {
+        stroke: white;
+    }
+</style>

@@ -1,0 +1,263 @@
+<script lang="ts">
+    import { cardName, EndReason, isCardFrame, MachineState, PowerKind } from '@tabletop/gnostica'
+    import { getGameSession } from '$lib/model/sessionContext.svelte.js'
+    import { describeAction } from '$lib/history/describe.js'
+    import { holdTallest } from './holdTallest.js'
+    import { POWER_NAMES } from '$lib/board/icons.js'
+    import { factionLabel, pieceLabel } from '$lib/model/names.js'
+    import PowerCoin from './PowerCoin.svelte'
+
+    const session = getGameSession()
+    const state = $derived(session.gameState)
+    const machineState = $derived(state.machineState)
+
+    const ended = $derived(
+        (state.result !== undefined || session.gameCall !== undefined) && !session.isViewingHistory
+    )
+    const acting = $derived(
+        !session.isViewingHistory &&
+            session.isMyTurn &&
+            !ended &&
+            session.actingFaction !== undefined
+    )
+    const names = $derived({
+        factionName: (factionId: number) => factionLabel(session, factionId),
+        pieceName: (pieceId: number) => pieceLabel(session, pieceId)
+    })
+    // While waiting: the last thing that happened, or who is being waited for.
+    const lastLine = $derived.by(() => {
+        const shown = session.actions.slice(0, state.actionCount)
+        for (const action of shown.toReversed()) {
+            const line = describeAction(action, names)
+            if (line) return line
+        }
+        return undefined
+    })
+
+    const frame = $derived(state.currentFrame())
+    const step = $derived(state.currentStep())
+    const stepCard = $derived(frame && isCardFrame(frame) ? frame.cardId : undefined)
+    const target = $derived(state.target)
+    const myScore = $derived(session.actingFaction ? state.scoreOf(session.actingFaction.id) : 0)
+    const twoColours = $derived(session.myFactions.length > 1)
+    const factionNote = $derived(
+        twoColours && session.actingFaction
+            ? `${factionLabel(session, session.actingFaction.id)}: `
+            : ''
+    )
+
+    const winners = $derived(
+        state.winningPlayerIds.map((playerId) => session.getPlayerName(playerId)).join(' and ')
+    )
+    const endText = $derived.by(() => {
+        switch (state.endReason) {
+            case EndReason.Challenge:
+                return `${winners} won the challenge`
+            case EndReason.LastStanding:
+                return `${winners} ${state.winningPlayerIds.length > 1 ? 'are' : 'is'} the last standing`
+            case EndReason.Repetition:
+                return 'Drawn by repetition'
+            case EndReason.BiddingExhausted:
+                return 'The bids tied until nobody had a card: everyone loses'
+            default:
+                return 'The game is over'
+        }
+    })
+</script>
+
+{#snippet button(label: string, onclick: () => void, quiet = false)}
+    <button type="button" class="inline" class:quiet {onclick}>{label}</button>
+{/snippet}
+
+<div class="panel" {@attach holdTallest}>
+    {#if ended}
+        <span class="ending">{endText}</span>
+    {:else if !acting}
+        <span
+            >{lastLine ??
+                (session.isViewingHistory ? 'The game begins' : 'Bidding for first place')}</span
+        >
+    {:else if machineState === MachineState.Bidding}
+        <span>{factionNote}Bid a card for first place: tap one in your hand</span>
+    {:else if machineState === MachineState.TakingBidCards}
+        {@const room = session.actingFaction?.room() ?? 0}
+        <span
+            >Take {room} bid card{room === 1 ? '' : 's'} back ({session.picks.length} chosen)
+            {#if session.picks.length === room}{@render button('Take them', () =>
+                    session.takeBidCards()
+                )}{/if}</span
+        >
+    {:else if session.drawing}
+        <span
+            >{machineState === MachineState.RefreshingFirst
+                ? 'The last turn repeated a position. '
+                : ''}Tap cards to discard, then
+            {@render button(`Draw ${session.drawRoom}`, () => session.draw(session.drawRoom))}
+            {#if session.drawRoom > 0 && machineState === MachineState.ChoosingOption && session.picks.length === 0}or
+                {@render button('Pass', () => session.draw(0), true)}{/if}
+            {#if machineState !== MachineState.ChoosingOption}{@render button(
+                    'Skip',
+                    () => session.skipPower(),
+                    true
+                )}{/if}</span
+        >
+    {:else if machineState === MachineState.MovingZodiac}
+        <span>{factionNote}Move your zodiac pyramid round the Star Wheel (top left)</span>
+    {:else if machineState === MachineState.ChoosingOption}
+        {#if session.facingFor && session.selectedPieceCard !== undefined}
+            <span
+                >Turn the pyramid, or {@render button(
+                    `Activate ${cardName(session.selectedPieceCard)}`,
+                    () => session.activateUnderSelected()
+                )}</span
+            >
+        {:else if session.facingFor}
+            <span>Which way should it point?</span>
+        {:else if session.canPlace}
+            <span>{factionNote}Place a small pyramid on an empty space</span>
+        {:else}
+            <span
+                >{factionNote}Activate a card you stand on, play one from your hand, turn a pyramid,
+                or {@render button('Draw', () => session.openDraw())}</span
+            >
+        {/if}
+    {:else if machineState === MachineState.UsingPowers && step}
+        <span class="step">
+            {#if stepCard !== undefined}<strong>{cardName(stepCard)}</strong>{:else}<strong
+                    >Star Wheel</strong
+                >{/if}
+            <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
+                ><PowerCoin kind={step.step.kind} /></svg
+            >
+            {POWER_NAMES[step.step.kind]}:
+            {#if state.currentTurn().moonSpace}
+                thin the space the Moon filled
+            {:else if session.recallLimit > 0}
+                pick cards from the discards below
+                {#if session.picks.length > 0}{@render button(`Take ${session.picks.length}`, () =>
+                        session.recall()
+                    )}{/if}
+            {:else if session.uses.length === 0}
+                nothing it can do here
+            {:else if session.selectedHalf}
+                {session.selectedHalf.label}, then the next power must finish it:
+                {session.selectedPartner === undefined
+                    ? 'choose the minion to use it'
+                    : session.destinationChoices.size > 0 && session.listedChoices.length === 0
+                      ? 'choose where it ends'
+                      : session.facingFor
+                        ? 'which way should it point?'
+                        : 'choose how'}
+            {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
+                choose a minion
+            {:else if session.selectedTarget === undefined}
+                choose a target
+            {:else if session.facingFor}
+                which way should it point?
+            {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
+                choose where it goes
+            {:else}
+                choose what to do
+            {/if}
+            {#if session.canSkip && !state.currentTurn().moonSpace}
+                {@render button('Skip', () => session.skipPower(), true)}
+                {#if state.currentTurn().frames.length > 1 || (stepCard !== undefined && step.step.kind !== PowerKind.Reveal)}
+                    {@render button('End powers', () => session.skipPower(true), true)}
+                {/if}
+            {/if}
+        </span>
+        {#if session.selectedTarget !== undefined && !session.facingFor && session.listedChoices.length > 0}
+            <span class="choices">
+                {#each session.listedChoices as choice (choice.key)}
+                    {@render button(choice.label, () => session.chooseChoice(choice.key))}
+                {/each}
+            </span>
+        {/if}
+    {:else if machineState === MachineState.FinishingTurn}
+        <span
+            >{factionNote}Score {myScore} of {target}.
+            {#if !session.repeatingEnds.plain}{@render button('End turn', () =>
+                    session.endTurn(false)
+                )}{/if}
+            {#if session.canChallenge && !session.repeatingEnds.challenge}{@render button(
+                    'Challenge',
+                    () => session.endTurn(true)
+                )}{/if}
+            {#if session.repeatingEnds.plain}<em>Ending here repeats an earlier position</em>{/if}
+        </span>
+    {/if}
+</div>
+
+<style>
+    .panel {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 4px 8px;
+        min-height: 40px;
+        padding: 0 16px;
+        text-align: center;
+        font-size: 17px;
+        letter-spacing: 0.02em;
+        color: var(--gn-table-ink);
+    }
+
+    .step strong {
+        font-weight: 600;
+        color: var(--gn-gold);
+    }
+
+    .coin {
+        display: inline-block;
+        width: 24px;
+        height: 24px;
+        vertical-align: -6px;
+    }
+
+    .choices {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        justify-content: center;
+    }
+
+    .ending {
+        font-size: 19px;
+        color: var(--gn-gold);
+    }
+
+    .inline {
+        padding: 0 8px;
+        margin-left: 2px;
+        border: 1px solid rgb(214 181 104 / 0.8);
+        border-radius: 8px;
+        font-size: inherit;
+        font-weight: 600;
+        color: inherit;
+        background: transparent;
+    }
+
+    .inline.quiet {
+        border-color: rgb(239 230 208 / 0.4);
+        font-weight: 500;
+    }
+
+    @media (hover: hover) {
+        .inline:hover {
+            background: rgb(239 230 208 / 0.1);
+        }
+    }
+
+    .inline:active {
+        background: rgb(239 230 208 / 0.1);
+    }
+
+    @media (max-width: 639px) {
+        .panel {
+            min-height: 2lh;
+            font-size: 14px;
+            padding: 0 8px;
+        }
+    }
+</style>
