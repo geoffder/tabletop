@@ -1,37 +1,31 @@
 <script lang="ts">
-    import {
-        cardName,
-        cardPowers,
-        isMajor,
-        rankOf,
-        suitOf,
-        Suit,
-        type PowerKind
-    } from '@tabletop/gnostica'
+    import type { Point } from '@tabletop/common'
+    import { cardName, isMajor, rankOf, suitOf, Suit } from '@tabletop/gnostica'
     import { CARD_URLS } from '$lib/images/cardUrls.generated.js'
     import { POWER_TINTS } from '$lib/board/icons.js'
+    import { COIN_RADIUS, coinSlots, NAME_BAND } from '$lib/board/coins.js'
     import PowerCoin from './PowerCoin.svelte'
 
     // A card's face inside an SVG, centred on 0,0 and upright: the tarot art with the powers'
     // coins in its upper left corner, as the stickers go, or a plain face of the coins alone. A
-    // square tile shows the middle of the art.
+    // square tile shows the middle of the art. On the board the coins stand at `coins`, where the
+    // pyramids keep off them (board/coins.ts).
     let {
         cardId,
         width,
         height,
-        plain = false
-    }: { cardId: number; width: number; height: number; plain?: boolean } = $props()
+        plain = false,
+        coins
+    }: {
+        cardId: number
+        width: number
+        height: number
+        plain?: boolean
+        coins?: readonly Point[]
+    } = $props()
 
     const uid = $props.id()
-    const powers = $derived(cardPowers(cardId).map((step) => step.kind))
-    // The stickers show three coins on every major arcana and two on royalty, blanks included.
-    const slots = $derived<(PowerKind | undefined)[]>(
-        isMajor(cardId)
-            ? [0, 1, 2].map((index) => powers[index])
-            : (rankOf(cardId) ?? 0) > 10
-              ? [powers[0], undefined]
-              : [powers[0]]
-    )
+    const slots = $derived(coinSlots(cardId))
     const radius = $derived(Math.min(width, height) * 0.11)
     const corner = $derived(Math.min(width, height) * 0.06)
     const square = $derived(Math.abs(width - height) < 1)
@@ -81,6 +75,19 @@
     const mark = $derived(isMajor(cardId) ? ROMAN[cardId] : RANK_MARKS[(rankOf(cardId) ?? 1) - 1])
     const name = $derived(cardName(cardId).replace(/^The /, ''))
     const fontSize = $derived(Math.min(width, height) * 0.12)
+    // On the board the name is in a band along the foot of the card, which its pyramids keep
+    // clear of (board/coins.ts). The tarot art has one on the majors, royalty and aces; the board
+    // draws one on the other pips, and on square tiles, which crop the art's.
+    const rank = $derived(rankOf(cardId) ?? 0)
+    const artBanner = $derived(!square && (isMajor(cardId) || rank === 1 || rank > 10))
+    const bandFont = NAME_BAND * 0.5
+    const bannerName = $derived(cardName(cardId).toUpperCase().replace(' OF ', ' of '))
+    const bandName = $derived(isMajor(cardId) ? `${mark} · ${name}` : name)
+    // Squeezed when it would not fit across the card.
+    function fitted(text: string): number | undefined {
+        const room = width * 0.88
+        return text.length * bandFont * 0.6 > room ? room * 10 : undefined
+    }
     // Text a few pixels tall drifts on phones; set it large and scaled down.
     const textScale = 0.1
 </script>
@@ -109,38 +116,63 @@
         stroke={tint}
         stroke-width={corner * 0.35}
     ></rect>
-    {@const across = width > height * 0.9}
-    {@const step = across
-        ? Math.min(width * 0.28, radius * 2.5)
-        : Math.min(height * 0.2, radius * 2.6)}
-    {#each slots as kind, index (index)}
-        {@const offset = (index - (slots.length - 1) / 2) * step}
-        <PowerCoin
-            {kind}
-            x={across ? offset : 0}
-            y={across ? -height * 0.06 : offset - height * 0.04}
-            r={radius * (square ? 1.25 : 1.45)}
-        />
-    {/each}
-    <g transform="translate(0 {-height / 2 + fontSize * 1.35}) scale({textScale})">
-        <text
-            text-anchor="middle"
-            dy={fontSize * 0.35 * 10}
-            font-size={fontSize * 10}
-            font-family="Georgia, 'Times New Roman', serif"
-            font-weight="700"
-            fill={tint}>{mark}</text
+    {#if coins}
+        {#each slots as kind, index (index)}
+            {@const at = coins[index]}
+            {#if at}
+                <PowerCoin {kind} x={at.x} y={at.y} r={COIN_RADIUS} />
+            {/if}
+        {/each}
+        <!-- Inside the face's border, which runs through the band. -->
+        <g
+            transform="translate(0 {height / 2 -
+                (NAME_BAND + corner * 1.05) / 2}) scale({textScale})"
         >
-    </g>
-    <g transform="translate(0 {height / 2 - fontSize * 1.05}) scale({textScale})">
-        <text
-            text-anchor="middle"
-            dy={fontSize * 0.3 * 10}
-            font-size={fontSize * 0.78 * 10}
-            font-family="Georgia, 'Times New Roman', serif"
-            fill="var(--gn-parchment-ink)">{name}</text
-        >
-    </g>
+            <text
+                text-anchor="middle"
+                dy={bandFont * 0.9 * 0.36 * 10}
+                font-size={bandFont * 0.9 * 10}
+                textLength={fitted(bandName)}
+                lengthAdjust="spacingAndGlyphs"
+                font-family="Georgia, 'Times New Roman', serif"
+                font-weight="700"
+                fill={tint}>{bandName}</text
+            >
+        </g>
+    {:else}
+        {@const across = width > height * 0.9}
+        {@const step = across
+            ? Math.min(width * 0.28, radius * 2.5)
+            : Math.min(height * 0.2, radius * 2.6)}
+        {#each slots as kind, index (index)}
+            {@const offset = (index - (slots.length - 1) / 2) * step}
+            <PowerCoin
+                {kind}
+                x={across ? offset : 0}
+                y={across ? -height * 0.06 : offset - height * 0.04}
+                r={radius * (square ? 1.25 : 1.45)}
+            />
+        {/each}
+        <g transform="translate(0 {-height / 2 + fontSize * 1.35}) scale({textScale})">
+            <text
+                text-anchor="middle"
+                dy={fontSize * 0.35 * 10}
+                font-size={fontSize * 10}
+                font-family="Georgia, 'Times New Roman', serif"
+                font-weight="700"
+                fill={tint}>{mark}</text
+            >
+        </g>
+        <g transform="translate(0 {height / 2 - fontSize * 1.05}) scale({textScale})">
+            <text
+                text-anchor="middle"
+                dy={fontSize * 0.3 * 10}
+                font-size={fontSize * 0.78 * 10}
+                font-family="Georgia, 'Times New Roman', serif"
+                fill="var(--gn-parchment-ink)">{name}</text
+            >
+        </g>
+    {/if}
 {:else}
     <image
         href={CARD_URLS[cardId]}
@@ -152,13 +184,36 @@
         clip-path="url(#{uid}-clip)"
     ></image>
     {#each slots as kind, index (index)}
-        <PowerCoin
-            {kind}
-            x={-width / 2 + radius * 1.35 + index * radius * 2.05}
-            y={-height / 2 + radius * 1.35}
-            r={radius}
-        />
+        {@const at = coins?.[index] ?? {
+            x: -width / 2 + radius * 1.35 + index * radius * 2.05,
+            y: -height / 2 + radius * 1.35
+        }}
+        <PowerCoin {kind} x={at.x} y={at.y} r={coins ? COIN_RADIUS : radius} />
     {/each}
+    {#if coins && !artBanner}
+        <g clip-path="url(#{uid}-clip)">
+            <rect
+                x={-width / 2}
+                y={height / 2 - NAME_BAND}
+                {width}
+                height={NAME_BAND}
+                fill="#efe4c4"
+                stroke="rgb(40 25 10 / 0.7)"
+                stroke-width="1"
+            ></rect>
+        </g>
+        <g transform="translate(0 {height / 2 - NAME_BAND / 2}) scale({textScale})">
+            <text
+                text-anchor="middle"
+                dy={bandFont * 0.36 * 10}
+                font-size={bandFont * 10}
+                textLength={fitted(bannerName)}
+                lengthAdjust="spacingAndGlyphs"
+                font-family="Georgia, 'Times New Roman', serif"
+                fill="#2a1d10">{bannerName}</text
+            >
+        </g>
+    {/if}
 {/if}
 <rect
     x={-width / 2}
