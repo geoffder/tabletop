@@ -50,7 +50,6 @@
         class="hit"
         aria-disabled={!choosable}
         aria-label={cardName(cardId)}
-        title={cardName(cardId)}
         onclick={() => {
             if (choosable) onclick?.()
         }}
