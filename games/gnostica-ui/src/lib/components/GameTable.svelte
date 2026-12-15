@@ -1,5 +1,6 @@
 <script lang="ts">
     import { untrack } from 'svelte'
+    import type { Attachment } from 'svelte/attachments'
     import {
         DefaultTableLayout,
         DefaultTabs,
@@ -20,6 +21,8 @@
     import StarWheel from './StarWheel.svelte'
     import { GnosticaGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
+    import { fetchAllLooks } from '$lib/board/lookImages.js'
+    import { asPyramidColor } from '$lib/board/placement.js'
 
     let {
         gameSession
@@ -28,6 +31,15 @@
     assert(mounted instanceof GnosticaGameSession, 'Gnostica needs its own game session')
     setGameSession(mounted)
     const session = getGameSession()
+    // Every look of the colours at the table ahead of need, once the table is drawn, so those on
+    // show are asked for first.
+    const preload: Attachment = () =>
+        untrack(() => {
+            const colors = session.gameState.factions.map((faction) =>
+                asPyramidColor(faction.color)
+            )
+            fetchAllLooks(session.view, new Set(colors))
+        })
 </script>
 
 <div class="gn-table">
@@ -78,7 +90,11 @@
                 <Header />
                 <ActionPanel />
             </div>
-            <div class="grow-0 overflow-hidden pt-1" style="flex:1; min-height: 34dvh;">
+            <div
+                class="grow-0 overflow-hidden pt-1"
+                style="flex:1; min-height: 34dvh;"
+                {@attach preload}
+            >
                 <ScalingWrapper
                     justify="center"
                     controls="bottom-right"
