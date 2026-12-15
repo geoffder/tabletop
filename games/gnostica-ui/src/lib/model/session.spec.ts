@@ -339,9 +339,11 @@ describe('cards from the hand a use takes', () => {
         session.tapHandCard(Major.Star)
         await landed(session, 1)
         flushSync()
-        // Its first power turns the minion: the minion is its own target, with no second tap.
+        // Its first power turns the minion: the minion is its own target, with no second tap,
+        // and the picker's tick leaves it as it points, skipping the power.
         expect(session.facingFor?.pieceId).toBe(0)
-        session.skipPower()
+        expect(session.facingOptional).toBe(true)
+        session.chooseFacing(undefined)
         await landed(session, 2)
         flushSync()
         expect([...session.handChoices.keys()]).toEqual([page])
