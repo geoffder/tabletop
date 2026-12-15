@@ -54,28 +54,54 @@
         return coinSpotsOnCard(layout, territory, coinSlots(territory.cardId).length, box.turn)
     }
 
-    const MARGIN = 24
+    // The board is fitted to its cards and to the wasteland its pyramids stand on. Empty
+    // wasteland only peeks in at the edges, PEEK past the margin (about fifteen pixels on a phone),
+    // so it does not shrink the board; the svg draws past its bounds, so the rest shows where the
+    // view has room.
+    const MARGIN = 10
+    const PEEK = 30
+    type Box = { left: number; right: number; top: number; bottom: number }
+    function boxOf(space: Space): Box {
+        const centre = planCentre(layout, space)
+        const { across, deep } = cardFootprint(layout, space)
+        return {
+            left: centre.x - across / 2,
+            right: centre.x + across / 2,
+            top: onTable(view, centre.x, centre.y + deep / 2).y,
+            bottom: onTable(view, centre.x, centre.y - deep / 2).y
+        }
+    }
     const bounds = $derived.by(() => {
-        const tallest = PYRAMID_HEIGHT[3] * layout.pieceScale * view.rise + 20
-        let minX = Infinity
-        let minY = Infinity
-        let maxX = -Infinity
-        let maxY = -Infinity
+        const occupied = new Set(pieces.map(({ pyramid }) => spaceKey(pyramid)))
+        const held = spaces.filter(
+            (space) =>
+                state.board.kindOf(space) !== SpaceKind.Wasteland || occupied.has(spaceKey(space))
+        )
+        const core = (held.length > 0 ? held : spaces).map(boxOf)
+        const fitted: Box = {
+            left: Math.min(...core.map((box) => box.left)),
+            right: Math.max(...core.map((box) => box.right)),
+            top: Math.min(...core.map((box) => box.top)),
+            bottom: Math.max(...core.map((box) => box.bottom))
+        }
+        const reach = { ...fitted }
         for (const space of spaces) {
-            const centre = planCentre(layout, space)
-            const { across, deep } = cardFootprint(layout, space)
-            const near = onTable(view, centre.x, centre.y - deep / 2)
-            const far = onTable(view, centre.x, centre.y + deep / 2)
-            minX = Math.min(minX, centre.x - across / 2)
-            maxX = Math.max(maxX, centre.x + across / 2)
-            minY = Math.min(minY, far.y - tallest)
-            maxY = Math.max(maxY, near.y)
+            const box = boxOf(space)
+            reach.left = Math.min(reach.left, Math.max(box.left, fitted.left - PEEK))
+            reach.right = Math.max(reach.right, Math.min(box.right, fitted.right + PEEK))
+            reach.top = Math.min(reach.top, Math.max(box.top, fitted.top - PEEK))
+            reach.bottom = Math.max(reach.bottom, Math.min(box.bottom, fitted.bottom + PEEK))
+        }
+        // Room above for the pyramids standing tallest on the far cards.
+        for (const piece of pieces) {
+            const height = PYRAMID_HEIGHT[pieceSize(piece.pyramid.id)] * layout.pieceScale
+            reach.top = Math.min(reach.top, piece.at.y - height * view.rise - 8)
         }
         return {
-            x: minX - MARGIN,
-            y: minY - MARGIN,
-            width: maxX - minX + 2 * MARGIN,
-            height: maxY - minY + 2 * MARGIN
+            x: reach.left - MARGIN,
+            y: reach.top - MARGIN,
+            width: reach.right - reach.left + 2 * MARGIN,
+            height: reach.bottom - reach.top + 2 * MARGIN
         }
     })
 
