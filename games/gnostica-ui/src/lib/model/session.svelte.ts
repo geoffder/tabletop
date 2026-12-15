@@ -19,7 +19,9 @@ import {
     type HydratedGnosticaGameState,
     HydratedActivateCard,
     HydratedPlacePyramid,
+    isCardFrame,
     isLegalUse,
+    isPlayCard,
     legalUses,
     MachineState,
     mayTurn,
@@ -701,6 +703,8 @@ export class GnosticaGameSession extends GameSession<
         }
         if (this.canBid) {
             this.act(this.createPlayerAction(Bid, { factionId: faction.id, cardId }))
+        } else if (this.canTakeBackPlay) {
+            void this.swapPlay(cardId)
         } else if (this.canPlay && this.isChoosingOption) {
             this.act(this.createPlayerAction(PlayCard, { factionId: faction.id, cardId }))
         }
@@ -789,13 +793,52 @@ export class GnosticaGameSession extends GameSession<
         this.act(this.createPlayerAction(EndTurn, { factionId: faction.id, challenge }))
     }
 
-    // A tap away from every choice lets go of what was chosen; Undo does the same.
+    // A tap away from every choice lets go of what was chosen; Undo does the same. With nothing
+    // chosen, it takes back a card just played, before any of its powers is used.
     letGo() {
         if (this.quiet) return
         if (chosenMinion(this.ownPlay) !== undefined || chosenTarget(this.ownPlay) !== undefined) {
             this.selectPlay({})
+        } else if (this.canTakeBackPlay) {
+            void this.undo()
         }
     }
+
+    // Another card tapped while one just played is still out, before any of its powers is used:
+    // the one out goes back to the hand and the card tapped is played instead.
+    private async swapPlay(cardId: number) {
+        this.selectPlay({})
+        await this.undoCommittedAction()
+        const faction = this.actingFaction
+        if (!faction || !this.canPlay || !this.isChoosingOption || !faction.holds(cardId)) return
+        this.act(this.createPlayerAction(PlayCard, { factionId: faction.id, cardId }))
+    }
+
+    // Cards whose powers are being used that are not on the board: the card played from the hand,
+    // and any the Fool turned over. Each shows over the hand until its powers are used, then
+    // goes to the discard pile, where the game already has it.
+    cardsInPlay: number[] = $derived(
+        (this.gameState.turn?.frames ?? []).flatMap((frame) =>
+            isCardFrame(frame) && frame.allMinions ? [frame.cardId] : []
+        )
+    )
+
+    // The discard pile as it shows, without the cards in play.
+    shownDiscard: number[] = $derived(
+        this.gameState.discard.filter((cardId) => !this.cardsInPlay.includes(cardId))
+    )
+
+    private canTakeBackPlay: boolean = $derived.by(() => {
+        const played = this.undoableAction
+        if (!isPlayCard(played) || !this.cardsInPlay.includes(played.cardId)) return false
+        const frame = this.gameState.turn?.frames.at(-1)
+        return (
+            frame !== undefined &&
+            isCardFrame(frame) &&
+            frame.cardId === played.cardId &&
+            frame.step === 0
+        )
+    })
 
     // ---- Marks the board draws ----
 
@@ -860,6 +903,7 @@ export class GnosticaGameSession extends GameSession<
         if (this.drawing || this.canBid || (this.canPlay && this.isChoosingOption)) {
             return new Set(hand)
         }
+        if (this.canTakeBackPlay) return new Set(hand)
         return new Set()
     })
 

@@ -15,13 +15,15 @@
         width,
         height,
         plain = false,
-        coins
+        coins,
+        coinRadius = COIN_RADIUS
     }: {
         cardId: number
         width: number
         height: number
         plain?: boolean
         coins?: readonly Point[]
+        coinRadius?: number
     } = $props()
 
     const uid = $props.id()
@@ -120,7 +122,7 @@
         {#each slots as kind, index (index)}
             {@const at = coins[index]}
             {#if at}
-                <PowerCoin {kind} x={at.x} y={at.y} r={COIN_RADIUS} />
+                <PowerCoin {kind} x={at.x} y={at.y} r={coinRadius} />
             {/if}
         {/each}
         <!-- Inside the face's border, which runs through the band. -->
@@ -188,7 +190,7 @@
             x: -width / 2 + radius * 1.35 + index * radius * 2.05,
             y: -height / 2 + radius * 1.35
         }}
-        <PowerCoin {kind} x={at.x} y={at.y} r={coins ? COIN_RADIUS : radius} />
+        <PowerCoin {kind} x={at.x} y={at.y} r={coins ? coinRadius : radius} />
     {/each}
     {#if coins && !artBanner}
         <g clip-path="url(#{uid}-clip)">
