@@ -39,6 +39,8 @@ export type Half = {
     target: string
     // Where a first rod leaves the pyramid, perhaps in the void or on a full space.
     destination?: Space
+    // The card the cup lays from the hand.
+    card?: number
     // The combined uses that finish it, each with the minion using the second power.
     completions: { use: PowerUse; partner: number }[]
 }
@@ -184,6 +186,7 @@ function splits(state: HydratedGnosticaGameState, use: PowerUse): Split[] {
                     key: `half:${choiceKey(use)}`,
                     single: '',
                     label: `Lay ${cardName(use.cardId)}`,
+                    card: use.cardId,
                     minion: use.minionId,
                     partner: use.minionId,
                     target: targetOf(state, use)

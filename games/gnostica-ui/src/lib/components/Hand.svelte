@@ -25,9 +25,23 @@
     // The top of the discard pile, deep enough that every card discarded at once lands on it.
     const PILE_SHOWN = 8
     const pileTop = $derived(discard.slice(-PILE_SHOWN))
+    // Cards the Star or the Tower may take from the discard pile, chosen in its view. The card in
+    // play is among them, being in the discard pile already.
+    const offering = $derived(acting && session.discardChoices.size > 0)
+    const viewed = $derived([
+        ...discard,
+        ...[...session.discardChoices.keys()].filter((cardId) => !discard.includes(cardId))
+    ])
     // The whole discard pile laid out to look through, by suit and rank: its order plays no
     // part in the rules, as Judgement, the Tower and the Star take any card from it.
-    const discardGroups = $derived(pileGroups(discard))
+    const discardGroups = $derived(pileGroups(viewed))
+    // The card in play may be one of them, and a tap on it there uses it, as one in the view.
+    const offeredInPlay = (cardId: number) => offering && session.discardChoices.has(cardId)
+    let viewOpen = $state(false)
+    function chooseFromView(cardId: number) {
+        viewOpen = false
+        session.tapDiscard(cardId)
+    }
     // Each group's cards overlap as the hand's do, in rows no wider than the view.
     const narrow = new MediaQuery('max-width: 639px')
     const perRow = $derived(narrow.current ? 10 : 13)
@@ -249,7 +263,13 @@
                 in:receiveCard={{ key: cardId, from: fromDeck }}
                 out:sendCard={{ key: cardId }}
             >
-                <HandCard {cardId} plain={session.plainFaces} />
+                <HandCard
+                    {cardId}
+                    plain={session.plainFaces}
+                    choosable={offeredInPlay(cardId)}
+                    offered={offeredInPlay(cardId)}
+                    onclick={() => session.tapDiscard(cardId)}
+                />
             </div>
         {/each}
     </div>
@@ -283,10 +303,19 @@
                                 <HandCard
                                     {cardId}
                                     plain={session.plainFaces}
-                                    choosable={!out && acting && session.playableCards.has(cardId)}
+                                    choosable={out
+                                        ? offeredInPlay(cardId)
+                                        : acting && session.playableCards.has(cardId)}
                                     chosen={!out && acting && session.picks.includes(cardId)}
-                                    liftable={session.cardsInPlay.length === 0}
-                                    onclick={() => session.tapHandCard(cardId)}
+                                    offered={out
+                                        ? offeredInPlay(cardId)
+                                        : acting && session.handChoices.has(cardId)}
+                                    liftable={session.cardsInPlay.length === 0 ||
+                                        session.handChoices.has(cardId)}
+                                    onclick={() =>
+                                        out
+                                            ? session.tapDiscard(cardId)
+                                            : session.tapHandCard(cardId)}
                                 />
                                 {#if out}
                                     {#each extras as above, index (above)}
@@ -299,7 +328,13 @@
                                             }}
                                             out:sendCard|global={{ key: above }}
                                         >
-                                            <HandCard cardId={above} plain={session.plainFaces} />
+                                            <HandCard
+                                                cardId={above}
+                                                plain={session.plainFaces}
+                                                choosable={offeredInPlay(above)}
+                                                offered={offeredInPlay(above)}
+                                                onclick={() => session.tapDiscard(above)}
+                                            />
                                         </div>
                                     {/each}
                                 {/if}
@@ -358,7 +393,7 @@
                 >
                 <span class="caption">Draw</span>
             </div>
-            <div class="pile discard-pile">
+            <div class="pile discard-pile" class:offering>
                 <div class="empty-pile"></div>
                 {#each pileTop as cardId (cardId)}
                     <div
@@ -374,16 +409,19 @@
                     type="button"
                     id={discardOpener}
                     class="open-pile"
-                    disabled={discard.length === 0}
-                    aria-label="Look through the discard pile, {discard.length} cards"
+                    disabled={viewed.length === 0}
+                    aria-label={offering
+                        ? 'Choose a card from the discard pile'
+                        : `Look through the discard pile, ${discard.length} cards`}
                 ></button>
                 <span class="count">{discard.length}</span>
                 <span class="caption">Discards</span>
             </div>
         </div>
     </div>
-    {#if discard.length > 0}
+    {#if viewed.length > 0}
         <Popover
+            bind:isOpen={viewOpen}
             triggeredBy="#{discardOpener}"
             trigger="click"
             placement="top-end"
@@ -392,7 +430,7 @@
             class="discard-view"
             classes={{ content: 'p-0' }}
         >
-            <div class="view-title">Discard pile · {discard.length}</div>
+            <div class="view-title">Discard pile · {viewed.length}</div>
             <div class="view-groups">
                 {#each discardGroups as group (group.key)}
                     <section class="view-group" aria-label="{group.label} discarded">
@@ -414,6 +452,10 @@
                                             {cardId}
                                             plain={session.plainFaces}
                                             lifted={frontCard === cardId}
+                                            choosable={offering &&
+                                                session.discardChoices.has(cardId)}
+                                            offered={offering && session.discardChoices.has(cardId)}
+                                            onclick={() => chooseFromView(cardId)}
                                         />
                                     </div>
                                 {/each}
@@ -480,6 +522,18 @@
         position: relative;
         z-index: 20;
         pointer-events: none;
+    }
+
+    /* A card in play offered for a use takes taps, and is outlined but not raised: it is out
+       already. */
+    .out :global(.choosable .hit),
+    .played :global(.choosable .hit) {
+        pointer-events: auto;
+    }
+
+    .out :global(.offered .face),
+    .played :global(.offered .face) {
+        transform: translateY(var(--drop, 0px)) rotate(var(--tilt, 0deg));
     }
 
     .lift {
@@ -579,7 +633,9 @@
         position: absolute;
         right: -6px;
         top: -6px;
-        z-index: 1;
+        /* Over the pile's tap area and its outline. */
+        z-index: 8;
+        pointer-events: none;
         min-width: 20px;
         padding: 0 4px;
         border-radius: 10px;
@@ -649,6 +705,17 @@
         .open-pile:not(:disabled):hover {
             box-shadow: 0 0 0 2px var(--gn-gold);
         }
+    }
+
+    /* Holding cards a power may take: marked as an offered card is, and raised a little. */
+    .discard-pile.offering {
+        transform: translateY(-6px);
+    }
+
+    .offering .open-pile {
+        outline: 2px solid var(--gn-target);
+        outline-offset: 2px;
+        box-shadow: 0 0 14px 2px rgb(255 182 72 / 0.45);
     }
 
     .fit :global(.discard-view) {

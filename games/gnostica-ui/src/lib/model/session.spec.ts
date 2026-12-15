@@ -21,7 +21,11 @@ import {
     ActionType,
     Facing,
     GnosticaRuntime,
+    KING,
     Major,
+    minorCard,
+    PAGE,
+    Suit,
     MachineState,
     type GnosticaProjectedState,
     type HydratedGnosticaGameState
@@ -187,8 +191,9 @@ describe('using a power', () => {
         session.activateUnderSelected()
         await landed(session, 1)
         expect(session.selectedMinion).toBe(11)
-        session.tapPiece(11)
+        // It can only move itself, so it is its own target with no second tap.
         flushSync()
+        expect(session.selectedTarget).toBe('piece:11')
         expect(session.destinationChoices.has('0,-2')).toBe(true)
         session.tapSpace({ x: 0, y: -2 })
         flushSync()
@@ -203,17 +208,14 @@ describe('using a power', () => {
         session.tapPiece(11)
         session.activateUnderSelected()
         await landed(session, 1)
-        session.tapPiece(11)
         session.tapSpace({ x: 0, y: -2 })
         flushSync()
         expect(session.facingFor).toBeDefined()
         void session.undo()
         flushSync()
         expect(session.facingFor).toBeUndefined()
+        // Chosen with the minion, the target takes no Undo of its own.
         expect(session.selectedTarget).toBe('piece:11')
-        void session.undo()
-        flushSync()
-        expect(session.selectedTarget).toBeUndefined()
         await settled(session.undo())
         expect(session.gameState.machineState).toBe(MachineState.ChoosingOption)
     })
@@ -289,6 +291,95 @@ function arranged(
 const at = (id: number, x: number, y: number, facing = Facing.Up): Placed => ({ id, x, y, facing })
 // Colour 1's five small pyramids, all on the board, so none is left to shrink to.
 const enemySmalls = [at(15, -1, -1), at(16, 1, -1), at(17, -1, 1), at(18, 1, 1), at(19, 1, 0)]
+
+describe('cards from the hand a use takes', () => {
+    const disc = minorCard(Suit.Discs, 2)
+    const page = minorCard(Suit.Cups, PAGE)
+    const king = minorCard(Suit.Swords, KING)
+    const spot = minorCard(Suit.Rods, 3)
+
+    it('grows the territory the minion targets into the card tapped in the hand', async () => {
+        const session = await sessionFor(
+            arranged(
+                [at(0, 0, 0, Facing.East)],
+                [disc, page, king, spot],
+                [
+                    { x: 0, y: 0, cardId: minorCard(Suit.Cups, 4) },
+                    { x: 1, y: 0, cardId: minorCard(Suit.Rods, 5) }
+                ]
+            )
+        )
+        session.tapHandCard(disc)
+        await landed(session, 1)
+        flushSync()
+        // The only minion is chosen already, so its target is too: no tap on the territory.
+        expect(session.selectedTarget).toBeUndefined()
+        expect([...session.handChoices.keys()].toSorted()).toEqual([page, king].toSorted())
+        expect(session.playableCards.has(king)).toBe(true)
+        // The territory has nothing else to choose, so it is no target on the board.
+        expect(session.spaceTargets.has('1,0')).toBe(false)
+        expect(session.pieceTargets.has(0)).toBe(true)
+        session.tapHandCard(king)
+        await landed(session, 2)
+        expect(session.gameState.board.territoryAt({ x: 1, y: 0 })?.cardId).toBe(king)
+    })
+
+    it('offers the cards the Star may grow a territory into from the discards', async () => {
+        const knight = minorCard(Suit.Cups, KING - 2)
+        const prepared = arranged(
+            [at(0, 0, 0, Facing.East)],
+            [Major.Star, page],
+            [
+                { x: 0, y: 0, cardId: minorCard(Suit.Cups, 4) },
+                { x: 1, y: 0, cardId: minorCard(Suit.Rods, 5) }
+            ]
+        )
+        prepared.state.discard = [spot, knight]
+        const session = await sessionFor(prepared)
+        session.tapHandCard(Major.Star)
+        await landed(session, 1)
+        flushSync()
+        // Its first power turns the minion: the minion is its own target, with no second tap.
+        expect(session.facingFor?.pieceId).toBe(0)
+        session.skipPower()
+        await landed(session, 2)
+        flushSync()
+        expect([...session.handChoices.keys()]).toEqual([page])
+        expect([...session.discardChoices.keys()]).toEqual([knight])
+        expect(session.spaceTargets.has('1,0')).toBe(false)
+        session.tapDiscard(knight)
+        await landed(session, 3)
+        expect(session.gameState.board.territoryAt({ x: 1, y: 0 })?.cardId).toBe(knight)
+    })
+
+    it('keeps a territory a target while it has more to choose than a card', async () => {
+        const sword = minorCard(Suit.Swords, 2)
+        const session = await sessionFor(
+            arranged(
+                [at(5, 0, 0, Facing.East)],
+                [sword, spot, king],
+                [
+                    { x: 0, y: 0, cardId: minorCard(Suit.Cups, 4) },
+                    { x: 1, y: 0, cardId: page }
+                ]
+            )
+        )
+        session.tapHandCard(sword)
+        await landed(session, 1)
+        flushSync()
+        expect([...session.handChoices.keys()]).toEqual([spot])
+        expect(session.spaceTargets.has('1,0')).toBe(true)
+        session.tapSpace({ x: 1, y: 0 })
+        flushSync()
+        expect(session.listedChoices.map((choice) => choice.label)).toEqual([
+            'Destroy the territory'
+        ])
+        expect([...session.handChoices.keys()]).toEqual([spot])
+        session.tapHandCard(spot)
+        await landed(session, 2)
+        expect(session.gameState.board.territoryAt({ x: 1, y: 0 })?.cardId).toBe(spot)
+    })
+})
 
 describe('laying a territory from the draw pile', () => {
     it('lays it by a tap on the pile rather than a listed choice', async () => {
