@@ -19,7 +19,8 @@
         "lint": "eslint .",
         "test:integration": "playwright test",
         "test:unit": "vitest",
-        "write-card-urls": "node scripts/write-card-urls.mjs"
+        "write-card-urls": "node scripts/write-card-urls.mjs",
+        "render-looks": "node scripts/render-looks.mjs"
     },
     "exports": {
         ".": {

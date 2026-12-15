@@ -186,8 +186,11 @@ function turning(size: PyramidSize, from: RestingPose, to: RestingPose, t: numbe
     const now = partway(whole, t)
     const middle = add(middleA, scale(sub(middleB, middleA), t))
     const carried = (point: Vec3) => add(middle, rotate(now, sub(point, middleA)))
-    const base = mapQuad(a.base, carried)
-    const apex = carried(a.apex)
+    // Turning on the table it rolls over an edge, never sinking into the cloth.
+    const sunk = Math.min(0, ...[...a.base, a.apex].map((point) => carried(point)[2]))
+    const raised = (point: Vec3) => add(carried(point), [0, 0, -sunk])
+    const base = mapQuad(a.base, raised)
+    const apex = raised(a.apex)
     if (t < 0.5) return { base, apex }
     // Which of the old corners lands on each of the new pose's corners.
     const landed = a.base.map((point) => add(middleB, rotate(whole, sub(point, middleA))))
