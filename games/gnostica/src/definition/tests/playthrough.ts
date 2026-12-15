@@ -268,6 +268,14 @@ function powerAction(state: HydratedGnosticaGameState, base: Base, random: () =>
         factionId: faction.id,
         rest: false
     })
+    if (kind === PowerKind.Reveal) {
+        return userAction({
+            ...base,
+            type: ActionType.TurnOverCard,
+            factionId: faction.id,
+            revealsInfo: true
+        })
+    }
     if (kind === PowerKind.Refresh) return random() < 0.3 ? skip : drawAction(state, base, random)
     const uses = [...candidateUses(state)].filter((use) => isLegalUse(state, use))
     if (uses.length === 0 || (random() < 0.1 && state.currentTurn().moonSpace === undefined)) {
