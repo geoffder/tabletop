@@ -1,0 +1,336 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { flushSync } from 'svelte'
+import {
+    GameStorage,
+    type Game,
+    type GameAction,
+    type GameState,
+    type HydratedGameState
+} from '@tabletop/common'
+import {
+    BridgedContext,
+    GameSession,
+    createHarnessAppContext,
+    type GameUiDefinition
+} from '@tabletop/frontend-components'
+import type { GameUIRuntime } from '@tabletop/frontend-components/definition/gameUiDefinition'
+import {
+    Facing,
+    GnosticaRuntime,
+    Major,
+    MachineState,
+    type GnosticaProjectedState,
+    type HydratedGnosticaGameState
+} from '@tabletop/gnostica'
+import { GnosticaGameColorizer } from '$lib/definitions/colorizer.js'
+import { UiDefinition } from '$lib/definitions/definition.js'
+import { GnosticaGameSession } from './session.svelte.js'
+
+const HARNESS_USER = 'harness-user'
+
+const gameUI = {
+    load: async () => {
+        throw Error('The session spec does not render a table')
+    },
+    mount: () => {
+        throw Error('The session spec does not render a table')
+    }
+}
+
+const runtime: GameUIRuntime<GnosticaProjectedState, HydratedGnosticaGameState> = {
+    ...GnosticaRuntime,
+    sessionClass: GnosticaGameSession,
+    colorizer: new GnosticaGameColorizer(),
+    gameUI
+}
+
+const definition: GameUiDefinition<GameState, HydratedGameState> = {
+    info: UiDefinition.info,
+    async runtime() {
+        return {
+            ...GnosticaRuntime,
+            sessionClass: GameSession,
+            colorizer: runtime.colorizer,
+            gameUI
+        }
+    }
+}
+
+const SCENARIOS = join(dirname(fileURLToPath(import.meta.url)), '../../scenarios')
+
+type Prepared = { game: Game; state: GnosticaProjectedState; actions: GameAction[] }
+
+// A harness scenario, played by the player whose turn it is.
+function scenario(name: string): Prepared {
+    const prepared = JSON.parse(readFileSync(join(SCENARIOS, `${name}.json`), 'utf8'))
+    const turn = prepared.state.turn.factionId
+    const mover = prepared.state.factions.find((faction: { id: number }) => faction.id === turn)
+    return {
+        game: {
+            ...prepared.game,
+            storage: GameStorage.Local,
+            players: prepared.game.players.map((player: { id: string }) => ({
+                ...player,
+                userId: player.id === mover.playerId ? HARNESS_USER : 'someone-else'
+            }))
+        },
+        state: prepared.state,
+        actions: prepared.actions
+    }
+}
+
+vi.stubGlobal('addEventListener', () => {})
+vi.stubGlobal('removeEventListener', () => {})
+
+const disposals: (() => void)[] = []
+afterEach(() => {
+    for (const dispose of disposals.splice(0)) dispose()
+})
+
+let current: GnosticaGameSession
+
+async function sessionFor({ game, state, actions }: Prepared) {
+    const app = createHarnessAppContext(definition)
+    vi.spyOn(app.gameService, 'saveGameLocally').mockResolvedValue(undefined)
+    const bridgedContext = new BridgedContext({
+        authorizationService: app.authorizationService,
+        gameService: app.gameService,
+        chatService: app.chatService,
+        gameId: game.id
+    })
+    const session = new GnosticaGameSession({
+        gameService: app.gameService,
+        bridgedContext,
+        notificationService: app.notificationService,
+        chatService: app.chatService,
+        api: app.api,
+        runtime,
+        game,
+        state,
+        actions
+    })
+    disposals.push(() => {
+        session.dispose()
+        bridgedContext.dispose()
+    })
+    flushSync()
+    current = session
+    await session.waitForVisibleTransitionSettled()
+    return session
+}
+
+async function settled(change?: Promise<unknown>) {
+    await change
+    await current.waitForVisibleTransitionSettled()
+    await new Promise((resolve) => setTimeout(resolve))
+}
+
+async function landed(session: GnosticaGameSession, count: number) {
+    await vi.waitFor(() => expect(session.gameState.actionCount).toBe(count))
+    await settled()
+}
+
+describe('choosing an option', () => {
+    it('activates the card under a pyramid picked to turn', async () => {
+        const session = await sessionFor(scenario('middle-game'))
+        session.tapPiece(11)
+        flushSync()
+        expect(session.facingFor?.pieceId).toBe(11)
+        expect(session.selectedPieceCard).toBeDefined()
+        session.activateUnderSelected()
+        await landed(session, 1)
+        expect(session.gameState.machineState).toBe(MachineState.UsingPowers)
+    })
+
+    it('turns a pyramid with the facing picked', async () => {
+        const session = await sessionFor(scenario('middle-game'))
+        session.tapPiece(11)
+        session.chooseFacing(Facing.West)
+        await landed(session, 1)
+        expect(session.gameState.board.pyramid(11)?.facing).toBe(Facing.West)
+        expect(session.gameState.machineState).toBe(MachineState.FinishingTurn)
+    })
+})
+
+describe('using a power', () => {
+    it('moves a minion to the space tapped, then asks which way it points', async () => {
+        const session = await sessionFor(scenario('middle-game'))
+        session.tapPiece(11)
+        session.activateUnderSelected()
+        await landed(session, 1)
+        expect(session.selectedMinion).toBe(11)
+        session.tapPiece(11)
+        flushSync()
+        expect(session.destinationChoices.has('0,-2')).toBe(true)
+        session.tapSpace({ x: 0, y: -2 })
+        flushSync()
+        expect(session.facingFor?.required).toBe(false)
+        session.chooseFacing(undefined)
+        await landed(session, 2)
+        expect(session.gameState.board.pyramid(11)).toMatchObject({ x: 0, y: -2 })
+    })
+
+    it('takes back the stages one Undo at a time before the action', async () => {
+        const session = await sessionFor(scenario('middle-game'))
+        session.tapPiece(11)
+        session.activateUnderSelected()
+        await landed(session, 1)
+        session.tapPiece(11)
+        session.tapSpace({ x: 0, y: -2 })
+        flushSync()
+        expect(session.facingFor).toBeDefined()
+        void session.undo()
+        flushSync()
+        expect(session.facingFor).toBeUndefined()
+        expect(session.selectedTarget).toBe('piece:11')
+        void session.undo()
+        flushSync()
+        expect(session.selectedTarget).toBeUndefined()
+        await settled(session.undo())
+        expect(session.gameState.machineState).toBe(MachineState.ChoosingOption)
+    })
+})
+
+describe('drawing', () => {
+    it('discards the cards tapped and draws back to six', async () => {
+        const session = await sessionFor(scenario('middle-game'))
+        session.openDraw()
+        flushSync()
+        const [first, second] = session.actingFaction?.hand ?? []
+        if (first === undefined || second === undefined) throw Error('A hand to discard from')
+        session.tapHandCard(first)
+        session.tapHandCard(second)
+        flushSync()
+        expect(session.picks).toEqual([first, second])
+        expect(session.drawRoom).toBe(2)
+        session.draw(session.drawRoom)
+        await landed(session, 1)
+        expect(session.gameState.discard).toEqual(expect.arrayContaining([first, second]))
+        expect(session.gameState.machineState).toBe(MachineState.FinishingTurn)
+    })
+})
+
+type Placed = { id: number; x: number; y: number; facing: Facing }
+
+// The middle game rewritten: the colour to move holds `hand`, with these pyramids and cards.
+function arranged(
+    pyramids: Placed[],
+    hand: number[],
+    territories?: { x: number; y: number; cardId: number }[]
+): Prepared {
+    const prepared = scenario('middle-game')
+    const state = structuredClone(prepared.state)
+    state.board.pyramids = pyramids
+    if (territories) state.board.territories = territories
+    const mover = state.factions.find((faction) => faction.id === state.turn?.factionId)
+    if (!mover) throw Error('A colour to move')
+    mover.hand = hand
+    mover.handCount = hand.length
+    return { ...prepared, state }
+}
+
+const at = (id: number, x: number, y: number, facing = Facing.Up): Placed => ({ id, x, y, facing })
+// Colour 1's five small pyramids, all on the board, so none is left to shrink to.
+const enemySmalls = [at(15, -1, -1), at(16, 1, -1), at(17, -1, 1), at(18, 1, 1), at(19, 1, 0)]
+
+describe('shortcuts, one power at a time', () => {
+    it('lets Death shrink a medium with no small left, the second sword finishing it', async () => {
+        const session = await sessionFor(
+            arranged([at(0, 0, 0, Facing.South), at(20, 0, 1), ...enemySmalls], [Major.Death])
+        )
+        session.tapHandCard(Major.Death)
+        await landed(session, 1)
+        session.tapPiece(20)
+        flushSync()
+        // The only first choice, so it is taken at once: the second sword must finish it.
+        expect(session.selectedHalf?.label).toBe('Shrink to small')
+        expect(session.listedChoices.map((choice) => choice.label)).toEqual(['Destroy it'])
+        const [destroy] = session.listedChoices
+        if (!destroy) throw Error('A way to finish')
+        session.chooseChoice(destroy.key)
+        await landed(session, 2)
+        expect(session.gameState.board.pyramid(20)).toBeUndefined()
+        expect(session.gameState.machineState).toBe(MachineState.FinishingTurn)
+    })
+
+    it('lets the second sword come from another minion', async () => {
+        const session = await sessionFor(
+            arranged(
+                [
+                    at(0, -1, 1, Facing.East),
+                    at(1, 1, 1, Facing.West),
+                    at(20, 0, 1),
+                    ...[-1, 0, 1].map((x, index) => at(15 + index, x, -1)),
+                    at(18, -1, 0),
+                    at(19, 1, 0)
+                ],
+                [Major.Death]
+            )
+        )
+        session.tapHandCard(Major.Death)
+        await landed(session, 1)
+        session.tapPiece(0)
+        session.tapPiece(20)
+        flushSync()
+        expect(session.selectedHalf).toBeDefined()
+        expect(session.partnerChoices.toSorted()).toEqual([0, 1])
+        session.tapPiece(1)
+        flushSync()
+        const [destroy] = session.listedChoices
+        if (!destroy) throw Error('A way to finish')
+        session.chooseChoice(destroy.key)
+        await landed(session, 2)
+        expect(session.gameState.board.pyramid(20)).toBeUndefined()
+    })
+
+    it('lets the Chariot stop a pyramid in the void when the second rod moves it on', async () => {
+        const session = await sessionFor(
+            arranged(
+                [at(5, 0, 0, Facing.South)],
+                [Major.Chariot],
+                [
+                    { x: 0, y: 0, cardId: 25 },
+                    { x: 0, y: 4, cardId: 26 }
+                ]
+            )
+        )
+        session.tapHandCard(Major.Chariot)
+        await landed(session, 1)
+        session.tapPiece(5)
+        flushSync()
+        expect([...session.destinationChoices.keys()].toSorted()).toEqual(['0,1', '0,2'])
+        session.tapSpace({ x: 0, y: 2 })
+        flushSync()
+        expect(session.selectedHalf).toBeDefined()
+        expect([...session.destinationChoices.keys()].toSorted()).toEqual(['0,3', '0,4'])
+        session.tapSpace({ x: 0, y: 3 })
+        flushSync()
+        session.chooseFacing(undefined)
+        await landed(session, 2)
+        expect(session.gameState.board.pyramid(5)).toMatchObject({ x: 0, y: 3 })
+    })
+
+    it('lets the Sun make a medium pyramid when no small one is left', async () => {
+        const ownSmalls = [0, 1, 2, 3, 4].map((id, index) => at(id, index - 2, -1))
+        const session = await sessionFor(
+            arranged([at(10, 0, 0, Facing.East), ...ownSmalls], [Major.Sun])
+        )
+        session.tapHandCard(Major.Sun)
+        await landed(session, 1)
+        session.tapPiece(10)
+        session.tapSpace({ x: 1, y: 0 })
+        flushSync()
+        expect(session.selectedHalf?.label).toBe('Add a small pyramid')
+        expect(session.facingFor?.required).toBe(true)
+        session.chooseFacing(Facing.North)
+        await landed(session, 2)
+        expect(session.gameState.board.pyramid(5)).toMatchObject({
+            x: 1,
+            y: 0,
+            facing: Facing.North
+        })
+    })
+})
