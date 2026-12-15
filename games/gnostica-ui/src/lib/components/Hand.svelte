@@ -389,8 +389,9 @@
                     bind:this={deck}
                     aria-disabled={deckLabel === undefined}
                     aria-label={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
-                    onclick={() => session.tapDeck()}><span>{game.deck.remaining}</span></button
-                >
+                    onclick={() => session.tapDeck()}
+                ></button>
+                <span class="count" aria-hidden="true">{game.deck.remaining}</span>
                 <span class="caption">Draw</span>
             </div>
             <div class="pile discard-pile" class:offering>
@@ -636,15 +637,28 @@
         /* Over the pile's tap area and its outline. */
         z-index: 8;
         pointer-events: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
         min-width: 20px;
-        padding: 0 4px;
+        height: 20px;
+        /* Digits sit above the middle of their line, over room left for descenders. */
+        padding: 1px 5px 0;
         border-radius: 10px;
         background: var(--gn-panel);
         box-shadow: inset 0 0 0 1px var(--gn-panel-edge);
         font-size: 12px;
         font-weight: 600;
-        text-align: center;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
         color: var(--gn-ink);
+        transition: transform 0.15s ease;
+    }
+
+    /* The draw pile's count rides with the pile as it rises. */
+    .back.live + .count {
+        transform: translateY(-6px);
     }
 
     .back,
@@ -654,21 +668,15 @@
         border-radius: 6px;
     }
 
+    /* A plain back for now; the count sits on its corner, clear of any art a back gets. */
     .back {
-        display: grid;
-        place-items: center;
         padding: 0;
-        font: inherit;
         transition:
             transform 0.15s ease,
             box-shadow 0.15s ease;
-        background:
-            radial-gradient(circle at 50% 45%, #6b4fa6 0 18%, transparent 19%),
-            repeating-linear-gradient(45deg, #3a2a62 0 6px, #2c1f4c 6px 12px);
+        background: repeating-linear-gradient(45deg, #3a2a62 0 6px, #2c1f4c 6px 12px);
         border: 2px solid var(--gn-gold);
         box-shadow: 0 3px 6px rgb(0 0 0 / 0.45);
-        color: var(--gn-ink);
-        font-weight: 700;
     }
 
     .empty-pile {
@@ -797,6 +805,10 @@
 
     @media (hover: hover) {
         .back.live:hover {
+            transform: translateY(-9px);
+        }
+
+        .back.live:hover + .count {
             transform: translateY(-9px);
         }
     }
