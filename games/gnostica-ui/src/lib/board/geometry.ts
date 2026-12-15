@@ -16,13 +16,13 @@ export type CardLayout = {
     readonly square: boolean
     readonly turned: boolean
     readonly pitch: number
-    // The pyramids drawn larger than the cards would have them, so they read against the art:
-    // as large as lets three large pyramids share a card, whichever ways they lie (slots.ts).
+    // How large the pyramids are drawn: as large as lets three large pyramids share a card clear
+    // of a major's coins, whichever ways they lie (slots.ts, coins.ts).
     readonly pieceScale: number
 }
 
-const TAROT = { square: false, pitch: (CARD_LONG + CARD_SHORT) / 2 + GAP, pieceScale: 1.23 }
-const SQUARE = { square: true, pitch: SQUARE_SIDE + GAP, pieceScale: 1.1 }
+const TAROT = { square: false, pitch: (CARD_LONG + CARD_SHORT) / 2 + GAP, pieceScale: 1.07 }
+const SQUARE = { square: true, pitch: SQUARE_SIDE + GAP, pieceScale: 0.93 }
 
 const LAYOUTS: Record<string, CardLayout> = {
     tarot: { ...TAROT, turned: false },
