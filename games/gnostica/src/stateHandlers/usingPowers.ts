@@ -1,18 +1,18 @@
 import { type HydratedAction, type MachineStateHandler, MachineContext } from '@tabletop/common'
 import { HydratedDrawCards, isDrawCards } from '../actions/drawCards.js'
 import { HydratedSkipPower, isSkipPower } from '../actions/skipPower.js'
-import { HydratedTurnOverCard, isTurnOverCard, TurnOverCard } from '../actions/turnOverCard.js'
+import { HydratedTurnOverCard, isTurnOverCard } from '../actions/turnOverCard.js'
 import { HydratedUsePower, isUsePower } from '../actions/usePower.js'
 import { ActionType } from '../definition/actions.js'
 import { MachineState } from '../definition/states.js'
 import { HydratedGnosticaGameState } from '../model/gameState.js'
 import { PowerKind } from '../model/powers.js'
-import { afterPowers, needsTurnOver, turnHolder } from './flow.js'
+import { afterPowers, turnHolder } from './flow.js'
 
 type PowerAction = HydratedUsePower | HydratedSkipPower | HydratedDrawCards | HydratedTurnOverCard
 
-// The card's powers, one at a time; each may be left unused. The Fool's turn-overs happen by
-// themselves, and the High Priestess's powers are discards and draws.
+// The card's powers, one at a time; each may be left unused, but for the Fool's turn-overs. The
+// High Priestess's powers are discards and draws.
 export class UsingPowersStateHandler implements MachineStateHandler<
     PowerAction,
     HydratedGnosticaGameState
@@ -34,7 +34,7 @@ export class UsingPowersStateHandler implements MachineStateHandler<
         const { gameState: state } = context
         if (turnHolder(state) !== playerId) return []
         const kind = state.currentStep()?.step.kind
-        if (kind === PowerKind.Reveal) return []
+        if (kind === PowerKind.Reveal) return [ActionType.TurnOverCard]
         const skip = state.currentTurn().moonSpace === undefined ? [ActionType.SkipPower] : []
         if (kind === PowerKind.Refresh) return [ActionType.DrawCards, ...skip]
         return [ActionType.UsePower, ...skip]
@@ -42,11 +42,6 @@ export class UsingPowersStateHandler implements MachineStateHandler<
 
     enter(context: MachineContext<HydratedGnosticaGameState>) {
         const { gameState: state } = context
-        if (needsTurnOver(state)) {
-            state.activePlayerIds = []
-            context.addSystemAction(TurnOverCard, { revealsInfo: true })
-            return
-        }
         state.activePlayerIds = [turnHolder(state)]
     }
 

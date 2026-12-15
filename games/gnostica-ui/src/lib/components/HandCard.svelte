@@ -34,73 +34,101 @@
     )
 </script>
 
-<button
-    type="button"
-    class="hand-card"
-    class:choosable
-    class:chosen
-    class:dimmed
-    class:liftable
-    aria-disabled={!choosable}
-    aria-label={cardName(cardId)}
-    title={cardName(cardId)}
-    onclick={() => {
-        if (choosable) onclick?.()
-    }}
->
-    <svg viewBox="-72 -122 144 244" aria-hidden="true">
-        <CardDrawing {cardId} width={140} height={240} {plain} {coins} coinRadius={RADIUS} />
-    </svg>
-</button>
+<!-- The face lifts on hover while the hit area stays where the card sits, so the pointer moves
+     on to a neighbour as soon as it leaves the card's own place in the fan. -->
+<div class="hand-card" class:choosable class:chosen class:dimmed class:liftable>
+    <div class="face" aria-hidden="true">
+        <svg viewBox="-72 -122 144 244">
+            <CardDrawing {cardId} width={140} height={240} {plain} {coins} coinRadius={RADIUS} />
+        </svg>
+    </div>
+    <button
+        type="button"
+        class="hit"
+        aria-disabled={!choosable}
+        aria-label={cardName(cardId)}
+        title={cardName(cardId)}
+        onclick={() => {
+            if (choosable) onclick?.()
+        }}
+    ></button>
+</div>
 
 <style>
     .hand-card {
         position: relative;
-        display: block;
         width: var(--gn-card-width, 64px);
         aspect-ratio: 144 / 244;
-        padding: 0;
-        border: none;
-        background: none;
+    }
+
+    .face,
+    .hit {
         transform: translateY(var(--drop, 0px)) rotate(var(--tilt, 0deg));
         transform-origin: 50% 100%;
+    }
+
+    .face {
+        position: relative;
+        height: 100%;
+        pointer-events: none;
         transition: transform 0.15s ease;
         filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.45));
     }
 
-    .hand-card svg {
+    .face svg {
         display: block;
         width: 100%;
         height: 100%;
     }
 
-    .hand-card.choosable {
+    /* Above every face, lifted or not; a later card's covers the part of the one before that
+       the later card's face covers. */
+    .hit {
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        padding: 0;
+        border: none;
+        border-radius: 6px;
+        background: none;
+    }
+
+    .hit:focus-visible {
+        outline: 2px solid white;
+    }
+
+    .choosable .hit {
         cursor: pointer;
     }
 
-    .hand-card.choosable svg {
+    .choosable .face svg {
         outline: 2px solid var(--gn-mark);
         outline-offset: -1px;
         border-radius: 6px;
     }
 
-    .hand-card.chosen {
+    .chosen .face {
         transform: translateY(calc(var(--drop, 0px) - 12%)) rotate(var(--tilt, 0deg));
     }
 
-    .hand-card.chosen svg {
+    .chosen .face svg {
         outline-color: var(--gn-target);
         outline-width: 3px;
     }
 
-    .hand-card.dimmed {
+    .dimmed .face {
         opacity: 0.55;
     }
 
     @media (hover: hover) {
-        .hand-card.liftable:hover {
+        .liftable:has(.hit:hover) .face {
             z-index: 5;
             transform: translateY(-30%) scale(1.12);
+        }
+
+        /* Reaching up into the lifted face keeps it lifted. */
+        .liftable .hit:hover {
+            top: -34%;
         }
     }
 </style>
