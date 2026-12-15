@@ -103,10 +103,11 @@ export class GnosticaGameSession extends GameSession<
 
     flatBoard: boolean = $derived(this.preferences.values.flatBoard)
     squareCards: boolean = $derived(this.preferences.values.squareCards)
+    turnedBoard: boolean = $derived(this.preferences.values.turnedBoard)
     plainFaces: boolean = $derived(this.preferences.values.plainFaces)
 
     view: BoardView = $derived(boardView(this.flatBoard))
-    layout: CardLayout = $derived(cardLayout(this.squareCards))
+    layout: CardLayout = $derived(cardLayout(this.squareCards, this.turnedBoard))
 
     toggleFlatBoard() {
         this.preferences.set({ flatBoard: !this.flatBoard })
@@ -114,6 +115,10 @@ export class GnosticaGameSession extends GameSession<
 
     toggleSquareCards() {
         this.preferences.set({ squareCards: !this.squareCards })
+    }
+
+    toggleTurnedBoard() {
+        this.preferences.set({ turnedBoard: !this.turnedBoard })
     }
 
     togglePlainFaces() {
