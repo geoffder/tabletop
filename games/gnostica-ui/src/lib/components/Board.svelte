@@ -327,7 +327,7 @@
                 tilt={view.tilt}
                 reach={layout.pitch * 0.36}
                 choices={session.facingChoices}
-                optional={!session.facingFor.required}
+                optional={session.facingOptional}
                 toTable={(facing) => tableFacing(layout, facing)}
                 onchoose={(facing) => session.chooseFacing(facing)}
             />
