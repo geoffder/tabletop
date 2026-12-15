@@ -22,6 +22,7 @@
 - **Picks** (session). Hand cards to discard, or bid cards to take back, one tap per Undo step. Cleared with every new state.
 - **Draw panel open** (session). Opened by the prompt's Draw; cleared with every new state.
 - **Drawn state and leaving pieces** (board animator). While a move plays, the board draws the incoming state and the pyramids and cards that left, fading at their old places. Both reset when the session shows a new state; History, Undo and replays play the same diff by piece and card id, within 0.18 s when there is no action.
+- **Turning pyramids** (board animator). A pyramid whose facing changed in an action rolls from its old pose to its new one, alongside any slide. It is drawn as vectors only while it turns, then shown again as its pre-rendered look (`board/looks.ts`); every pyramid at rest is a look. A facing change with no action, as History steps back, swells a moment instead.
 
 ## Regression checklist
 

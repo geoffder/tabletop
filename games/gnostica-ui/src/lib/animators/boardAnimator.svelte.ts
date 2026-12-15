@@ -1,4 +1,5 @@
 import { tick } from 'svelte'
+import { SvelteMap } from 'svelte/reactivity'
 import type { Attachment } from 'svelte/attachments'
 import { prefersReducedMotion } from 'svelte/motion'
 import { gsap } from 'gsap'
@@ -8,9 +9,16 @@ import type {
     TransitionStep
 } from '@tabletop/frontend-components'
 import type { Point } from '@tabletop/common'
-import type { HydratedGnosticaGameState, Pyramid, Territory } from '@tabletop/gnostica'
+import {
+    type HydratedGnosticaGameState,
+    pieceSize,
+    type Pyramid,
+    type Territory
+} from '@tabletop/gnostica'
 import type { GnosticaGameSession } from '$lib/model/session.svelte.js'
 import { placePieces, screenCentre, type PlacedPiece } from '$lib/board/placement.js'
+import type { PyramidPose } from '$lib/board/pyramid.js'
+import { paintPyramid } from './paintPyramid.js'
 import { poseOf, setPose } from './svgPose.js'
 import { TEMPO } from './tempo.js'
 
@@ -27,6 +35,7 @@ const ANIMATED_KINDS: ReadonlySet<TransitionKind> = new Set<TransitionKind>([
 
 const MOVE = 0.42 * TEMPO
 const DROP = 0.3 * TEMPO
+const TURN = 0.5 * TEMPO
 const QUICK = 0.18
 const LIFT = 48
 
@@ -35,8 +44,8 @@ export type LeavingPiece = PlacedPiece
 export type LeavingCard = { territory: Territory; at: Point }
 
 // Moves the board from one state to the next: the incoming state is drawn at once, and each
-// pyramid and card that moved slides from where it stood; new ones drop in, and those that left
-// rise and fade from where they were.
+// pyramid and card that moved slides from where it stood, a pyramid turned turns as it goes; new
+// ones drop in, and those that left rise and fade from where they were.
 export class BoardAnimator {
     // The state the board draws while a move plays; any new state shown takes over from it.
     shown: HydratedGnosticaGameState | undefined = $derived.by(() => {
@@ -51,6 +60,10 @@ export class BoardAnimator {
         void this.session.gameState
         return []
     })
+
+    // Pyramids turning while a move plays, drawn live in the pose each starts from; the animator
+    // paints every later frame straight onto their elements.
+    readonly turning = new SvelteMap<number, PyramidPose>()
 
     private readonly pieceNodes = new Map<number, SVGGElement>()
     private readonly cardNodes = new Map<number, SVGGElement>()
@@ -126,6 +139,22 @@ export class BoardAnimator {
                 return now === undefined
             })
             .map((territory) => ({ territory, at: cardAt(territory) }))
+        const turned = [...after.values()].flatMap((placed) => {
+            const was = before.get(placed.pyramid.id)
+            if (!was || was.pyramid.facing === placed.pyramid.facing) return []
+            return [{ placed, from: was.pose }]
+        })
+        if (!quick) {
+            for (const { placed, from } of turned) {
+                if (from.kind === 'turning' || placed.pose.kind === 'turning') continue
+                this.turning.set(placed.pyramid.id, {
+                    kind: 'turning',
+                    from,
+                    to: placed.pose,
+                    t: 0
+                })
+            }
+        }
         await tick()
 
         const timeline = gsap.timeline()
@@ -139,9 +168,12 @@ export class BoardAnimator {
             if (was) {
                 const dx = was.at.x - placed.at.x
                 const dy = was.at.y - placed.at.y
-                if (dx !== 0 || dy !== 0) {
-                    this.slide(timeline, node, dx, dy, move)
-                } else if (!samePiece(was.pyramid, placed.pyramid)) {
+                const moved = dx !== 0 || dy !== 0
+                if (moved) this.slide(timeline, node, dx, dy, move)
+                const turn = this.turning.get(pieceId)
+                if (turn) {
+                    this.turn(timeline, placed, turn, moved ? move : TURN)
+                } else if (!moved && !samePiece(was.pyramid, placed.pyramid)) {
                     this.pop(timeline, node, quick)
                 }
             } else {
@@ -202,7 +234,42 @@ export class BoardAnimator {
         timeline.to(node, { opacity: 0, duration: time * 0.6, ease: 'none' }, time * 0.4)
     }
 
-    // A pyramid turned in place, or swapped for another size, swells a moment to show it changed.
+    // Turns a pyramid from one facing to the other over `time`, rolling over an edge as it
+    // stands up or lies down, each frame painted onto the elements drawn for the turn.
+    private turn(
+        timeline: gsap.core.Timeline,
+        placed: PlacedPiece,
+        start: PyramidPose,
+        time: number
+    ) {
+        if (start.kind !== 'turning') return
+        const { from, to } = start
+        const view = this.session.view
+        const id = placed.pyramid.id
+        const progress = { t: 0 }
+        timeline.to(
+            progress,
+            {
+                t: 1,
+                duration: time,
+                ease: 'power1.inOut',
+                onUpdate: () =>
+                    paintPyramid(
+                        view,
+                        {
+                            color: placed.color,
+                            size: pieceSize(id),
+                            pose: { kind: 'turning', from, to, t: progress.t }
+                        },
+                        this.pieceNodes.get(id)
+                    )
+            },
+            0
+        )
+    }
+
+    // A pyramid turned without an action to show, as History steps back, swells a moment to show
+    // it changed.
     private pop(timeline: gsap.core.Timeline, node: SVGGElement, quick: boolean) {
         this.touched.push(node)
         const time = quick ? QUICK / 2 : 0.16 * TEMPO
@@ -217,6 +284,7 @@ export class BoardAnimator {
             gsap.set(node, { clearProps: 'opacity' })
         }
         this.touched = []
+        this.turning.clear()
         this.running = undefined
     }
 

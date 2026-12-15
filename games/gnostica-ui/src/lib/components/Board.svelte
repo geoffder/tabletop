@@ -211,8 +211,9 @@
                         <Pyramid
                             color={piece.color}
                             size={pieceSize(piece.pyramid.id)}
-                            pose={piece.pose}
+                            pose={animator.turning.get(piece.pyramid.id) ?? piece.pose}
                             {view}
+                            bitmap
                         />
                     </g>
                 </g>
@@ -245,6 +246,7 @@
                             size={pieceSize(leaving.pyramid.id)}
                             pose={leaving.pose}
                             {view}
+                            bitmap
                         />
                     </g>
                 </g>

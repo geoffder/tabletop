@@ -1,4 +1,4 @@
-import type { Point } from '@tabletop/common'
+import type { Color, Point } from '@tabletop/common'
 import {
     Facing,
     type HydratedGnosticaGameState,
@@ -45,7 +45,10 @@ export function cardBox(layout: CardLayout, space: Space) {
 }
 
 export function pyramidColor(state: HydratedGnosticaGameState, pieceId: number): PyramidColor {
-    const color = state.faction(pieceFaction(pieceId)).color
+    return asPyramidColor(state.faction(pieceFaction(pieceId)).color)
+}
+
+export function asPyramidColor(color: Color): PyramidColor {
     switch (color) {
         case 'red':
         case 'yellow':
