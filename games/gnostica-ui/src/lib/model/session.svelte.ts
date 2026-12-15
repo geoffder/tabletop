@@ -823,6 +823,15 @@ export class GnosticaGameSession extends GameSession<
         )
     )
 
+    // The card in play that the turn's colour played from its hand: the first frame of the turn,
+    // as the cards turned over or copied stack above it.
+    playedFromHand: number | undefined = $derived.by(() => {
+        const frame = this.gameState.turn?.frames[0]
+        return frame !== undefined && isCardFrame(frame) && frame.allMinions
+            ? frame.cardId
+            : undefined
+    })
+
     // The discard pile as it shows, without the cards in play.
     shownDiscard: number[] = $derived(
         this.gameState.discard.filter((cardId) => !this.cardsInPlay.includes(cardId))

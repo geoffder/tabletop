@@ -23,14 +23,54 @@
     // the outer cards stand on the strip's foot and those between rise in an arc above them.
     const LEAN = 3.5
     const DROP = 2.2
-    const arcOf = (offset: number) => (offset * offset - ((hand.length - 1) / 2) ** 2) * DROP
+
+    // The hand's places, in order. The card played from the hand keeps its place while it is out,
+    // so it rises from where it was and the hand does not close up under it until it is spent.
+    // Where each card sat is remembered, so the place stays open while its powers are used.
+    const homes = new Map<number, number>()
+    let homesOf: number | undefined
+    const slots = $derived.by(() => {
+        if (homesOf !== faction?.id) {
+            homes.clear()
+            homesOf = faction?.id
+        }
+        hand.forEach((cardId, index) => homes.set(cardId, index))
+        const held = hand.map((cardId) => ({ cardId, out: false }))
+        const out = session.playedFromHand
+        if (out === undefined || game.turn?.factionId !== faction?.id) return held
+        const home = homes.get(out)
+        if (home === undefined || hand.includes(out)) return held
+        held.splice(Math.min(home, held.length), 0, { cardId: out, out: true })
+        return held
+    })
+    const arcOf = (offset: number) => (offset * offset - ((slots.length - 1) / 2) ** 2) * DROP
+    // Cards in play that did not come from the hand, turned over or copied. They lie upright on
+    // the card played from the hand, the cards under them splayed out to the left, SPLAY degrees
+    // apart; with no card out of the hand, as when the Fool is activated on the board, they show
+    // centred over the hand.
+    const SPLAY = 12
+    const lifted = $derived(slots.some((slot) => slot.out))
+    const extras = $derived(
+        session.cardsInPlay.filter(
+            (cardId) => !slots.some((slot) => slot.out && slot.cardId === cardId)
+        )
+    )
+    const splayOf = (under: number) => -SPLAY * under
 
     // A card in play rises above the hand only as far as the board leaves room: it never covers
     // the board drawn above, and shrinks to the room between the board and the table's foot when
     // it cannot rise at all, over the hand.
     const GAP = 6
+    const EDGE = 4
     let fit: HTMLDivElement | undefined = $state()
+    let sizer: HTMLDivElement | undefined = $state()
     let room = $state({ bottom: 0, scale: 1 })
+    // How the card played from the hand moves from its place to where it shows in play.
+    let lift: { cardId?: number; x: number; y: number; scale: number } = $state({
+        x: 0,
+        y: 0,
+        scale: 1
+    })
 
     // What the board shows that a card in play must not cover: its cards, pyramids, marks and
     // facing picker, not the empty wasteland round them.
@@ -58,36 +98,79 @@
         return foot
     }
 
-    function placeInPlay(spot: HTMLDivElement) {
-        if (!fit) return
-        const strip = fit.getBoundingClientRect()
-        const height = spot.offsetHeight
-        const half = spot.offsetWidth / 2
-        const middle = strip.left + strip.width / 2
-        const foot = boardFoot(middle - half, middle + half) ?? -Infinity
-        // How high the card's bottom may sit above the strip's foot, and how tall it may be.
+    // How high above the strip's foot a card `height` tall, centred `centre` across the strip,
+    // may stand, and how far it must shrink, to stay clear of the board.
+    function roomAbove(centre: number, width: number, height: number) {
+        const strip = fit!.getBoundingClientRect()
+        const middle = strip.left + centre
+        const foot = boardFoot(middle - width / 2, middle + width / 2) ?? -Infinity
         const free = strip.bottom - Math.max(foot, 0) - GAP
-        const bottom = Math.max(0, Math.min(strip.height - GAP, free - height))
-        const scale = height > 0 ? Math.min(1, free / height) : 1
-        if (room.bottom !== bottom || room.scale !== scale) room = { bottom, scale }
+        return {
+            bottom: Math.max(0, Math.min(strip.height - GAP, free - height)),
+            scale: height > 0 ? Math.min(1, free / height) : 1
+        }
     }
 
-    function inPlaySpot(spot: HTMLDivElement) {
-        const board = document.querySelector('svg.board')
-        const observer = new ResizeObserver(() => placeInPlay(spot))
-        observer.observe(spot)
-        if (fit) observer.observe(fit)
-        if (board) observer.observe(board)
-        // Again once a move has played on the board, as pieces and cards slide into place.
+    function placeExtras(spot: HTMLDivElement) {
+        if (!fit) return
+        const next = roomAbove(fit.clientWidth / 2, spot.offsetWidth, spot.offsetHeight)
+        if (room.bottom !== next.bottom || room.scale !== next.scale) room = next
+    }
+
+    // The card played from the hand, blown up to the size of a card in play, straight above its
+    // place unless that would take it past the strip's side.
+    function placeLift(cardId: number, slot: HTMLElement) {
+        if (!fit || !sizer) return
+        const width = sizer.offsetWidth
+        const height = sizer.offsetHeight
+        const from = slot.offsetLeft + slot.offsetWidth / 2
+        // How far the cards splayed under the top one reach past its sides.
+        const spread = height * Math.sin((SPLAY * extras.length * Math.PI) / 180)
+        const half = width / 2 + spread + EDGE
+        const across = fit.clientWidth
+        const centre =
+            across < 2 * half ? across / 2 : Math.min(Math.max(from, half), across - half)
+        const { bottom, scale } = roomAbove(centre, width + 2 * spread, height)
+        const next = {
+            cardId,
+            x: centre - from,
+            y: fit.clientHeight - bottom - (slot.offsetTop + slot.offsetHeight),
+            scale: (width / slot.offsetWidth) * scale
+        }
+        if (Object.entries(next).some(([key, value]) => lift[key as keyof typeof lift] !== value)) {
+            lift = next
+        }
+    }
+
+    // Measures again whenever the strip, the board or the card resizes, and once a move has
+    // played on the board, as pieces and cards slide into place.
+    function remeasure(place: () => void, ...observed: (Element | null | undefined)[]) {
+        const observer = new ResizeObserver(place)
+        for (const node of [fit, document.querySelector('svg.board'), ...observed]) {
+            if (node) observer.observe(node)
+        }
         $effect(() => {
             void session.gameState
             void session.layout
             void session.view
-            placeInPlay(spot)
-            const later = setTimeout(() => placeInPlay(spot), 900)
+            place()
+            const later = setTimeout(place, 900)
             return () => clearTimeout(later)
         })
         return () => observer.disconnect()
+    }
+
+    function extrasSpot(spot: HTMLDivElement) {
+        return remeasure(() => placeExtras(spot), spot)
+    }
+
+    const lifting = (cardId: number) => (node: HTMLElement) => {
+        const slot = node.parentElement!
+        const stop = remeasure(() => placeLift(cardId, slot), slot)
+        return () => {
+            stop()
+            if (lift.cardId === cardId) lift = { x: 0, y: 0, scale: 1 }
+        }
     }
 
     // A tap on the strip away from its cards lets go, as a tap off the board does.
@@ -106,9 +189,10 @@
         aria-label="Cards in play"
         style:bottom="{room.bottom}px"
         style:scale={room.scale}
-        {@attach inPlaySpot}
+        {@attach extrasSpot}
     >
-        {#each session.cardsInPlay as cardId (cardId)}
+        <div class="sizer" bind:this={sizer}></div>
+        {#each lifted ? [] : extras as cardId (cardId)}
             <div class="played" in:receiveCard={{ key: cardId }} out:sendCard={{ key: cardId }}>
                 <HandCard {cardId} plain={session.plainFaces} />
             </div>
@@ -123,24 +207,45 @@
                     </span>
                 {/if}
                 <div class="cards fan">
-                    {#each hand as cardId, index (cardId)}
-                        {@const offset = index - (hand.length - 1) / 2}
+                    {#each slots as { cardId, out }, index (cardId)}
+                        {@const offset = index - (slots.length - 1) / 2}
                         <div
                             class="slot"
-                            style:--tilt="{offset * LEAN}deg"
-                            style:--drop="{arcOf(offset)}px"
-                            in:receiveCard={{ key: cardId }}
-                            out:sendCard={{ key: cardId }}
+                            class:out
+                            style:--tilt="{out ? splayOf(extras.length) : offset * LEAN}deg"
+                            style:--drop="{out ? 0 : arcOf(offset)}px"
                             animate:flip={{ duration: prefersReducedMotion.current ? 0 : 220 }}
                         >
-                            <HandCard
-                                {cardId}
-                                plain={session.plainFaces}
-                                choosable={acting && session.playableCards.has(cardId)}
-                                chosen={acting && session.picks.includes(cardId)}
-                                liftable={session.cardsInPlay.length === 0}
-                                onclick={() => session.tapHandCard(cardId)}
-                            />
+                            <div
+                                class="lift"
+                                style:transform={lift.cardId === cardId
+                                    ? `translate(${lift.x}px, ${lift.y}px) scale(${lift.scale})`
+                                    : undefined}
+                                in:receiveCard={{ key: cardId }}
+                                out:sendCard={{ key: cardId }}
+                                {@attach out ? lifting(cardId) : undefined}
+                            >
+                                <HandCard
+                                    {cardId}
+                                    plain={session.plainFaces}
+                                    choosable={!out && acting && session.playableCards.has(cardId)}
+                                    chosen={!out && acting && session.picks.includes(cardId)}
+                                    liftable={session.cardsInPlay.length === 0}
+                                    onclick={() => session.tapHandCard(cardId)}
+                                />
+                                {#if out}
+                                    {#each extras as above, index (above)}
+                                        <div
+                                            class="above"
+                                            style:--tilt="{splayOf(extras.length - 1 - index)}deg"
+                                            in:receiveCard|global={{ key: above }}
+                                            out:sendCard|global={{ key: above }}
+                                        >
+                                            <HandCard cardId={above} plain={session.plainFaces} />
+                                        </div>
+                                    {/each}
+                                {/if}
+                            </div>
                         </div>
                     {/each}
                     {#if hand.length === 0}
@@ -246,15 +351,42 @@
         min-height: calc(var(--gn-card-width) * 244 / 144);
     }
 
-    /* Each card covers the right half of the one before, leaning out from a point below. */
+    /* Each card covers the right half of the one before, leaning out from a point below. The
+       fan keeps the width of a full hand, so the piles beside it stay put as cards come and go. */
     .fan {
+        justify-content: center;
         gap: 0;
         /* Room for the outer cards' lean. */
         padding: 0 calc(var(--gn-card-width) * 0.22);
+        min-width: calc(var(--gn-card-width) * (1 + 5 * 0.52 + 2 * 0.22));
+        box-sizing: border-box;
     }
 
     .fan .slot + .slot {
         margin-left: calc(var(--gn-card-width) * -0.48);
+    }
+
+    /* The card played rises from its place, over the hand and the cards beside it; taps pass to
+       the board under it. */
+    .slot.out {
+        position: relative;
+        z-index: 20;
+        pointer-events: none;
+    }
+
+    .lift {
+        position: relative;
+        transform-origin: 50% 100%;
+        transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .out .lift {
+        filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.55));
+    }
+
+    .above {
+        position: absolute;
+        inset: 0;
     }
 
     .discards {
@@ -278,6 +410,14 @@
 
     .played {
         filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.55));
+    }
+
+    /* The size of a card in play, for the card played from the hand to grow to. */
+    .sizer {
+        position: absolute;
+        width: var(--gn-card-width);
+        aspect-ratio: 144 / 244;
+        visibility: hidden;
     }
 
     .owner {
