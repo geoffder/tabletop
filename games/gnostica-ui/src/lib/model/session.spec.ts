@@ -146,6 +146,30 @@ describe('choosing an option', () => {
         expect(session.gameState.machineState).toBe(MachineState.UsingPowers)
     })
 
+    it('lets go of a pyramid picked on a tap off', async () => {
+        const session = await sessionFor(scenario('middle-game'))
+        session.tapPiece(11)
+        flushSync()
+        expect(session.facingFor?.pieceId).toBe(11)
+        session.letGo()
+        flushSync()
+        expect(session.facingFor).toBeUndefined()
+        expect(session.selectedPiece).toBeUndefined()
+    })
+
+    it('closes the draw and its picks on a tap off', async () => {
+        const session = await sessionFor(scenario('middle-game'))
+        session.openDraw()
+        const first = session.shownHandFaction?.hand?.[0] ?? -1
+        session.tapHandCard(first)
+        flushSync()
+        expect(session.picks).toEqual([first])
+        session.letGo()
+        flushSync()
+        expect(session.picks).toEqual([])
+        expect(session.drawing).toBe(false)
+    })
+
     it('turns a pyramid with the facing picked', async () => {
         const session = await sessionFor(scenario('middle-game'))
         session.tapPiece(11)
@@ -192,6 +216,22 @@ describe('using a power', () => {
         expect(session.selectedTarget).toBeUndefined()
         await settled(session.undo())
         expect(session.gameState.machineState).toBe(MachineState.ChoosingOption)
+    })
+
+    it('puts the card down on a tap off, after one of its powers is used', async () => {
+        const session = await sessionFor(scenario('middle-game'))
+        session.tapPiece(11)
+        session.activateUnderSelected()
+        await landed(session, 1)
+        session.tapPiece(11)
+        session.tapSpace({ x: 0, y: -2 })
+        session.chooseFacing(undefined)
+        await landed(session, 2)
+        expect(session.gameState.machineState).toBe(MachineState.UsingPowers)
+        session.letGo()
+        await landed(session, 0)
+        expect(session.gameState.machineState).toBe(MachineState.ChoosingOption)
+        expect(session.gameState.board.pyramid(11)).not.toMatchObject({ x: 0, y: -2 })
     })
 })
 
