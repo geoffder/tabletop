@@ -3,44 +3,106 @@ import type { Point } from '@tabletop/common'
 // How far something reaches on the table: across, and away from the viewer.
 export type Footprint = { readonly across: number; readonly deep: number }
 
+// A rectangle on a card, as offsets from its centre: x to the right, y away from the viewer.
+export type Zone = { left: number; right: number; near: number; far: number }
+
+// What a card shows that pyramids keep off: `clear` (its coins) always, and `spare` (its name)
+// where they can.
+export type KeepOff = { clear?: Zone; spare?: Zone }
+
 // Where each of a space's pyramids stands, as offsets from its card's centre, in the order they
 // came. A few arrangements are tried in turn, each laid out from the room the pyramids take as
-// they lie or stand: the first in which none overlaps another or reaches off the card is used,
-// or failing any, the least crowded. A space holds at most three pyramids, and three large ones
-// fit a card at the layout's piece scale, however they lie.
-export function slotOffsets(card: Footprint, pieces: readonly Footprint[]): Point[] {
+// they lie or stand: over the whole card, then in each of the widest parts of it clear of what
+// they keep off. The first in which none overlaps another, the card's edge or what they keep off
+// is used; failing any, the one clear of `clear` that covers least of `spare`; failing that, the
+// least crowded. A space holds at most three pyramids, and three large ones fit clear of a
+// major's coins at the layout's piece scale, however they lie.
+export function slotOffsets(
+    card: Footprint,
+    pieces: readonly Footprint[],
+    { clear, spare }: KeepOff = {}
+): Point[] {
     if (pieces.length === 0) return []
-    if (pieces.length === 1) return [{ x: 0, y: 0 }]
+    const whole = zoneOf(card, { x: 0, y: 0 })
     const tolerance = 0.005 * Math.min(...pieces.map(({ across, deep }) => across * deep))
+    const keptOff = [clear, spare].filter((zone) => zone !== undefined)
     let best: Point[] | undefined
-    let least = Infinity
-    for (const offsets of arrangements(card, pieces)) {
-        const crowding = crowdingOf(card, pieces, offsets)
-        if (crowding <= tolerance) return offsets
-        if (crowding < least) {
-            least = crowding
-            best = offsets
+    let least = { crowding: Infinity, covered: Infinity }
+    for (const area of [whole, ...partsClear(whole, keptOff)]) {
+        for (const offsets of arrangements(area, pieces)) {
+            const crowding = crowdingOf(whole, pieces, offsets, clear)
+            const covered = spare ? coverOf(pieces, offsets, spare) : 0
+            if (crowding <= tolerance && covered <= tolerance) return offsets
+            const better =
+                crowding <= tolerance
+                    ? least.crowding > tolerance || covered < least.covered
+                    : crowding < least.crowding
+            if (better) {
+                least = { crowding, covered }
+                best = offsets
+            }
         }
     }
     return best ?? pieces.map(() => ({ x: 0, y: 0 }))
+}
+
+// The widest parts of `area` clear of all of `zones`, or of each alone, widest first.
+function partsClear(area: Zone, zones: readonly Zone[]): Zone[] {
+    const clearOfAll = zones.reduce<Zone[]>(
+        (parts, zone) => parts.flatMap((part) => clearOf(part, zone)),
+        [area]
+    )
+    const clearOfEach = zones.flatMap((zone) => clearOf(area, zone))
+    const parts: Zone[] = []
+    for (const part of [...clearOfAll, ...clearOfEach].toSorted((a, b) => areaOf(b) - areaOf(a))) {
+        if (!sameZone(part, area) && !parts.some((known) => sameZone(known, part))) parts.push(part)
+    }
+    return parts
+}
+
+// The widest rectangles of `area` clear of `zone`: behind it, before it, and either side.
+function clearOf(area: Zone, zone: Zone): Zone[] {
+    if (overlap(area, zone) === 0) return [area]
+    return [
+        { ...area, near: Math.max(area.near, zone.far) },
+        { ...area, far: Math.min(area.far, zone.near) },
+        { ...area, left: Math.max(area.left, zone.right) },
+        { ...area, right: Math.min(area.right, zone.left) }
+    ].filter((part) => part.right > part.left && part.far > part.near)
+}
+
+function sameZone(a: Zone, b: Zone): boolean {
+    return a.left === b.left && a.right === b.right && a.near === b.near && a.far === b.far
+}
+
+function areaOf(zone: Zone): number {
+    return (zone.right - zone.left) * (zone.far - zone.near)
 }
 
 // Arrangements are laid out along one of the card's sides, `along`, with `beside` the other.
 type Size = { along: number; beside: number }
 type Spot = { along: number; beside: number }
 
-// Lined up along the card's long side first (across on a square tile), so that on the tilted
+// Laid out in `zone`, lined up along its long side first (across on a square tile), so that on the tilted
 // table pyramids stand side by side rather than one before another where it can.
-function* arrangements(card: Footprint, pieces: readonly Footprint[]): Generator<Point[]> {
-    const acrossFirst = card.across >= card.deep
+function* arrangements(zone: Zone, pieces: readonly Footprint[]): Generator<Point[]> {
+    const room = { across: zone.right - zone.left, deep: zone.far - zone.near }
+    const middle = { x: (zone.left + zone.right) / 2, y: (zone.near + zone.far) / 2 }
+    if (pieces.length === 1) {
+        yield [middle]
+        return
+    }
+    const acrossFirst = room.across >= room.deep
     for (const across of [acrossFirst, !acrossFirst]) {
         const size = (footprint: Footprint): Size =>
             across
                 ? { along: footprint.across, beside: footprint.deep }
                 : { along: footprint.deep, beside: footprint.across }
         const back = (spot: Spot): Point =>
-            across ? { x: spot.along, y: spot.beside } : { x: spot.beside, y: spot.along }
-        const area = size(card)
+            across
+                ? { x: middle.x + spot.along, y: middle.y + spot.beside }
+                : { x: middle.x + spot.beside, y: middle.y + spot.along }
+        const area = size(room)
         const sizes = pieces.map(size)
         // A line running away from the viewer sways from side to side, so the pyramids in front
         // hide less of those behind.
@@ -118,9 +180,7 @@ function spread(length: number, sizes: readonly Size[]): number[] {
     })
 }
 
-type Box = { left: number; right: number; near: number; far: number }
-
-function boxOf(footprint: Footprint, at: Point): Box {
+function zoneOf(footprint: Footprint, at: Point): Zone {
     return {
         left: at.x - footprint.across / 2,
         right: at.x + footprint.across / 2,
@@ -129,20 +189,32 @@ function boxOf(footprint: Footprint, at: Point): Box {
     }
 }
 
-function overlap(a: Box, b: Box): number {
+function overlap(a: Zone, b: Zone): number {
     const across = Math.min(a.right, b.right) - Math.max(a.left, b.left)
     const deep = Math.min(a.far, b.far) - Math.max(a.near, b.near)
     return across > 0 && deep > 0 ? across * deep : 0
 }
 
-// How much the pyramids cover one another, and reach off the card.
-function crowdingOf(card: Footprint, pieces: readonly Footprint[], offsets: Point[]): number {
-    const boxes = pieces.map((piece, index) => boxOf(piece, offsets[index] ?? { x: 0, y: 0 }))
-    const cardBox = boxOf(card, { x: 0, y: 0 })
+// How much of `zone` the pyramids cover.
+function coverOf(pieces: readonly Footprint[], offsets: Point[], zone: Zone): number {
+    return pieces.reduce(
+        (sum, piece, index) => sum + overlap(zoneOf(piece, offsets[index] ?? { x: 0, y: 0 }), zone),
+        0
+    )
+}
+
+// How much the pyramids cover one another and `clear`, and reach off the card.
+function crowdingOf(
+    card: Zone,
+    pieces: readonly Footprint[],
+    offsets: Point[],
+    clear: Zone | undefined
+): number {
+    const boxes = pieces.map((piece, index) => zoneOf(piece, offsets[index] ?? { x: 0, y: 0 }))
     let crowding = 0
     boxes.forEach((box, index) => {
-        const area = (box.right - box.left) * (box.far - box.near)
-        crowding += area - overlap(box, cardBox)
+        crowding += areaOf(box) - overlap(box, card)
+        if (clear) crowding += overlap(box, clear)
         for (const other of boxes.slice(index + 1)) crowding += overlap(box, other)
     })
     return crowding

@@ -12,7 +12,9 @@
     import { PYRAMID_BASE, PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
     import { cardBox, placePieces, screenCentre, spaceKey } from '$lib/board/placement.js'
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
+    import { COIN_RADIUS, coinSlots, coinSpotsOnCard } from '$lib/board/coins.js'
     import CardDrawing from './CardDrawing.svelte'
+    import PowerCoin from './PowerCoin.svelte'
     import Pyramid from './Pyramid.svelte'
     import FacingPicker from './FacingPicker.svelte'
 
@@ -38,6 +40,11 @@
 
     function centreOf(space: Space) {
         return screenCentre(layout, view, space)
+    }
+
+    function coinsOf(territory: { cardId: number } & Space) {
+        const box = cardBox(layout, territory)
+        return coinSpotsOnCard(layout, territory, coinSlots(territory.cardId).length, box.turn)
     }
 
     const MARGIN = 24
@@ -128,6 +135,7 @@
                             width={box.width}
                             height={box.height}
                             plain={session.plainFaces}
+                            coins={coinsOf(territory)}
                         />
                     </g>
                 </g>
@@ -144,6 +152,7 @@
                             width={box.width}
                             height={box.height}
                             plain={session.plainFaces}
+                            coins={coinsOf(leaving.territory)}
                         />
                     </g>
                 </g>
@@ -253,6 +262,27 @@
             </g>
         {/each}
 
+        <!-- What each card does, over any pyramid on the card in front that rises across it. -->
+        {#if marking}
+            <g class="coins-over">
+                {#each cards as territory (territory.cardId)}
+                    {@const centre = centreOf(territory)}
+                    {@const box = cardBox(layout, territory)}
+                    {@const spots = coinsOf(territory)}
+                    <g
+                        transform="translate({centre.x} {centre.y}) scale(1 {view.tilt}) rotate({box.turn})"
+                    >
+                        {#each coinSlots(territory.cardId) as kind, index (index)}
+                            {@const at = spots[index]}
+                            {#if at}
+                                <PowerCoin {kind} x={at.x} y={at.y} r={COIN_RADIUS} />
+                            {/if}
+                        {/each}
+                    </g>
+                {/each}
+            </g>
+        {/if}
+
         {#if marking && session.facingFor}
             <FacingPicker
                 at={centreOf(session.facingFor.space)}
@@ -270,6 +300,10 @@
 <style>
     .tap-off {
         display: contents;
+    }
+
+    .coins-over {
+        pointer-events: none;
     }
 
     .board {

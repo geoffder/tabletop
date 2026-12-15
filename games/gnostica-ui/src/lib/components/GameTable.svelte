@@ -43,7 +43,7 @@
 </script>
 
 <div class="gn-table">
-    <DefaultTableLayout>
+    <DefaultTableLayout phoneColumns={{ sidePeekVw: 3 }}>
         {#snippet mobileControlsContent()}
             <HistoryControls
                 enabledColor="text-(--gn-ink)"

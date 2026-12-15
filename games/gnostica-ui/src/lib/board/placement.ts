@@ -21,6 +21,7 @@ import {
     tableFacing
 } from './geometry.js'
 import { PYRAMID_BASE, shipFootprint, type PyramidColor, type PyramidPose } from './pyramid.js'
+import { coinSlots, coinZone, nameZone } from './coins.js'
 import { type Footprint, slotOffsets } from './slots.js'
 import { onTable, type BoardView } from './view.js'
 
@@ -103,11 +104,20 @@ export function placePieces(
         const first = group[0]
         if (!first) continue
         const poses = group.map((pyramid) => poseOfFacing(tableFacing(layout, pyramid.facing)))
+        const card = cardFootprint(layout, first)
+        // Pyramids on wasteland have no card, and no coins to keep clear.
+        const territory = state.board.territoryAt(first)
         const offsets = slotOffsets(
-            cardFootprint(layout, first),
+            card,
             group.map((pyramid, index) =>
                 footprintOf(pieceSize(pyramid.id), poses[index], layout.pieceScale)
-            )
+            ),
+            territory
+                ? {
+                      clear: coinZone(card, coinSlots(territory.cardId).length),
+                      spare: nameZone(card)
+                  }
+                : {}
         )
         const centre = planCentre(layout, first)
         group.forEach((pyramid, index) => {

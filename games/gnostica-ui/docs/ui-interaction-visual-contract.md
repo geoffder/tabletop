@@ -13,8 +13,11 @@
 
 - The board marks only the state at rest: while a move plays (the animator's drawn state, or the session updating the state shown) no ring, outline or facing picker shows.
 - A pyramid's tap area covers the middle of the card under it. When choosing the turn's option, tapping a pyramid picks it to turn, and the prompt offers to activate the card it stands on instead. A card is also activated by tapping its uncovered parts.
+- **What a card does, and its name, are not hidden.** On the board a card's name is in a band along the foot of its art: the tarot art's own banner on the majors, royalty and aces, and one the board draws on the other pips and on square tiles (whose crop loses the art's); a plain face writes it there too. Its power coins (as many as the card's value, blanks filling out those with fewer powers) stand in a column up the card's left edge from the corner nearest the viewer, above the band where the band runs along that edge (`board/coins.ts`), in either face style. Its own pyramids keep off the coins always and off the name whenever they fit elsewhere, and stand behind or beside both, so none rises across them on screen. At rest the coins are drawn again over every pyramid, as a pyramid on the card in front can rise across them; while a move plays they show on the card only. Hand cards keep their coins in the upper left corner, or in the middle of a plain face.
 - While a minion is still to be chosen, only minions are marked; once one is chosen, its targets are marked; once a target is chosen, only destinations are marked on the board and the other choices are listed in the prompt.
 - **Shortcut halves.** The Chariot, Strength, Death and Sun are used one power at a time. A first power legal on its own is sent as it is. One that is legal only as the first half of a combined use (a rod stopping in the void or on a full space, a sword or disc needing a size or card nobody has) is held: its stop is marked amber, even off the board in the void, and only what finishes it is offered next: the minions able to use the second power (marked cyan when several), then the finishing uses as destinations or listed choices. The Sun's disc follows its cup at once. The pair is sent as one combined use.
+
+- **Phones.** Below the `sm` breakpoint the players' column peeks in 3 vw at the game column's edge (`phoneColumns.sidePeekVw: 3`), a few pixels beside the platform's gap, leaving the board as much of the screen as the cue to swipe allows.
 
 ## Shared visual state
 
@@ -23,7 +26,7 @@
 - **Draw panel open** (session). Opened by the prompt's Draw; cleared with every new state.
 - **Drawn state and leaving pieces** (board animator). While a move plays, the board draws the incoming state and the pyramids and cards that left, fading at their old places. Both reset when the session shows a new state; History, Undo and replays play the same diff by piece and card id, within 0.18 s when there is no action.
 - **Turning pyramids** (board animator). A pyramid whose facing changed in an action rolls from its old pose to its new one, alongside any slide. It is drawn as vectors only while it turns, then shown again as its pre-rendered look (`board/looks.ts`); every pyramid at rest is a look. A facing change with no action, as History steps back, swells a moment instead.
-- **A card's pyramids** stand where `board/slots.ts` packs them by the room each takes as it lies or stands, inside the card and clear of one another: three large pyramids fit any card, however they lie. A pyramid turning on a shared card may move the others aside.
+- **A card's pyramids** stand where `board/slots.ts` packs them by the room each takes as it lies or stands, inside the card, clear of one another and of the card's coins, and of its name where they can: three large pyramids fit any card clear of a major's three coins, however they lie, and one or two pyramids always leave the name clear. A pyramid turning on a shared card may move the others aside.
 - **Turned board** (the turn-board toggle, a title preference). The table is seen a quarter round, north to the right: the spaces, the weave of the cards, every pyramid's facing, the facing picker's arrows and the history's "pointing right"-style words all turn with it; card coordinates and the rules do not.
 
 ## Regression checklist
@@ -31,4 +34,5 @@
 - A pyramid on a card can be turned, and its card activated from the prompt.
 - Every staged choice is taken back by one Undo, and Undo after the last stage undoes the action.
 - No mark shows while a move plays; the marks of the next state appear once it lands.
+- Every card's coins show in full with three large pyramids on it, and its name with one or two, on tarot cards, square tiles and a turned board.
 - Reload shows the position unmoved (no replayed motion on `initial`).
