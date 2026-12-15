@@ -24,26 +24,27 @@
     import PowerCoin from './PowerCoin.svelte'
     import Pyramid from './Pyramid.svelte'
     import FacingPicker from './FacingPicker.svelte'
+    import { MediaQuery } from 'svelte/reactivity'
 
     const session = getGameSession()
     const animator = new BoardAnimator(session)
     const view = $derived(session.view)
     const layout = $derived(session.layout)
     // While a move plays the board draws the state it leads to, its pieces sliding into place.
-    const state = $derived(animator.shown ?? session.gameState)
+    const shown = $derived(animator.shown ?? session.gameState)
     // Choices are marked only on the state at rest.
     const marking = $derived(animator.shown === undefined && !session.updatingVisibleState)
 
     const spaces = $derived.by(() => {
-        const inPlay = spacesInPlay(state)
+        const inPlay = spacesInPlay(shown)
         const known = new Set(inPlay.map(spaceKey))
         return [...inPlay, ...session.markedSpaces.filter((space) => !known.has(spaceKey(space)))]
     })
     const wastelands = $derived(
-        spaces.filter((space) => state.board.kindOf(space) === SpaceKind.Wasteland)
+        spaces.filter((space) => shown.board.kindOf(space) === SpaceKind.Wasteland)
     )
-    const pieces = $derived(placePieces(state, layout, view))
-    const cards = $derived(state.board.territories.toSorted((a, b) => a.y - b.y || a.x - b.x))
+    const pieces = $derived(placePieces(shown, layout, view))
+    const cards = $derived(shown.board.territories.toSorted((a, b) => a.y - b.y || a.x - b.x))
 
     function centreOf(space: Space) {
         return screenCentre(layout, view, space)
@@ -54,12 +55,18 @@
         return coinSpotsOnCard(layout, territory, coinSlots(territory.cardId).length, box.turn)
     }
 
-    // The board is fitted to its cards and to the wasteland its pyramids stand on. Empty
-    // wasteland only peeks in at the edges, PEEK past the margin (about fifteen pixels on a phone),
-    // so it does not shrink the board; the svg draws past its bounds, so the rest shows where the
-    // view has room.
+    // The board is fitted to its cards, to the wasteland its pyramids stand on, and to the
+    // spaces and facing picker a choice in hand needs seen. Other wasteland only peeks in at the
+    // edges, PEEK past the margin, so it does not shrink the board; the svg draws past its
+    // bounds, so the rest shows where the view has room. The peek is about fifteen pixels on a
+    // phone; with a mouse it is wider, as a scrollbar beside the board may lie over a thin one
+    // and take the pointer.
     const MARGIN = 10
-    const PEEK = 30
+    const mouse = new MediaQuery('(pointer: fine)')
+    const PEEK = $derived(mouse.current ? 45 : 30)
+    // How far the facing picker's buttons reach from its centre, in the board's units.
+    const PICKER_BUTTON = 25
+    const pickerReach = $derived(layout.pitch * 0.36)
     type Box = { left: number; right: number; top: number; bottom: number }
     function boxOf(space: Space): Box {
         const centre = planCentre(layout, space)
@@ -71,13 +78,30 @@
             bottom: onTable(view, centre.x, centre.y - deep / 2).y
         }
     }
+    // The size of the view the board is fitted into.
+    let viewSize: { width: number; height: number } | undefined = $state()
+    function watchView(svg: SVGSVGElement) {
+        const surface = svg.closest('.scaling-surface')
+        if (!surface) return
+        const observer = new ResizeObserver(([entry]) => {
+            if (entry)
+                viewSize = { width: entry.contentRect.width, height: entry.contentRect.height }
+        })
+        observer.observe(surface)
+        return () => observer.disconnect()
+    }
+
     const bounds = $derived.by(() => {
         const occupied = new Set(pieces.map(({ pyramid }) => spaceKey(pyramid)))
+        const needed = new Set(marking ? session.markedSpaces.map((space) => spaceKey(space)) : [])
         const held = spaces.filter(
             (space) =>
-                state.board.kindOf(space) !== SpaceKind.Wasteland || occupied.has(spaceKey(space))
+                shown.board.kindOf(space) !== SpaceKind.Wasteland ||
+                occupied.has(spaceKey(space)) ||
+                needed.has(spaceKey(space))
         )
         const core = (held.length > 0 ? held : spaces).map(boxOf)
+        if (marking && session.facingFor) core.push(pickerBox(session.facingFor.space))
         const fitted: Box = {
             left: Math.min(...core.map((box) => box.left)),
             right: Math.max(...core.map((box) => box.right)),
@@ -97,6 +121,17 @@
             const height = PYRAMID_HEIGHT[pieceSize(piece.pyramid.id)] * layout.pieceScale
             reach.top = Math.min(reach.top, piece.at.y - height * view.rise - 8)
         }
+        // The view lays the board out from its top, so the wasteland above is cut off while the
+        // rest shows below. Where the width limits the fit, the height left over takes in the
+        // wasteland above, up to all of it, without drawing the board any smaller.
+        const width = reach.right - reach.left + 2 * MARGIN
+        const height = reach.bottom - reach.top + 2 * MARGIN
+        if (viewSize && viewSize.width > 0 && viewSize.height > 0) {
+            const scale = Math.min(viewSize.width / width, viewSize.height / height)
+            const spare = viewSize.height / scale - height - 1
+            const highest = Math.min(...spaces.map((space) => boxOf(space).top))
+            reach.top -= Math.max(0, Math.min(spare, reach.top - highest))
+        }
         return {
             x: reach.left - MARGIN,
             y: reach.top - MARGIN,
@@ -104,6 +139,23 @@
             height: reach.bottom - reach.top + 2 * MARGIN
         }
     })
+
+    // Everything the facing picker draws round a space: its halo, arrows and tick.
+    function pickerBox(space: Space): Box {
+        const centre = centreOf(space)
+        const across = Math.max(pickerReach * 1.45, pickerReach + PICKER_BUTTON)
+        const deep = Math.max(
+            pickerReach * 1.45 * view.tilt,
+            pickerReach * view.tilt + PICKER_BUTTON,
+            pickerReach * 1.05 * view.tilt + PICKER_BUTTON
+        )
+        return {
+            left: centre.x - across,
+            right: centre.x + across,
+            top: centre.y - deep,
+            bottom: centre.y + deep
+        }
+    }
 
     function isTargetSpace(space: Space): boolean {
         return marking && session.spaceTargets.has(spaceKey(space))
@@ -131,6 +183,7 @@
 <div class="tap-off" {@attach animator.attach}>
     <svg
         class="board"
+        {@attach watchView}
         viewBox="{bounds.x} {bounds.y} {bounds.width} {bounds.height}"
         width={bounds.width}
         height={bounds.height}
@@ -325,7 +378,7 @@
             <FacingPicker
                 at={centreOf(session.facingFor.space)}
                 tilt={view.tilt}
-                reach={layout.pitch * 0.36}
+                reach={pickerReach}
                 choices={session.facingChoices}
                 optional={session.facingOptional}
                 toTable={(facing) => tableFacing(layout, facing)}
