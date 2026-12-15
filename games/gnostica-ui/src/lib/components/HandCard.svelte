@@ -11,6 +11,7 @@
         plain,
         choosable = false,
         chosen = false,
+        offered = false,
         dimmed = false,
         liftable = true,
         lifted = false,
@@ -20,6 +21,8 @@
         plain: boolean
         choosable?: boolean
         chosen?: boolean
+        // Raised as one of the cards a tap may choose, while the others stay down.
+        offered?: boolean
         dimmed?: boolean
         // Whether hovering lifts it.
         liftable?: boolean
@@ -39,7 +42,15 @@
 
 <!-- The face lifts on hover while the hit area stays where the card sits, so the pointer moves
      on to a neighbour as soon as it leaves the card's own place in the fan. -->
-<div class="hand-card" class:choosable class:chosen class:dimmed class:liftable class:lifted>
+<div
+    class="hand-card"
+    class:choosable
+    class:chosen
+    class:offered
+    class:dimmed
+    class:liftable
+    class:lifted
+>
     <div class="face" aria-hidden="true">
         <svg viewBox="-72 -122 144 244">
             <CardDrawing {cardId} width={140} height={240} {plain} {coins} coinRadius={RADIUS} />
@@ -109,11 +120,13 @@
         border-radius: 6px;
     }
 
-    .chosen .face {
+    .chosen .face,
+    .offered .face {
         transform: translateY(calc(var(--drop, 0px) - 12%)) rotate(var(--tilt, 0deg));
     }
 
-    .chosen .face svg {
+    .chosen .face svg,
+    .offered .face svg {
         outline-color: var(--gn-target);
         outline-width: 3px;
     }
@@ -132,6 +145,12 @@
         .liftable:has(.hit:hover) .face {
             z-index: 5;
             transform: translateY(var(--gn-lift-rise, -30%)) scale(var(--gn-lift-scale, 1.12));
+        }
+
+        /* An offered card lifts clear of the card in play above the hand, to read before it is
+           chosen; faces take no taps, so it hides no other card's tap area. */
+        .offered.liftable:has(.hit:hover) .face {
+            z-index: 21;
         }
 
         /* Reaching up into the lifted face keeps it lifted. */
