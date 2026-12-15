@@ -10,9 +10,16 @@
     import { cardFootprint, planCentre, tableFacing } from '$lib/board/geometry.js'
     import { onTable } from '$lib/board/view.js'
     import { PYRAMID_BASE, PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
-    import { cardBox, placePieces, screenCentre, spaceKey } from '$lib/board/placement.js'
+    import {
+        cardBox,
+        type PlacedPiece,
+        placePieces,
+        screenCentre,
+        spaceKey
+    } from '$lib/board/placement.js'
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
     import { COIN_RADIUS, coinSlots, coinSpotsOnCard } from '$lib/board/coins.js'
+    import { pieceMark } from '$lib/board/marks.js'
     import CardDrawing from './CardDrawing.svelte'
     import PowerCoin from './PowerCoin.svelte'
     import Pyramid from './Pyramid.svelte'
@@ -74,6 +81,18 @@
 
     function isTargetSpace(space: Space): boolean {
         return marking && session.spaceTargets.has(spaceKey(space))
+    }
+
+    // A mark on the table round a pyramid's footprint, as Homeworlds draws them: a rounded
+    // triangle round a lying pyramid, a rounded square round a standing one.
+    const MARK_MARGIN = 6
+    function markPoints(piece: PlacedPiece): string | undefined {
+        return pieceMark(pieceSize(piece.pyramid.id), piece.pose, layout.pieceScale, MARK_MARGIN)
+            ?.map((point) => {
+                const seen = onTable(view, point.x, point.y)
+                return `${seen.x},${seen.y}`
+            })
+            .join(' ')
     }
 
     function baseRing(pyramid: PyramidPiece) {
@@ -212,8 +231,11 @@
                     session.markedMinion === piece.pyramid.id)}
             <g transform="translate({piece.at.x} {piece.at.y})">
                 {#if target || chosen}
-                    <ellipse class="piece-mark-band" rx={ring.rx} ry={ring.ry}></ellipse>
-                    <ellipse class="piece-mark" class:chosen rx={ring.rx} ry={ring.ry}></ellipse>
+                    {@const mark = markPoints(piece)}
+                    {#if mark}
+                        <polygon class="piece-mark-band" points={mark}></polygon>
+                        <polygon class="piece-mark" class:chosen points={mark}></polygon>
+                    {/if}
                 {/if}
                 <g {@attach animator.piece(piece.pyramid.id)}>
                     <g transform="scale({layout.pieceScale})">
