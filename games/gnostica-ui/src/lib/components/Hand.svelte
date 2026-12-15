@@ -18,7 +18,25 @@
     const acting = $derived(session.actingFaction?.id === faction?.id && faction !== undefined)
     const takingBids = $derived(game.machineState === MachineState.TakingBidCards)
     const discard = $derived(session.shownDiscard)
-    const topDiscard = $derived(discard.at(-1))
+    // The top of the discard pile, deep enough that every card discarded at once lands on it.
+    const PILE_SHOWN = 8
+    const pileTop = $derived(discard.slice(-PILE_SHOWN))
+
+    // A card that arrives here sent from nowhere else was drawn when the draw pile shrank in the
+    // change shown, for the same colour: it flies from the draw pile. Noted before the cards
+    // arriving are laid down.
+    let deck: HTMLButtonElement | undefined = $state()
+    let deckSeen: { remaining: number; faction?: number } | undefined
+    let drew = false
+    $effect.pre(() => {
+        const now = { remaining: game.deck.remaining, faction: faction?.id }
+        drew =
+            deckSeen !== undefined &&
+            now.faction === deckSeen.faction &&
+            now.remaining < deckSeen.remaining
+        deckSeen = now
+    })
+    const fromDeck = () => (drew ? deck : undefined)
     // How far round from upright each card of the hand leans, and how far it rises, in a fan:
     // the outer cards stand on the strip's foot and those between rise in an arc above them.
     const LEAN = 3.5
@@ -205,7 +223,11 @@
     >
         <div class="sizer" bind:this={sizer}></div>
         {#each lifted ? [] : extras as cardId (cardId)}
-            <div class="played" in:receiveCard={{ key: cardId }} out:sendCard={{ key: cardId }}>
+            <div
+                class="played"
+                in:receiveCard={{ key: cardId, from: fromDeck }}
+                out:sendCard={{ key: cardId }}
+            >
                 <HandCard {cardId} plain={session.plainFaces} />
             </div>
         {/each}
@@ -233,7 +255,7 @@
                                 style:transform={lift.cardId === cardId
                                     ? `translate(${lift.x}px, ${lift.y}px) scale(${lift.scale})`
                                     : undefined}
-                                in:receiveCard={{ key: cardId }}
+                                in:receiveCard={{ key: cardId, from: fromDeck }}
                                 out:sendCard={{ key: cardId }}
                                 {@attach out ? lifting(cardId) : undefined}
                             >
@@ -250,7 +272,10 @@
                                         <div
                                             class="above"
                                             style:--tilt="{splayOf(extras.length - 1 - index)}deg"
-                                            in:receiveCard|global={{ key: above }}
+                                            in:receiveCard|global={{
+                                                key: above,
+                                                from: fromDeck
+                                            }}
                                             out:sendCard|global={{ key: above }}
                                         >
                                             <HandCard cardId={above} plain={session.plainFaces} />
@@ -305,6 +330,7 @@
                     type="button"
                     class="back"
                     class:live={deckLabel !== undefined}
+                    bind:this={deck}
                     aria-disabled={deckLabel === undefined}
                     aria-label={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
                     title={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
@@ -314,16 +340,7 @@
             </div>
             <div class="pile" title="Discard pile, {discard.length} cards">
                 <div class="empty-pile"></div>
-                <!-- The card under the top one, so the pile stays while a card lands or leaves. -->
-                {#if discard.length > 1}
-                    {@const under = discard.at(-2)}
-                    {#if under !== undefined}
-                        <div class="top">
-                            <HandCard cardId={under} plain={session.plainFaces} />
-                        </div>
-                    {/if}
-                {/if}
-                {#each topDiscard === undefined ? [] : [topDiscard] as cardId (cardId)}
+                {#each pileTop as cardId (cardId)}
                     <div
                         class="top"
                         in:receiveCard={{ key: cardId }}

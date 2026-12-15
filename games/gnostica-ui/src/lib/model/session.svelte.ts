@@ -1,9 +1,11 @@
 import {
     GameSession,
+    hasManualStagedSelection,
     type PresentedTransition,
     type TitlePreferences,
     undoableStagedSelection
 } from '@tabletop/frontend-components'
+import type { GameAction } from '@tabletop/common'
 import {
     ActionType,
     ActivateCard,
@@ -833,16 +835,34 @@ export class GnosticaGameSession extends GameSession<
         this.act(this.createPlayerAction(EndTurn, { factionId: faction.id, challenge }))
     }
 
-    // A tap away from every choice lets go of what was chosen; Undo does the same. With nothing
-    // chosen, it takes back a card just played, before any of its powers is used.
+    // A tap away from every choice lets go of all that was chosen: pyramids, spaces, choices,
+    // cards picked and the draw opened. With nothing chosen, it puts down the card whose powers
+    // are being used, undoing back to before it was played or activated, so long as Undo can
+    // still reach that far.
     letGo() {
         if (this.quiet) return
-        if (chosenMinion(this.ownPlay) !== undefined || chosenTarget(this.ownPlay) !== undefined) {
+        const chosen =
+            hasManualStagedSelection(this.ownPlay, PlayStageOrder) ||
+            hasManualStagedSelection(this.ownPicks, PickStageOrder) ||
+            hasManualStagedSelection(this.ownDraw, DrawStageOrder)
+        if (chosen) {
             this.selectPlay({})
-        } else if (this.canTakeBackPlay) {
-            void this.undo()
+            this.selectPicks({})
+            this.selectDraw({})
+        } else if (this.cardTaken !== undefined) {
+            this.selectPlay({})
+            void this.undoCommittedAction(this.cardTaken)
         }
     }
+
+    // The action that took up the card whose powers are being used, if Undo can reach it.
+    private cardTaken: GameAction | undefined = $derived.by(() => {
+        if (this.gameState.machineState !== MachineState.UsingPowers) return undefined
+        return this.undoableTargets.find(
+            (action) =>
+                action.type === ActionType.PlayCard || action.type === ActionType.ActivateCard
+        )
+    })
 
     // Another card tapped while one just played is still out, before any of its powers is used:
     // the one out goes back to the hand and the card tapped is played instead.
