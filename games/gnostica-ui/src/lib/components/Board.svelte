@@ -7,7 +7,7 @@
         spacesInPlay
     } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { cardFootprint, planCentre } from '$lib/board/geometry.js'
+    import { cardFootprint, planCentre, tableFacing } from '$lib/board/geometry.js'
     import { onTable } from '$lib/board/view.js'
     import { PYRAMID_BASE, PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
     import { cardBox, placePieces, screenCentre, spaceKey } from '$lib/board/placement.js'
@@ -260,6 +260,7 @@
                 reach={layout.pitch * 0.36}
                 choices={session.facingChoices}
                 optional={!session.facingFor.required}
+                toTable={(facing) => tableFacing(layout, facing)}
                 onchoose={(facing) => session.chooseFacing(facing)}
             />
         {/if}

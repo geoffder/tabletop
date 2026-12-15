@@ -1,6 +1,14 @@
 <script lang="ts">
-    import { cardName, EndReason, isCardFrame, MachineState, PowerKind } from '@tabletop/gnostica'
+    import {
+        cardName,
+        EndReason,
+        type Facing,
+        isCardFrame,
+        MachineState,
+        PowerKind
+    } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
+    import { tableFacing } from '$lib/board/geometry.js'
     import { describeAction } from '$lib/history/describe.js'
     import { holdTallest } from './holdTallest.js'
     import { POWER_NAMES } from '$lib/board/icons.js'
@@ -22,7 +30,8 @@
     )
     const names = $derived({
         factionName: (factionId: number) => factionLabel(session, factionId),
-        pieceName: (pieceId: number) => pieceLabel(session, pieceId)
+        pieceName: (pieceId: number) => pieceLabel(session, pieceId),
+        tableFacing: (facing: Facing) => tableFacing(session.layout, facing)
     })
     // While waiting: the last thing that happened, or who is being waited for.
     const lastLine = $derived.by(() => {

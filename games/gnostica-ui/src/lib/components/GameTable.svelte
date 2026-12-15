@@ -152,6 +152,26 @@
                                 </svg>
                             </OverlayToggle>
                             <OverlayToggle
+                                label="Turn board"
+                                pressed={session.turnedBoard}
+                                onToggle={() => session.toggleTurnedBoard()}
+                            >
+                                <svg
+                                    viewBox="0 0 16 16"
+                                    width="16"
+                                    height="16"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.4"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M3 9 A5.5 5.5 0 1 0 8 3.5 H5"></path>
+                                    <path d="M7 1.5 L5 3.5 L7 5.5"></path>
+                                </svg>
+                            </OverlayToggle>
+                            <OverlayToggle
                                 label="Plain faces"
                                 pressed={session.plainFaces}
                                 onToggle={() => session.togglePlainFaces()}
