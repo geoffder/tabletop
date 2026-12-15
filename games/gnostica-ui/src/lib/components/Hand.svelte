@@ -354,7 +354,6 @@
                     bind:this={deck}
                     aria-disabled={deckLabel === undefined}
                     aria-label={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
-                    title={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
                     onclick={() => session.tapDeck()}><span>{game.deck.remaining}</span></button
                 >
                 <span class="caption">Draw</span>
@@ -377,7 +376,6 @@
                     class="open-pile"
                     disabled={discard.length === 0}
                     aria-label="Look through the discard pile, {discard.length} cards"
-                    title="Discard pile, {discard.length} cards"
                 ></button>
                 <span class="count">{discard.length}</span>
                 <span class="caption">Discards</span>
