@@ -260,6 +260,10 @@
         "packageId": "homeworlds"
     },
     {
+        "gameId": "gnostica",
+        "packageId": "gnostica"
+    },
+    {
         "gameId": "volo",
         "packageId": "volo"
     },

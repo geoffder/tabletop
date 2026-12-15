@@ -1,0 +1,874 @@
+import {
+    GameSession,
+    type PresentedTransition,
+    type TitlePreferences,
+    undoableStagedSelection
+} from '@tabletop/frontend-components'
+import {
+    ActionType,
+    ActivateCard,
+    Bid,
+    DrawCards,
+    EndTurn,
+    Facing,
+    type GnosticaPreferences,
+    GnosticaPreferenceDefinition,
+    type GnosticaProjectedState,
+    HAND_LIMIT,
+    type HydratedFaction,
+    type HydratedGnosticaGameState,
+    HydratedActivateCard,
+    HydratedPlacePyramid,
+    isLegalUse,
+    legalUses,
+    MachineState,
+    mayTurn,
+    MoveZodiac,
+    Orient,
+    pieceFaction,
+    PlacePyramid,
+    PlayCard,
+    PowerKind,
+    type PowerUse,
+    type Space,
+    SkipPower,
+    spacesInPlay,
+    TakeBidCards,
+    UseKind,
+    UsePower,
+    wouldRepeat,
+    zodiacChoices
+} from '@tabletop/gnostica'
+import { boardView, type BoardView } from '$lib/board/view.js'
+import { cardLayout, type CardLayout } from '$lib/board/geometry.js'
+import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
+import {
+    choiceKey,
+    choiceLabel,
+    destinationOf,
+    minionOf,
+    pieceKey,
+    spaceKey,
+    spaceTargetKey,
+    targetOf,
+    turnedPiece,
+    withFacing
+} from './useChoices.js'
+import {
+    chosenChoice,
+    chosenFinish,
+    chosenMinion,
+    chosenPartner,
+    chosenPicks,
+    chosenTarget,
+    type DrawSelection,
+    DrawStageOrder,
+    isDrawOpen,
+    opened,
+    type PickSelection,
+    PickStageOrder,
+    type PlaySelection,
+    PlayStageOrder,
+    withChoice,
+    withFinish,
+    withMinion,
+    withPartner,
+    withPicks,
+    withTarget
+} from './selection.js'
+
+type SessionOptions = ConstructorParameters<
+    typeof GameSession<GnosticaProjectedState, HydratedGnosticaGameState>
+>[0]
+
+// A choice offered for the target picked: a use, labelled, chosen on the board when it sends
+// something to a space.
+export type Choice = {
+    key: string
+    label: string
+    target: string
+    minion?: number
+    use?: PowerUse
+    half?: Half
+    destination?: Space
+}
+
+export class GnosticaGameSession extends GameSession<
+    GnosticaProjectedState,
+    HydratedGnosticaGameState
+> {
+    readonly preferences: TitlePreferences<typeof GnosticaPreferences> = this.createPreferences(
+        GnosticaPreferenceDefinition
+    )
+
+    flatBoard: boolean = $derived(this.preferences.values.flatBoard)
+    squareCards: boolean = $derived(this.preferences.values.squareCards)
+    plainFaces: boolean = $derived(this.preferences.values.plainFaces)
+
+    view: BoardView = $derived(boardView(this.flatBoard))
+    layout: CardLayout = $derived(cardLayout(this.squareCards))
+
+    toggleFlatBoard() {
+        this.preferences.set({ flatBoard: !this.flatBoard })
+    }
+
+    toggleSquareCards() {
+        this.preferences.set({ squareCards: !this.squareCards })
+    }
+
+    togglePlainFaces() {
+        this.preferences.set({ plainFaces: !this.plainFaces })
+    }
+
+    // ---- Who is acting ----
+
+    myFactions: HydratedFaction[] = $derived(
+        this.myPlayer ? this.gameState.factionsOf(this.myPlayer.id) : []
+    )
+
+    turnFaction: HydratedFaction | undefined = $derived(
+        this.gameState.turn ? this.gameState.faction(this.gameState.turn.factionId) : undefined
+    )
+
+    // The colour the viewer acts for now: the one whose turn it is, or the first still to bid.
+    actingFaction: HydratedFaction | undefined = $derived.by(() => {
+        if (this.isViewingHistory || !this.isMyTurn) return undefined
+        if (this.gameState.machineState === MachineState.Bidding) {
+            return this.myFactions.find((faction) => faction.hasBid !== true)
+        }
+        const turn = this.turnFaction
+        return turn && this.myFactions.some((faction) => faction.id === turn.id) ? turn : undefined
+    })
+
+    // The hand along the bottom of the table: the acting colour's, or the viewer's next.
+    shownHandFaction: HydratedFaction | undefined = $derived.by(() => {
+        if (this.actingFaction) return this.actingFaction
+        const turn = this.turnFaction
+        if (turn && this.myFactions.some((faction) => faction.id === turn.id)) return turn
+        return this.myFactions.find((faction) => faction.isActive()) ?? this.myFactions[0]
+    })
+
+    private canAct(type: ActionType): boolean {
+        return (
+            !this.isViewingHistory &&
+            this.isMyTurn &&
+            this.actingFaction !== undefined &&
+            this.validActionTypes.includes(type)
+        )
+    }
+
+    canBid = $derived(this.canAct(ActionType.Bid))
+    canTakeBidCards = $derived(this.canAct(ActionType.TakeBidCards))
+    canMoveZodiac = $derived(this.canAct(ActionType.MoveZodiac))
+    canPlace = $derived(this.canAct(ActionType.PlacePyramid))
+    canActivate = $derived(this.canAct(ActionType.ActivateCard))
+    canPlay = $derived(this.canAct(ActionType.PlayCard))
+    canDraw = $derived(this.canAct(ActionType.DrawCards))
+    canOrient = $derived(this.canAct(ActionType.Orient))
+    canUsePower = $derived(this.canAct(ActionType.UsePower))
+    canSkip = $derived(this.canAct(ActionType.SkipPower))
+    canEndTurn = $derived(this.canAct(ActionType.EndTurn))
+
+    isChoosingOption = $derived(this.gameState.machineState === MachineState.ChoosingOption)
+
+    // ---- Selections ----
+
+    private selectionOwner: string | undefined = $state(undefined)
+    private playSelection: PlaySelection = $state({})
+    private pickSelection: PickSelection = $state({})
+    private drawSelection: DrawSelection = $state({})
+
+    private ownPlay: PlaySelection = $derived(
+        this.selectionOwner === this.myPlayer?.id ? this.playSelection : {}
+    )
+    private ownPicks: PickSelection = $derived(
+        this.selectionOwner === this.myPlayer?.id ? this.pickSelection : {}
+    )
+    private ownDraw: DrawSelection = $derived(
+        this.selectionOwner === this.myPlayer?.id ? this.drawSelection : {}
+    )
+
+    constructor(options: SessionOptions) {
+        super(options)
+        this.localSelections.register(
+            undoableStagedSelection(
+                PlayStageOrder,
+                () => this.ownPlay,
+                (s) => this.selectPlay(s)
+            )
+        )
+        this.localSelections.register(
+            undoableStagedSelection(
+                PickStageOrder,
+                () => this.ownPicks,
+                (s) => this.selectPicks(s)
+            )
+        )
+        this.localSelections.register(
+            undoableStagedSelection(
+                DrawStageOrder,
+                () => this.ownDraw,
+                (s) => this.selectDraw(s)
+            )
+        )
+    }
+
+    override keepsLocalSelections(_transition: PresentedTransition): boolean {
+        return false
+    }
+
+    private selectPlay(selection: PlaySelection) {
+        this.selectionOwner = this.myPlayer?.id
+        this.playSelection = selection
+    }
+
+    private selectPicks(selection: PickSelection) {
+        this.selectionOwner = this.myPlayer?.id
+        this.pickSelection = selection
+    }
+
+    private selectDraw(selection: DrawSelection) {
+        this.selectionOwner = this.myPlayer?.id
+        this.drawSelection = selection
+    }
+
+    currentPower: PowerKind | undefined = $derived(this.gameState.currentStep()?.step.kind)
+
+    picks: number[] = $derived(chosenPicks(this.ownPicks))
+    drawing: boolean = $derived(
+        (this.canDraw && isDrawOpen(this.ownDraw)) ||
+            this.gameState.machineState === MachineState.RefreshingFirst ||
+            (this.canDraw && this.currentPower === PowerKind.Refresh)
+    )
+
+    // ---- The power being used ----
+
+    uses: PowerUse[] = $derived(this.canUsePower ? legalUses(this.gameState) : [])
+
+    // The Chariot, Strength, Death and Sun offer their two powers one at a time; a first power
+    // only legal as half of a combined use waits for the second to finish it.
+    private singleUses: PowerUse[] = $derived(this.uses.filter((use) => !isCombined(use)))
+    halves: Half[] = $derived(
+        shortcutHalves(this.gameState, this.uses, new Set(this.singleUses.map(choiceKey)))
+    )
+
+    // Everything the current power could do first: single uses and the first halves of
+    // combined ones, each with the minion acting and what it acts on.
+    private firstChoices: Choice[] = $derived([
+        ...this.singleUses.map((use) => {
+            const destination = destinationOf(this.gameState, use)
+            const minion = minionOf(use)
+            return {
+                key: choiceKey(use),
+                label: choiceLabel(this.gameState, use),
+                target: targetOf(this.gameState, use),
+                use,
+                ...(minion === undefined ? {} : { minion }),
+                ...(destination ? { destination } : {})
+            }
+        }),
+        ...this.halves.map((half) => ({
+            key: half.key,
+            label: half.label,
+            target: half.target,
+            minion: half.minion,
+            half,
+            ...(half.destination ? { destination: half.destination } : {})
+        }))
+    ])
+
+    // The minions with something to do; a step without a minion (the World) goes straight on.
+    minionChoices: number[] = $derived([
+        ...new Set(
+            this.firstChoices
+                .map((choice) => choice.minion)
+                .filter((minion) => minion !== undefined)
+        )
+    ])
+
+    selectedMinion: number | undefined = $derived.by(() => {
+        const minion = chosenMinion(this.ownPlay)
+        if (minion !== undefined && this.minionChoices.includes(minion)) return minion
+        const [only] = this.minionChoices
+        return this.minionChoices.length === 1 ? only : undefined
+    })
+
+    private minionChoicesOf: Choice[] = $derived.by(() => {
+        if (this.minionChoices.length === 0) return this.firstChoices
+        const minion = this.selectedMinion
+        return minion === undefined
+            ? []
+            : this.firstChoices.filter((choice) => choice.minion === minion)
+    })
+
+    targetChoices: ReadonlySet<string> = $derived(
+        new Set(this.minionChoicesOf.map((choice) => choice.target))
+    )
+
+    selectedTarget: string | undefined = $derived.by(() => {
+        const target = chosenTarget(this.ownPlay)
+        return target !== undefined && this.targetChoices.has(target) ? target : undefined
+    })
+
+    // What the player may do first to the target chosen, one entry per use apart from
+    // orientation.
+    private targetedChoices: Choice[] = $derived.by(() => {
+        const target = this.selectedTarget
+        if (target === undefined) return []
+        const seen = new Map<string, Choice>()
+        for (const choice of this.minionChoicesOf) {
+            if (choice.target === target && !seen.has(choice.key)) seen.set(choice.key, choice)
+        }
+        return [...seen.values()]
+    })
+
+    private chosenFirst: Choice | undefined = $derived.by(() => {
+        const key = chosenChoice(this.ownPlay)
+        const chosen = this.targetedChoices.find((choice) => choice.key === key)
+        if (chosen) return chosen
+        const [only] = this.targetedChoices
+        return this.targetedChoices.length === 1 && only && !only.destination ? only : undefined
+    })
+
+    // The first half chosen of a combined use, which the second power must finish.
+    selectedHalf: Half | undefined = $derived(this.chosenFirst?.half)
+
+    partnerChoices: number[] = $derived(
+        this.selectedHalf
+            ? [...new Set(this.selectedHalf.completions.map((completion) => completion.partner))]
+            : []
+    )
+
+    selectedPartner: number | undefined = $derived.by(() => {
+        const partner = chosenPartner(this.ownPlay)
+        if (partner !== undefined && this.partnerChoices.includes(partner)) return partner
+        const [only] = this.partnerChoices
+        return this.partnerChoices.length === 1 ? only : undefined
+    })
+
+    // The combined uses the chosen partner can finish the half with.
+    private finishingChoices: Choice[] = $derived.by(() => {
+        const half = this.selectedHalf
+        const partner = this.selectedPartner
+        if (!half || partner === undefined) return []
+        const seen = new Map<string, Choice>()
+        for (const completion of half.completions) {
+            if (completion.partner !== partner) continue
+            const use = completion.use
+            const key = choiceKey(use)
+            if (seen.has(key)) continue
+            const destination = destinationOf(this.gameState, use)
+            seen.set(key, {
+                key,
+                label: choiceLabel(this.gameState, use),
+                target: half.target,
+                use,
+                ...(destination ? { destination } : {})
+            })
+        }
+        return [...seen.values()]
+    })
+
+    // The choices on offer now: the first power's for the target chosen, or how the second
+    // power finishes a half.
+    choices: Choice[] = $derived(this.selectedHalf ? this.finishingChoices : this.targetedChoices)
+
+    // Choices made by tapping a space: where a pyramid or territory would be sent.
+    destinationChoices: ReadonlyMap<string, Choice> = $derived.by(() => {
+        const destinations = new Map<string, Choice>()
+        for (const choice of this.choices) {
+            if (choice.destination) destinations.set(spaceKey(choice.destination), choice)
+        }
+        return destinations
+    })
+
+    // Choices offered as a list beside the target: everything not chosen by a space.
+    listedChoices: Choice[] = $derived(this.choices.filter((choice) => !choice.destination))
+
+    // The use chosen and ready to send but for its orientation.
+    selectedChoice: Choice | undefined = $derived.by(() => {
+        if (!this.selectedHalf) return this.chosenFirst
+        const key = chosenFinish(this.ownPlay)
+        const chosen = this.finishingChoices.find((choice) => choice.key === key)
+        if (chosen) return chosen
+        // The Sun's disc can only grow what its cup has just made, so it follows at once.
+        const [only] = this.finishingChoices
+        const sun =
+            only?.use?.kind === UseKind.CreatePyramid || only?.use?.kind === UseKind.CreateTerritory
+        return this.finishingChoices.length === 1 && only && sun ? only : undefined
+    })
+
+    // The pyramid whose way to point is being chosen: the selected use's, or an option's.
+    facingFor: { pieceId?: number; space: Space; required: boolean } | undefined = $derived.by(
+        () => {
+            if (this.isChoosingOption) return this.optionFacing
+            const choice = this.selectedChoice
+            const use = choice?.use
+            if (!choice || !use) return undefined
+            const required =
+                (use.kind === UseKind.CreatePyramid && use.copyOf === undefined) ||
+                use.kind === UseKind.Orient ||
+                use.kind === UseKind.Replace
+            if (!required && !mayTurn(this.gameState, use)) return undefined
+            const pieceId = turnedPiece(use)
+            const space =
+                choice.destination ??
+                (pieceId !== undefined
+                    ? this.gameState.spaceOf(pieceId)
+                    : 'x' in use
+                      ? { x: use.x, y: use.y }
+                      : undefined)
+            if (space === undefined) return undefined
+            return { ...(pieceId === undefined ? {} : { pieceId }), space, required }
+        }
+    )
+
+    // Facings the step allows: every one for a new or turned pyramid; for Orient and the Devil,
+    // the ones it does not already have.
+    facingChoices: Facing[] = $derived.by(() => {
+        const facing = this.facingFor
+        if (!facing) return []
+        const all = [Facing.Up, Facing.North, Facing.East, Facing.South, Facing.West]
+        const current =
+            facing.pieceId === undefined
+                ? undefined
+                : this.gameState.board.pyramid(facing.pieceId)?.facing
+        const turning =
+            this.isChoosingOption && facing.pieceId !== undefined
+                ? true
+                : this.selectedChoice?.use?.kind === UseKind.Orient
+        return turning ? all.filter((candidate) => candidate !== current) : all
+    })
+
+    // Judgement: the most cards the chosen minion may take back from the discard pile.
+    recallLimit: number = $derived.by(() => {
+        const minion = this.selectedMinion
+        if (this.currentPower !== PowerKind.Recall || minion === undefined) return 0
+        const room = this.actingFaction?.room() ?? 0
+        return Math.min(this.gameState.minionPips(minion), room)
+    })
+
+    tapDiscard(cardId: number) {
+        if (this.quiet || this.recallLimit === 0) return
+        if (this.picks.includes(cardId)) {
+            this.selectPicks(
+                withPicks(
+                    this.ownPicks,
+                    this.picks.filter((picked) => picked !== cardId)
+                )
+            )
+        } else if (this.picks.length < this.recallLimit) {
+            this.selectPicks(withPicks(this.ownPicks, [...this.picks, cardId]))
+        }
+    }
+
+    recall() {
+        const minionId = this.selectedMinion
+        if (this.quiet || minionId === undefined || this.picks.length === 0) return
+        this.sendUse(
+            {
+                key: 'recall',
+                label: 'Take the cards picked',
+                target: 'discard',
+                use: { kind: UseKind.Recall, minionId, cardIds: this.picks }
+            },
+            undefined
+        )
+    }
+
+    // ---- Options at the start of a turn ----
+
+    activatable: ReadonlySet<string> = $derived.by(() => {
+        const faction = this.actingFaction
+        if (!this.canActivate || !faction) return new Set()
+        return new Set(
+            this.gameState.board.territories
+                .filter((territory) =>
+                    HydratedActivateCard.canActivate(
+                        this.gameState,
+                        faction.id,
+                        territory.x,
+                        territory.y
+                    )
+                )
+                .map(spaceKey)
+        )
+    })
+
+    placeable: ReadonlySet<string> = $derived.by(() => {
+        if (!this.canPlace) return new Set()
+        return new Set(
+            spacesInPlay(this.gameState)
+                .filter((space) =>
+                    HydratedPlacePyramid.canPlaceAt(this.gameState, space.x, space.y)
+                )
+                .map(spaceKey)
+        )
+    })
+
+    orientable: ReadonlySet<number> = $derived.by(() => {
+        const faction = this.actingFaction
+        if (!this.canOrient || !faction) return new Set()
+        return new Set(this.gameState.board.piecesOf(faction.id).map((pyramid) => pyramid.id))
+    })
+
+    private optionFacing: { pieceId?: number; space: Space; required: boolean } | undefined =
+        $derived.by(() => {
+            const target = chosenTarget(this.ownPlay)
+            if (target === undefined) return undefined
+            if (target.startsWith('piece:')) {
+                const pieceId = Number(target.slice(6))
+                if (!this.orientable.has(pieceId)) return undefined
+                return { pieceId, space: this.gameState.spaceOf(pieceId), required: true }
+            }
+            const key = target.slice(6)
+            if (!this.placeable.has(key)) return undefined
+            const [x, y] = key.split(',').map(Number)
+            return { space: { x: x ?? 0, y: y ?? 0 }, required: true }
+        })
+
+    // The card under the pyramid picked to turn, which may be activated instead.
+    selectedPieceCard: number | undefined = $derived.by(() => {
+        const option = this.optionFacing
+        if (!this.isChoosingOption || option?.pieceId === undefined) return undefined
+        if (!this.activatable.has(spaceKey(option.space))) return undefined
+        return this.gameState.board.territoryAt(option.space)?.cardId
+    })
+
+    activateUnderSelected() {
+        const option = this.optionFacing
+        if (option?.pieceId !== undefined) this.activate(option.space)
+    }
+
+    // ---- Taps ----
+
+    private get quiet(): boolean {
+        return this.updatingVisibleState
+    }
+
+    tapPiece(pieceId: number) {
+        if (this.quiet) return
+        if (this.isChoosingOption) {
+            if (this.orientable.has(pieceId)) this.selectPlay(withTarget({}, pieceKey(pieceId)))
+            return
+        }
+        if (!this.canUsePower) return
+        if (this.selectedHalf) {
+            if (this.partnerChoices.includes(pieceId)) {
+                this.selectPlay(withPartner(this.ownPlay, pieceId, 'manual'))
+                this.commitIfReady()
+            }
+            return
+        }
+        const key = pieceKey(pieceId)
+        if (this.selectedMinion !== undefined && this.targetChoices.has(key)) {
+            this.chooseTarget(key)
+            return
+        }
+        if (this.minionChoices.includes(pieceId)) {
+            this.selectPlay(withMinion({}, pieceId, 'manual'))
+        }
+    }
+
+    tapSpace(space: Space) {
+        if (this.quiet) return
+        const key = spaceKey(space)
+        if (this.isChoosingOption) {
+            if (this.placeable.has(key)) {
+                this.selectPlay(withTarget({}, spaceTargetKey(space)))
+            } else if (this.activatable.has(key)) {
+                this.activate(space)
+            }
+            return
+        }
+        if (!this.canUsePower) return
+        const destination = this.destinationChoices.get(key)
+        if (destination) {
+            this.chooseChoice(destination.key)
+            return
+        }
+        const target = spaceTargetKey(space)
+        if (this.targetChoices.has(target)) this.chooseTarget(target)
+    }
+
+    private chooseTarget(target: string) {
+        let selection = this.ownPlay
+        if (this.selectedMinion !== undefined && chosenMinion(selection) === undefined) {
+            selection = withMinion(selection, this.selectedMinion, 'auto')
+        }
+        this.selectPlay(withTarget(selection, target))
+        this.commitIfReady()
+    }
+
+    chooseChoice(key: string) {
+        if (this.quiet || !this.choices.some((choice) => choice.key === key)) return
+        if (this.selectedHalf) {
+            let selection = this.ownPlay
+            if (this.selectedPartner !== undefined && chosenPartner(selection) === undefined) {
+                selection = withPartner(selection, this.selectedPartner, 'auto')
+            }
+            this.selectPlay(withFinish(selection, key))
+        } else {
+            this.selectPlay(withChoice(this.ownPlay, key, 'manual'))
+        }
+        this.commitIfReady()
+    }
+
+    chooseFacing(facing: Facing | undefined) {
+        if (this.quiet) return
+        const option = this.optionFacing
+        if (this.isChoosingOption && option && facing !== undefined) {
+            const faction = this.actingFaction
+            if (!faction) return
+            if (option.pieceId !== undefined) {
+                this.act(
+                    this.createPlayerAction(Orient, {
+                        factionId: faction.id,
+                        pieceId: option.pieceId,
+                        facing
+                    })
+                )
+            } else {
+                this.act(
+                    this.createPlayerAction(PlacePyramid, {
+                        factionId: faction.id,
+                        ...option.space,
+                        facing
+                    })
+                )
+            }
+            return
+        }
+        const choice = this.selectedChoice
+        if (!choice) return
+        this.sendUse(choice, facing)
+    }
+
+    // Commits as soon as nothing is left to choose: one choice and no way to turn.
+    private commitIfReady() {
+        const choice = this.selectedChoice
+        if (!choice || this.facingFor) return
+        this.sendUse(choice, undefined)
+    }
+
+    private sendUse(choice: Choice, facing: Facing | undefined) {
+        const faction = this.actingFaction
+        if (!faction) return
+        const use = this.useWithFacing(choice, facing)
+        if (!use || !isLegalUse(this.gameState, use)) return
+        const revealsInfo =
+            use.kind === UseKind.Trade ||
+            (use.kind === UseKind.CreateTerritory && use.fromDrawPile === true)
+        this.act(
+            this.createPlayerAction(UsePower, {
+                factionId: faction.id,
+                use,
+                ...(revealsInfo ? { revealsInfo: true } : {})
+            })
+        )
+    }
+
+    private useWithFacing(choice: Choice, facing: Facing | undefined): PowerUse | undefined {
+        const chosen = choice.use
+        if (chosen === undefined || facing === undefined) return chosen
+        const exact = this.uses.find(
+            (use) => choiceKey(use) === choice.key && 'facing' in use && use.facing === facing
+        )
+        return exact ?? withFacing(chosen, facing)
+    }
+
+    activate(space: Space) {
+        const faction = this.actingFaction
+        if (this.quiet || !faction || !this.activatable.has(spaceKey(space))) return
+        this.act(this.createPlayerAction(ActivateCard, { factionId: faction.id, ...space }))
+    }
+
+    tapHandCard(cardId: number) {
+        if (this.quiet) return
+        const faction = this.actingFaction
+        if (!faction) return
+        if (this.drawing) {
+            const picks = this.picks.includes(cardId)
+                ? this.picks.filter((picked) => picked !== cardId)
+                : [...this.picks, cardId]
+            this.selectPicks(withPicks(this.ownPicks, picks))
+            return
+        }
+        if (this.canBid) {
+            this.act(this.createPlayerAction(Bid, { factionId: faction.id, cardId }))
+        } else if (this.canPlay && this.isChoosingOption) {
+            this.act(this.createPlayerAction(PlayCard, { factionId: faction.id, cardId }))
+        }
+    }
+
+    tapPoolCard(cardId: number) {
+        if (this.quiet || !this.canTakeBidCards) return
+        const room = this.actingFaction?.room() ?? 0
+        if (this.picks.includes(cardId)) {
+            this.selectPicks(
+                withPicks(
+                    this.ownPicks,
+                    this.picks.filter((picked) => picked !== cardId)
+                )
+            )
+        } else if (this.picks.length < room) {
+            this.selectPicks(withPicks(this.ownPicks, [...this.picks, cardId]))
+        }
+    }
+
+    takeBidCards() {
+        const faction = this.actingFaction
+        if (this.quiet || !faction || this.picks.length !== faction.room()) return
+        this.act(
+            this.createPlayerAction(TakeBidCards, { factionId: faction.id, cardIds: this.picks })
+        )
+    }
+
+    openDraw() {
+        if (this.quiet || !this.canDraw) return
+        this.selectDraw(opened(this.ownDraw))
+    }
+
+    // How many cards drawing now would bring the hand to six, after the picked discards.
+    drawRoom: number = $derived.by(() => {
+        const faction = this.actingFaction
+        if (!faction) return 0
+        const room = HAND_LIMIT - (faction.handCount - this.picks.length)
+        return Math.min(room, this.gameState.drawableCount() + this.picks.length)
+    })
+
+    draw(drawCount: number) {
+        const faction = this.actingFaction
+        if (this.quiet || !faction || !this.canDraw) return
+        this.act(
+            this.createPlayerAction(DrawCards, {
+                factionId: faction.id,
+                discards: this.picks,
+                drawCount: Math.min(drawCount, this.drawRoom),
+                revealsInfo: drawCount > 0
+            })
+        )
+    }
+
+    skipPower(rest = false) {
+        const faction = this.actingFaction
+        if (this.quiet || !faction || !this.canSkip) return
+        this.act(this.createPlayerAction(SkipPower, { factionId: faction.id, rest }))
+    }
+
+    zodiacOptions: number[] = $derived(
+        this.canMoveZodiac && this.actingFaction ? zodiacChoices(this.actingFaction.zodiac) : []
+    )
+
+    moveZodiac(segment: number) {
+        const faction = this.actingFaction
+        if (this.quiet || !faction || !this.zodiacOptions.includes(segment)) return
+        this.act(this.createPlayerAction(MoveZodiac, { factionId: faction.id, segment }))
+    }
+
+    canChallenge: boolean = $derived(this.canEndTurn && this.gameState.challenge === undefined)
+
+    // Under "no repeats", the endings that would bring back an earlier position.
+    repeatingEnds: { plain: boolean; challenge: boolean } = $derived.by(() => {
+        if (!this.canEndTurn) return { plain: false, challenge: false }
+        return {
+            plain: wouldRepeat(this.gameState, false, this.game.config),
+            challenge: wouldRepeat(this.gameState, true, this.game.config)
+        }
+    })
+
+    endTurn(challenge: boolean) {
+        const faction = this.actingFaction
+        if (this.quiet || !faction || !this.canEndTurn) return
+        if (challenge && !this.canChallenge) return
+        this.act(this.createPlayerAction(EndTurn, { factionId: faction.id, challenge }))
+    }
+
+    // A tap away from every choice lets go of what was chosen; Undo does the same.
+    letGo() {
+        if (this.quiet) return
+        if (chosenMinion(this.ownPlay) !== undefined || chosenTarget(this.ownPlay) !== undefined) {
+            this.selectPlay({})
+        }
+    }
+
+    // ---- Marks the board draws ----
+
+    selectedPiece: number | undefined = $derived.by(() => {
+        const target = this.selectedTarget ?? chosenTarget(this.ownPlay)
+        if (target?.startsWith('piece:')) return Number(target.slice(6))
+        return undefined
+    })
+
+    selectedSpace: string | undefined = $derived.by(() => {
+        const stop = this.selectedHalf?.destination
+        if (stop) return spaceKey(stop)
+        const target = this.selectedTarget ?? chosenTarget(this.ownPlay)
+        if (target?.startsWith('space:')) return target.slice(6)
+        return undefined
+    })
+
+    // Spaces the board must draw to mark beyond those in play: a first rod's stop in the void,
+    // and places a pyramid may be sent.
+    markedSpaces: Space[] = $derived([
+        ...(this.selectedHalf?.destination ? [this.selectedHalf.destination] : []),
+        ...[...this.destinationChoices.values()].flatMap((choice) =>
+            choice.destination ? [choice.destination] : []
+        )
+    ])
+
+    pieceTargets: ReadonlySet<number> = $derived.by(() => {
+        if (this.isChoosingOption) return this.orientable
+        if (this.selectedHalf) {
+            return this.selectedPartner === undefined ? new Set(this.partnerChoices) : new Set()
+        }
+        if (this.selectedMinion === undefined && this.minionChoices.length > 0) {
+            return new Set(this.minionChoices)
+        }
+        if (this.selectedTarget !== undefined) return new Set()
+        return new Set(
+            [...this.targetChoices]
+                .filter((target) => target.startsWith('piece:'))
+                .map((target) => Number(target.slice(6)))
+        )
+    })
+
+    spaceTargets: ReadonlySet<string> = $derived.by(() => {
+        if (this.isChoosingOption) return new Set([...this.placeable, ...this.activatable])
+        if (this.selectedTarget !== undefined) return new Set(this.destinationChoices.keys())
+        if (this.selectedMinion === undefined && this.minionChoices.length > 0) return new Set()
+        return new Set(
+            [...this.targetChoices]
+                .filter((target) => target.startsWith('space:'))
+                .map((target) => target.slice(6))
+        )
+    })
+
+    // A minion stays marked while its target is chosen.
+    markedMinion: number | undefined = $derived(
+        this.canUsePower && this.minionChoices.length > 1 ? this.selectedMinion : undefined
+    )
+
+    // Hand cards the player may tap now.
+    playableCards: ReadonlySet<number> = $derived.by(() => {
+        const hand = this.actingFaction?.hand ?? []
+        if (this.drawing || this.canBid || (this.canPlay && this.isChoosingOption)) {
+            return new Set(hand)
+        }
+        return new Set()
+    })
+
+    isOwnPiece(pieceId: number): boolean {
+        return this.myFactions.some((faction) => faction.id === pieceFaction(pieceId))
+    }
+
+    private act(action: Parameters<typeof this.applyAction>[0]) {
+        this.sending = true
+        void this.applyAction(action).finally(() => {
+            this.sending = false
+        })
+    }
+
+    private sending = $state(false)
+    choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
+}

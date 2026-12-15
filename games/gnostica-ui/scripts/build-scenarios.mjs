@@ -1,0 +1,276 @@
+// Writes the harness's scenarios: `node scripts/build-scenarios.mjs` after building
+// `@tabletop/gnostica`. Each position is set out by hand on a started game; the README says what
+// each one is for.
+import { writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defaultGameConfig, GameEngine, PlayerStatus } from '@tabletop/common'
+import { startingPositionFile } from '@tabletop/common/testing'
+import {
+    Definition,
+    Facing,
+    GnosticaGameStateValidator,
+    GnosticaInfo,
+    GnosticaRuntime,
+    Major,
+    MachineState,
+    minorCard,
+    newTurn,
+    Suit
+} from '@tabletop/gnostica'
+
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'scenarios')
+const engine = new GameEngine(GnosticaRuntime)
+const NAMES = ['Alice', 'Bob', 'Cleo', 'Dan', 'Eve', 'Finn']
+const MASTER_SEED = '5c3e1d2b4a69788796a5b4c3d2e1f001'
+
+const { Up, North, East, South, West } = Facing
+const C = (rank) => minorCard(Suit.Cups, rank)
+const R = (rank) => minorCard(Suit.Rods, rank)
+const D = (rank) => minorCard(Suit.Discs, rank)
+const S = (rank) => minorCard(Suit.Swords, rank)
+
+// A piece id from its colour (0, 1, …), size (1–3) and which of the five.
+const piece = (faction, size, index = 0) => faction * 15 + (size - 1) * 5 + index
+
+// A game of `players` set out as given, colour `turn` choosing its option.
+function position({
+    players = 2,
+    config = {},
+    territories,
+    pyramids,
+    hands,
+    discard = [],
+    turn = 0
+}) {
+    const game = GnosticaRuntime.initializer.initializeGame(
+        {
+            id: 'scenario',
+            typeId: 'gnostica',
+            ownerId: 'owner',
+            config: { ...defaultGameConfig(GnosticaInfo.configurator?.options ?? []), ...config },
+            players: NAMES.slice(0, players).map((name, index) => ({
+                id: `player-${index + 1}`,
+                name,
+                isHuman: true,
+                status: PlayerStatus.Joined
+            }))
+        },
+        Definition
+    )
+    const { startedGame, initialState: state } = engine.startGame(game, { masterSeed: MASTER_SEED })
+    const used = new Set([...territories.map((t) => t.cardId), ...hands.flat(), ...discard])
+    state.board = {
+        territories: territories.map(([x, y, cardId]) => ({ x, y, cardId })),
+        pyramids: pyramids.map(([id, x, y, facing]) => ({ id, x, y, facing }))
+    }
+    for (const t of state.board.territories) used.add(t.cardId)
+    state.factions.forEach((faction, index) => {
+        faction.hand = [...(hands[index] ?? [])]
+        faction.handCount = faction.hand.length
+        delete faction.bid
+        delete faction.hasBid
+    })
+    state.discard = [...discard]
+    const deck = Array.from({ length: 78 }, (_, id) => id).filter((id) => !used.has(id))
+    state.deck = { items: deck, remaining: deck.length }
+    state.bidPool = []
+    state.turn = newTurn(turn)
+    const playerId = state.factions[turn].playerId
+    state.turnManager.series = [{ type: 'turn', playerId, start: 0 }]
+    state.machineState = state.starWheel ? MachineState.MovingZodiac : MachineState.ChoosingOption
+    state.activePlayerIds = [playerId]
+    if (!GnosticaGameStateValidator.Check(state)) {
+        throw Error(JSON.stringify([...GnosticaGameStateValidator.Errors(state)].slice(0, 3)))
+    }
+    return { game: startedGame, state }
+}
+
+function write(slug, name, scenario) {
+    const file = startingPositionFile({ slug, name, ...scenario })
+    writeFileSync(join(OUT, file.fileName), file.contents)
+}
+
+const grid = (cards) =>
+    cards.map((cardId, index) => [(index % 3) - 1, Math.floor(index / 3) - 1, cardId])
+
+write(
+    'middle-game',
+    'Middle game',
+    position({
+        territories: [
+            ...grid([R(3), Major.Lovers, S(7), C(13), D(5), Major.Death, Major.Sun, S(10), R(13)]),
+            [2, 0, C(4)],
+            [-2, -1, D(9)]
+        ],
+        pyramids: [
+            [piece(0, 3), 0, 0, East],
+            [piece(0, 1), 0, 0, Up],
+            [piece(1, 2), 0, 0, West],
+            [piece(0, 2), -1, -1, South],
+            [piece(1, 1), 1, 1, North],
+            [piece(1, 3), 1, 0, Up],
+            [piece(0, 1, 1), 2, 0, West],
+            [piece(1, 1, 1), -1, 1, East],
+            [piece(1, 2, 1), -2, -1, Up],
+            [piece(0, 3, 1), 0, -1, North]
+        ],
+        hands: [
+            [Major.Chariot, C(2), R(5), S(12), Major.Star, D(14)],
+            [C(7), R(2), Major.Magician, S(3), D(11)]
+        ],
+        discard: [C(9), R(11)]
+    })
+)
+
+write(
+    'two-colours',
+    'Two colours each',
+    position({
+        config: { sides: 'TwoColours' },
+        territories: grid([
+            C(3),
+            Major.Temperance,
+            R(8),
+            S(14),
+            D(2),
+            Major.Empress,
+            R(4),
+            C(12),
+            S(5)
+        ]),
+        pyramids: [
+            [piece(0, 2), -1, -1, East],
+            [piece(1, 2), 1, -1, West],
+            [piece(2, 1), -1, 1, North],
+            [piece(3, 3), 1, 1, Up],
+            [piece(0, 1), 0, 0, South],
+            [piece(3, 1), 0, 0, North]
+        ],
+        hands: [
+            [Major.Hierophant, C(6), R(9)],
+            [S(2), D(7), Major.Moon],
+            [Major.Fool, C(10), D(4)],
+            [R(14), S(9), C(11)]
+        ]
+    })
+)
+
+write(
+    'teams-of-three',
+    'Teams of three',
+    position({
+        players: 6,
+        config: { sides: 'Teams' },
+        territories: [
+            ...grid([C(5), R(6), S(13), D(10), Major.World, C(14), R(1), S(8), D(12)]),
+            [0, 2, Major.Hermit],
+            [2, 0, Major.Justice]
+        ],
+        pyramids: [0, 1, 2, 3, 4, 5].flatMap((faction) => [
+            [
+                piece(faction, 1 + (faction % 3)),
+                (faction % 3) - 1,
+                faction < 3 ? -1 : 1,
+                [North, East, South, West, Up][faction % 5]
+            ],
+            [
+                piece(faction, 1, 1),
+                faction - 2 > 1 ? 1 : faction - 2,
+                0,
+                [Up, West, East, South, North, Up][faction]
+            ]
+        ]),
+        hands: [[C(2)], [R(2)], [S(2)], [D(2)], [C(4)], [R(4)]]
+    })
+)
+
+write(
+    'star-wheel',
+    'Star Wheel',
+    position({
+        players: 3,
+        config: { starWheel: true },
+        territories: grid([
+            C(9),
+            R(7),
+            Major.Strength,
+            S(4),
+            D(13),
+            C(6),
+            R(12),
+            Major.Tower,
+            D(3)
+        ]),
+        pyramids: [
+            [piece(0, 2), 0, 0, North],
+            [piece(1, 2), -1, 1, East],
+            [piece(2, 2), 1, -1, West]
+        ],
+        hands: [
+            [R(10), C(5), S(11)],
+            [D(6), Major.Chariot],
+            [C(8), S(6)]
+        ]
+    })
+)
+
+write(
+    'major-arcana',
+    'A hand of major arcana',
+    position({
+        territories: [
+            ...grid([
+                C(3),
+                Major.Death,
+                R(5),
+                Major.Devil,
+                D(8),
+                S(3),
+                Major.Judgement,
+                C(13),
+                R(2)
+            ]),
+            [2, -1, D(12)]
+        ],
+        pyramids: [
+            [piece(0, 3), 0, 0, North],
+            [piece(0, 1), -1, 0, East],
+            [piece(0, 2), 1, 1, Up],
+            [piece(1, 2), 0, -1, South],
+            [piece(1, 1), 1, 0, West],
+            [piece(1, 3), -1, 1, Up]
+        ],
+        hands: [
+            [Major.Fool, Major.Hermit, Major.Sun, Major.Chariot, Major.World, Major.Justice],
+            [C(4), R(3)]
+        ],
+        discard: [S(13), D(11), Major.Star]
+    })
+)
+
+write(
+    'shortcuts',
+    'Shortcuts',
+    position({
+        territories: [
+            [-1, 0, C(3)],
+            [0, 0, R(4)],
+            [1, 0, S(6)],
+            [-1, 4, D(2)],
+            [0, 4, R(5)],
+            [1, 4, C(8)]
+        ],
+        pyramids: [
+            [piece(0, 2), 0, 0, South],
+            [piece(0, 1), 1, 3, South],
+            [piece(1, 2), 1, 4, West],
+            [piece(1, 1, 0), -1, 1, Up],
+            [piece(1, 1, 1), 1, 1, Up],
+            [piece(1, 1, 2), -1, 3, Up],
+            [piece(1, 1, 3), -1, 5, Up],
+            [piece(1, 1, 4), 0, 5, Up]
+        ],
+        hands: [[Major.Chariot, Major.Death], [C(9)]]
+    })
+)
