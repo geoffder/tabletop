@@ -2,8 +2,8 @@
 
 ## Visual intents
 
-- **Choosable pyramid.** A cyan ring on the table round a pyramid's base, over a dark band: a minion that can act now, a pyramid a chosen minion can target, or, when choosing the turn's option, a pyramid of the player's own that can be turned. Tapping it chooses it.
-- **Chosen pyramid.** The ring turns amber: the minion acting (while several could), or the pyramid targeted.
+- **Choosable pyramid.** A cyan mark on the table round the pyramid's footprint, over a dark band, as Homeworlds draws them (`board/marks.ts`): a rounded triangle round the face a lying pyramid lies on, its tip along the pyramid's, or a rounded square round a standing pyramid's base. It marks a minion that can act now, a pyramid a chosen minion can target, or, when choosing the turn's option, a pyramid of the player's own that can be turned. Tapping it chooses it.
+- **Chosen pyramid.** The mark turns amber: the minion acting (while several could), or the pyramid targeted.
 - **Choosable space.** A cyan outline round a card or wasteland space, flattened with the table: a territory to activate, an empty space to place a first pyramid, a space a power targets, or where a moved pyramid or territory may go.
 - **Chosen space.** The outline turns amber.
 - **Facing picker.** Round the space of the pyramid being turned: four arrows lying on the table, an upright pyramid at the centre, and a tick when turning is optional (leave it as it points). Only the facings allowed are drawn. Each arrow points the way its facing will point on screen, so on a turned board the arrow away is east.
@@ -11,7 +11,7 @@
 
 ## Coexistence and precedence
 
-- The board marks only the state at rest: while a move plays (the animator's drawn state, or the session updating the state shown) no ring, outline or facing picker shows.
+- The board marks only the state at rest: while a move plays (the animator's drawn state, or the session updating the state shown) no pyramid mark, outline or facing picker shows.
 - A pyramid's tap area covers the middle of the card under it. When choosing the turn's option, tapping a pyramid picks it to turn, and the prompt offers to activate the card it stands on instead. A card is also activated by tapping its uncovered parts.
 - **What a card does, and its name, are not hidden.** On the board a card's name is in a band along the foot of its art: the tarot art's own banner on the majors, royalty and aces, and one the board draws on the other pips and on square tiles (whose crop loses the art's); a plain face writes it there too. Its power coins (as many as the card's value, blanks filling out those with fewer powers) stand in a column up the card's left edge from the corner nearest the viewer, above the band where the band runs along that edge (`board/coins.ts`), in either face style. Its own pyramids keep off the coins always and off the name whenever they fit elsewhere, and stand behind or beside both, so none rises across them on screen. At rest the coins are drawn again over every pyramid, as a pyramid on the card in front can rise across them; while a move plays they show on the card only. Hand cards keep their coins in the upper left corner, or in the middle of a plain face.
 - While a minion is still to be chosen, only minions are marked; once one is chosen, its targets are marked; once a target is chosen, only destinations are marked on the board and the other choices are listed in the prompt.
