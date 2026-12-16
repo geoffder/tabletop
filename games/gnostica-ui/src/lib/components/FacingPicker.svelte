@@ -2,12 +2,13 @@
     import { Facing } from '@tabletop/gnostica'
     import type { Point } from '@tabletop/common'
 
-    // The ways a pyramid may be turned, around its space on the board: an arrow lying towards
+    // The ways a pyramid may be turned, around it on the board: an arrow lying towards
     // each side, a standing pyramid above, and when turning is optional, a mark to leave it be.
     let {
         at,
         tilt,
         reach,
+        grow,
         choices,
         optional,
         toTable,
@@ -16,6 +17,9 @@
         at: Point
         tilt: number
         reach: number
+        // How much larger than the board's own size the buttons are drawn, to keep them big
+        // enough to tap where the board is drawn small.
+        grow: number
         choices: Facing[]
         optional: boolean
         // Which way each facing points on the table as it is seen.
@@ -48,7 +52,7 @@
                 aria-label={arrow.label}
                 transform="translate({arrow.dx * reach} {arrow.dy *
                     reach *
-                    tilt}) scale(1 {tilt}) rotate({arrow.angle})"
+                    tilt}) scale({grow}) scale(1 {tilt}) rotate({arrow.angle})"
                 onclick={(event) => choose(event, facing)}
                 onkeydown={(event) => {
                     if (event.key === 'Enter') choose(event, facing)
@@ -65,6 +69,7 @@
             role="button"
             tabindex="0"
             aria-label="Stand upright"
+            transform="scale({grow})"
             onclick={(event) => choose(event, Facing.Up)}
             onkeydown={(event) => {
                 if (event.key === 'Enter') choose(event, Facing.Up)
@@ -80,7 +85,7 @@
             role="button"
             tabindex="0"
             aria-label="Leave it as it points"
-            transform="translate({reach * 1.05} {-reach * 1.05 * tilt})"
+            transform="translate({reach * 1.05} {-reach * 1.05 * tilt}) scale({grow})"
             onclick={(event) => choose(event, undefined)}
             onkeydown={(event) => {
                 if (event.key === 'Enter') choose(event, undefined)
