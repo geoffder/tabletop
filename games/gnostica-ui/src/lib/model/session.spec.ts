@@ -19,6 +19,7 @@ import {
 import type { GameUIRuntime } from '@tabletop/frontend-components/definition/gameUiDefinition'
 import {
     ActionType,
+    cardName,
     Facing,
     GnosticaRuntime,
     KING,
@@ -403,6 +404,29 @@ describe('laying a territory from the draw pile', () => {
         session.tapDeck()
         await landed(session, 2)
         expect(session.gameState.board.territoryAt({ x: 1, y: 0 })).toBeDefined()
+    })
+})
+
+describe('swords', () => {
+    it('offers one way to destroy a pyramid, and its territory, from a tap on the pyramid', async () => {
+        const prepared = scenario('middle-game')
+        const own = prepared.state.board.pyramids.find((pyramid) => pyramid.id === 1)
+        if (!own) throw Error('A small pyramid of the mover')
+        Object.assign(own, { x: -1, y: 0, facing: Facing.North })
+        const session = await sessionFor(prepared)
+        const knight = session.shownHandFaction?.hand?.find(
+            (cardId) => cardName(cardId) === 'Knight of Swords'
+        )
+        if (knight === undefined) throw Error('The Knight of Swords in hand')
+        session.tapHandCard(knight)
+        await landed(session, 1)
+        session.tapPiece(5)
+        session.tapPiece(1)
+        flushSync()
+        expect(session.listedChoices.map((choice) => choice.label)).toEqual([
+            'Destroy it',
+            'Destroy the territory'
+        ])
     })
 })
 

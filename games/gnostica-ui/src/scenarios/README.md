@@ -10,6 +10,12 @@ Two players on a 3×3 board grown to eleven territories, ten pyramids of every s
 - Tap **Draw**, tap two cards in the hand, then **Draw 2**: the two go to the discards and two more come back.
 - Toggle **Top-down view**, **Square tiles** and **Plain faces**: the same position in each look.
 
+## Played card right, Played card middle, Played card left
+
+The middle game with Alice's hand in another order, the King of Discs at the right of the hand, in the middle or at the left, and the Chariot and the Star beside it (on both sides of it in the middle).
+
+- Play the King of Discs and tap Alice's medium pyramid pointing at the Queen of Cups: the Chariot and the Star are offered to grow the Queen into. Where the King, rising over the hand, would cover them (a desktop window, or a short phone), they stay in view by the harness's **Offered** trial.
+
 ## Two colours each
 
 Two players with two colours each (Alice red and yellow, Bob blue and green), a Temperance and an Empress on the board.

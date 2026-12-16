@@ -25,6 +25,11 @@
     import Pyramid from './Pyramid.svelte'
     import FacingPicker from './FacingPicker.svelte'
     import { MediaQuery } from 'svelte/reactivity'
+    import { prefersReducedMotion } from 'svelte/motion'
+    import { untrack } from 'svelte'
+    import { gsap } from 'gsap'
+    import type { Attachment } from 'svelte/attachments'
+    import { TEMPO } from '$lib/animators/tempo.js'
 
     const session = getGameSession()
     const animator = new BoardAnimator(session)
@@ -169,6 +174,54 @@
         }
     })
 
+    // The board eases to a new fit rather than jumping to it: at the pace of the move that grew
+    // or shrank it, quickly as History steps or Undo takes it back, over a moment when a choice
+    // marks spaces further out, and at once when the view is resized, the board's look changes or
+    // the table is shown as it is. The svg's size and viewBox are written here, so the frames
+    // between go straight to it.
+    const SETTLE = 0.32 * TEMPO
+    const fit: Attachment<SVGSVGElement> = (svg) => {
+        const drawn = { ...untrack(() => bounds) }
+        const write = () => {
+            svg.setAttribute('viewBox', `${drawn.x} ${drawn.y} ${drawn.width} ${drawn.height}`)
+            svg.setAttribute('width', String(drawn.width))
+            svg.setAttribute('height', String(drawn.height))
+        }
+        write()
+        let seen = untrack(() => ({ shown, layout, view, viewSize }))
+        let tween: gsap.core.Tween | undefined
+        $effect(() => {
+            const target = bounds
+            const now = { shown, layout, view, viewSize }
+            untrack(() => {
+                const time =
+                    prefersReducedMotion.current ||
+                    now.layout !== seen.layout ||
+                    now.view !== seen.view ||
+                    now.viewSize !== seen.viewSize
+                        ? 0
+                        : now.shown !== seen.shown
+                          ? animator.fitTime
+                          : SETTLE
+                seen = now
+                tween?.kill()
+                tween = undefined
+                if (time === 0) {
+                    Object.assign(drawn, target)
+                    write()
+                } else {
+                    tween = gsap.to(drawn, {
+                        ...target,
+                        duration: time,
+                        ease: 'power2.inOut',
+                        onUpdate: write
+                    })
+                }
+            })
+        })
+        return () => tween?.kill()
+    }
+
     function enclosing(boxes: Box[]): Box {
         return {
             left: Math.min(...boxes.map((box) => box.left)),
@@ -233,10 +286,8 @@
     <svg
         class="board"
         {@attach watchView}
+        {@attach fit}
         {@attach marking && session.facingFor ? measureUnit : undefined}
-        viewBox="{bounds.x} {bounds.y} {bounds.width} {bounds.height}"
-        width={bounds.width}
-        height={bounds.height}
     >
         <!-- Wasteland: the empty spaces beside a territory, faintly marked on the cloth. -->
         {#each wastelands as space (spaceKey(space))}
@@ -285,12 +336,45 @@
             <g transform="translate({leaving.at.x} {leaving.at.y})">
                 <g {@attach animator.leavingCard(leaving.territory.cardId)}>
                     <g transform="scale(1 {view.tilt}) rotate({box.turn})">
+                        <rect
+                            class="card-shadow"
+                            x={-box.width / 2 + 4}
+                            y={-box.height / 2 + 6}
+                            width={box.width}
+                            height={box.height}
+                            rx="10"
+                        ></rect>
                         <CardDrawing
                             cardId={leaving.territory.cardId}
                             width={box.width}
                             height={box.height}
                             plain={session.plainFaces}
                             coins={coinsOf(leaving.territory)}
+                        />
+                    </g>
+                </g>
+            </g>
+        {/each}
+
+        {#each animator.arrivingCards as arriving (arriving.territory.cardId)}
+            {@const box = cardBox(layout, arriving.territory)}
+            <g transform="translate({arriving.at.x} {arriving.at.y})">
+                <g {@attach animator.arrivingCard(arriving.territory.cardId)}>
+                    <g transform="scale(1 {view.tilt}) rotate({box.turn})">
+                        <rect
+                            class="card-shadow"
+                            x={-box.width / 2 + 4}
+                            y={-box.height / 2 + 6}
+                            width={box.width}
+                            height={box.height}
+                            rx="10"
+                        ></rect>
+                        <CardDrawing
+                            cardId={arriving.territory.cardId}
+                            width={box.width}
+                            height={box.height}
+                            plain={session.plainFaces}
+                            coins={coinsOf(arriving.territory)}
                         />
                     </g>
                 </g>

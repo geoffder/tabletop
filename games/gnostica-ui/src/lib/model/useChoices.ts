@@ -186,6 +186,23 @@ export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): st
     }
 }
 
+// A sword use that destroys with more damage than it takes: it does just what the least
+// damage that destroys does, so it is not offered as a choice of its own. Each sword must do
+// some damage, so two swords destroy a small pyramid with two.
+export function overkill(state: HydratedGnosticaGameState, use: PowerUse): boolean {
+    switch (use.kind) {
+        case UseKind.AttackPyramid:
+            return use.damage > Math.max(pieceSize(use.pieceId), use.minionIds.length)
+        case UseKind.AttackTerritory: {
+            const territory = state.board.territoryAt(use)
+            if (!territory || use.cardId !== undefined) return false
+            return use.damage > Math.max(cardValue(territory.cardId), use.minionIds.length)
+        }
+        default:
+            return false
+    }
+}
+
 // The pyramid a use may turn as it acts, which the facing step orients.
 export function turnedPiece(use: PowerUse): number | undefined {
     switch (use.kind) {

@@ -16,8 +16,11 @@ import {
     type Territory
 } from '@tabletop/gnostica'
 import type { GnosticaGameSession } from '$lib/model/session.svelte.js'
-import { placePieces, screenCentre, type PlacedPiece } from '$lib/board/placement.js'
+import { cardBox, placePieces, screenCentre, type PlacedPiece } from '$lib/board/placement.js'
+import { handOff } from '$lib/components/handFlight.js'
+import type { SpotOf } from './cardFlights.svelte.js'
 import type { PyramidPose } from '$lib/board/pyramid.js'
+import { PYRAMID_BASE } from '$lib/board/pyramid.js'
 import { paintPyramid } from './paintPyramid.js'
 import { poseOf, setPose } from './svgPose.js'
 import { TEMPO } from './tempo.js'
@@ -25,7 +28,7 @@ import { TEMPO } from './tempo.js'
 type Step = TransitionStep<HydratedGnosticaGameState, AnimationContext>
 
 // A page load, a sync with the server or a switch of view shows the table as it is, unmoved.
-const ANIMATED_KINDS: ReadonlySet<TransitionKind> = new Set<TransitionKind>([
+export const ANIMATED_KINDS: ReadonlySet<TransitionKind> = new Set<TransitionKind>([
     'own-action',
     'other-action',
     'undo',
@@ -36,12 +39,35 @@ const ANIMATED_KINDS: ReadonlySet<TransitionKind> = new Set<TransitionKind>([
 const MOVE = 0.42 * TEMPO
 const DROP = 0.3 * TEMPO
 const TURN = 0.5 * TEMPO
+const FLY = 0.62 * TEMPO
+const RESIZE = 0.46 * TEMPO
+const SINK = 0.4 * TEMPO
 const QUICK = 0.18
 const LIFT = 48
+// A card changed under pyramids: they rise, the card slides out from under them and the next
+// slides in, and they drop back.
+const HOVER = 34
+const RISE = 0.22 * TEMPO
+const UNDER = 0.26 * TEMPO
+const LAND = 0.24 * TEMPO
+const BOUNCE = 6
 
 // A pyramid or card on its way off the board, drawn where it stood while it fades.
 export type LeavingPiece = PlacedPiece
 export type LeavingCard = { territory: Territory; at: Point }
+
+// A territory card flying between the board and the hand, a pile or a colour's player card.
+type CardFlight = {
+    cardId: number
+    territory: Territory
+    from: SpotOf
+    to: SpotOf
+    arriving: boolean
+    // Too small to show at its start, it fades in as it leaves.
+    fadeIn: boolean
+    // The face in the hand it leaves, hidden as it goes.
+    face?: HTMLElement
+}
 
 // Moves the board from one state to the next: the incoming state is drawn at once, and each
 // pyramid and card that moved slides from where it stood, a pyramid turned turns as it goes; new
@@ -60,24 +86,38 @@ export class BoardAnimator {
         void this.session.gameState
         return []
     })
+    // Cards sliding onto their space under pyramids risen from it, drawn over the other cards
+    // so none passes under a neighbour on its way.
+    arrivingCards: LeavingCard[] = $derived.by(() => {
+        void this.session.gameState
+        return []
+    })
 
     // Pyramids turning while a move plays, drawn live in the pose each starts from; the animator
     // paints every later frame straight onto their elements.
     readonly turning = new SvelteMap<number, PyramidPose>()
 
+    // How long the board takes to ease to the fit of the state shown next.
+    fitTime = 0
+
     private readonly pieceNodes = new Map<number, SVGGElement>()
     private readonly cardNodes = new Map<number, SVGGElement>()
     private readonly leavingPieceNodes = new Map<number, SVGGElement>()
     private readonly leavingCardNodes = new Map<number, SVGGElement>()
+    private readonly arrivingCardNodes = new Map<number, SVGGElement>()
     private readonly listener = (step: Step) => this.onGameStateChange(step)
     private running: gsap.core.Timeline | undefined
     private touched: SVGGElement[] = []
+    private hiddenFaces: HTMLElement[] = []
+    private container: HTMLElement | undefined
 
     constructor(private readonly session: GnosticaGameSession) {}
 
-    readonly attach: Attachment = () => {
+    readonly attach: Attachment<HTMLElement> = (node) => {
+        this.container = node
         this.session.addGameStateChangeListener(this.listener)
         return () => {
+            this.container = undefined
             this.session.removeGameStateChangeListener(this.listener)
             this.stop()
         }
@@ -99,6 +139,10 @@ export class BoardAnimator {
         return (node) => this.register(this.leavingCardNodes, cardId, node)
     }
 
+    arrivingCard(cardId: number): Attachment<SVGGElement> {
+        return (node) => this.register(this.arrivingCardNodes, cardId, node)
+    }
+
     private register(nodes: Map<number, SVGGElement>, key: number, node: SVGGElement) {
         nodes.set(key, node)
         return () => {
@@ -117,8 +161,11 @@ export class BoardAnimator {
 
     private async present({ kind, from, to, action, animationContext }: Step) {
         this.stop()
-        if (from === undefined || !ANIMATED_KINDS.has(kind) || prefersReducedMotion.current) return
         const quick = action === undefined
+        const animated =
+            from !== undefined && ANIMATED_KINDS.has(kind) && !prefersReducedMotion.current
+        this.fitTime = animated ? (quick ? QUICK : MOVE) : 0
+        if (!animated) return
         const layout = this.session.layout
         const view = this.session.view
         const before = new Map(
@@ -133,14 +180,46 @@ export class BoardAnimator {
 
         this.shown = to
         this.leavingPieces = [...before.values()].filter((placed) => !after.has(placed.pyramid.id))
+        // A pyramid grown, shrunk or replaced is exchanged for another on the same space: the
+        // one that comes takes over from the one that goes, there, rather than each coming and
+        // going on its own.
+        const exchanged = new Map<number, PlacedPiece>()
+        for (const placed of after.values()) {
+            if (before.has(placed.pyramid.id)) continue
+            const was = this.leavingPieces.find(
+                (gone) =>
+                    gone.pyramid.x === placed.pyramid.x &&
+                    gone.pyramid.y === placed.pyramid.y &&
+                    ![...exchanged.values()].includes(gone)
+            )
+            if (was) exchanged.set(placed.pyramid.id, was)
+        }
         this.leavingCards = [...fromCards.values()]
             .filter((territory) => {
                 const now = toCards.get(territory.cardId)
                 return now === undefined
             })
             .map((territory) => ({ territory, at: cardAt(territory) }))
-        const turned = [...after.values()].flatMap((placed) => {
+        const flights = quick ? [] : this.planFlights(from, to, fromCards, toCards)
+        this.session.cardFlights.flying = flights.map(({ cardId }) => ({
+            key: String(cardId),
+            cardId
+        }))
+        // Pyramids standing on a space whose card flies off or on, as they were: they rise off it
+        // while it changes.
+        const changing = new Set(flights.map(({ territory }) => spaceKeyOf(territory)))
+        const hovering = new Map<string, { placed: PlacedPiece; was: PlacedPiece }[]>()
+        for (const placed of after.values()) {
             const was = before.get(placed.pyramid.id)
+            const key = spaceKeyOf(placed.pyramid)
+            if (!was || !changing.has(key) || !samePiece(was.pyramid, placed.pyramid)) continue
+            hovering.set(key, [...(hovering.get(key) ?? []), { placed, was }])
+        }
+        this.arrivingCards = flights
+            .filter((flight) => flight.arriving && hovering.has(spaceKeyOf(flight.territory)))
+            .map(({ territory }) => ({ territory, at: cardAt(territory) }))
+        const turned = [...after.values()].flatMap((placed) => {
+            const was = before.get(placed.pyramid.id) ?? exchanged.get(placed.pyramid.id)
             if (!was || was.pyramid.facing === placed.pyramid.facing) return []
             return [{ placed, from: was.pose }]
         })
@@ -161,9 +240,14 @@ export class BoardAnimator {
         const move = quick ? QUICK : MOVE
         const drop = quick ? QUICK : DROP
 
+        const hovered = new Set(
+            [...hovering.values()].flatMap((pieces) =>
+                pieces.map(({ placed }) => placed.pyramid.id)
+            )
+        )
         for (const [pieceId, placed] of after) {
             const node = this.pieceNodes.get(pieceId)
-            if (!node) continue
+            if (!node || hovered.has(pieceId)) continue
             const was = before.get(pieceId)
             if (was) {
                 const dx = was.at.x - placed.at.x
@@ -176,17 +260,26 @@ export class BoardAnimator {
                 } else if (!moved && !samePiece(was.pyramid, placed.pyramid)) {
                     this.pop(timeline, node, quick)
                 }
+            } else if (exchanged.has(pieceId)) {
+                const gone = exchanged.get(pieceId)!
+                const goneNode = this.leavingPieceNodes.get(gone.pyramid.id)
+                const turn = this.turning.get(pieceId)
+                if (turn) this.turn(timeline, placed, turn, TURN)
+                this.exchange(timeline, node, goneNode, gone, placed, quick)
             } else {
-                this.dropIn(timeline, node, drop, quick ? 0 : move * 0.4)
+                this.dropIn(timeline, node, drop, quick ? 0 : move * 0.4, !quick)
             }
         }
+        const replaced = new Set([...exchanged.values()].map((gone) => gone.pyramid.id))
         for (const leaving of this.leavingPieces) {
+            if (replaced.has(leaving.pyramid.id)) continue
             const node = this.leavingPieceNodes.get(leaving.pyramid.id)
-            if (node) this.liftOut(timeline, node, drop)
+            if (node) this.sinkOut(timeline, node, quick ? QUICK : SINK)
         }
+        const flown = this.flyCards(timeline, flights, hovering)
         for (const [cardId, territory] of toCards) {
             const node = this.cardNodes.get(cardId)
-            if (!node) continue
+            if (!node || flown.has(cardId)) continue
             const was = fromCards.get(cardId)
             if (was) {
                 const start = cardAt(was)
@@ -199,6 +292,7 @@ export class BoardAnimator {
             }
         }
         for (const leaving of this.leavingCards) {
+            if (flown.has(leaving.territory.cardId)) continue
             const node = this.leavingCardNodes.get(leaving.territory.cardId)
             if (node) this.liftOut(timeline, node, drop)
         }
@@ -206,6 +300,256 @@ export class BoardAnimator {
         this.running = timeline
         animationContext.actionTimeline.add(timeline, 0)
         animationContext.afterAnimations(() => this.settle())
+    }
+
+    // Territory cards that come from the hand, a pile or a colour's hand not shown fly onto their
+    // space; those that leave for the discard pile fly to it.
+    private planFlights(
+        from: HydratedGnosticaGameState,
+        to: HydratedGnosticaGameState,
+        fromCards: Map<number, Territory>,
+        toCards: Map<number, Territory>
+    ): CardFlight[] {
+        const places = this.session.cardFlights
+        const flights: CardFlight[] = []
+        for (const [cardId, territory] of fromCards) {
+            if (toCards.has(cardId) || !to.discard.includes(cardId)) continue
+            const pile = places.discardPileSpot()
+            if (!pile) continue
+            flights.push({
+                cardId,
+                territory,
+                from: this.boardSpot(territory),
+                to: pile,
+                arriving: false,
+                fadeIn: true
+            })
+        }
+        for (const [cardId, territory] of toCards) {
+            if (fromCards.has(cardId)) continue
+            const hand = places.fromHand(cardId)
+            const discarded = from.discard.includes(cardId) ? places.discardPileSpot() : undefined
+            const drawn =
+                to.deck.remaining < from.deck.remaining ? places.drawPileSpot() : undefined
+            const actor = from.turn?.factionId
+            const panel = actor === undefined ? undefined : places.factionSpot(actor)
+            const start = hand ?? discarded ?? drawn ?? panel
+            if (!start) continue
+            flights.push({
+                cardId,
+                territory,
+                from: start,
+                to: this.boardSpot(territory),
+                arriving: true,
+                fadeIn: start === panel,
+                face: hand ? places.handFace(cardId) : undefined
+            })
+        }
+        return flights
+    }
+
+    private flyCards(
+        timeline: gsap.core.Timeline,
+        flights: CardFlight[],
+        hovering: Map<string, { placed: PlacedPiece; was: PlacedPiece }[]>
+    ): Set<number> {
+        const flown = new Set<number>()
+        const places = this.session.cardFlights
+        const leaving = flights.some((flight) => !flight.arriving)
+        const fade = FLY * 0.2
+        for (const [key, pieces] of hovering) {
+            const here = flights.filter((flight) => spaceKeyOf(flight.territory) === key)
+            this.changeUnder(timeline, here, pieces, flown)
+        }
+        for (const flight of flights) {
+            if (hovering.has(spaceKeyOf(flight.territory))) continue
+            const at = flight.arriving && leaving ? 0.12 : 0
+            const flyer = places.fly(timeline, String(flight.cardId), flight.from, flight.to, {
+                at,
+                time: FLY,
+                fadeIn: flight.fadeIn
+            })
+            if (!flyer) continue
+            flown.add(flight.cardId)
+            if (flight.arriving) {
+                if (flight.face) {
+                    flight.face.style.visibility = 'hidden'
+                    this.hiddenFaces.push(flight.face)
+                }
+                const node = this.cardNodes.get(flight.cardId)
+                if (node) {
+                    this.touched.push(node)
+                    gsap.set(node, { opacity: 0 })
+                    timeline.to(node, { opacity: 1, duration: fade, ease: 'none' }, at + FLY - fade)
+                }
+                timeline.to(flyer, { opacity: 0, duration: fade, ease: 'none' }, at + FLY - fade)
+            } else {
+                const node = this.leavingCardNodes.get(flight.cardId)
+                if (node) {
+                    this.touched.push(node)
+                    timeline.to(node, { opacity: 0, duration: fade, ease: 'none' }, at)
+                }
+                const cardId = flight.cardId
+                timeline.call(() => handOff(cardId, flyer.getBoundingClientRect()), [], at + FLY)
+            }
+        }
+        return flown
+    }
+
+    // A card changed on a space with pyramids standing on it: they rise off it, the old card
+    // slides out from under them towards where it goes before it flies there, the new one flies
+    // in to beside the space and slides in under them, and they drop back onto it with a bounce,
+    // moving to where they stand on the new card while they are up.
+    private changeUnder(
+        timeline: gsap.core.Timeline,
+        flights: CardFlight[],
+        pieces: { placed: PlacedPiece; was: PlacedPiece }[],
+        flown: Set<number>
+    ) {
+        const places = this.session.cardFlights
+        const fade = FLY * 0.18
+        const nodes = pieces.flatMap(({ placed, was }) => {
+            const node = this.pieceNodes.get(placed.pyramid.id)
+            return node ? [{ node, dx: was.at.x - placed.at.x, dy: was.at.y - placed.at.y }] : []
+        })
+        for (const { node, dx, dy } of nodes) {
+            this.touched.push(node)
+            setPose(node, { x: dx, y: dy })
+            timeline.to(poseOf(node), { y: dy - HOVER, duration: RISE, ease: 'power2.out' }, 0)
+        }
+        let cursor = RISE * 0.7
+        const old = flights.find((flight) => !flight.arriving)
+        if (old) {
+            const away = this.clearOf(old.territory, old.to)
+            const node = this.leavingCardNodes.get(old.cardId)
+            const flyer = places.fly(
+                timeline,
+                String(old.cardId),
+                this.boardSpot(old.territory, away),
+                old.to,
+                { at: cursor + UNDER, time: FLY, fadeIn: true }
+            )
+            if (node && flyer) {
+                flown.add(old.cardId)
+                this.touched.push(node)
+                timeline.to(poseOf(node), { ...away, duration: UNDER, ease: 'power1.in' }, cursor)
+                timeline.to(node, { opacity: 0, duration: fade, ease: 'none' }, cursor + UNDER)
+                const cardId = old.cardId
+                timeline.call(
+                    () => handOff(cardId, flyer.getBoundingClientRect()),
+                    [],
+                    cursor + UNDER + FLY
+                )
+                cursor += UNDER
+            }
+        }
+        const next = flights.find((flight) => flight.arriving)
+        if (next) {
+            const start = old ? cursor - UNDER * 0.8 : cursor
+            const beside = this.clearOf(next.territory, next.from)
+            const flyer = places.fly(
+                timeline,
+                String(next.cardId),
+                next.from,
+                this.boardSpot(next.territory, beside),
+                { at: start, time: FLY, fadeIn: next.fadeIn }
+            )
+            const node = this.arrivingCardNodes.get(next.cardId)
+            const card = this.cardNodes.get(next.cardId)
+            if (flyer && node && card) {
+                flown.add(next.cardId)
+                if (next.face) {
+                    next.face.style.visibility = 'hidden'
+                    this.hiddenFaces.push(next.face)
+                }
+                this.touched.push(node, card)
+                gsap.set(card, { opacity: 0 })
+                setPose(node, beside)
+                gsap.set(node, { opacity: 0 })
+                const landed = start + FLY
+                timeline.to(flyer, { opacity: 0, duration: fade, ease: 'none' }, landed - fade)
+                timeline.to(node, { opacity: 1, duration: fade, ease: 'none' }, landed - fade)
+                timeline.to(
+                    poseOf(node),
+                    { x: 0, y: 0, duration: UNDER, ease: 'power2.out' },
+                    landed
+                )
+                for (const { node: piece } of nodes) {
+                    timeline.to(
+                        poseOf(piece),
+                        { x: 0, y: -HOVER, duration: UNDER, ease: 'power2.inOut' },
+                        landed
+                    )
+                }
+                cursor = landed + UNDER
+            }
+        }
+        for (const { node } of nodes) {
+            timeline.to(poseOf(node), { x: 0, duration: LAND, ease: 'power2.inOut' }, cursor)
+            this.land(timeline, node, cursor, LAND)
+        }
+    }
+
+    // How far a card slides on the board, towards a spot it flies from or to, to be clear of
+    // its own space.
+    private clearOf(territory: Territory, towards: SpotOf): { x: number; y: number } {
+        const here = this.boardSpot(territory)()
+        const there = towards()
+        const card = cardBox(this.session.layout, territory)
+        let x = 0
+        let y = 1
+        if (here && there) {
+            const length = Math.hypot(there.x - here.x, there.y - here.y)
+            if (length > 0) {
+                x = (there.x - here.x) / length
+                y = (there.y - here.y) / length
+            }
+        }
+        const turn = (card.turn * Math.PI) / 180
+        const across =
+            Math.abs(Math.cos(turn)) * card.width + Math.abs(Math.sin(turn)) * card.height
+        const deep =
+            (Math.abs(Math.sin(turn)) * card.width + Math.abs(Math.cos(turn)) * card.height) *
+            this.session.view.tilt
+        const distance = Math.abs(x) * across + Math.abs(y) * deep + 12
+        return { x: x * distance, y: y * distance }
+    }
+
+    // A pyramid dropping onto the board lands with a little bounce.
+    private land(timeline: gsap.core.Timeline, node: SVGGElement, at: number, time: number) {
+        const pose = poseOf(node)
+        const hop = time * 0.3
+        timeline.to(pose, { y: 0, duration: time, ease: 'power2.in' }, at)
+        timeline.to(pose, { y: -BOUNCE, duration: hop, ease: 'power2.out' }, at + time)
+        timeline.to(pose, { y: 0, duration: hop, ease: 'power2.in' }, at + time + hop)
+        const small = hop * 0.6
+        const after = at + time + 2 * hop
+        timeline.to(pose, { y: -BOUNCE * 0.3, duration: small, ease: 'power2.out' }, after)
+        timeline.to(pose, { y: 0, duration: small, ease: 'power2.in' }, after + small)
+    }
+
+    // Where a territory card shows on screen, as the board is fitted now, or off its space by an
+    // offset in the board's units.
+    private boardSpot(territory: Territory, offset = { x: 0, y: 0 }): SpotOf {
+        return () => {
+            const svg = this.container?.querySelector<SVGSVGElement>('svg.board')
+            const viewBox = svg?.viewBox.baseVal
+            if (!svg || !viewBox || viewBox.width === 0) return undefined
+            const box = svg.getBoundingClientRect()
+            const scale = box.width / viewBox.width
+            const layout = this.session.layout
+            const view = this.session.view
+            const centre = screenCentre(layout, view, territory)
+            const card = cardBox(layout, territory)
+            return {
+                x: box.left + (centre.x + offset.x - viewBox.x) * scale,
+                y: box.top + (centre.y + offset.y - viewBox.y) * scale,
+                width: card.width * scale,
+                height: card.height * scale,
+                turn: card.turn,
+                squash: view.tilt
+            }
+        }
     }
 
     private slide(
@@ -220,12 +564,67 @@ export class BoardAnimator {
         timeline.to(poseOf(node), { x: 0, y: 0, duration: time, ease: 'power2.inOut' }, 0)
     }
 
-    private dropIn(timeline: gsap.core.Timeline, node: SVGGElement, time: number, at: number) {
+    // A pyramid or card new to the board drops in, a pyramid landing with a bounce.
+    private dropIn(
+        timeline: gsap.core.Timeline,
+        node: SVGGElement,
+        time: number,
+        at: number,
+        bounce = false
+    ) {
         this.touched.push(node)
         setPose(node, { y: -LIFT })
         gsap.set(node, { opacity: 0 })
-        timeline.to(poseOf(node), { y: 0, duration: time, ease: 'power2.in' }, at)
+        if (bounce) this.land(timeline, node, at, time)
+        else timeline.to(poseOf(node), { y: 0, duration: time, ease: 'power2.in' }, at)
         timeline.to(node, { opacity: 1, duration: time * 0.4, ease: 'none' }, at)
+    }
+
+    // A pyramid destroyed shrinks into its base as it fades.
+    private sinkOut(timeline: gsap.core.Timeline, node: SVGGElement, time: number) {
+        this.touched.push(node)
+        timeline.to(poseOf(node), { scale: 0.1, duration: time, ease: 'power1.in' }, 0)
+        timeline.to(node, { opacity: 0, duration: time * 0.5, ease: 'power1.in' }, time * 0.5)
+    }
+
+    // A pyramid exchanged for another on its space: grown or shrunk, the new one swells or
+    // shrinks from the old one's size and the old one fades into it; replaced by another colour
+    // of the same size, the two cross-fade with a swell.
+    private exchange(
+        timeline: gsap.core.Timeline,
+        node: SVGGElement,
+        goneNode: SVGGElement | undefined,
+        gone: PlacedPiece,
+        placed: PlacedPiece,
+        quick: boolean
+    ) {
+        this.touched.push(node)
+        const time = quick ? QUICK : RESIZE
+        const ratio =
+            PYRAMID_BASE[pieceSize(gone.pyramid.id)] / PYRAMID_BASE[pieceSize(placed.pyramid.id)]
+        const dx = gone.at.x - placed.at.x
+        const dy = gone.at.y - placed.at.y
+        const resized = ratio !== 1
+        setPose(node, { x: dx, y: dy, scale: resized ? ratio : 1 })
+        gsap.set(node, { opacity: 0 })
+        const settle = quick ? 'power2.out' : resized ? 'back.out(2.2)' : 'power2.out'
+        timeline.to(poseOf(node), { x: 0, y: 0, duration: time, ease: 'power2.inOut' }, 0)
+        if (resized) {
+            timeline.to(poseOf(node), { scale: 1, duration: time, ease: settle }, 0)
+        } else if (!quick) {
+            timeline.to(poseOf(node), { scale: 1.12, duration: time / 2, ease: 'power1.out' }, 0)
+            timeline.to(poseOf(node), { scale: 1, duration: time / 2, ease: 'power1.in' }, time / 2)
+        }
+        timeline.to(node, { opacity: 1, duration: time * 0.45, ease: 'none' }, 0)
+        if (!goneNode) return
+        this.touched.push(goneNode)
+        const goneTo = resized ? 1 / ratio : 1.12
+        timeline.to(
+            poseOf(goneNode),
+            { x: -dx, y: -dy, scale: goneTo, duration: time, ease: settle },
+            0
+        )
+        timeline.to(goneNode, { opacity: 0, duration: time * 0.45, ease: 'none' }, time * 0.15)
     }
 
     private liftOut(timeline: gsap.core.Timeline, node: SVGGElement, time: number) {
@@ -286,12 +685,21 @@ export class BoardAnimator {
         this.touched = []
         this.turning.clear()
         this.running = undefined
+        // A face hidden in the hand as its card flew off stays hidden: the hand lets the card go
+        // as the change is shown.
+        this.hiddenFaces = []
+        this.session.cardFlights.flying = []
     }
 
     private stop() {
         this.running?.kill()
+        for (const face of this.hiddenFaces) face.style.visibility = ''
         this.settle()
     }
+}
+
+function spaceKeyOf(space: { x: number; y: number }): string {
+    return `${space.x},${space.y}`
 }
 
 function samePiece(a: Pyramid, b: Pyramid): boolean {

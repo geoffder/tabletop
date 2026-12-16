@@ -20,7 +20,12 @@
         {@const palette = gnosticaPlayerColorPalette[faction.color]}
         {@const turn = state.turn?.factionId === faction.id && !state.result}
         {@const challenger = state.challenge?.factionId === faction.id}
-        <div class="card" class:turn class:out={faction.eliminated}>
+        <div
+            class="card"
+            class:turn
+            class:out={faction.eliminated}
+            {@attach session.cardFlights.faction(faction.id)}
+        >
             <div class="band" style:background={palette?.fill} style:color={palette?.text}>
                 <span class="name">{factionLabel(session, faction.id)}</span>
                 {#if teamed}<span class="team">Team {faction.team + 1}</span>{/if}

@@ -62,6 +62,15 @@ function flyFrom(from: DOMRect, node: Element, delay: number, drawn = false): Tr
     }
 }
 
+// A card that flew here from somewhere drawn apart, such as the board, lands where the place
+// receiving it will show it: the place takes it from there as if a place had sent it.
+export function handOff(key: number, rect: DOMRect) {
+    sent.set(key, rect)
+    setTimeout(() => {
+        if (sent.get(key) === rect) sent.delete(key)
+    }, 1500)
+}
+
 export function sendCard(node: Element, { key }: Key): () => TransitionConfig {
     sent.set(key, node.getBoundingClientRect())
     return () => {
