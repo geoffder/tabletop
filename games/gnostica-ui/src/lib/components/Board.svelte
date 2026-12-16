@@ -64,9 +64,37 @@
     const MARGIN = 10
     const mouse = new MediaQuery('(pointer: fine)')
     const PEEK = $derived(mouse.current ? 45 : 30)
-    // How far the facing picker's buttons reach from its centre, in the board's units.
+    // How far the facing picker's buttons reach from its centre, in the board's units, and the
+    // smallest a button is drawn on screen: where the board is drawn small, as on a phone, the
+    // picker grows to keep its buttons big enough to tap.
     const PICKER_BUTTON = 25
+    const SMALLEST_PICKER_BUTTON = 28
     const pickerReach = $derived(layout.pitch * 0.36)
+    let unitsPerPx = $state(1)
+    function measureUnit(svg: SVGSVGElement) {
+        let frame = requestAnimationFrame(function measure() {
+            const shown = svg.getBoundingClientRect().width
+            const drawn = svg.viewBox.baseVal.width
+            if (shown > 0 && drawn > 0) {
+                const next = drawn / shown
+                if (Math.abs(next - unitsPerPx) > unitsPerPx * 0.005) unitsPerPx = next
+            }
+            frame = requestAnimationFrame(measure)
+        })
+        return () => cancelAnimationFrame(frame)
+    }
+    function growthAt(unitsPerPixel: number): number {
+        return Math.max(1, (SMALLEST_PICKER_BUTTON * unitsPerPixel) / (2 * PICKER_BUTTON))
+    }
+    const pickerGrowth = $derived(growthAt(unitsPerPx))
+    // A pyramid turned where it stands has the picker round it; one still to arrive, round its space.
+    function pickerCentre(facing: { pieceId?: number; space: Space }) {
+        const standing = pieces.find(
+            ({ pyramid }) =>
+                pyramid.id === facing.pieceId && spaceKey(pyramid) === spaceKey(facing.space)
+        )
+        return standing?.at ?? centreOf(facing.space)
+    }
     type Box = { left: number; right: number; top: number; bottom: number }
     function boxOf(space: Space): Box {
         const centre = planCentre(layout, space)
@@ -101,12 +129,13 @@
                 needed.has(spaceKey(space))
         )
         const core = (held.length > 0 ? held : spaces).map(boxOf)
-        if (marking && session.facingFor) core.push(pickerBox(session.facingFor.space))
-        const fitted: Box = {
-            left: Math.min(...core.map((box) => box.left)),
-            right: Math.max(...core.map((box) => box.right)),
-            top: Math.min(...core.map((box) => box.top)),
-            bottom: Math.max(...core.map((box) => box.bottom))
+        const picking = marking ? session.facingFor : undefined
+        let fitted = enclosing(core)
+        if (picking) {
+            for (let pass = 0; pass < 2; pass++) {
+                const box = pickerBox(picking, growthAt(1 / fitScale(fitted)))
+                fitted = enclosing([...core, box])
+            }
         }
         const reach = { ...fitted }
         for (const space of spaces) {
@@ -140,14 +169,34 @@
         }
     })
 
-    // Everything the facing picker draws round a space: its halo, arrows and tick.
-    function pickerBox(space: Space): Box {
-        const centre = centreOf(space)
-        const across = Math.max(pickerReach * 1.45, pickerReach + PICKER_BUTTON)
+    function enclosing(boxes: Box[]): Box {
+        return {
+            left: Math.min(...boxes.map((box) => box.left)),
+            right: Math.max(...boxes.map((box) => box.right)),
+            top: Math.min(...boxes.map((box) => box.top)),
+            bottom: Math.max(...boxes.map((box) => box.bottom))
+        }
+    }
+
+    // The scale the view would rest the board at, fitted round the box.
+    function fitScale(box: Box): number {
+        if (!viewSize || viewSize.width <= 0 || viewSize.height <= 0) return 1
+        return Math.min(
+            viewSize.width / (box.right - box.left + 2 * (MARGIN + PEEK)),
+            viewSize.height / (box.bottom - box.top + 2 * (MARGIN + PEEK))
+        )
+    }
+
+    // Everything the facing picker draws: its halo, arrows and tick.
+    function pickerBox(facing: { pieceId?: number; space: Space }, growth: number): Box {
+        const centre = pickerCentre(facing)
+        const reach = pickerReach * growth
+        const button = PICKER_BUTTON * growth
+        const across = Math.max(reach * 1.45, reach + button)
         const deep = Math.max(
-            pickerReach * 1.45 * view.tilt,
-            pickerReach * view.tilt + PICKER_BUTTON,
-            pickerReach * 1.05 * view.tilt + PICKER_BUTTON
+            reach * 1.45 * view.tilt,
+            reach * view.tilt + button,
+            reach * 1.05 * view.tilt + button
         )
         return {
             left: centre.x - across,
@@ -184,6 +233,7 @@
     <svg
         class="board"
         {@attach watchView}
+        {@attach marking && session.facingFor ? measureUnit : undefined}
         viewBox="{bounds.x} {bounds.y} {bounds.width} {bounds.height}"
         width={bounds.width}
         height={bounds.height}
@@ -376,9 +426,10 @@
 
         {#if marking && session.facingFor}
             <FacingPicker
-                at={centreOf(session.facingFor.space)}
+                at={pickerCentre(session.facingFor)}
                 tilt={view.tilt}
-                reach={pickerReach}
+                reach={pickerReach * pickerGrowth}
+                grow={pickerGrowth}
                 choices={session.facingChoices}
                 optional={session.facingOptional}
                 toTable={(facing) => tableFacing(layout, facing)}
