@@ -85,13 +85,16 @@
         height: 100%;
         pointer-events: none;
         transition: transform 0.15s ease;
-        filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.45));
     }
 
+    /* A box shadow rather than a drop-shadow filter: a filter draws a tilted card flat and
+       turns the picture, blurring it, where a box shadow leaves it drawn where it sits. */
     .face svg {
         display: block;
         width: 100%;
         height: 100%;
+        border-radius: 6px;
+        box-shadow: var(--gn-card-shadow, 0 3px 4px -1px rgb(0 0 0 / 0.45));
     }
 
     /* Above every face, lifted or not; a later card's covers the part of the one before that
@@ -117,7 +120,6 @@
     .choosable .face svg {
         outline: 2px solid var(--gn-mark);
         outline-offset: -1px;
-        border-radius: 6px;
     }
 
     .chosen .face,

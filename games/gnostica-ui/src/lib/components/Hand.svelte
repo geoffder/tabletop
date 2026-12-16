@@ -544,7 +544,7 @@
     }
 
     .out .lift {
-        filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.55));
+        --gn-card-shadow: 0 8px 14px -1px rgb(0 0 0 / 0.55);
     }
 
     .above {
@@ -572,7 +572,7 @@
     }
 
     .played {
-        filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.55));
+        --gn-card-shadow: 0 8px 14px -1px rgb(0 0 0 / 0.55);
     }
 
     /* The size of a card in play, for the card played from the hand to grow to. */
