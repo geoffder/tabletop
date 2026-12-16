@@ -74,6 +74,7 @@ The user reports these from a real phone, so start from their screenshot.
 
 ## Gotchas
 
+- **Off by a few pixels in Firefox only**, appearing as a motion ends, a zoom settles or the board repaints: follow the `firefox-svg-zoom` skill. Headless Firefox can draw it right while the player's does not.
 - New game form: the first `player name` field is disabled; fill `input[placeholder="player name"]:not([disabled])`.
 - The first request after Vite starts can time out while it optimises dependencies; retry.
 - Only one game's harness can serve on 5173; switching branches stops the other title's harness. To work on a second title without disturbing uncommitted work, check its branch out as a worktree under `tmp/` (`git worktree add tmp/<slug>-wt <branch>`, then `pnpm install --prefer-offline` there in the container); its harness falls back to 5174, and `PORT=5174` points `shot.mjs` at it.
