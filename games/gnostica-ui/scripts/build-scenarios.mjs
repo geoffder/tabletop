@@ -94,34 +94,58 @@ function write(slug, name, scenario) {
 const grid = (cards) =>
     cards.map((cardId, index) => [(index % 3) - 1, Math.floor(index / 3) - 1, cardId])
 
+const middleBoard = {
+    territories: [
+        ...grid([R(3), Major.Lovers, S(7), C(13), D(5), Major.Death, Major.Sun, S(10), R(13)]),
+        [2, 0, C(4)],
+        [-2, -1, D(9)]
+    ],
+    pyramids: [
+        [piece(0, 3), 0, 0, East],
+        [piece(0, 1), 0, 0, Up],
+        [piece(1, 2), 0, 0, West],
+        [piece(0, 2), -1, -1, South],
+        [piece(1, 1), 1, 1, North],
+        [piece(1, 3), 1, 0, Up],
+        [piece(0, 1, 1), 2, 0, West],
+        [piece(1, 1, 1), -1, 1, East],
+        [piece(1, 2, 1), -2, -1, Up],
+        [piece(0, 3, 1), 0, -1, North]
+    ],
+    discard: [C(9), R(11)]
+}
+const bobsHand = [C(7), R(2), Major.Magician, S(3), D(11)]
+
 write(
     'middle-game',
     'Middle game',
     position({
-        territories: [
-            ...grid([R(3), Major.Lovers, S(7), C(13), D(5), Major.Death, Major.Sun, S(10), R(13)]),
-            [2, 0, C(4)],
-            [-2, -1, D(9)]
-        ],
-        pyramids: [
-            [piece(0, 3), 0, 0, East],
-            [piece(0, 1), 0, 0, Up],
-            [piece(1, 2), 0, 0, West],
-            [piece(0, 2), -1, -1, South],
-            [piece(1, 1), 1, 1, North],
-            [piece(1, 3), 1, 0, Up],
-            [piece(0, 1, 1), 2, 0, West],
-            [piece(1, 1, 1), -1, 1, East],
-            [piece(1, 2, 1), -2, -1, Up],
-            [piece(0, 3, 1), 0, -1, North]
-        ],
-        hands: [
-            [Major.Chariot, C(2), R(5), S(12), Major.Star, D(14)],
-            [C(7), R(2), Major.Magician, S(3), D(11)]
-        ],
-        discard: [C(9), R(11)]
+        ...middleBoard,
+        hands: [[Major.Chariot, C(2), R(5), S(12), Major.Star, D(14)], bobsHand]
     })
 )
+
+// The middle game with Alice's hand in another order: the King of Discs, played to grow the
+// Queen of Cups, offers the Chariot and the Star, which lie beside or under it in the hand.
+for (const [slug, name, hand] of [
+    [
+        'played-card-right',
+        'Played card on the right',
+        [C(2), R(5), S(12), Major.Chariot, Major.Star, D(14)]
+    ],
+    [
+        'played-card-middle',
+        'Played card in the middle',
+        [C(2), R(5), Major.Chariot, D(14), Major.Star, S(12)]
+    ],
+    [
+        'played-card-left',
+        'Played card on the left',
+        [D(14), Major.Star, Major.Chariot, C(2), R(5), S(12)]
+    ]
+]) {
+    write(slug, name, position({ ...middleBoard, hands: [hand, bobsHand] }))
+}
 
 write(
     'two-colours',

@@ -17,8 +17,8 @@
     import Header from './Header.svelte'
     import ActionPanel from './ActionPanel.svelte'
     import Hand from './Hand.svelte'
-    import OverlayToggle from './OverlayToggle.svelte'
     import StarWheel from './StarWheel.svelte'
+    import CardFlights from './CardFlights.svelte'
     import { GnosticaGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { fetchAllLooks } from '$lib/board/lookImages.js'
@@ -53,7 +53,90 @@
         }
         session.letGo()
     }
+
+    type ToggleIcon = 'flat' | 'square' | 'turn' | 'plain'
+    const viewToggles: {
+        label: string
+        icon: ToggleIcon
+        pressed: () => boolean
+        onToggle: () => void
+    }[] = [
+        {
+            label: 'Top-down view',
+            icon: 'flat',
+            pressed: () => session.flatBoard,
+            onToggle: () => session.toggleFlatBoard()
+        },
+        {
+            label: 'Square tiles',
+            icon: 'square',
+            pressed: () => session.squareCards,
+            onToggle: () => session.toggleSquareCards()
+        },
+        {
+            label: 'Turn board 90°',
+            icon: 'turn',
+            pressed: () => session.turnedBoard,
+            onToggle: () => session.toggleTurnedBoard()
+        },
+        {
+            label: 'Plain faces',
+            icon: 'plain',
+            pressed: () => session.plainFaces,
+            onToggle: () => session.togglePlainFaces()
+        }
+    ]
+
+    // The view toggles sit in a menu over the board's corner, which stays open until a tap
+    // elsewhere or Escape, so several can be changed in one go.
+    let menuOpen = $state(false)
+    const closeOnTapOff: Attachment<HTMLElement> = (node) => {
+        const away = (event: PointerEvent) => {
+            if (!(event.target instanceof Node) || !node.contains(event.target)) menuOpen = false
+        }
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') menuOpen = false
+        }
+        window.addEventListener('pointerdown', away, true)
+        window.addEventListener('keydown', escape)
+        return () => {
+            window.removeEventListener('pointerdown', away, true)
+            window.removeEventListener('keydown', escape)
+        }
+    }
 </script>
+
+{#snippet toggleIcon(icon: ToggleIcon)}
+    <svg
+        viewBox="0 0 16 16"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.4"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        {#if icon === 'flat'}
+            <path d="M2 2 H14 V14 H2 Z M2 2 L14 14 M14 2 L2 14"></path>
+        {:else if icon === 'square'}
+            <rect x="2" y="2" width="5" height="5"></rect>
+            <rect x="9" y="2" width="5" height="5"></rect>
+            <rect x="2" y="9" width="5" height="5"></rect>
+            <rect x="9" y="9" width="5" height="5"></rect>
+        {:else if icon === 'turn'}
+            <!-- A tile standing, dashed, turned a quarter round to lie on its side. -->
+            <path d="M2 14 V2.5 H7 V9" stroke-width="1" stroke-dasharray="1.5 1.5"></path>
+            <rect x="1.5" y="9" width="13" height="5.5" rx="1"></rect>
+            <path d="M9 2.8 A6 6 0 0 1 13.4 7.4"></path>
+            <path d="M11 6.8 L13.5 7.8 L14.6 5.2"></path>
+        {:else}
+            <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>
+            <circle cx="8" cy="8" r="2.4"></circle>
+        {/if}
+    </svg>
+{/snippet}
 
 <div class="gn-table">
     <DefaultTableLayout phoneColumns={{ sidePeekVw: 3 }}>
@@ -125,51 +208,14 @@
                                 <StarWheel interactive={session.canMoveZodiac} size={112} />
                             </div>
                         {/if}
-                        <div
-                            class="board-toggles pointer-events-auto absolute right-0 bottom-11 z-10"
-                        >
-                            <OverlayToggle
-                                label="Top-down view"
-                                pressed={session.flatBoard}
-                                onToggle={() => session.toggleFlatBoard()}
-                            >
-                                <svg
-                                    viewBox="0 0 16 16"
-                                    width="16"
-                                    height="16"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="1.4"
-                                    stroke-linejoin="round"
-                                    aria-hidden="true"
-                                >
-                                    <path d="M2 2 H14 V14 H2 Z M2 2 L14 14 M14 2 L2 14"></path>
-                                </svg>
-                            </OverlayToggle>
-                            <OverlayToggle
-                                label="Square tiles"
-                                pressed={session.squareCards}
-                                onToggle={() => session.toggleSquareCards()}
-                            >
-                                <svg
-                                    viewBox="0 0 16 16"
-                                    width="16"
-                                    height="16"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="1.4"
-                                    aria-hidden="true"
-                                >
-                                    <rect x="2" y="2" width="5" height="5"></rect>
-                                    <rect x="9" y="2" width="5" height="5"></rect>
-                                    <rect x="2" y="9" width="5" height="5"></rect>
-                                    <rect x="9" y="9" width="5" height="5"></rect>
-                                </svg>
-                            </OverlayToggle>
-                            <OverlayToggle
-                                label="Turn board"
-                                pressed={session.turnedBoard}
-                                onToggle={() => session.toggleTurnedBoard()}
+                        <div class="view-menu" {@attach closeOnTapOff}>
+                            <button
+                                type="button"
+                                class="opener"
+                                aria-label="View options"
+                                aria-haspopup="menu"
+                                aria-expanded={menuOpen}
+                                onclick={() => (menuOpen = !menuOpen)}
                             >
                                 <svg
                                     viewBox="0 0 16 16"
@@ -179,31 +225,30 @@
                                     stroke="currentColor"
                                     stroke-width="1.4"
                                     stroke-linecap="round"
-                                    stroke-linejoin="round"
                                     aria-hidden="true"
                                 >
-                                    <path d="M3 9 A5.5 5.5 0 1 0 8 3.5 H5"></path>
-                                    <path d="M7 1.5 L5 3.5 L7 5.5"></path>
+                                    <path d="M2 4 H14 M2 8 H14 M2 12 H14"></path>
+                                    <circle cx="5" cy="4" r="1.6" fill="currentColor"></circle>
+                                    <circle cx="11" cy="8" r="1.6" fill="currentColor"></circle>
+                                    <circle cx="7" cy="12" r="1.6" fill="currentColor"></circle>
                                 </svg>
-                            </OverlayToggle>
-                            <OverlayToggle
-                                label="Plain faces"
-                                pressed={session.plainFaces}
-                                onToggle={() => session.togglePlainFaces()}
-                            >
-                                <svg
-                                    viewBox="0 0 16 16"
-                                    width="16"
-                                    height="16"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="1.4"
-                                    aria-hidden="true"
-                                >
-                                    <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>
-                                    <circle cx="8" cy="8" r="2.4"></circle>
-                                </svg>
-                            </OverlayToggle>
+                            </button>
+                            {#if menuOpen}
+                                <div class="list" role="menu">
+                                    {#each viewToggles as toggle (toggle.label)}
+                                        <button
+                                            type="button"
+                                            role="menuitemcheckbox"
+                                            aria-checked={toggle.pressed()}
+                                            onclick={toggle.onToggle}
+                                        >
+                                            {@render toggleIcon(toggle.icon)}
+                                            <span>{toggle.label}</span>
+                                            <span class="dot"></span>
+                                        </button>
+                                    {/each}
+                                </div>
+                            {/if}
                         </div>
                     {/snippet}
                 </ScalingWrapper>
@@ -213,6 +258,7 @@
             </div>
         {/snippet}
     </DefaultTableLayout>
+    <CardFlights />
 </div>
 
 <style>
@@ -224,11 +270,76 @@
             var(--gn-table);
     }
 
-    .board-toggles {
+    .view-menu {
+        position: absolute;
+        right: 0;
+        bottom: 40px;
+        z-index: 10;
+        display: flex;
+        pointer-events: auto;
+    }
+
+    .view-menu .opener {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 32px;
+        border: 2px solid rgb(55 65 81);
+        border-radius: 8px;
+        background: rgb(0 0 0 / 0.7);
+        color: rgb(209 213 219);
+    }
+
+    .view-menu .opener[aria-expanded='true'] {
+        color: white;
+        border-color: var(--gn-toggle-on);
+    }
+
+    .view-menu .list {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + 4px);
         display: flex;
         flex-direction: column;
-        align-items: flex-end;
-        gap: 4px;
+        padding: 4px;
+        border: 2px solid rgb(55 65 81);
+        border-radius: 8px;
+        background: rgb(0 0 0 / 0.85);
+        color: rgb(209 213 219);
+        font-size: 13px;
+        white-space: nowrap;
+    }
+
+    .view-menu .list button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 5px;
+    }
+
+    @media (hover: hover) {
+        .view-menu .list button:hover {
+            background: rgb(255 255 255 / 0.08);
+        }
+    }
+
+    .view-menu .dot {
+        width: 8px;
+        height: 8px;
+        margin-left: auto;
+        border-radius: 999px;
+        box-shadow: inset 0 0 0 1.5px rgb(75 85 99);
+    }
+
+    .view-menu .list button[aria-checked='true'] {
+        color: white;
+    }
+
+    .view-menu .list button[aria-checked='true'] .dot {
+        background: var(--gn-toggle-on);
+        box-shadow: none;
     }
 
     .wheel {
