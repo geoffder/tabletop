@@ -425,6 +425,7 @@
             bind:isOpen={viewOpen}
             triggeredBy="#{discardOpener}"
             trigger="click"
+            triggerDelay={0}
             placement="top-end"
             offset={10}
             arrow={false}
@@ -726,7 +727,10 @@
         box-shadow: 0 0 14px 2px rgb(255 182 72 / 0.45);
     }
 
+    /* Its own width wherever it is first placed: shrunk to the room beside the pile before
+       it moves left, it would wrap tall, then grow back over the next frames as it moved. */
     .fit :global(.discard-view) {
+        width: max-content;
         background: var(--gn-panel) !important;
         border: none !important;
         border-radius: 10px !important;

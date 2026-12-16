@@ -70,6 +70,7 @@
             placement="bottom"
             triggeredBy="#{guideId}"
             trigger="click"
+            triggerDelay={0}
             offset={8}
             arrow={false}><PowerGuide /></Popover
         >
