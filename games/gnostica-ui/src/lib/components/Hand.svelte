@@ -107,6 +107,15 @@
     )
     const splayOf = (under: number) => -SPLAY * under
 
+    // Hand cards offered for a use while the card played from the hand covers some of them, as
+    // where the board leaves it no room to rise clear: it slides along the strip, over the piles
+    // if need be, the hand parts round its place as far as the strip leaves room, and the
+    // offered cards are drawn over it for anything still covered.
+    const handOffering = $derived(lifted && acting && session.handChoices.size > 0)
+    let covers = $state(false)
+    let parted = $state({ left: 0, right: 0 })
+    let drawOver = $state(false)
+
     // A card in play rises above the hand only as far as the board leaves room: it never covers
     // the board drawn above, and shrinks to the room between the board and the table's foot when
     // it cannot rise at all, over the hand.
@@ -128,21 +137,41 @@
         .map((part) => `svg.board ${part}`)
         .join(', ')
 
-    // The lowest the board shows anything between `left` and `right` on screen, no lower than
-    // the foot of the area it scrolls in.
-    function boardFoot(left: number, right: number): number | undefined {
+    // The controls laid over the board, which a card in play must not cover either: the zoom
+    // buttons, the view menu and the Star Wheel.
+    function overBoard(): Element[] {
+        const zoom = document.querySelector('button[aria-label="Zoom in"]')?.parentElement
+        return [...(zoom ? [zoom] : []), ...document.querySelectorAll('.view-menu, .wheel')]
+    }
+
+    // What a card in play must stay below, on screen: the board's content and the controls over
+    // it, and the foot of the area the board scrolls in, below which the board shows nothing.
+    type Blockers = { boxes: DOMRect[]; clip: number }
+    function blockers(): Blockers | undefined {
         const board = document.querySelector('svg.board')
         if (!board) return undefined
-        let foot = -Infinity
-        for (const part of document.querySelectorAll(BOARD_CONTENT)) {
-            const box = part.getBoundingClientRect()
-            if (box.right > left && box.left < right) foot = Math.max(foot, box.bottom)
-        }
+        const boxes = [...document.querySelectorAll(BOARD_CONTENT), ...overBoard()]
+            .map((part) => part.getBoundingClientRect())
+            .filter((box) => box.width > 0 && box.height > 0)
+        let clip = Infinity
         for (let node = board.parentElement; node; node = node.parentElement) {
             const { overflowX, overflowY } = getComputedStyle(node)
             if ([overflowX, overflowY].some((value) => value !== 'visible')) {
-                foot = Math.min(foot, node.getBoundingClientRect().bottom)
+                clip = node.getBoundingClientRect().bottom
                 break
+            }
+        }
+        return { boxes, clip }
+    }
+
+    // The lowest the board, or a control over it, shows anything between `left` and `right` on
+    // screen; the board's content no lower than the foot of the area it scrolls in.
+    function footBetween(found: Blockers | undefined, left: number, right: number): number {
+        if (!found) return -Infinity
+        let foot = -Infinity
+        for (const box of found.boxes) {
+            if (box.right > left && box.left < right) {
+                foot = Math.max(foot, Math.min(box.bottom, found.clip))
             }
         }
         return foot
@@ -150,10 +179,15 @@
 
     // How high above the strip's foot a card `height` tall, centred `centre` across the strip,
     // may stand, and how far it must shrink, to stay clear of the board.
-    function roomAbove(centre: number, width: number, height: number) {
+    function roomAbove(
+        centre: number,
+        width: number,
+        height: number,
+        found: Blockers | undefined = blockers()
+    ) {
         const strip = fit!.getBoundingClientRect()
         const middle = strip.left + centre
-        const foot = boardFoot(middle - width / 2, middle + width / 2) ?? -Infinity
+        const foot = footBetween(found, middle - width / 2, middle + width / 2)
         const free = strip.bottom - Math.max(foot, 0) - GAP
         return {
             bottom: Math.max(0, Math.min(strip.height - GAP, free - height)),
@@ -178,17 +212,117 @@
         const spread = height * Math.sin((SPLAY * extras.length * Math.PI) / 180)
         const half = width / 2 + spread + EDGE
         const across = fit.clientWidth
-        const centre =
-            across < 2 * half ? across / 2 : Math.min(Math.max(from, half), across - half)
-        const { bottom, scale } = roomAbove(centre, width + 2 * spread, height)
+        let centre = across < 2 * half ? across / 2 : Math.min(Math.max(from, half), across - half)
+        const found = blockers()
+        let { bottom, scale } = roomAbove(centre, width + 2 * spread, height, found)
+        const offered = [...fit.querySelectorAll<HTMLElement>('.fan .slot[data-offered]')]
+        const shownBottom = (y: number) => slot.offsetTop + slot.offsetHeight + y
+        const yOf = (at: number) => fit!.clientHeight - at - (slot.offsetTop + slot.offsetHeight)
+        // Whether the card in play, where it shows, lies over the cards of the fan offered,
+        // decided as it would show unhelped, so moving it clear does not undo it.
+        const shownHalf = (width * scale) / 2
+        const strip = fit.getBoundingClientRect()
+        const overlaps = offered.some((other) => {
+            const face = (other.querySelector('.face') ?? other).getBoundingClientRect()
+            const span = faceSpan(other)
+            return (
+                shownBottom(yOf(bottom)) > face.top - strip.top + 3 &&
+                span.right > centre - shownHalf + 3 &&
+                span.left < centre + shownHalf - 3
+            )
+        })
+        if (!covers && overlaps) covers = true
+        if (!handOffering && covers) covers = false
+        let nextParted = { left: 0, right: 0 }
+        let nextOver = false
+        if (handOffering && covers) {
+            const clear = clearOfOffered(from, shownHalf, slot, offered, (at) =>
+                roomAbove(at, width + 2 * spread, height, found)
+            )
+            centre = clear.centre
+            nextParted = { left: clear.left, right: clear.right }
+            // Any corner left under it, as a leaning card reaches past what was measured, shows.
+            nextOver = true
+            ;({ bottom, scale } = roomAbove(centre, width + 2 * spread, height, found))
+        }
+        if (nextParted.left !== parted.left || nextParted.right !== parted.right) {
+            parted = nextParted
+        }
+        if (nextOver !== drawOver) drawOver = nextOver
         const next = {
             cardId,
             x: centre - from,
-            y: fit.clientHeight - bottom - (slot.offsetTop + slot.offsetHeight),
+            y: yOf(bottom),
             scale: (width / slot.offsetWidth) * scale
         }
         if (Object.entries(next).some(([key, value]) => lift[key as keyof typeof lift] !== value)) {
             lift = next
+        }
+    }
+
+    // Where the card in play stands clear of the offered cards: slid along the strip, over the
+    // piles if need be, and the hand parted round its place as far as the strip
+    // leaves room, the cards right of it no further than the piles. Of every place along the
+    // strip, the one leaving least of an offered card under it, then moving least, sliding
+    // before parting, and not shrinking it to keep it off the board or the controls over it.
+    // Offered cards are drawn over the card in play, for what is still covered.
+    function clearOfOffered(
+        from: number,
+        half: number,
+        slot: HTMLElement,
+        offered: HTMLElement[],
+        room: (centre: number) => { scale: number }
+    ): { centre: number; left: number; right: number; over: boolean } {
+        const across = fit!.clientWidth
+        const placed = [...fit!.querySelectorAll<HTMLElement>('.fan .slot')]
+        const at = placed.indexOf(slot)
+        const leftOf = offered.filter((other) => placed.indexOf(other) < at)
+        const rightOf = offered.filter((other) => placed.indexOf(other) > at)
+        // The card in play's centre must be at least `need` (less the part left) and at most
+        // `allow` (plus the part right) to clear them.
+        const need = leftOf.length
+            ? Math.max(...leftOf.map((other) => faceSpan(other).right)) + half + EDGE
+            : -Infinity
+        const allow = rightOf.length
+            ? Math.min(...rightOf.map((other) => faceSpan(other).left)) - half - EDGE
+            : Infinity
+        const others = placed.filter((other) => other !== slot).map(faceSpan)
+        const leftmost = Math.min(...others.map((span) => span.left))
+        const rightmost = Math.max(...others.map((span) => span.right))
+        const piles = fit!.querySelector<HTMLElement>('.piles')
+        const stop = piles
+            ? piles.getBoundingClientRect().left - fit!.getBoundingClientRect().left - EDGE
+            : across - EDGE
+        const leftRoom = Math.max(0, leftmost - EDGE)
+        const rightRoom = Math.max(0, stop - rightmost)
+        let best = { centre: from, left: 0, right: 0, over: false }
+        let bestCost = Infinity
+        const lowest = Math.min(half + EDGE, from)
+        const highest = Math.max(across - half - EDGE, from)
+        for (let centre = lowest; centre <= highest + 0.5; centre += 2) {
+            const left = Math.min(leftRoom, Math.max(0, need - centre))
+            const right = Math.min(rightRoom, Math.max(0, centre - allow))
+            const covered = Math.max(0, need - left - centre) + Math.max(0, centre - allow - right)
+            // Shrinking to stay below the board or its controls costs as much as covering.
+            const shrunk = (1 - room(centre).scale) * slot.offsetHeight * 2
+            const cost = (covered + shrunk) * 1000 + (left + right) * 1.5 + Math.abs(centre - from)
+            if (cost < bestCost) {
+                bestCost = cost
+                best = { centre, left, right, over: covered > 1 }
+            }
+        }
+        return best
+    }
+
+    // Where a card of the fan shows across the strip, as it leans and rises in its place: its
+    // face's reach past its place, laid on the place, so the hand parting does not move it.
+    function faceSpan(slot: HTMLElement): { left: number; right: number } {
+        const face = slot.querySelector('.face') ?? slot
+        const shown = face.getBoundingClientRect()
+        const place = slot.getBoundingClientRect()
+        return {
+            left: slot.offsetLeft + shown.left - place.left,
+            right: slot.offsetLeft + shown.right - place.left
         }
     }
 
@@ -203,6 +337,7 @@
             void session.gameState
             void session.layout
             void session.view
+            void handOffering
             place()
             const later = setTimeout(place, 900)
             return () => clearTimeout(later)
@@ -287,6 +422,13 @@
                         <div
                             class="slot"
                             class:out
+                            class:over={drawOver && session.handChoices.has(cardId)}
+                            data-offered={!out && session.handChoices.has(cardId) ? '' : undefined}
+                            style:--spread="{out || slots.findIndex((slot) => slot.out) < 0
+                                ? 0
+                                : index < slots.findIndex((slot) => slot.out)
+                                  ? -parted.left
+                                  : parted.right}px"
                             style:--tilt="{out ? splayOf(extras.length) : offset * LEAN}deg"
                             style:--drop="{out ? 0 : arcOf(offset)}px"
                             animate:flip={{ duration: prefersReducedMotion.current ? 0 : 220 }}
@@ -299,6 +441,7 @@
                                 in:receiveCard={{ key: cardId, from: fromDeck }}
                                 out:sendCard={{ key: cardId }}
                                 {@attach out ? lifting(cardId) : undefined}
+                                {@attach session.cardFlights.handCard(cardId)}
                             >
                                 <HandCard
                                     {cardId}
@@ -387,6 +530,7 @@
                     class="back"
                     class:live={deckLabel !== undefined}
                     bind:this={deck}
+                    {@attach session.cardFlights.drawPile}
                     aria-disabled={deckLabel === undefined}
                     aria-label={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
                     onclick={() => session.tapDeck()}
@@ -395,7 +539,7 @@
                 <span class="caption">Draw</span>
             </div>
             <div class="pile discard-pile" class:offering>
-                <div class="empty-pile"></div>
+                <div class="empty-pile" {@attach session.cardFlights.discardPile}></div>
                 {#each pileTop as cardId (cardId)}
                     <div
                         class="top"
@@ -478,12 +622,12 @@
 
     .strip {
         /* Six cards fanned, half of each but the last covered, beside two piles a little smaller. */
-        --gn-card-width: min(96px, calc((100cqi - 64px) / 5.8));
+        --gn-card-width: min(96px, calc((100cqi - 50px) / 5.8));
         --gn-pile-width: calc(var(--gn-card-width) * 0.78);
         display: flex;
         align-items: flex-end;
         justify-content: center;
-        gap: 14px;
+        gap: 6px;
         /* Below, room for the outer cards' lean. */
         padding: 10px 8px 9px;
     }
@@ -538,10 +682,23 @@
         transform: translateY(var(--drop, 0px)) rotate(var(--tilt, 0deg));
     }
 
+    .fan .slot {
+        translate: var(--spread, 0px) 0;
+        transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* Offered cards drawn over the card in play. */
+    .slot.over {
+        position: relative;
+        z-index: 25;
+    }
+
     .lift {
         position: relative;
         transform-origin: 50% 100%;
-        transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+        transition:
+            transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+            opacity 0.25s ease;
     }
 
     .out .lift {
@@ -561,7 +718,7 @@
 
     /* A card in play, blown up over the hand; taps pass to the board under it. */
     .in-play {
-        --gn-card-width: min(170px, calc(min(96px, calc((100cqi - 64px) / 5.8)) * 1.75));
+        --gn-card-width: min(170px, calc(min(96px, calc((100cqi - 50px) / 5.8)) * 1.75));
         position: absolute;
         left: 50%;
         z-index: 20;
@@ -608,10 +765,12 @@
         color: var(--gn-table-ink-quiet);
     }
 
+    /* The rule sits nearer the draw pile than the piles are to each other, leaving the hand
+       the room. */
     .piles {
         display: flex;
         gap: 10px;
-        padding-left: 12px;
+        padding-left: 6px;
         border-left: 1px solid var(--gn-panel-rule);
     }
 
@@ -832,18 +991,18 @@
         }
 
         .strip {
-            --gn-card-width: min(84px, calc((100cqi - 32px) / 6));
-            gap: 8px;
+            --gn-card-width: min(84px, calc((100cqi - 24px) / 6));
+            gap: 4px;
             padding: 8px 4px 4px;
         }
 
         .in-play {
-            --gn-card-width: min(140px, calc(min(84px, calc((100cqi - 32px) / 6)) * 1.6));
+            --gn-card-width: min(140px, calc(min(84px, calc((100cqi - 24px) / 6)) * 1.6));
         }
 
         .piles {
             gap: 6px;
-            padding-left: 8px;
+            padding-left: 4px;
         }
 
         .caption {

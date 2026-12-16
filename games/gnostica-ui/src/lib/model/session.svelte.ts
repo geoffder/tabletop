@@ -5,6 +5,7 @@ import {
     type TitlePreferences,
     undoableStagedSelection
 } from '@tabletop/frontend-components'
+import { CardFlights } from '$lib/animators/cardFlights.svelte.js'
 import type { GameAction } from '@tabletop/common'
 import {
     ActionType,
@@ -52,6 +53,7 @@ import {
     choiceLabel,
     destinationOf,
     minionOf,
+    overkill,
     takenCardOf,
     pieceKey,
     spaceKey,
@@ -108,6 +110,9 @@ export class GnosticaGameSession extends GameSession<
     readonly preferences: TitlePreferences<typeof GnosticaPreferences> = this.createPreferences(
         GnosticaPreferenceDefinition
     )
+
+    // Cards flying between the hand, the piles and the board as a change plays.
+    readonly cardFlights = new CardFlights()
 
     flatBoard: boolean = $derived(this.preferences.values.flatBoard)
     squareCards: boolean = $derived(this.preferences.values.squareCards)
@@ -261,7 +266,9 @@ export class GnosticaGameSession extends GameSession<
 
     // The Chariot, Strength, Death and Sun offer their two powers one at a time; a first power
     // only legal as half of a combined use waits for the second to finish it.
-    private singleUses: PowerUse[] = $derived(this.uses.filter((use) => !isCombined(use)))
+    private singleUses: PowerUse[] = $derived(
+        this.uses.filter((use) => !isCombined(use) && !overkill(this.gameState, use))
+    )
     halves: Half[] = $derived(
         shortcutHalves(this.gameState, this.uses, new Set(this.singleUses.map(choiceKey)))
     )
@@ -340,15 +347,30 @@ export class GnosticaGameSession extends GameSession<
 
     // What the player may do first to the target chosen, one entry per use apart from
     // orientation.
+    // What the target chosen offers. A pyramid standing on a space that is a target too offers
+    // the territory's uses after its own: the pyramid covers the middle of the card, so a tap on
+    // it is the likeliest way to pick either.
     private targetedChoices: Choice[] = $derived.by(() => {
         const target = this.selectedTarget
         if (target === undefined) return []
+        const under = this.spaceUnder(target)
         const seen = new Map<string, Choice>()
-        for (const choice of this.minionChoicesOf) {
-            if (choice.target === target && !seen.has(choice.key)) seen.set(choice.key, choice)
+        for (const wanted of [target, under]) {
+            if (wanted === undefined) continue
+            for (const choice of this.minionChoicesOf) {
+                if (choice.target === wanted && !seen.has(choice.key)) seen.set(choice.key, choice)
+            }
         }
         return [...seen.values()]
     })
+
+    private spaceUnder(target: string): string | undefined {
+        if (!target.startsWith('piece:')) return undefined
+        const pyramid = this.gameState.board.pyramid(Number(target.slice('piece:'.length)))
+        if (!pyramid) return undefined
+        const space = spaceTargetKey(pyramid)
+        return this.targetChoices.has(space) ? space : undefined
+    }
 
     private chosenFirst: Choice | undefined = $derived.by(() => {
         const key = chosenChoice(this.ownPlay)
