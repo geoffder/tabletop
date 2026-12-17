@@ -11,6 +11,7 @@
     import PowerCoin from './PowerCoin.svelte'
     import { evenRows, pileGroups } from '$lib/model/pileGroups.js'
     import { MediaQuery } from 'svelte/reactivity'
+    import cardBack from '$lib/images/card-back.webp'
 
     // Along the bottom of the table: the hand fanned, the bid cards waiting to be taken, the
     // piles. A card played rises over the hand while its powers are used, then goes to the
@@ -529,6 +530,7 @@
                     type="button"
                     class="back"
                     class:live={deckLabel !== undefined}
+                    style:background-image="url({cardBack})"
                     bind:this={deck}
                     {@attach session.cardFlights.drawPile}
                     aria-disabled={deckLabel === undefined}
@@ -828,14 +830,15 @@
         border-radius: 6px;
     }
 
-    /* A plain back for now; the count sits on its corner, clear of any art a back gets. */
+    /* The deck's roses-and-lilies back; the count sits on its corner. */
     .back {
         padding: 0;
         transition:
             transform 0.15s ease,
             box-shadow 0.15s ease;
-        background: repeating-linear-gradient(45deg, #3a2a62 0 6px, #2c1f4c 6px 12px);
-        border: 2px solid var(--gn-gold);
+        background-position: center;
+        background-size: cover;
+        border: none;
         box-shadow: 0 3px 6px rgb(0 0 0 / 0.45);
     }
 
