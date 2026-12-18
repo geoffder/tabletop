@@ -1,5 +1,5 @@
 import { tick } from 'svelte'
-import { SvelteMap } from 'svelte/reactivity'
+import { SvelteMap, SvelteSet } from 'svelte/reactivity'
 import type { Attachment } from 'svelte/attachments'
 import { prefersReducedMotion } from 'svelte/motion'
 import { gsap } from 'gsap'
@@ -15,6 +15,7 @@ import {
     PowerKind,
     pieceSize,
     type Pyramid,
+    PyramidSize,
     type Territory,
     type UsePower,
     UseKind
@@ -63,6 +64,10 @@ const RISE = 0.22 * TEMPO
 const UNDER = 0.26 * TEMPO
 const LAND = 0.24 * TEMPO
 const BOUNCE = 6
+// A hop's clearance over the tallest pyramid it passes, and how much larger a pyramid draws for
+// each of its own large heights it rises, nearer the viewer.
+const HOP_MARGIN = 6
+const HOP_GROW = 0.22
 
 // A pyramid or card on its way off the board, drawn where it stood while it fades.
 export type LeavingPiece = PlacedPiece
@@ -108,6 +113,9 @@ export class BoardAnimator {
     // Pyramids turning while a move plays, drawn live in the pose each starts from; the animator
     // paints every later frame straight onto their elements.
     readonly turning = new SvelteMap<number, PyramidPose>()
+
+    // Pyramids hopping over others, drawn above every other pyramid until they land.
+    readonly airborne = new SvelteSet<number>()
 
     // How long the board takes to ease to the fit of the state shown next.
     fitTime = 0
@@ -243,6 +251,8 @@ export class BoardAnimator {
                 ? undefined
                 : this.effectOf(action, from, to, before, after)
         if (power) this.effects.show(power.effect, this.session.view)
+        const hops = this.planHops(before, after)
+        for (const pieceId of hops.keys()) this.airborne.add(pieceId)
         if (!quick) {
             for (const { placed, from } of turned) {
                 if (from.kind === 'turning' || placed.pose.kind === 'turning') continue
@@ -273,7 +283,9 @@ export class BoardAnimator {
                 const dx = was.at.x - placed.at.x
                 const dy = was.at.y - placed.at.y
                 const moved = dx !== 0 || dy !== 0
-                if (moved) this.slide(timeline, node, dx, dy, move)
+                const peak = hops.get(pieceId)
+                if (peak !== undefined) this.hop(timeline, node, pieceId, dx, dy, peak, move, quick)
+                else if (moved) this.slide(timeline, node, dx, dy, move)
                 const turn = this.turning.get(pieceId)
                 if (turn) {
                     this.turn(timeline, placed, turn, moved ? move : TURN)
@@ -627,10 +639,7 @@ export class BoardAnimator {
                 placed.pose.kind === 'ship' ? PYRAMID_BASE[size] * 0.3 : PYRAMID_HEIGHT[size] * 0.38
             return { x: placed.at.x, y: placed.at.y - lift * scale * view.rise }
         }
-        const height = (placed: PlacedPiece) =>
-            (placed.pose.kind === 'ship'
-                ? PYRAMID_BASE[pieceSize(placed.pyramid.id)] * 0.6
-                : PYRAMID_HEIGHT[pieceSize(placed.pyramid.id)]) * scale
+        const height = (placed: PlacedPiece) => bodyHeight(placed) * scale
         const territoryAt = (state: HydratedGnosticaGameState, x: number, y: number) =>
             state.board.territories.find((territory) => territory.x === x && territory.y === y)
         const centreOf = (space: { x: number; y: number }) => screenCentre(layout, view, space)
@@ -813,6 +822,92 @@ export class BoardAnimator {
         }
     }
 
+    // A pyramid that would pass through others on its way hops over them instead: for each, the
+    // height its base rises to at the top of the hop, in the board's units, enough to clear the
+    // tallest it passes. One with a clear way slides along the table.
+    private planHops(
+        before: Map<number, PlacedPiece>,
+        after: Map<number, PlacedPiece>
+    ): Map<number, number> {
+        const scale = this.session.layout.pieceScale
+        const tilt = this.session.view.tilt
+        const moving = [...after.values()].filter((placed) => {
+            const was = before.get(placed.pyramid.id)
+            return was && (was.at.x !== placed.at.x || was.at.y !== placed.at.y)
+        })
+        const still = [...after.values()].filter((placed) => !moving.includes(placed))
+        const hops = new Map<number, number>()
+        for (const placed of moving) {
+            const id = placed.pyramid.id
+            const start = before.get(id)!.at
+            // Measured on the table, the view's foreshortening of distances away undone.
+            const way = { x: placed.at.x - start.x, y: (placed.at.y - start.y) / tilt }
+            const length = way.x * way.x + way.y * way.y
+            let peak = 0
+            for (const other of still) {
+                const off = { x: other.at.x - start.x, y: (other.at.y - start.y) / tilt }
+                const t = (off.x * way.x + off.y * way.y) / length
+                // Those it leaves or joins on a space stand beside where it starts and ends.
+                if (t <= 0.1 || t >= 0.9) continue
+                const apart = Math.hypot(off.x - way.x * t, off.y - way.y * t)
+                const reach =
+                    (PYRAMID_BASE[pieceSize(id)] + PYRAMID_BASE[pieceSize(other.pyramid.id)]) *
+                    scale *
+                    0.5
+                if (apart >= reach) continue
+                const clear = bodyHeight(other) * scale + HOP_MARGIN
+                const at = Math.min(Math.max(t, 0.25), 0.75)
+                peak = Math.max(peak, clear / (4 * at * (1 - at)))
+            }
+            if (peak > 0) hops.set(id, peak)
+        }
+        return hops
+    }
+
+    // Hops a pyramid along a parabola to its place, rising `peak` above the table at the top:
+    // up the screen as far as the view shows a height, and larger as it nears the viewer, so the
+    // hop shows from straight above too. It draws above the others until it lands.
+    private hop(
+        timeline: gsap.core.Timeline,
+        node: SVGGElement,
+        pieceId: number,
+        dx: number,
+        dy: number,
+        peak: number,
+        time: number,
+        quick: boolean
+    ) {
+        this.touched.push(node)
+        const pose = poseOf(node)
+        const rise = this.session.view.rise
+        const grow = HOP_GROW / (PYRAMID_HEIGHT[PyramidSize.Large] * this.session.layout.pieceScale)
+        setPose(node, { x: dx, y: dy })
+        const progress = { t: 0 }
+        timeline.to(
+            progress,
+            {
+                t: 1,
+                duration: time,
+                ease: 'power1.inOut',
+                onUpdate: () => {
+                    const t = progress.t
+                    const up = 4 * t * (1 - t) * peak
+                    setPose(node, {
+                        x: dx * (1 - t),
+                        y: dy * (1 - t) - up * rise,
+                        scale: 1 + up * grow
+                    })
+                }
+            },
+            0
+        )
+        timeline.call(() => this.airborne.delete(pieceId), [], time)
+        if (quick) return
+        const bounce = time * 0.18
+        timeline.to(pose, { y: -BOUNCE * 0.5, duration: bounce, ease: 'power2.out' }, time)
+        timeline.to(pose, { y: 0, duration: bounce, ease: 'power2.in' }, time + bounce)
+    }
+
     private slide(
         timeline: gsap.core.Timeline,
         node: SVGGElement,
@@ -945,6 +1040,7 @@ export class BoardAnimator {
         }
         this.touched = []
         this.turning.clear()
+        this.airborne.clear()
         this.running = undefined
         // A face hidden in the hand as its card flew off stays hidden: the hand lets the card go
         // as the change is shown.
@@ -962,6 +1058,12 @@ export class BoardAnimator {
 
 function spaceKeyOf(space: { x: number; y: number }): string {
     return `${space.x},${space.y}`
+}
+
+// How tall a pyramid stands off the table, in its own units: a lying one less than its base.
+function bodyHeight(placed: PlacedPiece): number {
+    const size = pieceSize(placed.pyramid.id)
+    return placed.pose.kind === 'ship' ? PYRAMID_BASE[size] * 0.6 : PYRAMID_HEIGHT[size]
 }
 
 function samePiece(a: Pyramid, b: Pyramid): boolean {

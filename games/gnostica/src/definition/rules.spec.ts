@@ -251,6 +251,39 @@ describe('rods', () => {
         expect(table.piece(1)).toEqual(pyramid(1, 1, 0))
         expect(table.piece(21)).toBeUndefined()
     })
+
+    it('push a territory only to a space next to another territory, never out from the edge', () => {
+        const layout = (
+            territories: { x: number; y: number; cardId: number }[],
+            pyramids: ReturnType<typeof pyramid>[] = []
+        ) => {
+            const table = Table.at({
+                territories: [
+                    { x: 0, y: 0, cardId: RODS(4) },
+                    { x: 1, y: 0, cardId: RODS(5) },
+                    ...territories
+                ],
+                pyramids: [pyramid(10, 0, 0, Facing.East), ...pyramids],
+                hands: [[RODS()]]
+            })
+            table.play(RODS())
+            return table
+        }
+        const push = (distance: number) =>
+            ({ kind: UseKind.PushTerritory, minionId: 10, distance }) as const
+
+        // Out from the edge, the space beyond touches only the card that moves away from it.
+        const edge = layout([])
+        expect(isLegalUse(edge.hydrated, push(1))).toBe(false)
+        expect(isLegalUse(edge.hydrated, push(2))).toBe(false)
+
+        const beside = [{ x: 2, y: 1, cardId: RODS(6) }]
+        expect(isLegalUse(layout(beside, [pyramid(15, 2, 0)]).hydrated, push(1))).toBe(false)
+        const own = layout(beside, [pyramid(1, 2, 0)])
+        own.use(push(1))
+        expect(own.territory(2, 0)?.cardId).toBe(RODS(5))
+        expect(own.piece(1)).toEqual(pyramid(1, 2, 0))
+    })
 })
 
 describe('discs and swords', () => {

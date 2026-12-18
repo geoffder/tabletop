@@ -98,6 +98,24 @@
         }
     ]
 
+    // Full screen is the board wrapper's modal dialog, which leaves the page behind it inert, so
+    // while it is open the action panel and the hand are drawn inside it instead.
+    let expanded = $state(false)
+    const watchExpansion: Attachment<HTMLElement> = (node) => {
+        const dialog = node.closest('dialog')
+        if (!dialog) return
+        const read = () => {
+            expanded = dialog.matches(':modal')
+        }
+        const observer = new MutationObserver(read)
+        observer.observe(dialog, { attributes: true, attributeFilter: ['role'] })
+        read()
+        return () => observer.disconnect()
+    }
+    // The hand's place on the page is held while it is away in full screen, so the board does not
+    // grow into it and refit on the way back.
+    let pageHandHeight = $state(0)
+
     // The view toggles sit in a menu over the board's corner, which stays open until a tap
     // elsewhere or Escape, so several can be changed in one go.
     let menuOpen = $state(false)
@@ -283,14 +301,34 @@
                             {/if}
                         </div>
                     {/snippet}
+                    {#snippet toolbar()}
+                        <div {@attach watchExpansion}>
+                            {#if expanded}
+                                <!-- The dialog dims and blurs the page; the table is drawn behind the board instead. -->
+                                <div class="fullscreen-backdrop" aria-hidden="true"></div>
+                                <Header />
+                                <ActionPanel />
+                            {/if}
+                        </div>
+                    {/snippet}
+                    {#snippet footer()}
+                        {#if expanded}
+                            <Hand />
+                            <CardFlights />
+                        {/if}
+                    {/snippet}
                 </ScalingWrapper>
             </div>
-            <div class="shrink-0">
-                <Hand />
+            <div
+                class="shrink-0"
+                bind:clientHeight={pageHandHeight}
+                style:height={expanded ? `${pageHandHeight}px` : undefined}
+            >
+                {#if !expanded}<Hand />{/if}
             </div>
         {/snippet}
     </DefaultTableLayout>
-    <CardFlights />
+    {#if !expanded}<CardFlights />{/if}
 </div>
 
 <style>
@@ -300,6 +338,21 @@
         background:
             radial-gradient(ellipse at 50% 40%, var(--gn-table-glow), transparent 70%),
             var(--gn-table);
+    }
+
+    .fullscreen-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: -2;
+        pointer-events: none;
+        background:
+            radial-gradient(ellipse at 50% 40%, var(--gn-table-glow), transparent 70%),
+            var(--gn-table);
+    }
+
+    /* The table covers the page behind full screen, so the dialog's blur of it is only cost. */
+    .gn-table :global(dialog:modal) {
+        backdrop-filter: none !important;
     }
 
     .view-menu {

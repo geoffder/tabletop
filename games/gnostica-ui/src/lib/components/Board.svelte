@@ -58,6 +58,15 @@
         spaces.filter((space) => shown.board.kindOf(space) === SpaceKind.Wasteland)
     )
     const pieces = $derived(placePieces(shown, layout, view))
+    // A pyramid hopping over others is drawn above them until it lands.
+    const drawnPieces = $derived(
+        animator.airborne.size === 0
+            ? pieces
+            : [
+                  ...pieces.filter(({ pyramid }) => !animator.airborne.has(pyramid.id)),
+                  ...pieces.filter(({ pyramid }) => animator.airborne.has(pyramid.id))
+              ]
+    )
     const cards = $derived(shown.board.territories.toSorted((a, b) => a.y - b.y || a.x - b.x))
 
     function centreOf(space: Space) {
@@ -709,7 +718,7 @@
             </g>
         {/if}
 
-        {#each pieces as piece (piece.pyramid.id)}
+        {#each drawnPieces as piece (piece.pyramid.id)}
             {@const ring = baseRing(piece.pyramid)}
             {@const target = marking && session.pieceTargets.has(piece.pyramid.id)}
             {@const chosen =

@@ -8,7 +8,14 @@ import {
     type Space,
     UseKind
 } from '@tabletop/gnostica'
-import { choiceKey, destinationOf, spaceTargetKey, pieceKey, targetOf } from './useChoices.js'
+import {
+    choiceKey,
+    destinationOf,
+    spaceTargetKey,
+    pieceKey,
+    targetOf,
+    theCard
+} from './useChoices.js'
 
 // A use the Chariot, Strength, Death or Sun makes of two powers at once.
 export function isCombined(use: PowerUse): boolean {
@@ -148,11 +155,23 @@ function splits(state: HydratedGnosticaGameState, use: PowerUse): Split[] {
             ) {
                 if (use.damage - damage > state.minionPips(second)) continue
                 const left = cardValue(territory.cardId) - damage
+                // A first sword that destroys the territory is a use of its own, and one that
+                // does more damage than that takes does no more.
+                if (left < 0) continue
+                const destroy: PowerUse = {
+                    kind: UseKind.AttackTerritory,
+                    minionIds: [first],
+                    x: use.x,
+                    y: use.y,
+                    damage
+                }
                 result.push({
                     key: `half:attack-territory:${first}:${use.x},${use.y}:${damage}`,
-                    single: '',
+                    single: left === 0 ? choiceKey(destroy) : '',
                     label:
-                        left > 0 ? `Shrink by ${damage} (worth ${left})` : 'Destroy the territory',
+                        left > 0
+                            ? `Shrink by ${damage} (worth ${left})`
+                            : `Destroy ${theCard(territory.cardId)}`,
                     minion: first,
                     partner: second,
                     target: spaceTargetKey(use)

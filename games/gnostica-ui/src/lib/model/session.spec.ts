@@ -375,7 +375,7 @@ describe('cards from the hand a use takes', () => {
         session.tapSpace({ x: 1, y: 0 })
         flushSync()
         expect(session.listedChoices.map((choice) => choice.label)).toEqual([
-            'Destroy the territory'
+            'Destroy the Page of Cups'
         ])
         expect([...session.handChoices.keys()]).toEqual([spot])
         session.tapHandCard(spot)
@@ -425,12 +425,32 @@ describe('swords', () => {
         flushSync()
         expect(session.listedChoices.map((choice) => choice.label)).toEqual([
             'Destroy it',
-            'Destroy the territory'
+            'Destroy the Queen of Cups'
         ])
     })
 })
 
 describe('shortcuts, one power at a time', () => {
+    it('offers Death one way to destroy a territory its first sword destroys alone', async () => {
+        const session = await sessionFor(
+            arranged(
+                [at(10, 0, 0, Facing.East)],
+                [Major.Death],
+                [
+                    { x: 0, y: 0, cardId: minorCard(Suit.Cups, 4) },
+                    { x: 1, y: 0, cardId: minorCard(Suit.Rods, 5) }
+                ]
+            )
+        )
+        session.tapHandCard(Major.Death)
+        await landed(session, 1)
+        session.tapSpace({ x: 1, y: 0 })
+        flushSync()
+        expect(session.listedChoices.map((choice) => choice.label)).toEqual([
+            'Destroy the Five of Rods'
+        ])
+    })
+
     it('lets Death shrink a medium with no small left, the second sword finishing it', async () => {
         const session = await sessionFor(
             arranged([at(0, 0, 0, Facing.South), at(20, 0, 1), ...enemySmalls], [Major.Death])

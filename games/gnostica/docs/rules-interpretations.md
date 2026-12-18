@@ -23,7 +23,7 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 ## Suit powers
 
 - **Cups.** Adding a pyramid needs a small pyramid in the stash of the colour created. Creating a territory needs a spot card in the hand and a targeted wasteland with no other colour's pyramids. Your own pyramids stay on the new card.
-- **Rods.** Only the end of a move counts: a pyramid may pass through the void or through spaces holding three or more pyramids (the user's choice, 2026-12-14, and FAQ #9). An upright minion cannot use a rod (FAQ #8). A pushed territory must land on a wasteland with no other colour's pyramids, judged with the moving card lifted off.
+- **Rods.** Only the end of a move counts: a pyramid may pass through the void or through spaces holding three or more pyramids (the user's choice, 2026-12-14, and FAQ #9). An upright minion cannot use a rod (FAQ #8). A pushed territory may pass through any space but must land on a wasteland ("an empty space next to a territory") with no other colour's pyramids (the rulebook). The landing space must be next to another territory, not just the space the pushed card leaves, so a card cannot be pushed out from the edge of the layout (the user's choice, 2026-12-18). A territory the Hermit sends lands by the same rule.
 - **Discs.** Discs cannot grow a wasteland into a spot card; only a cup creates territory. A major arcana cannot grow, and cannot be swapped for another one (FAQ #2).
 - **Swords.** A sword can shrink a territory the player occupies (with no other colour's pyramids) as well as an empty one. A territory shrunk to nothing is removed; its space becomes wasteland or void. A victim cannot be shrunk to one or two pips when its owner has no pyramid of that size to replace it (FAQ #6).
 
