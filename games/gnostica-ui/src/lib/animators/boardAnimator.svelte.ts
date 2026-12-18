@@ -11,16 +11,28 @@ import type {
 import type { Point } from '@tabletop/common'
 import {
     type HydratedGnosticaGameState,
+    isUsePower,
+    PowerKind,
     pieceSize,
     type Pyramid,
-    type Territory
+    type Territory,
+    type UsePower,
+    UseKind
 } from '@tabletop/gnostica'
 import type { GnosticaGameSession } from '$lib/model/session.svelte.js'
 import { cardBox, placePieces, screenCentre, type PlacedPiece } from '$lib/board/placement.js'
 import { handOff } from '$lib/components/handFlight.js'
 import type { SpotOf } from './cardFlights.svelte.js'
 import type { PyramidPose } from '$lib/board/pyramid.js'
-import { PYRAMID_BASE } from '$lib/board/pyramid.js'
+import { PYRAMID_BASE, PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
+import { POWER_TINTS } from '$lib/board/icons.js'
+import {
+    type Charge,
+    type Outline,
+    type PowerEffect,
+    PowerEffects,
+    STRIKE
+} from './effects/powerEffects.svelte.js'
 import { paintPyramid } from './paintPyramid.js'
 import { poseOf, setPose } from './svgPose.js'
 import { TEMPO } from './tempo.js'
@@ -99,6 +111,9 @@ export class BoardAnimator {
 
     // How long the board takes to ease to the fit of the state shown next.
     fitTime = 0
+
+    // The flavour of the power a step used, played over the board as it moves.
+    readonly effects = new PowerEffects()
 
     private readonly pieceNodes = new Map<number, SVGGElement>()
     private readonly cardNodes = new Map<number, SVGGElement>()
@@ -223,6 +238,11 @@ export class BoardAnimator {
             if (!was || was.pyramid.facing === placed.pyramid.facing) return []
             return [{ placed, from: was.pose }]
         })
+        const power =
+            quick || !isUsePower(action)
+                ? undefined
+                : this.effectOf(action, from, to, before, after)
+        if (power) this.effects.show(power.effect, this.session.view)
         if (!quick) {
             for (const { placed, from } of turned) {
                 if (from.kind === 'turning' || placed.pose.kind === 'turning') continue
@@ -271,12 +291,19 @@ export class BoardAnimator {
             }
         }
         const replaced = new Set([...exchanged.values()].map((gone) => gone.pyramid.id))
+        const shattered = power?.shattered
         for (const leaving of this.leavingPieces) {
             if (replaced.has(leaving.pyramid.id)) continue
             const node = this.leavingPieceNodes.get(leaving.pyramid.id)
-            if (node) this.sinkOut(timeline, node, quick ? QUICK : SINK)
+            if (!node) continue
+            if (leaving.pyramid.id === shattered) {
+                // Broken by the blow: its shards take its place as the blade lands.
+                this.touched.push(node)
+                timeline.set(node, { opacity: 0 }, 0)
+            } else this.sinkOut(timeline, node, quick ? QUICK : SINK)
         }
-        const flown = this.flyCards(timeline, flights, hovering)
+        const landings = new Map<number, number>()
+        const flown = this.flyCards(timeline, flights, hovering, landings)
         for (const [cardId, territory] of toCards) {
             const node = this.cardNodes.get(cardId)
             if (!node || flown.has(cardId)) continue
@@ -297,8 +324,20 @@ export class BoardAnimator {
             if (node) this.liftOut(timeline, node, drop)
         }
 
-        this.running = timeline
-        animationContext.actionTimeline.add(timeline, 0)
+        // A sword's blade flies before the blow lands; every other power's flavour plays as its
+        // piece or card moves.
+        const whole = gsap.timeline()
+        whole.add(timeline, power?.effect?.kind === 'strike' ? STRIKE : 0)
+        if (power) {
+            const effect = power.effect
+            if (effect && (effect.kind === 'splash' || effect.kind === 'glint')) {
+                if (power.landing !== undefined) effect.when = landings.get(power.landing) ?? FLY
+                else if (effect.kind === 'splash') effect.when = move * 0.4 + drop
+            }
+            this.effects.play(whole, effect, power.charges, this.session.view)
+        }
+        this.running = whole
+        animationContext.actionTimeline.add(whole, 0)
         animationContext.afterAnimations(() => this.settle())
     }
 
@@ -351,7 +390,8 @@ export class BoardAnimator {
     private flyCards(
         timeline: gsap.core.Timeline,
         flights: CardFlight[],
-        hovering: Map<string, { placed: PlacedPiece; was: PlacedPiece }[]>
+        hovering: Map<string, { placed: PlacedPiece; was: PlacedPiece }[]>,
+        landings: Map<number, number>
     ): Set<number> {
         const flown = new Set<number>()
         const places = this.session.cardFlights
@@ -359,7 +399,7 @@ export class BoardAnimator {
         const fade = FLY * 0.2
         for (const [key, pieces] of hovering) {
             const here = flights.filter((flight) => spaceKeyOf(flight.territory) === key)
-            this.changeUnder(timeline, here, pieces, flown)
+            this.changeUnder(timeline, here, pieces, flown, landings)
         }
         for (const flight of flights) {
             if (hovering.has(spaceKeyOf(flight.territory))) continue
@@ -372,6 +412,7 @@ export class BoardAnimator {
             if (!flyer) continue
             flown.add(flight.cardId)
             if (flight.arriving) {
+                landings.set(flight.cardId, at + FLY)
                 if (flight.face) {
                     flight.face.style.visibility = 'hidden'
                     this.hiddenFaces.push(flight.face)
@@ -404,7 +445,8 @@ export class BoardAnimator {
         timeline: gsap.core.Timeline,
         flights: CardFlight[],
         pieces: { placed: PlacedPiece; was: PlacedPiece }[],
-        flown: Set<number>
+        flown: Set<number>,
+        landings: Map<number, number>
     ) {
         const places = this.session.cardFlights
         const fade = FLY * 0.18
@@ -482,6 +524,7 @@ export class BoardAnimator {
                     )
                 }
                 cursor = landed + UNDER
+                landings.set(next.cardId, cursor)
             }
         }
         for (const { node } of nodes) {
@@ -552,6 +595,224 @@ export class BoardAnimator {
         }
     }
 
+    // The flavour a power's use plays on the board: where it strikes, trails, splashes or
+    // glints, and the ring each minion that acts flashes. A card it lands is named, so the
+    // flavour waits for its flight.
+    private effectOf(
+        action: UsePower,
+        from: HydratedGnosticaGameState,
+        to: HydratedGnosticaGameState,
+        before: Map<number, PlacedPiece>,
+        after: Map<number, PlacedPiece>
+    ):
+        | { effect?: PowerEffect; charges: Charge[]; shattered?: number; landing?: number }
+        | undefined {
+        const layout = this.session.layout
+        const view = this.session.view
+        const scale = layout.pieceScale
+        const use = action.use
+        const result = action.metadata
+        const round = (placed: PlacedPiece): Outline => ({
+            kind: 'round',
+            reach: PYRAMID_BASE[pieceSize(placed.pyramid.id)] * scale * 0.62
+        })
+        const card = (territory: Territory): Outline => ({
+            kind: 'card',
+            ...cardBox(layout, territory)
+        })
+        // The middle of a pyramid's body on screen, where a blade leaves or strikes it.
+        const body = (placed: PlacedPiece) => {
+            const size = pieceSize(placed.pyramid.id)
+            const lift =
+                placed.pose.kind === 'ship' ? PYRAMID_BASE[size] * 0.3 : PYRAMID_HEIGHT[size] * 0.38
+            return { x: placed.at.x, y: placed.at.y - lift * scale * view.rise }
+        }
+        const height = (placed: PlacedPiece) =>
+            (placed.pose.kind === 'ship'
+                ? PYRAMID_BASE[pieceSize(placed.pyramid.id)] * 0.6
+                : PYRAMID_HEIGHT[pieceSize(placed.pyramid.id)]) * scale
+        const territoryAt = (state: HydratedGnosticaGameState, x: number, y: number) =>
+            state.board.territories.find((territory) => territory.x === x && territory.y === y)
+        const centreOf = (space: { x: number; y: number }) => screenCentre(layout, view, space)
+        const minions = 'minionIds' in use ? use.minionIds : 'minionId' in use ? [use.minionId] : []
+        const chargesIn = (kind: PowerKind) =>
+            minions.flatMap((id) => {
+                const placed = before.get(id)
+                return placed
+                    ? [
+                          {
+                              at: placed.at,
+                              outline: round(placed),
+                              color: POWER_TINTS[kind] ?? '#fff'
+                          }
+                      ]
+                    : []
+            })
+        switch (use.kind) {
+            case UseKind.AttackPyramid: {
+                const target = before.get(use.pieceId)
+                if (!target) return { charges: chargesIn(PowerKind.Sword) }
+                const shatter =
+                    result?.swapped === undefined &&
+                    (result?.removed ?? []).some((pyramid) => pyramid.id === use.pieceId)
+                const attackers = use.minionIds.flatMap((id) => {
+                    const placed = before.get(id)
+                    return placed && id !== use.pieceId ? [body(placed)] : []
+                })
+                return {
+                    effect: {
+                        kind: 'strike',
+                        from: attackers,
+                        to: body(target),
+                        base: target.at,
+                        outline: round(target),
+                        piece: {
+                            at: target.at,
+                            color: target.color,
+                            size: pieceSize(target.pyramid.id),
+                            pose: target.pose,
+                            scale,
+                            shatter
+                        }
+                    },
+                    charges: chargesIn(PowerKind.Sword),
+                    ...(shatter ? { shattered: use.pieceId } : {})
+                }
+            }
+            case UseKind.AttackTerritory: {
+                const territory = territoryAt(from, use.x, use.y)
+                if (!territory) return { charges: chargesIn(PowerKind.Sword) }
+                const centre = centreOf(territory)
+                return {
+                    effect: {
+                        kind: 'strike',
+                        from: use.minionIds.flatMap((id) => {
+                            const placed = before.get(id)
+                            return placed ? [body(placed)] : []
+                        }),
+                        to: centre,
+                        base: centre,
+                        outline: card(territory)
+                    },
+                    charges: chargesIn(PowerKind.Sword)
+                }
+            }
+            case UseKind.Move: {
+                const start = before.get(use.pieceId)
+                const end = after.get(use.pieceId)
+                if (!start || !end) return { charges: chargesIn(PowerKind.Rod) }
+                return {
+                    effect: {
+                        kind: 'trail',
+                        from: start.at,
+                        to: end.at,
+                        width: PYRAMID_BASE[pieceSize(use.pieceId)] * scale,
+                        time: MOVE,
+                        lift: height(end) * 0.55
+                    },
+                    charges: [
+                        ...use.legs.flatMap(({ minionId }) => {
+                            const placed = before.get(minionId)
+                            return placed && minionId !== use.pieceId
+                                ? [
+                                      {
+                                          at: placed.at,
+                                          outline: round(placed),
+                                          color: POWER_TINTS[PowerKind.Rod] ?? '#fff'
+                                      }
+                                  ]
+                                : []
+                        }),
+                        {
+                            at: start.at,
+                            outline: round(start),
+                            color: POWER_TINTS[PowerKind.Rod] ?? '#fff'
+                        }
+                    ]
+                }
+            }
+            case UseKind.PushTerritory: {
+                const left = result?.from
+                const went = result?.to
+                const territory = went ? territoryAt(to, went.x, went.y) : undefined
+                if (!left || !went || !territory) return { charges: chargesIn(PowerKind.Rod) }
+                const box = cardBox(layout, territory)
+                return {
+                    effect: {
+                        kind: 'trail',
+                        from: centreOf(left),
+                        to: centreOf(went),
+                        width: Math.min(box.width, box.height) * 0.8,
+                        time: MOVE,
+                        lift: 14
+                    },
+                    charges: chargesIn(PowerKind.Rod)
+                }
+            }
+            case UseKind.CreatePyramid: {
+                const placed = result?.added === undefined ? undefined : after.get(result.added)
+                if (!placed) return { charges: chargesIn(PowerKind.Cup) }
+                return {
+                    effect: {
+                        kind: 'splash',
+                        at: placed.at,
+                        outline: round(placed),
+                        height: height(placed),
+                        when: 0
+                    },
+                    charges: chargesIn(PowerKind.Cup)
+                }
+            }
+            case UseKind.CreateTerritory: {
+                const territory = territoryAt(to, use.x, use.y)
+                if (!territory) return { charges: chargesIn(PowerKind.Cup) }
+                return {
+                    effect: {
+                        kind: 'splash',
+                        at: centreOf(territory),
+                        outline: card(territory),
+                        height: 20,
+                        when: FLY
+                    },
+                    charges: chargesIn(PowerKind.Cup),
+                    landing: territory.cardId
+                }
+            }
+            case UseKind.GrowPyramid: {
+                const grown = result?.swapped?.to
+                const placed = grown === undefined ? undefined : after.get(grown)
+                if (!placed) return { charges: chargesIn(PowerKind.Disc) }
+                return {
+                    effect: {
+                        kind: 'glint',
+                        at: placed.at,
+                        outline: round(placed),
+                        height: height(placed),
+                        when: 0
+                    },
+                    charges: chargesIn(PowerKind.Disc)
+                }
+            }
+            case UseKind.GrowTerritory: {
+                const territory = territoryAt(to, use.x, use.y)
+                if (!territory) return { charges: chargesIn(PowerKind.Disc) }
+                return {
+                    effect: {
+                        kind: 'glint',
+                        at: centreOf(territory),
+                        outline: card(territory),
+                        height: 40,
+                        when: FLY
+                    },
+                    charges: chargesIn(PowerKind.Disc),
+                    landing: territory.cardId
+                }
+            }
+            default:
+                return undefined
+        }
+    }
+
     private slide(
         timeline: gsap.core.Timeline,
         node: SVGGElement,
@@ -580,7 +841,7 @@ export class BoardAnimator {
         timeline.to(node, { opacity: 1, duration: time * 0.4, ease: 'none' }, at)
     }
 
-    // A pyramid destroyed shrinks into its base as it fades.
+    // A pyramid sent back to its stash shrinks into its base as it fades.
     private sinkOut(timeline: gsap.core.Timeline, node: SVGGElement, time: number) {
         this.touched.push(node)
         timeline.to(poseOf(node), { scale: 0.1, duration: time, ease: 'power1.in' }, 0)
@@ -689,6 +950,7 @@ export class BoardAnimator {
         // as the change is shown.
         this.hiddenFaces = []
         this.session.cardFlights.flying = []
+        this.effects.clear()
     }
 
     private stop() {
