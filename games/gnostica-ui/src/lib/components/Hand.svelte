@@ -78,12 +78,11 @@
     // The hand's places, in order. The card played from the hand keeps its place while it is out,
     // so it rises from where it was and the hand does not close up under it until it is spent.
     // Where each card sat is remembered, so the place stays open while its powers are used.
-    const homes = new Map<number, number>()
-    let homesOf: number | undefined
+    const homes = session.handHomes.places
     const slots = $derived.by(() => {
-        if (homesOf !== faction?.id) {
+        if (session.handHomes.of !== faction?.id) {
             homes.clear()
-            homesOf = faction?.id
+            session.handHomes.of = faction?.id
         }
         hand.forEach((cardId, index) => homes.set(cardId, index))
         const held = hand.map((cardId) => ({ cardId, out: false }))
