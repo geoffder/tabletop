@@ -134,8 +134,14 @@
         transform: translateY(calc(var(--drop, 0px) - 12%)) rotate(var(--tilt, 0deg));
     }
 
-    .chosen .face svg,
+    /* Offered, a card is marked in the cyan of every choice, thicker and raised; once picked, in
+       the amber of what is chosen. */
     .offered .face svg {
+        outline-color: var(--gn-mark);
+        outline-width: 3px;
+    }
+
+    .chosen .face svg {
         outline-color: var(--gn-target);
         outline-width: 3px;
     }

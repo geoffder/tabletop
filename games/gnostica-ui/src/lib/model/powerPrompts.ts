@@ -7,9 +7,16 @@ export interface PowerPrompts {
     minion: string
     // What it acts on: what the power does, in short.
     target: string
-    // The same, when a card in the hand or discards may be tapped instead, which the panel adds:
-    // whatever that card does goes unsaid here.
+    // The same, when a card in the hand or discards may be tapped instead, which the panel adds
+    // with what that card does.
     targetOrCard?: string
+    // The same, when only pyramids are marked on the board, or only territories; the verb to
+    // name the one territory marked with, and the verb for what is already at its lowest level
+    // (a small pyramid, a pip card), which a sword destroys rather than shrinks.
+    pyramid?: string
+    territory?: string
+    verb?: string
+    lowest?: string
     // The space a moved or sent pyramid ends on.
     where: string
     // Several ways to act on the target, offered as buttons; a single one goes unprompted.
@@ -40,12 +47,19 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
     [PowerKind.Disc]: {
         minion: 'grow with which minion?',
         target: 'grow a pyramid or territory',
+        pyramid: 'grow a pyramid',
+        territory: 'grow a territory',
+        verb: 'grow',
         where: GENERIC.where,
         how: 'grow how?'
     },
     [PowerKind.Sword]: {
         minion: 'attack with which minion?',
         target: 'shrink a pyramid or territory',
+        pyramid: 'shrink a pyramid',
+        territory: 'shrink a territory',
+        verb: 'shrink',
+        lowest: 'destroy',
         where: GENERIC.where,
         how: 'attack how?'
     },
@@ -81,4 +95,44 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
     [PowerKind.Refresh]: GENERIC,
     [PowerKind.Reveal]: GENERIC,
     [PowerKind.Copy]: { ...GENERIC, target: "copy another major's powers" }
+}
+
+// What the board marks: pyramids and territories, whether every pyramid marked is at its lowest
+// level (small), and the one territory marked, named ("the Ten of Swords"), and whether it is
+// (a pip card).
+export type Marked = {
+    pyramids: boolean
+    territories: boolean
+    lowestPyramids?: boolean
+    named?: string
+    lowestTerritory?: boolean
+}
+
+// What the board's marks ask: a power's target, said of pyramids or territories alone where only
+// those are marked, naming the territory where one is marked, and a sword's blow on what is at
+// its lowest level said as destroying it.
+export function boardPrompt(asks: PowerPrompts, marked: Marked): string {
+    const { pyramids, territories, named } = marked
+    const verbOf = (lowest?: boolean) => (lowest && asks.lowest) || asks.verb
+    const onPyramid = verbOf(marked.lowestPyramids)
+    const onTerritory = verbOf(marked.lowestTerritory)
+    if (territories && named && onTerritory) {
+        if (!pyramids) return `${onTerritory} ${named}`
+        return onPyramid === onTerritory
+            ? `${onPyramid} a pyramid or ${named}`
+            : `${onPyramid} a pyramid or ${onTerritory} ${named}`
+    }
+    if (pyramids && !territories) {
+        return onPyramid && asks.pyramid ? `${onPyramid} a pyramid` : (asks.pyramid ?? asks.target)
+    }
+    if (territories && !pyramids) return asks.territory ?? asks.target
+    return asks.target
+}
+
+// A prompt for the board's targets and a card's use together, the card's verb left out where
+// both share it: "shrink a pyramid, or the Queen of Cups into a card from your hand".
+export function orCard(board: string, card: string): string {
+    const [verb, ...rest] = card.split(' ')
+    const shared = verb !== undefined && rest.length > 0 && board.startsWith(`${verb} `)
+    return `${board}, or ${shared ? rest.join(' ') : card}`
 }

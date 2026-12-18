@@ -12,6 +12,7 @@ import {
     ActionType,
     ActivateCard,
     Bid,
+    cardName,
     DrawCards,
     EndTurn,
     Facing,
@@ -37,6 +38,7 @@ import {
     PowerKind,
     type PowerUse,
     type Space,
+    type Territory,
     SkipPower,
     spacesInPlay,
     TakeBidCards,
@@ -494,6 +496,27 @@ export class GnosticaGameSession extends GameSession<
     )
 
     // What choosing an offered card does now, for the prompt.
+    // A territory named in a prompt, by its space's key: "the Ten of Swords".
+    territoryName(key: string): string | undefined {
+        const territory = this.territoryAt(key)
+        return territory ? theCard(territory.cardId) : undefined
+    }
+
+    territoryAt(key: string): Territory | undefined {
+        return this.gameState.board.territories.find((candidate) => spaceKey(candidate) === key)
+    }
+
+    // The territory an offered card would grow or shrink: a minion targets one space.
+    cardSpace: string | undefined = $derived.by(() => {
+        for (const choice of this.cardChoices) {
+            const use = choice.use ?? choice.half?.completions[0]?.use
+            if (use?.kind === UseKind.GrowTerritory || use?.kind === UseKind.AttackTerritory) {
+                return spaceKey(use)
+            }
+        }
+        return undefined
+    })
+
     cardPrompt: string | undefined = $derived.by(() => {
         const kinds = new Set(
             this.cardChoices.map((choice) => (choice.use ?? choice.half?.completions[0]?.use)?.kind)
@@ -501,22 +524,22 @@ export class GnosticaGameSession extends GameSession<
         if (kinds.size === 0) return undefined
         const fromHand = this.handChoices.size > 0
         const fromDiscard = this.discardChoices.size > 0
-        // The hand's offered cards are marked, so the hand is named only beside the discards.
         const card =
             fromHand && fromDiscard
-                ? 'a card from hand or the discards'
+                ? 'a card from your hand or the discards'
                 : fromHand
-                  ? 'a card'
+                  ? 'a card from your hand'
                   : 'a card from the discards'
+        if (kinds.size > 1) return `use ${card}`
+        const named = (this.cardSpace && this.territoryName(this.cardSpace)) ?? 'the territory'
         const [kind] = kinds
-        if (kinds.size > 1) return `choose ${card} to use`
         switch (kind) {
             case UseKind.GrowTerritory:
-                return `choose ${card} to grow into`
+                return `grow ${named} into ${card}`
             case UseKind.AttackTerritory:
-                return `choose ${card} to shrink into`
+                return `shrink ${named} into ${card}`
             default:
-                return `choose ${card} to lay`
+                return `lay ${card} on the wasteland`
         }
     })
 
@@ -1191,4 +1214,10 @@ function cardMap(choices: Choice[], fromDiscard: boolean): ReadonlyMap<number, C
 
 function fromPile(choice: Choice): boolean {
     return choice.use?.kind === UseKind.CreateTerritory && choice.use.fromDrawPile === true
+}
+
+// A card named in a sentence: "the Queen of Cups", or a major's own name, "The Chariot".
+function theCard(cardId: number): string {
+    const name = cardName(cardId)
+    return name.startsWith('The ') ? name : `the ${name}`
 }
