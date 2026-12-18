@@ -47,6 +47,9 @@ export class HydratedUsePower extends HydratableAction<typeof UsePower> implemen
     apply(state: HydratedGnosticaGameState) {
         const problem = this.problem(state)
         if (problem) throw Error(problem)
-        this.metadata = applyUse(state, this.use)
+        const used = [state.currentStep()?.step, state.combinedStep()]
+        const result = applyUse(state, this.use)
+        const powers = used.slice(0, result.steps).filter((step) => step !== undefined)
+        this.metadata = powers.length > 0 ? { ...result, powers } : result
     }
 }
