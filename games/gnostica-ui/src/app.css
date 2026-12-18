@@ -61,6 +61,22 @@
     /* Choices on the board: cyan over a dark band, as every title marks them. */
     --gn-mark: #5ef0ff;
     --gn-target: #ffb648;
+    /* What the turns since yours did, in each colour's plastic lit up to read on the cloth and
+       on a card; black's is pale, as black would not show. */
+    --gn-recent-red: #ff5446;
+    --gn-recent-yellow: #ffd83a;
+    --gn-recent-green: #45d86a;
+    --gn-recent-blue: #6f7dff;
+    --gn-recent-purple: #c47cff;
+    --gn-recent-black: #c9c9d6;
+    /* The same deep, for a mark lying on a card: most of the deck's art is pale or yellow,
+       where the light tones vanish. Yellow has none: a deep yellow reads as red or green, so
+       yellow stays bright on a card, edged in black. */
+    --gn-recent-red-deep: #c0150f;
+    --gn-recent-green-deep: #11803a;
+    --gn-recent-blue-deep: #2a36d0;
+    --gn-recent-purple-deep: #7a22c0;
+    --gn-recent-black-deep: #24242c;
     /* Plain card faces: parchment, inked in the suits' colours. */
     --gn-parchment: #f1e7cf;
     --gn-parchment-ink: #3b2b1a;
