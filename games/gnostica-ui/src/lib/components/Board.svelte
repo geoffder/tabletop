@@ -18,7 +18,7 @@
         spaceKey
     } from '$lib/board/placement.js'
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
-    import { COIN_RADIUS, coinSlots, coinSpotsOnCard } from '$lib/board/coins.js'
+    import { COIN_RADIUS, coinSlots, coinSpots } from '$lib/board/coins.js'
     import { pieceMark } from '$lib/board/marks.js'
     import CardDrawing from './CardDrawing.svelte'
     import PowerCoin from './PowerCoin.svelte'
@@ -37,8 +37,11 @@
     const layout = $derived(session.layout)
     // While a move plays the board draws the state it leads to, its pieces sliding into place.
     const shown = $derived(animator.shown ?? session.gameState)
-    // Choices are marked only on the state at rest.
-    const marking = $derived(animator.shown === undefined && !session.updatingVisibleState)
+    // Choices are marked only on the state at rest, and not while a card in play is swapped for
+    // another, between the two.
+    const marking = $derived(
+        animator.shown === undefined && !session.updatingVisibleState && !session.swapping
+    )
 
     const spaces = $derived.by(() => {
         const inPlay = spacesInPlay(shown)
@@ -55,9 +58,9 @@
         return screenCentre(layout, view, space)
     }
 
+    // On the upright card, before it is turned to lie on the table.
     function coinsOf(territory: { cardId: number } & Space) {
-        const box = cardBox(layout, territory)
-        return coinSpotsOnCard(layout, territory, coinSlots(territory.cardId).length, box.turn)
+        return coinSpots(cardBox(layout, territory), coinSlots(territory.cardId).length)
     }
 
     // The board is fitted to its cards, to the wasteland its pyramids stand on, and to the
@@ -324,6 +327,7 @@
                             width={box.width}
                             height={box.height}
                             plain={session.plainFaces}
+                            pipNames={session.pipNames}
                             coins={coinsOf(territory)}
                         />
                     </g>
@@ -349,6 +353,7 @@
                             width={box.width}
                             height={box.height}
                             plain={session.plainFaces}
+                            pipNames={session.pipNames}
                             coins={coinsOf(leaving.territory)}
                         />
                     </g>
@@ -374,6 +379,7 @@
                             width={box.width}
                             height={box.height}
                             plain={session.plainFaces}
+                            pipNames={session.pipNames}
                             coins={coinsOf(arriving.territory)}
                         />
                     </g>

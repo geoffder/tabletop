@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { cardPowers, majorName, Major, PowerKind } from '@tabletop/gnostica'
+    import { cardPowers, majorName, Major, PowerKind, type PowerStep } from '@tabletop/gnostica'
     import PowerCoin from './PowerCoin.svelte'
+    import { coinFace } from '$lib/board/icons.js'
 
     // A player aid: what every suit and major arcana does, with the coins the board shows.
     const SUITS: { kind: PowerKind; name: string; text: string }[] = [
@@ -53,6 +54,7 @@
         [Major.Judgement]: 'Take a card per pip of your minion from the discard pile.',
         [Major.World]: 'Use the powers of another major arcana on the board.'
     }
+    const faceOf = (step: PowerStep | undefined) => (step ? coinFace(step) : undefined)
     const majors = Object.values(Major).filter((value): value is Major => typeof value === 'number')
 </script>
 
@@ -74,7 +76,7 @@
         <div class="row">
             <svg class="coins three" viewBox="-13 -13 80 26" aria-hidden="true">
                 {#each [0, 1, 2] as index (index)}
-                    <PowerCoin kind={cardPowers(major)[index]?.kind} x={index * 27} />
+                    <PowerCoin kind={faceOf(cardPowers(major)[index])} x={index * 27} />
                 {/each}
             </svg>
             <div><strong>{majorName(major)}.</strong> {MAJOR_TEXT[major]}</div>

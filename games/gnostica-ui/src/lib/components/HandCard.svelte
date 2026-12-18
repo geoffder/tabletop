@@ -1,6 +1,6 @@
 <script lang="ts">
     import { cardName } from '@tabletop/gnostica'
-    import { coinSlots } from '$lib/board/coins.js'
+    import { coinSlots, coinSpots } from '$lib/board/coins.js'
     import CardDrawing from './CardDrawing.svelte'
 
     // A card held or shown in a strip: a tarot card upright, raised when chosen. Its coins run
@@ -9,6 +9,7 @@
     let {
         cardId,
         plain,
+        pipNames = true,
         choosable = false,
         chosen = false,
         offered = false,
@@ -19,6 +20,8 @@
     }: {
         cardId: number
         plain: boolean
+        // Whether a pip card shows a name banner, which its tarot art lacks.
+        pipNames?: boolean
         choosable?: boolean
         chosen?: boolean
         // Raised as one of the cards a tap may choose, while the others stay down.
@@ -31,13 +34,8 @@
         onclick?: () => void
     } = $props()
 
-    const RADIUS = 17
-    const coins = $derived(
-        coinSlots(cardId).map((_, index) => ({
-            x: -70 + RADIUS * 1.25,
-            y: -120 + RADIUS * (1.25 + index * 2.05)
-        }))
-    )
+    // Where and as large as on the table.
+    const coins = $derived(coinSpots({ width: 140, height: 240 }, coinSlots(cardId).length))
 </script>
 
 <!-- The face lifts on hover while the hit area stays where the card sits, so the pointer moves
@@ -53,7 +51,7 @@
 >
     <div class="face" aria-hidden="true">
         <svg viewBox="-72 -122 144 244">
-            <CardDrawing {cardId} width={140} height={240} {plain} {coins} coinRadius={RADIUS} />
+            <CardDrawing {cardId} width={140} height={240} {plain} {pipNames} {coins} />
         </svg>
     </div>
     <button
@@ -87,14 +85,23 @@
         transition: transform 0.15s ease;
     }
 
-    /* A box shadow rather than a drop-shadow filter: a filter draws a tilted card flat and
-       turns the picture, blurring it, where a box shadow leaves it drawn where it sits. */
+    /* A box shadow rather than a drop-shadow filter, and nothing clipped to the rounded corners
+       (the svg's own overflow: hidden with the border radius), which the art inside rounds
+       itself: Firefox draws a tilted card with a filter or a rounded clip flat, then turns the
+       picture, blurring it, where otherwise it draws the card where it sits. */
     .face svg {
         display: block;
         width: 100%;
         height: 100%;
+        overflow: visible;
         border-radius: 6px;
         box-shadow: var(--gn-card-shadow, 0 3px 4px -1px rgb(0 0 0 / 0.45));
+    }
+
+    /* Firefox samples a turned image coarsely, blurring the art of every tilted card, unless
+       asked to draw it smooth. */
+    .face svg :global(image) {
+        image-rendering: smooth;
     }
 
     /* Above every face, lifted or not; a later card's covers the part of the one before that

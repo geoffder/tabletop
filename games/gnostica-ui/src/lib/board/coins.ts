@@ -1,55 +1,74 @@
 import type { Point } from '@tabletop/common'
-import { cardPowers, isMajor, type PowerKind, rankOf, type Space } from '@tabletop/gnostica'
-import { CARD_SHORT, cardFootprint, type CardLayout } from './geometry.js'
+import { cardPowers, isMajor, rankOf } from '@tabletop/gnostica'
+import { type CoinFace, coinFace } from './icons.js'
+import { CARD_SHORT } from './geometry.js'
 import type { Footprint, Zone } from './slots.js'
 
 // The coins a card shows, as the stickers go: as many as the card's value, three on a major
 // arcana, two on royalty and one on the pips, blanks filling out those with fewer powers.
-export function coinSlots(cardId: number): (PowerKind | undefined)[] {
-    const powers = cardPowers(cardId).map((step) => step.kind)
-    if (isMajor(cardId)) return [0, 1, 2].map((index) => powers[index])
-    return (rankOf(cardId) ?? 0) > 10 ? [powers[0], undefined] : [powers[0]]
+export function coinSlots(cardId: number): (CoinFace | undefined)[] {
+    const faces = cardPowers(cardId).map(coinFace)
+    if (isMajor(cardId)) return [0, 1, 2].map((index) => faces[index])
+    return (rankOf(cardId) ?? 0) > 10 ? [faces[0], undefined] : [faces[0]]
 }
 
-// A coin's radius on a card on the table, tarot or square.
-export const COIN_RADIUS = CARD_SHORT * 0.1
-const INSET = 1.25
+// A coin's radius on a card, tarot or square, on the table or in hand: small enough to hide
+// little of the art, and to leave room for three large pyramids beside a major arcana's coins
+// (slots.spec.ts).
+export const COIN_RADIUS = CARD_SHORT * 0.095
+// How far in from the card's edges a coin's centre stands, in coin radii: on a tarot card a
+// little in from the corner, its rim over the white margin and the black frame rather than the
+// art; on a square tile, cut inside the frame, nearly at the edge.
+function insetOf(card: Upright): number {
+    return card.width === card.height ? 1.1 : 1.25
+}
 const STEP = 2.05
 // Past a coin's edge, room for its shadow and a little air before a pyramid.
 const CLEAR = 1
 // The banner along the foot of a card's art that carries its name, as the tarot art's does.
 export const NAME_BAND = 23
 
-// What a card shows on the table is kept where its pyramids need not stand (slots.ts): its name
-// in the band along the foot of the art, and its coins in a column up the card's left edge from
-// the corner nearest the viewer, above the band where the band runs along that edge. A pyramid
-// rises on screen away from the viewer, so pyramids standing beside or behind them never cover
-// them. A card lying across has the foot of its art at its right end.
+// A card's coins run down the left edge of its art from the top corner, as in hand, however the
+// card lies on the table, so the eye knows where to find them. A card lying across has its art
+// turned a quarter left: the top of its art at its left end and the foot at its right, so its
+// coins run along its near edge from the left. Pyramids keep off them (slots.ts), and the board
+// draws them over any pyramid that rises across them.
+
+// The upright card, before it is turned to lie across.
+type Upright = { readonly width: number; readonly height: number }
+
 function liesAcross(card: Footprint): boolean {
     return card.across > card.deep
 }
 
-function coinsFrom(card: Footprint): number {
-    return -card.deep / 2 + (liesAcross(card) ? 0 : NAME_BAND)
-}
-
-// Each coin's centre, as an offset from the card's centre on the table: x to the right, y away.
-export function coinSpots(card: Footprint, count: number): Point[] {
-    const from = coinsFrom(card)
+// Each coin's centre on the upright card, as an offset from its centre: x to the right, y down.
+export function coinSpots(card: Upright, count: number): Point[] {
+    const inset = insetOf(card)
     return Array.from({ length: count }, (_, index) => ({
-        x: -card.across / 2 + INSET * COIN_RADIUS,
-        y: from + (INSET + index * STEP) * COIN_RADIUS
+        x: -card.width / 2 + inset * COIN_RADIUS,
+        y: -card.height / 2 + (inset + index * STEP) * COIN_RADIUS
     }))
 }
 
-// The column the coins take, down to the card's near edge.
+// The corner of the card the coins take, as it lies on the table.
 export function coinZone(card: Footprint, count: number): Zone {
-    return {
-        left: -card.across / 2,
-        right: -card.across / 2 + (INSET + CLEAR) * COIN_RADIUS,
-        near: -card.deep / 2,
-        far: coinsFrom(card) + (INSET + Math.max(0, count - 1) * STEP + CLEAR) * COIN_RADIUS
-    }
+    const inset = insetOf({ width: card.across, height: card.deep })
+    const wide = (inset + CLEAR) * COIN_RADIUS
+    const long = (inset + Math.max(0, count - 1) * STEP + CLEAR) * COIN_RADIUS
+    // Turned a quarter left, the art's left edge lies along the near edge of the card.
+    return liesAcross(card)
+        ? {
+              left: -card.across / 2,
+              right: -card.across / 2 + long,
+              near: -card.deep / 2,
+              far: -card.deep / 2 + wide
+          }
+        : {
+              left: -card.across / 2,
+              right: -card.across / 2 + wide,
+              near: card.deep / 2 - long,
+              far: card.deep / 2
+          }
 }
 
 // The band the card's name takes.
@@ -63,17 +82,4 @@ export function nameZone(card: Footprint): Zone {
               far: card.deep / 2
           }
         : { ...whole, near: -card.deep / 2, far: -card.deep / 2 + NAME_BAND }
-}
-
-// The coins' centres on the upright card the board draws at a space (board/placement.ts
-// cardBox), which is turned `turn` degrees to lie on the table.
-export function coinSpotsOnCard(layout: CardLayout, space: Space, count: number, turn: number) {
-    const radians = (-turn * Math.PI) / 180
-    const cos = Math.round(Math.cos(radians))
-    const sin = Math.round(Math.sin(radians))
-    return coinSpots(cardFootprint(layout, space), count).map(({ x, y }) => {
-        // On the card's flattened plane y runs towards the viewer; then turn back upright.
-        const down = -y
-        return { x: x * cos - down * sin, y: x * sin + down * cos }
-    })
 }

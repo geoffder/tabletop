@@ -11,16 +11,30 @@
     import { tableFacing } from '$lib/board/geometry.js'
     import { describeAction } from '$lib/history/describe.js'
     import { holdTallest } from './holdTallest.js'
-    import { POWER_NAMES } from '$lib/board/icons.js'
+    import { coinFace, POWER_NAMES } from '$lib/board/icons.js'
     import { factionLabel, pieceLabel } from '$lib/model/names.js'
     import PowerCoin from './PowerCoin.svelte'
+    import { untrack } from 'svelte'
 
     const session = getGameSession()
-    const state = $derived(session.gameState)
-    const machineState = $derived(state.machineState)
+
+    // While a card in play is swapped for another from the hand, the panel holds a still copy of
+    // what it showed (session.svelte.ts swapPlay), so the turn's opening prompt in between does not
+    // flash up before the new card's.
+    let live: HTMLElement | undefined = $state()
+    let still: string | undefined = $state()
+    $effect(() => {
+        if (!session.swapping) {
+            still = undefined
+        } else if (untrack(() => still) === undefined) {
+            still = untrack(() => live?.innerHTML)
+        }
+    })
+    const game = $derived(session.gameState)
+    const machineState = $derived(game.machineState)
 
     const ended = $derived(
-        (state.result !== undefined || session.gameCall !== undefined) && !session.isViewingHistory
+        (game.result !== undefined || session.gameCall !== undefined) && !session.isViewingHistory
     )
     const acting = $derived(
         !session.isViewingHistory &&
@@ -35,7 +49,7 @@
     })
     // While waiting: the last thing that happened, or who is being waited for.
     const lastLine = $derived.by(() => {
-        const shown = session.actions.slice(0, state.actionCount)
+        const shown = session.actions.slice(0, game.actionCount)
         for (const action of shown.toReversed()) {
             const line = describeAction(action, names)
             if (line) return line
@@ -43,11 +57,11 @@
         return undefined
     })
 
-    const frame = $derived(state.currentFrame())
-    const step = $derived(state.currentStep())
+    const frame = $derived(game.currentFrame())
+    const step = $derived(game.currentStep())
     const stepCard = $derived(frame && isCardFrame(frame) ? frame.cardId : undefined)
-    const target = $derived(state.target)
-    const myScore = $derived(session.actingFaction ? state.scoreOf(session.actingFaction.id) : 0)
+    const target = $derived(game.target)
+    const myScore = $derived(session.actingFaction ? game.scoreOf(session.actingFaction.id) : 0)
     const twoColours = $derived(session.myFactions.length > 1)
     const factionNote = $derived(
         twoColours && session.actingFaction
@@ -56,14 +70,14 @@
     )
 
     const winners = $derived(
-        state.winningPlayerIds.map((playerId) => session.getPlayerName(playerId)).join(' and ')
+        game.winningPlayerIds.map((playerId) => session.getPlayerName(playerId)).join(' and ')
     )
     const endText = $derived.by(() => {
-        switch (state.endReason) {
+        switch (game.endReason) {
             case EndReason.Challenge:
                 return `${winners} won the challenge`
             case EndReason.LastStanding:
-                return `${winners} ${state.winningPlayerIds.length > 1 ? 'are' : 'is'} the last standing`
+                return `${winners} ${game.winningPlayerIds.length > 1 ? 'are' : 'is'} the last standing`
             case EndReason.Repetition:
                 return 'Drawn by repetition'
             case EndReason.BiddingExhausted:
@@ -83,147 +97,176 @@
 {/snippet}
 
 <div class="panel" {@attach holdTallest}>
-    {#if ended}
-        <span class="ending">{endText}</span>
-    {:else if !acting}
-        <span
-            >{lastLine ??
-                (session.isViewingHistory ? 'The game begins' : 'Bidding for first place')}</span
-        >
-    {:else if machineState === MachineState.Bidding}
-        <span>{factionNote}Bid a card for first place: tap one in your hand</span>
-    {:else if machineState === MachineState.TakingBidCards}
-        {@const room = session.actingFaction?.room() ?? 0}
-        <span
-            >Take {room} bid card{room === 1 ? '' : 's'} back ({session.picks.length} chosen)
-            {#if session.picks.length === room}{@render button('Take them', () =>
-                    session.takeBidCards()
-                )}{/if}</span
-        >
-    {:else if session.drawing}
-        <span
-            >{machineState === MachineState.RefreshingFirst
-                ? 'The last turn repeated a position. '
-                : ''}{#if session.deckAction === 'draw'}Tap cards to discard, then tap the draw pile
-                to draw {session.drawRoom}
-                {@render noUndo()}{:else}Tap cards to discard{/if}
-            {#if machineState === MachineState.ChoosingOption && session.picks.length === 0}{@render button(
-                    'Pass',
-                    () => session.draw(0),
-                    true
-                )}{/if}
-            {#if machineState !== MachineState.ChoosingOption}{@render button(
-                    'Skip',
-                    () => session.skipPower(),
-                    true
-                )}{/if}</span
-        >
-    {:else if machineState === MachineState.MovingZodiac}
-        <span>{factionNote}Move your zodiac pyramid round the Star Wheel (top left)</span>
-    {:else if machineState === MachineState.ChoosingOption}
-        {#if session.facingFor && session.selectedPieceCard !== undefined}
+    {#if still !== undefined}
+        <!-- The panel's own markup, copied from itself a moment before. -->
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+        <div class="still" inert>{@html still}</div>
+    {/if}
+    <div class="live" bind:this={live} hidden={still !== undefined}>
+        {#if ended}
+            <span class="ending">{endText}</span>
+        {:else if !acting}
             <span
-                >Turn the pyramid, or {@render button(
-                    `Activate ${cardName(session.selectedPieceCard)}`,
-                    () => session.activateUnderSelected()
-                )}</span
+                >{lastLine ??
+                    (session.isViewingHistory
+                        ? 'The game begins'
+                        : 'Bidding for first place')}</span
             >
-        {:else if session.facingFor}
-            <span>Which way should it point?</span>
-        {:else if session.canPlace}
-            <span>{factionNote}Place a small pyramid on an empty space</span>
-        {:else}
+        {:else if machineState === MachineState.Bidding}
+            <span>{factionNote}Bid a card for first place: tap one in your hand</span>
+        {:else if machineState === MachineState.TakingBidCards}
+            {@const room = session.actingFaction?.room() ?? 0}
             <span
-                >{factionNote}Activate a card you stand on, play one from your hand, turn a pyramid,
-                or {@render button('Draw', () => session.openDraw())}</span
+                >Take {room} bid card{room === 1 ? '' : 's'} back ({session.picks.length} chosen)
+                {#if session.picks.length === room}{@render button('Take them', () =>
+                        session.takeBidCards()
+                    )}{/if}</span
             >
-        {/if}
-    {:else if machineState === MachineState.UsingPowers && step}
-        <span class="step">
-            {#if stepCard !== undefined}<strong>{cardName(stepCard)}</strong>{:else}<strong
-                    >Star Wheel</strong
-                >{/if}
-            <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
-                ><PowerCoin kind={step.step.kind} /></svg
-            >
-            {POWER_NAMES[step.step.kind]}:
-            {#if state.currentTurn().moonSpace}
-                thin the space the Moon filled
-            {:else if session.deckAction === 'turnOver'}
-                tap the draw pile to turn over its top card {@render noUndo()}
-            {:else if session.recallLimit > 0}
-                pick cards from the discards below
-                {#if session.picks.length > 0}{@render button(`Take ${session.picks.length}`, () =>
-                        session.recall()
+        {:else if session.drawing}
+            <span
+                >{machineState === MachineState.RefreshingFirst
+                    ? 'The last turn repeated a position. '
+                    : ''}{#if session.deckAction === 'draw'}Tap cards to discard, then tap the draw
+                    pile to draw {session.drawRoom}
+                    {@render noUndo()}{:else}Tap cards to discard{/if}
+                {#if machineState === MachineState.ChoosingOption && session.picks.length === 0}{@render button(
+                        'Pass',
+                        () => session.draw(0),
+                        true
                     )}{/if}
-            {:else if session.uses.length === 0}
-                nothing it can do here
-            {:else if session.selectedHalf}
-                {session.selectedHalf.label}, then the next power must finish it:
-                {session.selectedPartner === undefined
-                    ? 'choose the minion to use it'
-                    : session.destinationChoices.size > 0 && session.listedChoices.length === 0
-                      ? 'choose where it ends'
-                      : session.facingFor
-                        ? 'which way should it point?'
-                        : session.cardPrompt && session.listedChoices.length === 0
-                          ? session.cardPrompt
-                          : 'choose how'}
-            {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
-                choose a minion
-            {:else if session.selectedTarget === undefined && session.cardPrompt}
-                {session.boardTargets.size > 0
-                    ? `choose a target, or ${session.cardPrompt}`
-                    : session.cardPrompt}
-            {:else if session.selectedTarget === undefined}
-                choose a target
+                {#if machineState !== MachineState.ChoosingOption}{@render button(
+                        'Skip',
+                        () => session.skipPower(),
+                        true
+                    )}{/if}</span
+            >
+        {:else if machineState === MachineState.MovingZodiac}
+            <span>{factionNote}Move your zodiac pyramid round the Star Wheel (top left)</span>
+        {:else if machineState === MachineState.ChoosingOption}
+            {#if session.facingFor && session.selectedPieceCard !== undefined}
+                <span
+                    >Turn the pyramid, or {@render button(
+                        `Activate ${cardName(session.selectedPieceCard)}`,
+                        () => session.activateUnderSelected()
+                    )}</span
+                >
             {:else if session.facingFor}
-                which way should it point?
-            {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
-                choose where it goes
-            {:else if session.cardPrompt}
-                {session.listedChoices.length > 0
-                    ? `choose what to do, or ${session.cardPrompt}`
-                    : session.cardPrompt}
+                <span>Which way should it point?</span>
+            {:else if session.canPlace}
+                <span>{factionNote}Place a small pyramid on an empty space</span>
             {:else}
-                choose what to do
+                <span
+                    >{factionNote}Activate a card you stand on, play one from your hand, turn a
+                    pyramid, or {@render button('Draw', () => session.openDraw())}</span
+                >
             {/if}
-            {#if session.canSkip && !state.currentTurn().moonSpace}
-                {@render button('Skip', () => session.skipPower(), true)}
-                {#if state.currentTurn().frames.length > 1 || (stepCard !== undefined && step.step.kind !== PowerKind.Reveal)}
-                    {@render button('End powers', () => session.skipPower(true), true)}
-                {/if}
-            {/if}
-        </span>
-        {#if session.selectedTarget !== undefined && !session.facingFor && (session.listedChoices.length > 0 || session.deckAction === 'lay')}
-            <span class="choices">
-                {#each session.listedChoices as choice (choice.key)}
-                    {@render button(choice.label, () => session.chooseChoice(choice.key))}
-                {/each}
-                {#if session.deckAction === 'lay'}
-                    <span
-                        >{session.listedChoices.length > 0 ? 'or tap' : 'Tap'} the draw pile to lay its
-                        top card {@render noUndo()}</span
-                    >
+        {:else if machineState === MachineState.UsingPowers && step}
+            <span class="step">
+                {#if stepCard !== undefined}<strong>{cardName(stepCard)}</strong>{:else}<strong
+                        >Star Wheel</strong
+                    >{/if}
+                <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
+                    ><PowerCoin kind={coinFace(step.step)} /></svg
+                >
+                {POWER_NAMES[step.step.kind]}:
+                {#if game.currentTurn().moonSpace}
+                    thin the space the Moon filled
+                {:else if session.deckAction === 'turnOver'}
+                    tap the draw pile to turn over its top card {@render noUndo()}
+                {:else if session.recallLimit > 0}
+                    pick cards from the discards below
+                    {#if session.picks.length > 0}{@render button(
+                            `Take ${session.picks.length}`,
+                            () => session.recall()
+                        )}{/if}
+                {:else if session.uses.length === 0}
+                    nothing it can do here
+                {:else if session.selectedHalf}
+                    {session.selectedHalf.label}, then the next power must finish it:
+                    {session.selectedPartner === undefined
+                        ? 'choose the minion to use it'
+                        : session.destinationChoices.size > 0 && session.listedChoices.length === 0
+                          ? 'choose where it ends'
+                          : session.facingFor
+                            ? 'which way should it point?'
+                            : session.cardPrompt && session.listedChoices.length === 0
+                              ? session.cardPrompt
+                              : 'choose how'}
+                {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
+                    choose a minion
+                {:else if session.selectedTarget === undefined && session.cardPrompt}
+                    {session.boardTargets.size > 0
+                        ? `choose a target, or ${session.cardPrompt}`
+                        : session.cardPrompt}
+                {:else if session.selectedTarget === undefined}
+                    choose a target
+                {:else if session.facingFor}
+                    which way should it point?
+                {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
+                    choose where it goes
+                {:else if session.cardPrompt}
+                    {session.listedChoices.length > 0
+                        ? `choose what to do, or ${session.cardPrompt}`
+                        : session.cardPrompt}
+                {:else}
+                    choose what to do
                 {/if}
             </span>
+            <!-- The choices and the buttons to pass on share a line, after the prompt and beside it
+                 where there is room. -->
+            {@const listing =
+                session.selectedTarget !== undefined &&
+                !session.facingFor &&
+                (session.listedChoices.length > 0 || session.deckAction === 'lay')}
+            {@const skipping = session.canSkip && !game.currentTurn().moonSpace}
+            {#if listing || skipping}
+                <span class="choices">
+                    {#if listing}
+                        {#each session.listedChoices as choice (choice.key)}
+                            {@render button(choice.label, () => session.chooseChoice(choice.key))}
+                        {/each}
+                        {#if session.deckAction === 'lay'}
+                            <span
+                                >{session.listedChoices.length > 0 ? 'or tap' : 'Tap'} the draw pile to
+                                lay its top card {@render noUndo()}</span
+                            >
+                        {/if}
+                    {/if}
+                    {#if skipping}
+                        {@render button('Skip', () => session.skipPower(), true)}
+                        {#if game.currentTurn().frames.length > 1 || (stepCard !== undefined && step.step.kind !== PowerKind.Reveal)}
+                            {@render button('End powers', () => session.skipPower(true), true)}
+                        {/if}
+                    {/if}
+                </span>
+            {/if}
+        {:else if machineState === MachineState.FinishingTurn}
+            <span
+                >{factionNote}Score {myScore} of {target}.
+                {#if !session.repeatingEnds.plain}{@render button('End turn', () =>
+                        session.endTurn(false)
+                    )}{/if}
+                {#if session.canChallenge && !session.repeatingEnds.challenge}{@render button(
+                        'Challenge',
+                        () => session.endTurn(true)
+                    )}{/if}
+                {#if session.repeatingEnds.plain}<em>Ending here repeats an earlier position</em
+                    >{/if}
+            </span>
         {/if}
-    {:else if machineState === MachineState.FinishingTurn}
-        <span
-            >{factionNote}Score {myScore} of {target}.
-            {#if !session.repeatingEnds.plain}{@render button('End turn', () =>
-                    session.endTurn(false)
-                )}{/if}
-            {#if session.canChallenge && !session.repeatingEnds.challenge}{@render button(
-                    'Challenge',
-                    () => session.endTurn(true)
-                )}{/if}
-            {#if session.repeatingEnds.plain}<em>Ending here repeats an earlier position</em>{/if}
-        </span>
-    {/if}
+    </div>
 </div>
 
 <style>
+    .live,
+    .still {
+        display: contents;
+    }
+
+    .live[hidden] {
+        display: none;
+    }
+
     .panel {
         display: flex;
         flex-wrap: wrap;

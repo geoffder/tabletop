@@ -1,3 +1,4 @@
+import { tick } from 'svelte'
 import {
     GameSession,
     hasManualStagedSelection,
@@ -118,6 +119,7 @@ export class GnosticaGameSession extends GameSession<
     squareCards: boolean = $derived(this.preferences.values.squareCards)
     turnedBoard: boolean = $derived(this.preferences.values.turnedBoard)
     plainFaces: boolean = $derived(this.preferences.values.plainFaces)
+    pipNames: boolean = $derived(this.preferences.values.pipNames)
 
     view: BoardView = $derived(boardView(this.flatBoard))
     layout: CardLayout = $derived(cardLayout(this.squareCards, this.turnedBoard))
@@ -136,6 +138,10 @@ export class GnosticaGameSession extends GameSession<
 
     togglePlainFaces() {
         this.preferences.set({ plainFaces: !this.plainFaces })
+    }
+
+    togglePipNames() {
+        this.preferences.set({ pipNames: !this.pipNames })
     }
 
     // ---- Who is acting ----
@@ -1009,13 +1015,33 @@ export class GnosticaGameSession extends GameSession<
 
     // Another card tapped while one just played is still out, before any of its powers is used:
     // the one out goes back to the hand and the card tapped is played instead.
+    // Takes back the card in play and plays another. Throughout (`swapping`), until the new card
+    // shows in play, the board hides its marks and the action panel holds what it showed, so the
+    // state between, with no card in play, does not flash up. A tick lets the panel copy itself
+    // before the card is taken back.
     private async swapPlay(cardId: number) {
         this.selectPlay({})
-        await this.undoCommittedAction()
-        const faction = this.actingFaction
-        if (!faction || !this.canPlay || !this.isChoosingOption || !faction.holds(cardId)) return
-        this.act(this.createPlayerAction(PlayCard, { factionId: faction.id, cardId }))
+        this.swapping = true
+        try {
+            await tick()
+            await this.undoCommittedAction()
+            const faction = this.actingFaction
+            if (!faction || !this.canPlay || !this.isChoosingOption || !faction.holds(cardId)) {
+                return
+            }
+            this.sending = true
+            await this.applyAction(
+                this.createPlayerAction(PlayCard, { factionId: faction.id, cardId })
+            )
+            await this.waitForVisibleTransitionSettled()
+        } finally {
+            this.sending = false
+            this.swapping = false
+        }
     }
+
+    // Whether a card in play is being swapped for another from the hand.
+    swapping = $state(false)
 
     // Cards whose powers are being used that are not on the board: the card played from the hand,
     // and any the Fool turned over. Each shows over the hand until its powers are used, then
