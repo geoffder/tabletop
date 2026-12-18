@@ -1,8 +1,17 @@
 <script lang="ts">
-    import type { PowerKind } from '@tabletop/gnostica'
-    import { ICONS, POWER_TINTS } from '$lib/board/icons.js'
+    import {
+        type CoinFace,
+        faceTint,
+        ICONS,
+        INK,
+        LINE,
+        LINE_SCALE,
+        type Paint,
+        PAPER
+    } from '$lib/board/icons.js'
 
-    // A power as a coin, like the sticker sheet's: an icon in a ring, inside an SVG. A blank coin
+    // A power as a coin, like the sticker sheet's: its drawing in black outline, the suits
+    // pencilled in their colours, reaching nearly to the coin's ring, inside an SVG. A blank coin
     // has no power.
     let {
         kind,
@@ -10,30 +19,43 @@
         y = 0,
         r = 12,
         tinted = true
-    }: { kind?: PowerKind; x?: number; y?: number; r?: number; tinted?: boolean } = $props()
+    }: {
+        kind?: CoinFace
+        x?: number
+        y?: number
+        r?: number
+        tinted?: boolean
+    } = $props()
 
     const drawing = $derived(kind ? ICONS[kind] : undefined)
-    const tint = $derived((tinted && kind ? POWER_TINTS[kind] : undefined) ?? '#3b2b1a')
-    const scale = $derived(r / 12)
+    const tint = $derived((tinted && kind ? faceTint(kind) : undefined) ?? INK)
+
+    function paint(value: Paint | undefined): string {
+        if (value === undefined || value === 'none') return 'none'
+        if (value === 'tint') return tint
+        if (value === 'ink') return INK
+        if (value === 'paper') return PAPER
+        return value
+    }
 </script>
 
 <g transform="translate({x} {y})">
     <circle r={r * 1.02} cx={r * 0.08} cy={r * 0.1} fill="rgb(40 25 10 / 0.35)"></circle>
-    <circle {r} fill="#fbf6e9" stroke="#3b2b1a" stroke-width={r * 0.09}></circle>
+    <circle {r} fill={PAPER} stroke={INK} stroke-width={r * 0.09}></circle>
     {#if drawing}
         <g
-            transform="scale({scale * 0.82}) translate(-12 -12)"
-            fill="none"
-            stroke={tint}
-            stroke-width="1.7"
+            transform="scale({r / 12}) translate(-12 -12)"
             stroke-linecap="round"
             stroke-linejoin="round"
         >
-            {#each drawing.lines as d, index (index)}
-                <path {d}></path>
-            {/each}
-            {#each drawing.fill ?? [] as d, index (index)}
-                <path {d} fill={tint}></path>
+            {#each drawing as part, index (index)}
+                <path
+                    d={part.d}
+                    fill={paint(part.fill)}
+                    stroke={paint(part.stroke)}
+                    stroke-width={(part.width ?? LINE) * LINE_SCALE}
+                    transform={part.transform}
+                ></path>
             {/each}
         </g>
     {/if}
