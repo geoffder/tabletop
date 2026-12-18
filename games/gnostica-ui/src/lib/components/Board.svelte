@@ -269,8 +269,11 @@
     // A mark on the table round a pyramid's footprint, as Homeworlds draws them: a rounded
     // triangle round a lying pyramid, a rounded square round a standing one.
     const MARK_MARGIN = 6
-    function markPoints(piece: PlacedPiece): string | undefined {
-        return pieceMark(pieceSize(piece.pyramid.id), piece.pose, layout.pieceScale, MARK_MARGIN)
+    // A chosen pyramid that may also be tapped as a target keeps its chosen mark and gains a
+    // target mark outside it, this much further out.
+    const OUTER_MARK = 6
+    function markPoints(piece: PlacedPiece, margin = MARK_MARGIN): string | undefined {
+        return pieceMark(pieceSize(piece.pyramid.id), piece.pose, layout.pieceScale, margin)
             ?.map((point) => {
                 const seen = onTable(view, point.x, point.y)
                 return `${seen.x},${seen.y}`
@@ -441,6 +444,12 @@
             <g transform="translate({piece.at.x} {piece.at.y})">
                 {#if target || chosen}
                     {@const mark = markPoints(piece)}
+                    {@const outer =
+                        target && chosen ? markPoints(piece, MARK_MARGIN + OUTER_MARK) : undefined}
+                    {#if outer}
+                        <polygon class="piece-mark-band" points={outer}></polygon>
+                        <polygon class="piece-mark" points={outer}></polygon>
+                    {/if}
                     {#if mark}
                         <polygon class="piece-mark-band" points={mark}></polygon>
                         <polygon class="piece-mark" class:chosen points={mark}></polygon>
