@@ -640,10 +640,11 @@ export class GnosticaGameSession extends GameSession<
     }
 
     // ---- Options at the start of a turn ----
+    // None is offered on the board while cards are being picked to discard for a draw.
 
     activatable: ReadonlySet<string> = $derived.by(() => {
         const faction = this.actingFaction
-        if (!this.canActivate || !faction) return new Set()
+        if (!this.canActivate || !faction || this.drawing) return new Set()
         return new Set(
             this.gameState.board.territories
                 .filter((territory) =>
@@ -659,7 +660,7 @@ export class GnosticaGameSession extends GameSession<
     })
 
     placeable: ReadonlySet<string> = $derived.by(() => {
-        if (!this.canPlace) return new Set()
+        if (!this.canPlace || this.drawing) return new Set()
         return new Set(
             spacesInPlay(this.gameState)
                 .filter((space) =>
@@ -671,7 +672,7 @@ export class GnosticaGameSession extends GameSession<
 
     orientable: ReadonlySet<number> = $derived.by(() => {
         const faction = this.actingFaction
-        if (!this.canOrient || !faction) return new Set()
+        if (!this.canOrient || !faction || this.drawing) return new Set()
         return new Set(this.gameState.board.piecesOf(faction.id).map((pyramid) => pyramid.id))
     })
 

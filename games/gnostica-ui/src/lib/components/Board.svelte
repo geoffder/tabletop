@@ -293,9 +293,12 @@
     const recentShown = $derived(animator.shown === undefined && !session.updatingVisibleState)
     const recent = $derived(session.lastTurns)
     const recentStyle = $derived(lastTurnTrial.style)
-    // A recent mark lies round a pyramid's foot, a little outside where a choice mark goes, so
-    // both show.
-    const RECENT_MARGIN = 11
+    // A recent mark lies round a pyramid's foot where a choice mark would, and a choice mark on a
+    // marked pyramid moves out past it, CHOICE_GAP beyond its outermost ring.
+    const RECENT_MARGIN = 6
+    const CHOICE_GAP = 6
+    // A recent mark on a space lies just inside the card's edge; a choice mark, just outside it.
+    const RECENT_INSET = 3
     // Deep on a card, light on the cloth; yellow always bright, edged in black on a card.
     function recentColor(factionId: number, space: Space): string {
         const color = asPyramidColor(session.gameState.faction(factionId).color)
@@ -317,7 +320,7 @@
     // A pyramid its own colour grew or shrank has a second, dashed ring for the size it was:
     // inside the solid one when it grew, outside when it shrank. One another colour resized has
     // the usual ring.
-    const RESIZED_MARGIN = 17
+    const RESIZED_MARGIN = 11
     type Ring = { points: string; old: boolean; bare?: boolean }
     const recentPads = $derived(
         recent.pieces.flatMap((mark) => {
@@ -341,6 +344,18 @@
             return [{ ...mark, at: piece.at, space: piece.pyramid, rings }]
         })
     )
+    // How far out a pyramid's choice mark goes: past its recent rings, if it has any shown.
+    const choiceMargins = $derived(
+        new Map(
+            recentShown
+                ? recentPads.map((pad) => [
+                      pad.pieceId,
+                      (pad.rings.length > 1 ? RESIZED_MARGIN : RECENT_MARGIN) + CHOICE_GAP
+                  ])
+                : []
+        )
+    )
+
     // Whether a point on screen lies inside a mark's outline, drawn round `at`.
     function inside(
         point: { x: number; y: number },
@@ -523,19 +538,19 @@
                 >
                     <rect
                         class="recent-band old card"
-                        x={-box.width / 2 - 2}
-                        y={-box.height / 2 - 2}
-                        width={box.width + 4}
-                        height={box.height + 4}
-                        rx="10"
+                        x={-box.width / 2 + RECENT_INSET}
+                        y={-box.height / 2 + RECENT_INSET}
+                        width={box.width - 2 * RECENT_INSET}
+                        height={box.height - 2 * RECENT_INSET}
+                        rx="7"
                     ></rect>
                     <rect
                         class="recent-line old card"
-                        x={-box.width / 2 - 2}
-                        y={-box.height / 2 - 2}
-                        width={box.width + 4}
-                        height={box.height + 4}
-                        rx="10"
+                        x={-box.width / 2 + RECENT_INSET}
+                        y={-box.height / 2 + RECENT_INSET}
+                        width={box.width - 2 * RECENT_INSET}
+                        height={box.height - 2 * RECENT_INSET}
+                        rx="7"
                     ></rect>
                 </g>
             {/each}
@@ -551,19 +566,19 @@
                 >
                     <rect
                         class="recent-band card"
-                        x={-box.width / 2 - 2}
-                        y={-box.height / 2 - 2}
-                        width={box.width + 4}
-                        height={box.height + 4}
-                        rx="10"
+                        x={-box.width / 2 + RECENT_INSET}
+                        y={-box.height / 2 + RECENT_INSET}
+                        width={box.width - 2 * RECENT_INSET}
+                        height={box.height - 2 * RECENT_INSET}
+                        rx="7"
                     ></rect>
                     <rect
                         class="recent-line card"
-                        x={-box.width / 2 - 2}
-                        y={-box.height / 2 - 2}
-                        width={box.width + 4}
-                        height={box.height + 4}
-                        rx="10"
+                        x={-box.width / 2 + RECENT_INSET}
+                        y={-box.height / 2 + RECENT_INSET}
+                        width={box.width - 2 * RECENT_INSET}
+                        height={box.height - 2 * RECENT_INSET}
+                        rx="7"
                     ></rect>
                 </g>
             {/each}
@@ -694,9 +709,10 @@
                     session.markedMinion === piece.pyramid.id)}
             <g transform="translate({piece.at.x} {piece.at.y})">
                 {#if target || chosen}
-                    {@const mark = markPoints(piece)}
+                    {@const margin = choiceMargins.get(piece.pyramid.id) ?? MARK_MARGIN}
+                    {@const mark = markPoints(piece, margin)}
                     {@const outer =
-                        target && chosen ? markPoints(piece, MARK_MARGIN + OUTER_MARK) : undefined}
+                        target && chosen ? markPoints(piece, margin + OUTER_MARK) : undefined}
                     {#if outer}
                         <polygon class="piece-mark-band" points={outer}></polygon>
                         <polygon class="piece-mark" points={outer}></polygon>
