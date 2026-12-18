@@ -18,6 +18,11 @@
     import ActionPanel from './ActionPanel.svelte'
     import Hand from './Hand.svelte'
     import StarWheel from './StarWheel.svelte'
+    import {
+        cycleLastTurnStyle,
+        cycleLastTurnWindow,
+        lastTurnTrial
+    } from '$lib/model/lastTurnTrial.svelte.js'
     import CardFlights from './CardFlights.svelte'
     import { GnosticaGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
@@ -257,6 +262,23 @@
                                             <span class="dot"></span>
                                         </button>
                                     {/each}
+                                    {#if import.meta.env.DEV}
+                                        <!-- TRIAL: last-turn marks. -->
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            onclick={cycleLastTurnStyle}
+                                        >
+                                            <span>Last turns: {lastTurnTrial.style}</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            onclick={cycleLastTurnWindow}
+                                        >
+                                            <span>Turns marked: {lastTurnTrial.window}</span>
+                                        </button>
+                                    {/if}
                                 </div>
                             {/if}
                         </div>

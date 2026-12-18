@@ -1,5 +1,6 @@
 import type { Color, Point } from '@tabletop/common'
 import {
+    type Board,
     Facing,
     type HydratedGnosticaGameState,
     pieceFaction,
@@ -94,8 +95,18 @@ export function placePieces(
     layout: CardLayout,
     view: BoardView
 ): PlacedPiece[] {
+    return placeOnBoard(state.board, (pieceId) => pyramidColor(state, pieceId), layout, view)
+}
+
+// The same for any board, such as one from before a turn, with the colours given.
+export function placeOnBoard(
+    board: Board,
+    colorOf: (pieceId: number) => PyramidColor,
+    layout: CardLayout,
+    view: BoardView
+): PlacedPiece[] {
     const bySpace = new Map<string, Pyramid[]>()
-    for (const pyramid of state.board.pyramids) {
+    for (const pyramid of board.pyramids) {
         const key = spaceKey(pyramid)
         bySpace.set(key, [...(bySpace.get(key) ?? []), pyramid])
     }
@@ -106,7 +117,9 @@ export function placePieces(
         const poses = group.map((pyramid) => poseOfFacing(tableFacing(layout, pyramid.facing)))
         const card = cardFootprint(layout, first)
         // Pyramids on wasteland have no card, and no coins to keep clear.
-        const territory = state.board.territoryAt(first)
+        const territory = board.territories.find(
+            (candidate) => candidate.x === first.x && candidate.y === first.y
+        )
         const offsets = slotOffsets(
             card,
             group.map((pyramid, index) =>
@@ -127,7 +140,7 @@ export function placePieces(
                 pyramid,
                 at: onTable(view, plan.x, plan.y),
                 depth: plan.y,
-                color: pyramidColor(state, pyramid.id),
+                color: colorOf(pyramid.id),
                 pose: poses[index] ?? poseOfFacing(pyramid.facing)
             })
         })
