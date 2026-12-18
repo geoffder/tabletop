@@ -303,9 +303,11 @@
         justify-content: center;
     }
 
+    /* Always the prompt's last words, so it wraps whole rather than splitting across lines. */
     .note {
         font-size: 0.85em;
         color: var(--gn-table-ink-quiet);
+        white-space: nowrap;
     }
 
     .ending {
