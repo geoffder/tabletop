@@ -477,7 +477,7 @@ export class GnosticaGameSession extends GameSession<
         )
     )
 
-    // What a tap on an offered card does now, for the prompt.
+    // What choosing an offered card does now, for the prompt.
     cardPrompt: string | undefined = $derived.by(() => {
         const kinds = new Set(
             this.cardChoices.map((choice) => (choice.use ?? choice.half?.completions[0]?.use)?.kind)
@@ -485,21 +485,22 @@ export class GnosticaGameSession extends GameSession<
         if (kinds.size === 0) return undefined
         const fromHand = this.handChoices.size > 0
         const fromDiscard = this.discardChoices.size > 0
-        const where =
+        // The hand's offered cards are marked, so the hand is named only beside the discards.
+        const card =
             fromHand && fromDiscard
-                ? 'a card in your hand or the discard pile'
+                ? 'a card from hand or the discards'
                 : fromHand
-                  ? 'a card in your hand'
-                  : 'a card in the discard pile'
+                  ? 'a card'
+                  : 'a card from the discards'
         const [kind] = kinds
-        if (kinds.size > 1) return `tap ${where} to use it`
+        if (kinds.size > 1) return `choose ${card} to use`
         switch (kind) {
             case UseKind.GrowTerritory:
-                return `tap ${where} to grow the territory into`
+                return `choose ${card} to grow into`
             case UseKind.AttackTerritory:
-                return `tap ${where} to shrink the territory into`
+                return `choose ${card} to shrink into`
             default:
-                return `tap ${where} to lay it`
+                return `choose ${card} to lay`
         }
     })
 
@@ -920,8 +921,8 @@ export class GnosticaGameSession extends GameSession<
         )
     }
 
-    // What tapping the draw pile does now. Every draw is the player's own tap on the pile, as a
-    // draw reveals cards and cannot be taken back.
+    // What tapping the draw pile does now. Every draw is the player's own tap, on the pile or
+    // the panel's Draw button, as a draw reveals cards and cannot be taken back.
     deckAction: 'draw' | 'turnOver' | 'lay' | undefined = $derived.by(() => {
         if (this.canTurnOver) return 'turnOver'
         if (this.drawing && this.canDraw && this.drawRoom > 0) return 'draw'

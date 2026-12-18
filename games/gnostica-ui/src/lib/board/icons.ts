@@ -424,20 +424,3 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
     swordFromDiscard: [...placed(SWORD_UPRIGHT, 0.64), ...DISCARD_RING],
     discFromDiscard: [...placed(DISC, 0.6), ...DISCARD_RING]
 }
-
-export const POWER_NAMES: Record<PowerKind, string> = {
-    [PowerKind.Cup]: 'cup',
-    [PowerKind.Rod]: 'rod',
-    [PowerKind.Disc]: 'disc',
-    [PowerKind.Sword]: 'sword',
-    [PowerKind.Any]: 'cup, rod, disc or sword',
-    [PowerKind.OrientMinion]: 'orient a minion',
-    [PowerKind.OrientTarget]: 'orient a target',
-    [PowerKind.Replace]: 'replace',
-    [PowerKind.Relocate]: 'send anywhere',
-    [PowerKind.Trade]: 'trade hands',
-    [PowerKind.Recall]: 'draw from the discards',
-    [PowerKind.Refresh]: 'discard and draw',
-    [PowerKind.Reveal]: 'turn over and play',
-    [PowerKind.Copy]: "another major's powers"
-}
