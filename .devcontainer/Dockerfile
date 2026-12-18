@@ -38,6 +38,12 @@ ENV PATH="/usr/local/go/bin:${PATH}"
 # inside the claude-home volume so auth and conversations survive rebuilds.
 ENV CLAUDE_CONFIG_DIR="/home/node/.claude"
 
+# WebKit's system libraries, to test game UIs in Playwright's WebKit, the engine iPhones use.
+# The browser itself is fetched for the repo's Playwright version, as the node user:
+# `pnpm exec playwright install webkit`.
+RUN npx -y playwright@1.64.1 install-deps webkit \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV PNPM_HOME="/opt/pnpm"
 ENV PATH="${PNPM_HOME}:${PATH}"
 ARG T3_VERSION=0.0.45
