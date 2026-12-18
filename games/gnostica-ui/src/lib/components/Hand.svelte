@@ -89,8 +89,11 @@
         const held = hand.map((cardId) => ({ cardId, out: false }))
         const out = session.playedFromHand
         if (out === undefined || game.turn?.factionId !== faction?.id) return held
-        const home = homes.get(out)
-        if (home === undefined || hand.includes(out)) return held
+        if (hand.includes(out)) return held
+        // A card played before the hand was shown, as after a page load, has no place known:
+        // it takes the middle of the fan, and keeps it while it is out.
+        const home = homes.get(out) ?? Math.floor(held.length / 2)
+        homes.set(out, home)
         held.splice(Math.min(home, held.length), 0, { cardId: out, out: true })
         return held
     })
@@ -908,9 +911,9 @@
     }
 
     .offering .open-pile {
-        outline: 2px solid var(--gn-target);
+        outline: 2px solid var(--gn-mark);
         outline-offset: 2px;
-        box-shadow: 0 0 14px 2px rgb(255 182 72 / 0.45);
+        box-shadow: 0 0 14px 2px rgb(94 240 255 / 0.4);
     }
 
     /* Its own width wherever it is first placed: shrunk to the room beside the pile before

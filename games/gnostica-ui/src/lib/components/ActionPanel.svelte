@@ -1,10 +1,20 @@
 <script lang="ts">
-    import { cardName, EndReason, isCardFrame, MachineState, PowerKind } from '@tabletop/gnostica'
+    import {
+        cardName,
+        cardValue,
+        EndReason,
+        isCardFrame,
+        MachineState,
+        pieceSize,
+        PowerKind,
+        PyramidSize,
+        UseKind
+    } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { describeAction } from '$lib/history/describe.js'
     import { holdTallest } from './holdTallest.js'
     import { coinFace } from '$lib/board/icons.js'
-    import { POWER_PROMPTS } from '$lib/model/powerPrompts.js'
+    import { boardPrompt, type Marked, orCard, POWER_PROMPTS } from '$lib/model/powerPrompts.js'
     import { describerOf, factionLabel } from '$lib/model/names.js'
     import PowerCoin from './PowerCoin.svelte'
     import { untrack } from 'svelte'
@@ -75,6 +85,27 @@
                 return 'The game is over'
         }
     })
+
+    // What the board marks beside the territories `spaces`: the pyramids, and the one territory
+    // among them named, each said to be at its lowest level where a sword would destroy it.
+    function marked(spaces: string[]): Marked {
+        const pieces = [...session.pieceTargets]
+        const [only] = spaces.length === 1 ? spaces : []
+        const territory = only === undefined ? undefined : session.territoryAt(only)
+        return {
+            pyramids: pieces.length > 0,
+            territories: spaces.length > 0,
+            lowestPyramids:
+                pieces.length > 0 &&
+                pieces.every((pieceId) => pieceSize(pieceId) === PyramidSize.Small),
+            ...(territory
+                ? {
+                      named: session.territoryName(only!),
+                      lowestTerritory: cardValue(territory.cardId) === 1
+                  }
+                : {})
+        }
+    }
 </script>
 
 {#snippet button(label: string, onclick: () => void, quiet = false)}
@@ -186,11 +217,20 @@
                 {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
                     {asks.minion}
                 {:else if session.selectedTarget === undefined && session.cardPrompt}
-                    {session.boardTargets.size > 0
-                        ? `${asks.targetOrCard ?? asks.target}, or ${session.cardPrompt}`
+                    <!-- The territory the cards act on, also marked for what else it offers, goes
+                         unsaid: the card's half names it. -->
+                    {@const pyramids = session.pieceTargets.size > 0}
+                    {@const others = [...session.spaceTargets].filter(
+                        (key) => key !== session.cardSpace
+                    )}
+                    {pyramids || others.length > 0
+                        ? orCard(
+                              asks.targetOrCard ?? boardPrompt(asks, marked(others)),
+                              session.cardPrompt
+                          )
                         : session.cardPrompt}
                 {:else if session.selectedTarget === undefined}
-                    {asks.target}
+                    {boardPrompt(asks, marked([...session.spaceTargets]))}
                 {:else if session.facingFor}
                     which way should it point?
                 {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
@@ -216,6 +256,10 @@
                         {#each session.listedChoices as choice (choice.key)}
                             {@render button(choice.label, () => session.chooseChoice(choice.key))}
                         {/each}
+                        <!-- A trade shows the other hand, so it is never taken back. -->
+                        {#if session.listedChoices.some((choice) => choice.use?.kind === UseKind.Trade)}
+                            {@render noUndo()}
+                        {/if}
                         {#if session.deckAction === 'lay'}
                             <span
                                 >{session.listedChoices.length > 0 ? 'or tap' : 'Tap'} the draw pile to

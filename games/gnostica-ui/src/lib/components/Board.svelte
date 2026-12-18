@@ -24,11 +24,10 @@
     import type { Board as BoardState } from '@tabletop/gnostica'
     import { lastTurnTrial } from '$lib/model/lastTurnTrial.svelte.js'
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
-    import { COIN_RADIUS, coinSlots, coinSpots } from '$lib/board/coins.js'
+    import { coinSlots, coinSpots } from '$lib/board/coins.js'
     import { pieceMark } from '$lib/board/marks.js'
     import { snapOf } from '$lib/board/snap.js'
     import CardDrawing from './CardDrawing.svelte'
-    import PowerCoin from './PowerCoin.svelte'
     import Pyramid from './Pyramid.svelte'
     import FacingPicker from './FacingPicker.svelte'
     import { MediaQuery } from 'svelte/reactivity'
@@ -700,6 +699,16 @@
             </g>
         {/each}
 
+        <!-- A power's flavour on the table, under the pyramids: its rings, ripples and wash. -->
+        {#if animator.effects.drawn}
+            <g class="fx" {@attach animator.effects.underAt}>
+                <path class="fx-wash"></path>
+                <path class="fx-wide" fill="none"></path>
+                <path class="fx-line" fill="none"></path>
+                <path class="fx-charge" fill="none"></path>
+            </g>
+        {/if}
+
         {#each pieces as piece (piece.pyramid.id)}
             {@const ring = baseRing(piece.pyramid)}
             {@const target = marking && session.pieceTargets.has(piece.pyramid.id)}
@@ -769,23 +778,23 @@
             </g>
         {/each}
 
-        <!-- What each card does, over any pyramid on the card in front that rises across it. -->
-        {#if marking}
-            <g class="coins-over">
-                {#each cards as territory (territory.cardId)}
-                    {@const centre = centreOf(territory)}
-                    {@const box = cardBox(layout, territory)}
-                    {@const spots = coinsOf(territory)}
-                    <g
-                        transform="translate({centre.x} {centre.y}) scale(1 {view.tilt}) rotate({box.turn})"
-                    >
-                        {#each coinSlots(territory.cardId) as kind, index (index)}
-                            {@const at = spots[index]}
-                            {#if at}
-                                <PowerCoin {kind} x={at.x} y={at.y} r={COIN_RADIUS} />
-                            {/if}
-                        {/each}
-                    </g>
+        <!-- A power's flavour over the pyramids: blades, sparks, shards, drops, leaves and glints. -->
+        {#if animator.effects.drawn}
+            <g class="fx" {@attach animator.effects.overAt}>
+                <path class="fx-glow"></path>
+                <path class="fx-core"></path>
+                <path class="fx-sparks" fill="none" stroke-linecap="round"></path>
+                <path class="fx-bits"></path>
+                <path class="fx-bits-light"></path>
+                {#each animator.effects.shards as shard (shard.key)}
+                    <polygon
+                        class="fx-shard"
+                        points={shard.points}
+                        fill={shard.fill}
+                        transform="translate({shard.x} {shard.y})"
+                        opacity="0"
+                        {@attach animator.effects.shard(shard.key)}
+                    ></polygon>
                 {/each}
             </g>
         {/if}
@@ -808,10 +817,6 @@
 <style>
     .tap-off {
         display: contents;
-    }
-
-    .coins-over {
-        pointer-events: none;
     }
 
     .board {
@@ -955,5 +960,15 @@
     .piece-hit:focus-visible {
         stroke: white;
         stroke-width: 3;
+    }
+
+    .fx {
+        pointer-events: none;
+    }
+
+    .fx-shard {
+        stroke: rgb(0 0 0 / 0.25);
+        stroke-width: 0.5;
+        stroke-linejoin: round;
     }
 </style>
