@@ -11,7 +11,8 @@
     import { tableFacing } from '$lib/board/geometry.js'
     import { describeAction } from '$lib/history/describe.js'
     import { holdTallest } from './holdTallest.js'
-    import { coinFace, POWER_NAMES } from '$lib/board/icons.js'
+    import { coinFace } from '$lib/board/icons.js'
+    import { POWER_PROMPTS } from '$lib/model/powerPrompts.js'
     import { factionLabel, pieceLabel } from '$lib/model/names.js'
     import PowerCoin from './PowerCoin.svelte'
     import { untrack } from 'svelte'
@@ -113,7 +114,7 @@
                         : 'Bidding for first place')}</span
             >
         {:else if machineState === MachineState.Bidding}
-            <span>{factionNote}Bid a card for first place: tap one in your hand</span>
+            <span>{factionNote}Choose a card to bid for turn order</span>
         {:else if machineState === MachineState.TakingBidCards}
             {@const room = session.actingFaction?.room() ?? 0}
             <span
@@ -126,9 +127,11 @@
             <span
                 >{machineState === MachineState.RefreshingFirst
                     ? 'The last turn repeated a position. '
-                    : ''}{#if session.deckAction === 'draw'}Tap cards to discard, then tap the draw
-                    pile to draw {session.drawRoom}
-                    {@render noUndo()}{:else}Tap cards to discard{/if}
+                    : ''}{#if session.deckAction === 'draw'}Choose cards to discard, then {@render button(
+                        `Draw ${session.drawRoom}`,
+                        () => session.draw(session.drawRoom)
+                    )}
+                    {@render noUndo()}{:else}Choose cards to discard{/if}
                 {#if machineState === MachineState.ChoosingOption && session.picks.length === 0}{@render button(
                         'Pass',
                         () => session.draw(0),
@@ -161,6 +164,7 @@
                 >
             {/if}
         {:else if machineState === MachineState.UsingPowers && step}
+            {@const asks = POWER_PROMPTS[step.step.kind]}
             <span class="step">
                 {#if stepCard !== undefined}<strong>{cardName(stepCard)}</strong>{:else}<strong
                         >Star Wheel</strong
@@ -168,13 +172,12 @@
                 <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
                     ><PowerCoin kind={coinFace(step.step)} /></svg
                 >
-                {POWER_NAMES[step.step.kind]}:
                 {#if game.currentTurn().moonSpace}
                     thin the space the Moon filled
                 {:else if session.deckAction === 'turnOver'}
-                    tap the draw pile to turn over its top card {@render noUndo()}
+                    turn over and play from the draw pile {@render noUndo()}
                 {:else if session.recallLimit > 0}
-                    pick cards from the discards below
+                    draw from the discards
                     {#if session.picks.length > 0}{@render button(
                             `Take ${session.picks.length}`,
                             () => session.recall()
@@ -182,34 +185,34 @@
                 {:else if session.uses.length === 0}
                     nothing it can do here
                 {:else if session.selectedHalf}
-                    {session.selectedHalf.label}, then the next power must finish it:
+                    {session.selectedHalf.label}; the next power finishes it:
                     {session.selectedPartner === undefined
-                        ? 'choose the minion to use it'
+                        ? 'which minion?'
                         : session.destinationChoices.size > 0 && session.listedChoices.length === 0
-                          ? 'choose where it ends'
+                          ? 'where does it end?'
                           : session.facingFor
                             ? 'which way should it point?'
                             : session.cardPrompt && session.listedChoices.length === 0
                               ? session.cardPrompt
-                              : 'choose how'}
+                              : 'how?'}
                 {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
-                    choose a minion
+                    {asks.minion}
                 {:else if session.selectedTarget === undefined && session.cardPrompt}
                     {session.boardTargets.size > 0
-                        ? `choose a target, or ${session.cardPrompt}`
+                        ? `${asks.targetOrCard ?? asks.target}, or ${session.cardPrompt}`
                         : session.cardPrompt}
                 {:else if session.selectedTarget === undefined}
-                    choose a target
+                    {asks.target}
                 {:else if session.facingFor}
                     which way should it point?
                 {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
-                    choose where it goes
+                    {asks.where}
                 {:else if session.cardPrompt}
                     {session.listedChoices.length > 0
-                        ? `choose what to do, or ${session.cardPrompt}`
+                        ? `${asks.how} Or ${session.cardPrompt}`
                         : session.cardPrompt}
-                {:else}
-                    choose what to do
+                {:else if session.listedChoices.length !== 1}
+                    {asks.how}
                 {/if}
             </span>
             <!-- The choices and the buttons to pass on share a line, after the prompt and beside it
