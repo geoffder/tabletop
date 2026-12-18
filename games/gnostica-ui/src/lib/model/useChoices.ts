@@ -12,6 +12,18 @@ import {
     UseKind
 } from '@tabletop/gnostica'
 
+// A card by name after a verb: a major keeps its own capital "The", any other takes "the".
+export function theCard(cardId: number): string {
+    const name = cardName(cardId)
+    return name.startsWith('The ') ? name : `the ${name}`
+}
+
+// The card on a territory a use acts on, by name, or plain "the territory" if none is there.
+function theTerritory(state: HydratedGnosticaGameState, space: Space): string {
+    const territory = state.board.territoryAt(space)
+    return territory ? theCard(territory.cardId) : 'the territory'
+}
+
 export function spaceKey(space: Space): string {
     return `${space.x},${space.y}`
 }
@@ -151,8 +163,11 @@ export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): st
                 : `Lay ${use.cardId === undefined ? 'a card' : cardName(use.cardId)}`
         case UseKind.Move:
             return use.legs.length === 2 ? 'Move with both rods' : `Move ${use.legs[0]?.distance}`
-        case UseKind.PushTerritory:
-            return `Push the territory ${use.distance}`
+        case UseKind.PushTerritory: {
+            const pusher = state.board.requirePyramid(use.minionId)
+            const spaces = use.distance === 1 ? 'space' : 'spaces'
+            return `Push ${theTerritory(state, targetSpaceOf(pusher))} ${use.distance} ${spaces}`
+        }
         case UseKind.GrowPyramid:
             return `Grow to ${sizeWord(use.pieceId, use.minionIds.length)}`
         case UseKind.GrowTerritory:
@@ -164,7 +179,7 @@ export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): st
         case UseKind.AttackTerritory: {
             const territory = state.board.territoryAt(use)
             const value = territory ? cardValue(territory.cardId) - use.damage : 0
-            if (value <= 0 || use.cardId === undefined) return 'Destroy the territory'
+            if (value <= 0 || use.cardId === undefined) return `Destroy ${theTerritory(state, use)}`
             return `Shrink into ${cardName(use.cardId)}${use.fromDiscard ? ' (discards)' : ''}`
         }
         case UseKind.Orient:
@@ -173,8 +188,10 @@ export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): st
             return 'Replace it with yours'
         case UseKind.RelocatePyramid:
             return 'Send the pyramid'
-        case UseKind.RelocateTerritory:
-            return 'Send the territory'
+        case UseKind.RelocateTerritory: {
+            const sender = state.board.requirePyramid(use.minionId)
+            return `Send ${theTerritory(state, targetSpaceOf(sender))}`
+        }
         case UseKind.Trade:
             return 'Trade hands'
         case UseKind.Recall:

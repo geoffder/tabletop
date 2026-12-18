@@ -12,7 +12,6 @@ import {
     ActionType,
     ActivateCard,
     Bid,
-    cardName,
     DrawCards,
     EndTurn,
     Facing,
@@ -64,6 +63,7 @@ import {
     spaceKey,
     spaceTargetKey,
     targetOf,
+    theCard,
     turnedPiece,
     withFacing
 } from './useChoices.js'
@@ -118,6 +118,11 @@ export class GnosticaGameSession extends GameSession<
 
     // Cards flying between the hand, the piles and the board as a change plays.
     readonly cardFlights = new CardFlights()
+
+    // Where each card sat in the hand of the faction it belongs to, kept here rather than by the
+    // hand so a card in play keeps its place when the hand is drawn afresh, as on entering full
+    // screen. Plain, not state: the hand writes it as it works out its places.
+    readonly handHomes: { of?: number; places: Map<number, number> } = { places: new Map() }
 
     flatBoard: boolean = $derived(this.preferences.values.flatBoard)
     squareCards: boolean = $derived(this.preferences.values.squareCards)
@@ -1217,7 +1222,3 @@ function fromPile(choice: Choice): boolean {
 }
 
 // A card named in a sentence: "the Queen of Cups", or a major's own name, "The Chariot".
-function theCard(cardId: number): string {
-    const name = cardName(cardId)
-    return name.startsWith('The ') ? name : `the ${name}`
-}
