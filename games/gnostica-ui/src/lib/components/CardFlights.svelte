@@ -15,7 +15,11 @@
             style:--gn-card-width="{FLYER_WIDTH}px"
             {@attach flights.flyer(flight.key)}
         >
-            <HandCard cardId={flight.cardId} plain={session.plainFaces} />
+            <HandCard
+                cardId={flight.cardId}
+                plain={session.plainFaces}
+                pipNames={session.pipNames}
+            />
         </div>
     {/each}
 </div>

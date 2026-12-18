@@ -402,6 +402,7 @@
                 <HandCard
                     {cardId}
                     plain={session.plainFaces}
+                    pipNames={session.pipNames}
                     choosable={offeredInPlay(cardId)}
                     offered={offeredInPlay(cardId)}
                     onclick={() => session.tapDiscard(cardId)}
@@ -420,16 +421,18 @@
                 <div class="cards fan">
                     {#each slots as { cardId, out }, index (cardId)}
                         {@const offset = index - (slots.length - 1) / 2}
+                        {@const spread =
+                            out || slots.findIndex((slot) => slot.out) < 0
+                                ? 0
+                                : index < slots.findIndex((slot) => slot.out)
+                                  ? -parted.left
+                                  : parted.right}
                         <div
                             class="slot"
                             class:out
                             class:over={drawOver && session.handChoices.has(cardId)}
                             data-offered={!out && session.handChoices.has(cardId) ? '' : undefined}
-                            style:--spread="{out || slots.findIndex((slot) => slot.out) < 0
-                                ? 0
-                                : index < slots.findIndex((slot) => slot.out)
-                                  ? -parted.left
-                                  : parted.right}px"
+                            style:translate={spread === 0 ? undefined : `${spread}px 0`}
                             style:--tilt="{out ? splayOf(extras.length) : offset * LEAN}deg"
                             style:--drop="{out ? 0 : arcOf(offset)}px"
                             animate:flip={{ duration: prefersReducedMotion.current ? 0 : 220 }}
@@ -447,6 +450,7 @@
                                 <HandCard
                                     {cardId}
                                     plain={session.plainFaces}
+                                    pipNames={session.pipNames}
                                     choosable={out
                                         ? offeredInPlay(cardId)
                                         : acting && session.playableCards.has(cardId)}
@@ -475,6 +479,7 @@
                                             <HandCard
                                                 cardId={above}
                                                 plain={session.plainFaces}
+                                                pipNames={session.pipNames}
                                                 choosable={offeredInPlay(above)}
                                                 offered={offeredInPlay(above)}
                                                 onclick={() => session.tapDiscard(above)}
@@ -499,6 +504,7 @@
                         <HandCard
                             {cardId}
                             plain={session.plainFaces}
+                            pipNames={session.pipNames}
                             choosable
                             chosen={session.picks.includes(cardId)}
                             onclick={() => session.tapDiscard(cardId)}
@@ -515,6 +521,7 @@
                         <HandCard
                             {cardId}
                             plain={session.plainFaces}
+                            pipNames={session.pipNames}
                             choosable={session.canTakeBidCards}
                             chosen={session.picks.includes(cardId)}
                             onclick={() => session.tapPoolCard(cardId)}
@@ -548,7 +555,7 @@
                         in:receiveCard={{ key: cardId }}
                         out:sendCard={{ key: cardId }}
                     >
-                        <HandCard {cardId} plain={session.plainFaces} />
+                        <HandCard {cardId} plain={session.plainFaces} pipNames={session.pipNames} />
                     </div>
                 {/each}
                 <!-- Over the pile's cards, which hold buttons of their own: a tap looks through it. -->
@@ -599,6 +606,7 @@
                                         <HandCard
                                             {cardId}
                                             plain={session.plainFaces}
+                                            pipNames={session.pipNames}
                                             lifted={frontCard === cardId}
                                             choosable={offering &&
                                                 session.discardChoices.has(cardId)}
@@ -684,9 +692,25 @@
         transform: translateY(var(--drop, 0px)) rotate(var(--tilt, 0deg));
     }
 
+    /* A slot is translated only while the hand parts: any translate makes it a stacking
+       context, which keeps its lifted face under the next card, and draws its tilted card
+       blurred. A parted slot rises with its lifted face. */
     .fan .slot {
-        translate: var(--spread, 0px) 0;
         transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .fan .slot:not(.out, .over):has(:global(.liftable.lifted)) {
+        z-index: 5;
+    }
+
+    @media (hover: hover) {
+        .fan .slot:not(.out, .over):has(:global(.liftable .hit:hover)) {
+            z-index: 5;
+        }
+
+        .fan .slot:not(.out, .over):has(:global(.offered.liftable .hit:hover)) {
+            z-index: 21;
+        }
     }
 
     /* Offered cards drawn over the card in play. */

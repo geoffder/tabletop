@@ -10,7 +10,9 @@ export const GnosticaPreferences = Type.Object(
         // The table seen from a quarter round, its long way across the screen turned upright.
         turnedBoard: Type.Boolean(),
         // Plain faces with the powers' icons in place of the tarot art.
-        plainFaces: Type.Boolean()
+        plainFaces: Type.Boolean(),
+        // A name banner in the style of the art's own on the pip cards, whose art has none.
+        pipNames: Type.Boolean()
     },
     { additionalProperties: false }
 )
@@ -18,7 +20,13 @@ export const GnosticaPreferences = Type.Object(
 export const GnosticaPreferenceDefinition = {
     title: {
         schema: GnosticaPreferences,
-        defaults: { flatBoard: false, squareCards: false, turnedBoard: false, plainFaces: false },
+        defaults: {
+            flatBoard: false,
+            squareCards: false,
+            turnedBoard: false,
+            plainFaces: false,
+            pipNames: true
+        },
         version: 1
     }
 } satisfies TitlePreferenceDefinition<typeof GnosticaPreferences>

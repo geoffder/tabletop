@@ -54,7 +54,7 @@
         session.letGo()
     }
 
-    type ToggleIcon = 'flat' | 'square' | 'turn' | 'plain'
+    type ToggleIcon = 'flat' | 'square' | 'turn' | 'plain' | 'names'
     const viewToggles: {
         label: string
         icon: ToggleIcon
@@ -84,6 +84,12 @@
             icon: 'plain',
             pressed: () => session.plainFaces,
             onToggle: () => session.togglePlainFaces()
+        },
+        {
+            label: 'Names on pip cards',
+            icon: 'names',
+            pressed: () => session.pipNames,
+            onToggle: () => session.togglePipNames()
         }
     ]
 
@@ -131,6 +137,10 @@
             <rect x="1.5" y="9" width="13" height="5.5" rx="1"></rect>
             <path d="M9 2.8 A6 6 0 0 1 13.4 7.4"></path>
             <path d="M11 6.8 L13.5 7.8 L14.6 5.2"></path>
+        {:else if icon === 'names'}
+            <!-- A card with a name banner across its foot. -->
+            <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>
+            <path d="M3.5 10.5 H12.5 M5.8 12.6 H10.2"></path>
         {:else}
             <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>
             <circle cx="8" cy="8" r="2.4"></circle>
