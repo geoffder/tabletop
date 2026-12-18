@@ -47,6 +47,8 @@ import {
     zodiacChoices
 } from '@tabletop/gnostica'
 import { boardView, type BoardView } from '$lib/board/view.js'
+import { lastTurnMarks, NO_MARKS, recentTurns, type LastTurnMarks } from '$lib/board/lastTurns.js'
+import { lastTurnTrial } from './lastTurnTrial.svelte.js'
 import { cardLayout, type CardLayout } from '$lib/board/geometry.js'
 import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
 import {
@@ -149,6 +151,20 @@ export class GnosticaGameSession extends GameSession<
     myFactions: HydratedFaction[] = $derived(
         this.myPlayer ? this.gameState.factionsOf(this.myPlayer.id) : []
     )
+
+    // What the turns since your own did on the board, to mark in each colour; nothing while the
+    // trial has it off.
+    lastTurns: LastTurnMarks = $derived.by(() => {
+        if (lastTurnTrial.style === 'off') return NO_MARKS
+        const turns = recentTurns(
+            this.gameState.dehydrate(),
+            this.actions,
+            new Set(this.myFactions.map((faction) => faction.id)),
+            lastTurnTrial.window === 'latest' ? 'latest' : 'since',
+            this.gameState.factions.length
+        )
+        return lastTurnMarks(turns, this.gameState.board)
+    })
 
     turnFaction: HydratedFaction | undefined = $derived(
         this.gameState.turn ? this.gameState.faction(this.gameState.turn.factionId) : undefined

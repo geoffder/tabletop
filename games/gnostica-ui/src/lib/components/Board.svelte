@@ -1,5 +1,6 @@
 <script lang="ts">
     import {
+        pieceFaction,
         pieceSize,
         type Pyramid as PyramidPiece,
         type Space,
@@ -11,15 +12,21 @@
     import { onTable } from '$lib/board/view.js'
     import { PYRAMID_BASE, PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
     import {
+        asPyramidColor,
         cardBox,
         type PlacedPiece,
+        placeOnBoard,
         placePieces,
+        pyramidColor,
         screenCentre,
         spaceKey
     } from '$lib/board/placement.js'
+    import type { Board as BoardState } from '@tabletop/gnostica'
+    import { lastTurnTrial } from '$lib/model/lastTurnTrial.svelte.js'
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
     import { COIN_RADIUS, coinSlots, coinSpots } from '$lib/board/coins.js'
     import { pieceMark } from '$lib/board/marks.js'
+    import { snapOf } from '$lib/board/snap.js'
     import CardDrawing from './CardDrawing.svelte'
     import PowerCoin from './PowerCoin.svelte'
     import Pyramid from './Pyramid.svelte'
@@ -281,6 +288,118 @@
             .join(' ')
     }
 
+    // ---- The turns since yours, marked in each colour ----
+    // Drawn on the state at rest, under the choices.
+    const recentShown = $derived(animator.shown === undefined && !session.updatingVisibleState)
+    const recent = $derived(session.lastTurns)
+    const recentStyle = $derived(lastTurnTrial.style)
+    // A recent mark lies round a pyramid's foot, a little outside where a choice mark goes, so
+    // both show.
+    const RECENT_MARGIN = 11
+    // Deep on a card, light on the cloth; yellow always bright, edged in black on a card.
+    function recentColor(factionId: number, space: Space): string {
+        const color = asPyramidColor(session.gameState.faction(factionId).color)
+        const onCard = session.gameState.board.territoryAt(space) !== undefined
+        return `var(--gn-recent-${color}${onCard && color !== 'yellow' ? '-deep' : ''})`
+    }
+    // Yellow on a card is edged in black rather than white: most of the deck's art is pale or
+    // yellow, where a white edge and a bright line vanish, and only the dark edge parts the
+    // line from the art.
+    function recentEdge(factionId: number, space: Space): string | undefined {
+        const color = asPyramidColor(session.gameState.faction(factionId).color)
+        const onCard = session.gameState.board.territoryAt(space) !== undefined
+        return color === 'yellow' && onCard ? 'rgb(0 0 0 / 0.75)' : undefined
+    }
+    // The latest turn at full strength; older ones paler, when the trial asks.
+    function recentFade(age: number): number {
+        return lastTurnTrial.window === 'since-faded' && age < recent.turns - 1 ? 0.45 : 1
+    }
+    // A pyramid its own colour grew or shrank has a second, dashed ring for the size it was:
+    // inside the solid one when it grew, outside when it shrank. One another colour resized has
+    // the usual ring.
+    const RESIZED_MARGIN = 17
+    type Ring = { points: string; old: boolean; bare?: boolean }
+    const recentPads = $derived(
+        recent.pieces.flatMap((mark) => {
+            const piece = pieces.find(({ pyramid }) => pyramid.id === mark.pieceId)
+            const near = piece && markPoints(piece, RECENT_MARGIN)
+            if (!piece || !near) return []
+            let rings: Ring[] = [{ points: near, old: false }]
+            const far = markPoints(piece, RESIZED_MARGIN)
+            if (mark.resized && far && pieceFaction(mark.pieceId) === mark.factionId) {
+                rings =
+                    mark.resized === 'grown'
+                        ? [
+                              { points: far, old: false },
+                              { points: near, old: true, bare: true }
+                          ]
+                        : [
+                              { points: far, old: true, bare: true },
+                              { points: near, old: false }
+                          ]
+            }
+            return [{ ...mark, at: piece.at, space: piece.pyramid, rings }]
+        })
+    )
+    // Whether a point on screen lies inside a mark's outline, drawn round `at`.
+    function inside(
+        point: { x: number; y: number },
+        at: { x: number; y: number },
+        outline: string
+    ) {
+        const corners = outline.split(' ').map((pair) => {
+            const [x, y] = pair.split(',').map(Number)
+            return { x: (x ?? 0) + at.x, y: (y ?? 0) + at.y }
+        })
+        let crossings = 0
+        corners.forEach((a, index) => {
+            const b = corners[(index + 1) % corners.length] ?? a
+            if (a.y > point.y !== b.y > point.y) {
+                const x = a.x + ((point.y - a.y) / (b.y - a.y)) * (b.x - a.x)
+                if (x > point.x) crossings += 1
+            }
+        })
+        return crossings % 2 === 1
+    }
+    // Where pyramids left, unless one stands there now: the space's pyramids close up when one
+    // leaves, and a mark round one that never moved would say it had.
+    const recentGhosts = $derived.by(() => {
+        const placedOn = new Map<BoardState, PlacedPiece[]>()
+        return recent.ghosts.flatMap((ghost) => {
+            let placed = placedOn.get(ghost.board)
+            if (!placed) {
+                placed = placeOnBoard(
+                    ghost.board,
+                    (pieceId) => pyramidColor(session.gameState, pieceId),
+                    layout,
+                    view
+                )
+                placedOn.set(ghost.board, placed)
+            }
+            const piece = placed.find(({ pyramid }) => pyramid.id === ghost.pyramid.id)
+            const points = piece && markPoints(piece, RECENT_MARGIN)
+            if (!piece || !points) return []
+            if (pieces.some((other) => inside(other.at, piece.at, points))) return []
+            const key = `${ghost.pyramid.id}@${spaceKey(ghost.pyramid)}/${ghost.age}`
+            const snap = ghost.removed
+                ? snapOf(view, pieceSize(ghost.pyramid.id), piece.pose)
+                : undefined
+            const clip = `gn-snap-${key.replace(/[^a-z0-9]/gi, '-')}`
+            return [
+                {
+                    ...ghost,
+                    key,
+                    at: piece.at,
+                    points,
+                    color: piece.color,
+                    pose: piece.pose,
+                    snap,
+                    clip
+                }
+            ]
+        })
+    })
+
     function baseRing(pyramid: PyramidPiece) {
         const reach = PYRAMID_BASE[pieceSize(pyramid.id)] * 0.95 * layout.pieceScale
         return { rx: reach, ry: reach * view.tilt }
@@ -389,6 +508,138 @@
                 </g>
             </g>
         {/each}
+
+        <!-- The turns since yours: territories laid or changed, and spaces emptied. -->
+        {#if recentShown}
+            {#each recent.emptied as mark (spaceKey(mark))}
+                {@const centre = centreOf(mark)}
+                {@const box = cardBox(layout, mark)}
+                <g
+                    class="recent recent-{recentStyle}"
+                    style:--recent={recentColor(mark.factionId, mark)}
+                    style:--recent-edge={recentEdge(mark.factionId, mark)}
+                    opacity={recentFade(mark.age)}
+                    transform="translate({centre.x} {centre.y}) scale(1 {view.tilt}) rotate({box.turn})"
+                >
+                    <rect
+                        class="recent-band old card"
+                        x={-box.width / 2 - 2}
+                        y={-box.height / 2 - 2}
+                        width={box.width + 4}
+                        height={box.height + 4}
+                        rx="10"
+                    ></rect>
+                    <rect
+                        class="recent-line old card"
+                        x={-box.width / 2 - 2}
+                        y={-box.height / 2 - 2}
+                        width={box.width + 4}
+                        height={box.height + 4}
+                        rx="10"
+                    ></rect>
+                </g>
+            {/each}
+            {#each recent.laid as mark (spaceKey(mark))}
+                {@const centre = centreOf(mark)}
+                {@const box = cardBox(layout, mark)}
+                <g
+                    class="recent recent-{recentStyle}"
+                    style:--recent={recentColor(mark.factionId, mark)}
+                    style:--recent-edge={recentEdge(mark.factionId, mark)}
+                    opacity={recentFade(mark.age)}
+                    transform="translate({centre.x} {centre.y}) scale(1 {view.tilt}) rotate({box.turn})"
+                >
+                    <rect
+                        class="recent-band card"
+                        x={-box.width / 2 - 2}
+                        y={-box.height / 2 - 2}
+                        width={box.width + 4}
+                        height={box.height + 4}
+                        rx="10"
+                    ></rect>
+                    <rect
+                        class="recent-line card"
+                        x={-box.width / 2 - 2}
+                        y={-box.height / 2 - 2}
+                        width={box.width + 4}
+                        height={box.height + 4}
+                        rx="10"
+                    ></rect>
+                </g>
+            {/each}
+            <!-- Pyramids that arrived or changed, and where pyramids left, on the cloth under them. -->
+            {#each recentGhosts as ghost (ghost.key)}
+                <g
+                    class="recent recent-{recentStyle}"
+                    class:removed={ghost.removed}
+                    style:--recent={recentColor(ghost.factionId, ghost.pyramid)}
+                    style:--recent-edge={recentEdge(ghost.factionId, ghost.pyramid)}
+                    opacity={recentFade(ghost.age)}
+                    transform="translate({ghost.at.x} {ghost.at.y})"
+                    data-piece={ghost.pyramid.id}
+                >
+                    <polygon class="recent-band old" points={ghost.points}></polygon>
+                    <polygon class="recent-line old" points={ghost.points}></polygon>
+                    <!-- A pyramid taken off the board stays as a faded copy of itself, to show
+                         whose it was and how big; one moved away is on the board elsewhere. -->
+                    {#if ghost.snap}
+                        <!-- Snapped in two across its length, the tip end knocked askew. -->
+                        <g class="removed-piece" transform="scale({layout.pieceScale})">
+                            <defs>
+                                <clipPath id="{ghost.clip}-base" clipPathUnits="userSpaceOnUse">
+                                    <polygon points={ghost.snap.base}></polygon>
+                                </clipPath>
+                                <clipPath id="{ghost.clip}-tip" clipPathUnits="userSpaceOnUse">
+                                    <polygon points={ghost.snap.tip}></polygon>
+                                </clipPath>
+                            </defs>
+                            <g clip-path="url(#{ghost.clip}-base)">
+                                <Pyramid
+                                    color={ghost.color}
+                                    size={pieceSize(ghost.pyramid.id)}
+                                    pose={ghost.pose}
+                                    {view}
+                                    bitmap
+                                />
+                            </g>
+                            <g
+                                transform={ghost.snap.tipTransform}
+                                clip-path="url(#{ghost.clip}-tip)"
+                            >
+                                <Pyramid
+                                    color={ghost.color}
+                                    size={pieceSize(ghost.pyramid.id)}
+                                    pose={ghost.pose}
+                                    {view}
+                                    bitmap
+                                />
+                            </g>
+                        </g>
+                    {/if}
+                </g>
+            {/each}
+            {#each recentPads as pad (pad.pieceId)}
+                <g
+                    class="recent recent-{recentStyle}"
+                    style:--recent={recentColor(pad.factionId, pad.space)}
+                    style:--recent-edge={recentEdge(pad.factionId, pad.space)}
+                    opacity={recentFade(pad.age)}
+                    transform="translate({pad.at.x} {pad.at.y})"
+                    data-piece={pad.pieceId}
+                >
+                    {#each pad.rings as ring, index (index)}
+                        <polygon
+                            class="recent-band"
+                            class:old={ring.old}
+                            class:bare={ring.bare}
+                            points={ring.points}
+                        ></polygon>
+                        <polygon class="recent-line" class:old={ring.old} points={ring.points}
+                        ></polygon>
+                    {/each}
+                </g>
+            {/each}
+        {/if}
 
         <!-- Every space in play takes taps; targets are marked. -->
         {#each spaces as space (spaceKey(space))}
@@ -586,6 +837,74 @@
     .space-mark.chosen {
         stroke: var(--gn-target);
         fill: rgb(255 182 72 / 0.1);
+    }
+
+    /* The turns since yours. outline: a loop in the colour over a dark band, dashed where
+       things left. tinted: the loop over a wash of the colour. fill: the wash alone. */
+    /* A line about as heavy as the choice marks', with only a thin edge either side to part it
+       from the card art and the cloth: a wide band turns each dash into a block. */
+    .recent .recent-band {
+        fill: none;
+        stroke: rgb(0 0 0 / 0.55);
+        stroke-width: 4;
+    }
+
+    .recent .recent-line {
+        fill: none;
+        stroke: var(--recent);
+        stroke-width: 2.4;
+    }
+
+    .recent .recent-band.card {
+        stroke-width: 4.4;
+    }
+
+    .recent .recent-line.card {
+        stroke-width: 2.8;
+    }
+
+    .recent .old {
+        stroke-dasharray: 7 5;
+    }
+
+    .recent-tinted .recent-band {
+        stroke: var(--recent-edge, rgb(255 255 255 / 0.8));
+        fill: color-mix(in srgb, var(--recent) 50%, transparent);
+    }
+
+    .recent-tinted .recent-band.old {
+        fill: color-mix(in srgb, var(--recent) 24%, transparent);
+    }
+
+    .recent-fill .recent-band,
+    .recent-fill .recent-line {
+        stroke: none;
+    }
+
+    .recent-fill .recent-band {
+        fill: color-mix(in srgb, var(--recent) 72%, transparent);
+    }
+
+    .recent-fill .recent-band.old {
+        fill: color-mix(in srgb, var(--recent) 34%, transparent);
+    }
+
+    /* A wash over a whole card is lighter, to leave its art readable. */
+    .recent-tinted .recent-band.card {
+        fill: color-mix(in srgb, var(--recent) 18%, transparent);
+    }
+
+    .recent-fill .recent-band.card {
+        fill: color-mix(in srgb, var(--recent) 32%, transparent);
+    }
+
+    /* A resized pyramid's ring for its old size, washed only inside its solid ring. */
+    .recent .recent-band.bare {
+        fill: none;
+    }
+
+    .removed-piece {
+        opacity: 0.65;
     }
 
     .piece-mark-band {
