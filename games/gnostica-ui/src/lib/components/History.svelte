@@ -1,36 +1,116 @@
 <script lang="ts">
-    import type { Facing } from '@tabletop/gnostica'
+    import { fade } from 'svelte/transition'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { tableFacing } from '$lib/board/geometry.js'
-    import { describeAction } from '$lib/history/describe.js'
-    import { factionLabel, pieceLabel } from '$lib/model/names.js'
+    import { describeAction, describeStep } from '$lib/history/describe.js'
+    import {
+        changesBoard,
+        historyEntries,
+        historySections,
+        type HistoryEntry,
+        type TurnEntry
+    } from '$lib/history/historyEntries.js'
+    import { describerOf, factionLabel } from '$lib/model/names.js'
+    import { gnosticaPlayerColorPalette } from '$lib/definitions/runtime.js'
+    import { ms } from '$lib/animators/tempo.js'
+    import { actionCoins } from '$lib/history/useCoins.js'
+    import type { CoinFace } from '$lib/board/icons.js'
+    import PowerCoin from './PowerCoin.svelte'
 
     const session = getGameSession()
-    const names = $derived({
-        factionName: (factionId: number) => factionLabel(session, factionId),
-        pieceName: (pieceId: number) => pieceLabel(session, pieceId),
-        tableFacing: (facing: Facing) => tableFacing(session.layout, facing)
-    })
-    const lines = $derived(
-        session.actions
-            .map((action) => ({ action, text: describeAction(action, names) }))
-            .filter((line) => line.text !== undefined)
-            .toReversed()
+    const names = $derived(describerOf(session))
+
+    // While a turn replays, the list stays as it was, rather than following the board back
+    // through the turn and forward again.
+    let replaying = $state.raw<{ entryId: string; entries: HistoryEntry[] } | undefined>()
+    const liveEntries = $derived(historyEntries(session.actions))
+    // Notes that say nothing are left out, and a section left with nothing with them.
+    const sections = $derived(
+        historySections(
+            (replaying?.entries ?? liveEntries).filter(
+                (entry) =>
+                    entry.kind !== 'note' || describeAction(entry.action, names) !== undefined
+            )
+        ).filter((section) => section.entries.length > 0)
     )
+
+    async function replay(entry: TurnEntry) {
+        if (replaying) return
+        replaying = { entryId: entry.id, entries: liveEntries }
+        try {
+            await session.history.replayRange(entry.firstIndex, entry.lastIndex)
+        } finally {
+            replaying = undefined
+        }
+    }
+
+    // Each line of a turn, with the coins of the powers it took.
+    function steps(entry: TurnEntry): { text: string; coins: CoinFace[] }[] {
+        return entry.actions.flatMap((action) => {
+            const text = describeStep(action, names)
+            return text === undefined ? [] : [{ text, coins: actionCoins(action) }]
+        })
+    }
+
+    function seatColor(factionId: number): string | undefined {
+        return gnosticaPlayerColorPalette[session.gameState.faction(factionId).color]?.fill
+    }
 </script>
 
-<div class="history">
-    {#each lines as line (line.action.id)}
-        <button
-            type="button"
-            class="line"
-            onclick={() => {
-                if (line.action.index !== undefined)
-                    session.history.goToActionIndex(line.action.index)
-            }}>{line.text}</button
+{#snippet coins(faces: CoinFace[])}
+    {#each faces as face, index (index)}
+        <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"><PowerCoin kind={face} /></svg>
+    {/each}
+{/snippet}
+
+{#snippet turn(entry: TurnEntry)}
+    {@const [first, ...rest] = steps(entry)}
+    <span class="seat" style:background={seatColor(entry.factionId)}></span>
+    <span class="body">
+        <span class="opening"
+            ><b>{factionLabel(session, entry.factionId)}</b>
+            {#if first}{@render coins(first.coins)}{first.text}{:else}is taking their turn{/if}</span
         >
+        {#each rest as line, index (index)}
+            <span class="step"
+                >{#if line.coins.length > 0}<span class="coins">{@render coins(line.coins)}</span
+                    >{/if}<span>{line.text}</span></span
+            >
+        {/each}
+    </span>
+{/snippet}
+
+<div class="history">
+    {#each sections as section (section.id)}
+        <div class="divider">{section.title}</div>
+        {#each section.entries as entry (entry.id)}
+            {#if entry.kind === 'turn' && entry.ended && changesBoard(entry)}
+                <!-- A turn that changed the board replays on it; the rest have nothing to show. -->
+                <button
+                    type="button"
+                    class="entry replayable"
+                    class:replaying={replaying?.entryId === entry.id}
+                    title="Replay on the board"
+                    onclick={() => replay(entry)}
+                    in:fade={{ duration: ms(200) }}
+                >
+                    {@render turn(entry)}
+                </button>
+            {:else if entry.kind === 'turn'}
+                <div class="entry" class:open={!entry.ended} in:fade={{ duration: ms(200) }}>
+                    {@render turn(entry)}
+                </div>
+            {:else}
+                {@const text = describeAction(entry.action, names)}
+                {#if text}
+                    <div class="entry note" in:fade={{ duration: ms(200) }}>
+                        <span class="seat none"></span>
+                        <span class="body">{text}</span>
+                    </div>
+                {/if}
+            {/if}
+        {/each}
     {:else}
-        <div class="line quiet">Nothing has happened yet</div>
+        <div class="quiet">Nothing has happened yet</div>
     {/each}
 </div>
 
@@ -49,22 +129,110 @@
         overflow-y: auto;
     }
 
-    .line {
-        padding: 4px 8px;
+    .entry {
+        display: flex;
+        gap: 9px;
+        width: 100%;
+        padding: 5px 8px;
         border-radius: 6px;
         text-align: left;
         font-size: 14px;
+        line-height: 1.35;
         color: inherit;
         background: transparent;
     }
 
+    /* A colour's dot, ringed so black shows on the panel. */
+    .seat {
+        flex-shrink: 0;
+        width: 10px;
+        height: 10px;
+        margin-top: 4px;
+        border-radius: 999px;
+        box-shadow: 0 0 0 1px rgb(239 230 208 / 0.45);
+    }
+
+    .seat.none {
+        visibility: hidden;
+    }
+
+    .body {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+    }
+
+    .opening b {
+        font-weight: 600;
+    }
+
+    /* A wrapped line hangs after its coins. */
+    .step {
+        display: flex;
+        align-items: baseline;
+        font-size: 13px;
+        color: var(--gn-ink-quiet);
+    }
+
+    .coins {
+        flex-shrink: 0;
+    }
+
+    /* A power's coin before the words, as in the action panel, a little over the text's
+       height. */
+    .coin {
+        display: inline-block;
+        width: 1.25em;
+        height: 1.25em;
+        margin-right: 0.3em;
+        vertical-align: -0.3em;
+    }
+
+    .coin + .coin {
+        margin-left: -0.15em;
+    }
+
+    .note .body,
     .quiet {
         color: var(--gn-ink-quiet);
     }
 
+    .quiet {
+        padding: 6px 8px;
+        font-size: 14px;
+    }
+
+    .open {
+        background: rgb(239 230 208 / 0.04);
+    }
+
+    .replaying {
+        background: rgb(94 240 255 / 0.12);
+    }
+
     @media (hover: hover) {
-        .line:hover {
+        .replayable:hover {
             background: var(--gn-panel-hover);
         }
+    }
+
+    .divider {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 4px 4px;
+        font-size: 11px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--gn-ink-quiet);
+    }
+
+    .divider::before,
+    .divider::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--gn-panel-rule);
     }
 </style>

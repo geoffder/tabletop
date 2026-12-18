@@ -1,19 +1,11 @@
 <script lang="ts">
-    import {
-        cardName,
-        EndReason,
-        type Facing,
-        isCardFrame,
-        MachineState,
-        PowerKind
-    } from '@tabletop/gnostica'
+    import { cardName, EndReason, isCardFrame, MachineState, PowerKind } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { tableFacing } from '$lib/board/geometry.js'
     import { describeAction } from '$lib/history/describe.js'
     import { holdTallest } from './holdTallest.js'
     import { coinFace } from '$lib/board/icons.js'
     import { POWER_PROMPTS } from '$lib/model/powerPrompts.js'
-    import { factionLabel, pieceLabel } from '$lib/model/names.js'
+    import { describerOf, factionLabel } from '$lib/model/names.js'
     import PowerCoin from './PowerCoin.svelte'
     import { untrack } from 'svelte'
 
@@ -43,11 +35,7 @@
             !ended &&
             session.actingFaction !== undefined
     )
-    const names = $derived({
-        factionName: (factionId: number) => factionLabel(session, factionId),
-        pieceName: (pieceId: number) => pieceLabel(session, pieceId),
-        tableFacing: (facing: Facing) => tableFacing(session.layout, facing)
-    })
+    const names = $derived(describerOf(session))
     // While waiting: the last thing that happened, or who is being waited for.
     const lastLine = $derived.by(() => {
         const shown = session.actions.slice(0, game.actionCount)

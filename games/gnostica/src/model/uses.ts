@@ -194,6 +194,15 @@ export const PowerUse = Type.Union([
 type UseOf<K extends UseKind> = Extract<PowerUse, { kind: K }>
 
 // What a use did, for history and the board's motion.
+// A power as a card gives it, as recorded with a use.
+export const UsedPower = Type.Object({
+    kind: Type.Enum(PowerKind),
+    unlimited: Type.Optional(Type.Boolean()),
+    fortune: Type.Optional(Type.Boolean()),
+    fromDiscard: Type.Optional(Type.Boolean()),
+    moon: Type.Optional(Type.Boolean())
+})
+
 export type UseResult = Type.Static<typeof UseResult>
 export const UseResult = Type.Object({
     // Pyramids sent back to their stashes: destroyed, replaced, or left in the void.
@@ -214,6 +223,12 @@ export const UseResult = Type.Object({
     tradedWith: Type.Optional(Type.Integer({ minimum: 0 })),
     // The major arcana whose powers the World took on.
     copied: Type.Optional(CardId),
+    // For the history: the territory card a push or a send moved, or the one under the space a
+    // pyramid was added to, moved onto or sent to (none on wasteland or in the void).
+    card: Type.Optional(CardId),
+    // For the history: the power or powers of the card that made the use, as the card gives
+    // them (the Devil's turn of a target, though its minion turned itself).
+    powers: Type.Optional(Type.Array(UsedPower, { minItems: 1, maxItems: 2 })),
     // The powers the use took: two for a shortcut.
     steps: Type.Union([Type.Literal(1), Type.Literal(2)])
 })
@@ -767,6 +782,12 @@ function applyChecked(state: HydratedGnosticaGameState, use: PowerUse): UseResul
     }
 }
 
+// The territory card at a space, for the history, as a result's field.
+function cardUnder(state: HydratedGnosticaGameState, space: Space): { card?: number } {
+    const card = state.board.territoryAt(space)?.cardId
+    return card === undefined ? {} : { card }
+}
+
 function applyCreatePyramid(
     state: HydratedGnosticaGameState,
     use: UseOf<UseKind.CreatePyramid>
@@ -782,7 +803,12 @@ function applyCreatePyramid(
     state.affect(pieceId)
     state.recordUse(PowerKind.Cup, use.minionId)
     if (use.grown) state.recordUse(PowerKind.Disc, use.minionId)
-    return { removed: [], added: pieceId, steps: use.grown ? 2 : 1 }
+    return {
+        removed: [],
+        added: pieceId,
+        steps: use.grown ? 2 : 1,
+        ...cardUnder(state, use)
+    }
 }
 
 function applyCreateTerritory(
@@ -829,7 +855,7 @@ export function applyMove(state: HydratedGnosticaGameState, use: UseOf<UseKind.M
     if (current?.step.moon && state.board.countAt(piece) > SPACE_LIMIT) {
         state.currentTurn().moonSpace = { x: piece.x, y: piece.y }
     }
-    return { removed: [], from, steps: use.legs.length === 2 ? 2 : 1 }
+    return { removed: [], from, steps: use.legs.length === 2 ? 2 : 1, ...cardUnder(state, piece) }
 }
 
 function applyPushTerritory(
@@ -845,7 +871,7 @@ function applyPushTerritory(
     territory.x = to.x
     territory.y = to.y
     state.recordUse(PowerKind.Rod, use.minionId)
-    return { removed: [], from, to, steps: 1 }
+    return { removed: [], from, to, steps: 1, card: territory.cardId }
 }
 
 // Grows (positive change) or shrinks a pyramid, or destroys it when nothing would be left.
@@ -949,7 +975,7 @@ function applyRelocatePyramid(
     piece.y = use.y
     if (use.facing !== undefined) piece.facing = use.facing
     state.affect(use.pieceId)
-    return { removed: [], from, steps: 1 }
+    return { removed: [], from, steps: 1, ...cardUnder(state, use) }
 }
 
 function applyRelocateTerritory(
@@ -961,7 +987,7 @@ function applyRelocateTerritory(
     assertExists(territory, 'A territory to move')
     territory.x = use.x
     territory.y = use.y
-    return { removed: [], from, to: { x: use.x, y: use.y }, steps: 1 }
+    return { removed: [], from, to: { x: use.x, y: use.y }, steps: 1, card: territory.cardId }
 }
 
 function applyTrade(state: HydratedGnosticaGameState, use: UseOf<UseKind.Trade>): UseResult {

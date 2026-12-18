@@ -1,4 +1,6 @@
-import { pieceFaction, pieceSize, sizeName } from '@tabletop/gnostica'
+import type { Facing } from '@tabletop/gnostica'
+import { tableFacing } from '$lib/board/geometry.js'
+import type { Describer } from '$lib/history/describe.js'
 import type { GnosticaGameSession } from './session.svelte.js'
 
 // A colour by its player's name, and its own colour where a player has two.
@@ -9,9 +11,19 @@ export function factionLabel(session: GnosticaGameSession, factionId: number): s
     return shared ? `${name} (${faction.color})` : name
 }
 
-export function pieceLabel(session: GnosticaGameSession, pieceId: number): string {
-    const faction = session.gameState.factions.find(
-        (candidate) => candidate.id === pieceFaction(pieceId)
-    )
-    return `${faction?.color ?? ''} ${sizeName(pieceSize(pieceId))}`.trim()
+// How the history and the waiting panel name colours, pyramids and facings.
+export function describerOf(session: GnosticaGameSession): Describer {
+    const faction = (factionId: number) => session.gameState.faction(factionId)
+    return {
+        factionName: (factionId) => factionLabel(session, factionId),
+        possessive: (factionId) => {
+            const { playerId, color } = faction(factionId)
+            const name = session.getPlayerName(playerId)
+            const shared = session.gameState.factionsOf(playerId).length > 1
+            return shared ? `${name}'s ${color}` : `${name}'s`
+        },
+        samePlayer: (a, b) => faction(a).playerId === faction(b).playerId,
+        colorOf: (factionId) => faction(factionId).color,
+        tableFacing: (facing: Facing) => tableFacing(session.layout, facing)
+    }
 }
