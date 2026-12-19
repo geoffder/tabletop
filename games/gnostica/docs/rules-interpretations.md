@@ -4,6 +4,7 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 
 ## Table
 
+- **No major arcana on the starting board** (a game option, off by default; the user's choice, 2026-12-18). The nine starting territories are the first nine minor cards from the top of the shuffled deck, after the hands are dealt; the rest of the deck, with the majors passed over, is then shuffled again, so they are not bunched near its top. Hands are dealt as usual and may hold majors.
 - **Wasteland and void.** A space without a card is wasteland when one of its four orthogonal neighbours holds a territory, and void otherwise (the user's choice, 2026-12-14). Diagonal neighbours do not count.
 - **Card orientation.** The rulebook lays cards in a basket weave and notes that a pushed territory may have to turn to fit. A card's orientation follows from its space (alternating like a chessboard), so the board does not store it.
 - **Pyramids per space.** At most three pyramids of any colour may end a move in a space or be created there. The Empress and Emperor ignore the limit, and the Moon may enter a full space when its sword leaves three.

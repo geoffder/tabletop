@@ -5,9 +5,11 @@
     import { describerOf, factionLabel } from '$lib/model/names.js'
     import Swords from './Swords.svelte'
 
-    // A challenge called is a big deal, so the board says so where a phone's player can't miss
-    // it: a banner across the board as it is called and as its last turn begins, then a note at
-    // the board's top right for as long as it stands.
+    // A challenge called is a big deal, so a banner on the board carries it for as long as it
+    // stands, in the bottom left corner where the board's fit leaves the same strip of wasteland
+    // as under the zoom buttons, raised a little so it clears the top of the hand: whose it is,
+    // whether this is its last turn, and the challenger's score against the target. The full
+    // terms are its tooltip.
     const session = getGameSession()
     const game = $derived(session.gameState)
     const challenge = $derived(game.result ? undefined : game.challenge)
@@ -17,198 +19,99 @@
             session.myFactions.length === 1 &&
             session.myFactions[0]?.id === challenge.factionId
     )
-    const who = $derived(challenge ? factionLabel(session, challenge.factionId) : '')
-    const whose = $derived(challenge ? describerOf(session).possessive(challenge.factionId) : '')
-
-    const title = $derived(challenge?.lastTurn ? 'Last turn of the challenge' : 'Challenge!')
-    const terms = $derived.by(() => {
-        const points = `${game.target} points`
-        if (challenge?.lastTurn) {
-            return you
-                ? `You need ${points} at the end of this turn to win, or you're out.`
-                : `${who} needs ${points} at the end of this turn to win, or is out.`
-        }
-        return you
-            ? `${points} at the end of your next turn wins. Short of it, you're out.`
-            : `${points} at the end of ${whose} next turn wins. Short of it, ${who} is out.`
-    })
-    const note = $derived(
-        challenge?.lastTurn
-            ? `${you ? 'Your' : whose} last turn: ${game.target} to win, or out`
-            : `${you ? 'Your' : whose} challenge: ${game.target} to win next turn`
+    const whose = $derived(
+        challenge ? (you ? 'Your' : describerOf(session).possessive(challenge.factionId)) : ''
     )
-
-    // The banner plays when a challenge is called or reaches its last turn, and on coming to a
-    // table where one stands; not while stepping through history.
-    const key = $derived(challenge ? `${challenge.factionId}:${challenge.lastTurn}` : '')
-    let bannerFor = $state('')
-    $effect(() => {
-        if (key && !session.isViewingHistory) bannerFor = key
+    const score = $derived(challenge ? game.scoreOf(challenge.factionId) : 0)
+    const terms = $derived.by(() => {
+        if (!challenge) return ''
+        const who = you ? 'You' : factionLabel(session, challenge.factionId)
+        const when = challenge.lastTurn ? 'the end of this turn' : 'the end of their next turn'
+        return `${who} must have ${game.target} points at ${when} to win, or ${you ? "you're" : 'is'} out.`
     })
-    const banner = $derived(key !== '' && bannerFor === key)
 </script>
 
 {#if challenge}
-    {#if banner}
-        {#key key}
-            <div
-                class="banner"
-                class:last={challenge.lastTurn}
-                role="status"
-                onanimationend={() => (bannerFor = '')}
-            >
-                <div class="band">
-                    <div class="call">
-                        <Swords size={30} /><span>{title}</span><Swords size={30} />
-                    </div>
-                    <div class="terms">{terms}</div>
-                </div>
-            </div>
-        {/key}
-    {:else}
-        <div
-            class="note"
-            class:last={challenge.lastTurn}
-            in:fade={{ duration: ms(300) }}
-            out:fade={{ duration: ms(150) }}
-        >
-            <Swords size={15} />
-            <span>{note}</span>
-        </div>
-    {/if}
+    <div
+        class="challenge"
+        class:last={challenge.lastTurn}
+        role="status"
+        title={terms}
+        in:fade={{ duration: ms(300) }}
+        out:fade={{ duration: ms(150) }}
+    >
+        <Swords size={17} />
+        <span class="what">{whose} {challenge.lastTurn ? 'last turn' : 'challenge'}</span>
+        <span class="score">{score}/{game.target}</span>
+    </div>
 {/if}
 
 <style>
-    /* A band across the middle of the board that swells in, holds, and fades. */
-    .banner {
+    /* A band like a ribbon of the game's own, ruled in gold above and below. */
+    .challenge {
         position: absolute;
-        inset: 0;
-        z-index: 30;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        pointer-events: none;
-        animation: gn-banner 3.2s ease-out both;
-    }
-
-    .band {
-        width: 100%;
-        padding: 14px 16px 16px;
-        text-align: center;
-        background: linear-gradient(
-            90deg,
-            transparent,
-            rgb(120 16 12 / 0.92) 12%,
-            rgb(176 34 22 / 0.95) 50%,
-            rgb(120 16 12 / 0.92) 88%,
-            transparent
-        );
-        box-shadow:
-            0 0 40px rgb(255 96 48 / 0.45),
-            inset 0 1px 0 rgb(255 196 120 / 0.6),
-            inset 0 -1px 0 rgb(255 196 120 / 0.6);
-        color: #fff4e0;
-    }
-
-    .banner.last .band {
-        background: linear-gradient(
-            90deg,
-            transparent,
-            rgb(70 6 10 / 0.94) 12%,
-            rgb(150 10 20 / 0.96) 50%,
-            rgb(70 6 10 / 0.94) 88%,
-            transparent
-        );
-    }
-
-    .call {
-        display: inline-flex;
-        align-items: center;
-        gap: 14px;
-        font-size: clamp(22px, 5vw, 40px);
-        font-weight: 800;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        text-shadow:
-            0 0 18px rgb(255 140 60 / 0.8),
-            0 2px 3px rgb(0 0 0 / 0.5);
-    }
-
-    .terms {
-        margin-top: 4px;
-        font-size: clamp(13px, 2.2vw, 17px);
-        font-weight: 600;
-    }
-
-    @keyframes gn-banner {
-        0% {
-            opacity: 0;
-            transform: scale(1.35);
-        }
-        12% {
-            opacity: 1;
-            transform: scale(0.97);
-        }
-        18% {
-            transform: scale(1);
-        }
-        82% {
-            opacity: 1;
-            transform: scale(1);
-        }
-        100% {
-            opacity: 0;
-            transform: scale(1.04);
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .banner {
-            animation-name: gn-banner-plain;
-        }
-
-        @keyframes gn-banner-plain {
-            0%,
-            100% {
-                opacity: 0;
-            }
-            10%,
-            85% {
-                opacity: 1;
-            }
-        }
-    }
-
-    /* For as long as the challenge stands. */
-    .note {
-        position: absolute;
-        top: 6px;
-        right: 8px;
+        left: 8px;
+        bottom: 20px;
         z-index: 20;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        max-width: calc(100% - 16px);
-        padding: 4px 10px;
-        border-radius: 999px;
+        gap: 8px;
+        max-width: calc(100% - 170px);
+        height: 34px;
+        padding: 0 12px 0 10px;
+        border-radius: 6px;
         pointer-events: none;
-        background: linear-gradient(100deg, #b3261e, #e8572a);
+        background: linear-gradient(100deg, #8e1a14, #c63a1f 60%, #de6a2a);
         box-shadow:
-            0 0 0 1px rgb(255 196 120 / 0.5),
-            0 0 14px rgb(255 96 48 / 0.5),
-            0 2px 6px rgb(0 0 0 / 0.5);
-        color: #fff8ea;
-        font-size: 13px;
-        font-weight: 700;
+            inset 0 1px 0 rgb(255 205 140 / 0.7),
+            inset 0 -1px 0 rgb(255 205 140 / 0.7),
+            0 0 0 1px rgb(60 10 5 / 0.6),
+            0 0 16px rgb(255 96 48 / 0.45),
+            0 3px 8px rgb(0 0 0 / 0.45);
+        color: #fff6e6;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
         white-space: nowrap;
+        text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
     }
 
-    .note span {
+    .challenge :global(svg) {
+        flex: none;
+    }
+
+    .what {
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
-    .note.last {
-        background: linear-gradient(100deg, #7d0f12, #d01c22);
+    .score {
+        flex: none;
+        padding-left: 8px;
+        border-left: 1px solid rgb(255 225 190 / 0.45);
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.02em;
+    }
+
+    /* The last turn: deeper. Nothing on it moves: a constant animation repaints on every frame. */
+    .challenge.last {
+        background: linear-gradient(100deg, #5e080d, #b3141b 60%, #d6302a);
+    }
+
+    @media (max-width: 639px) {
+        .challenge {
+            left: 6px;
+            bottom: 16px;
+            gap: 6px;
+            height: 30px;
+            max-width: calc(100% - 150px);
+            padding: 0 9px 0 8px;
+            font-size: 12px;
+        }
+
+        .score {
+            padding-left: 6px;
+        }
     }
 </style>

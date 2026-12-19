@@ -31,7 +31,8 @@ export const GnosticaGameConfig = Type.Object({
     target: Type.Optional(Type.Enum(Target)),
     sides: Type.Optional(Type.Enum(Sides)),
     repetition: Type.Optional(Type.Enum(Repetition)),
-    starWheel: Type.Optional(Type.Boolean())
+    starWheel: Type.Optional(Type.Boolean()),
+    minorStartingBoard: Type.Optional(Type.Boolean())
 })
 
 export const GnosticaGameConfigOptions: GameConfigOptions = [
@@ -128,6 +129,14 @@ export const GnosticaGameConfigOptions: GameConfigOptions = [
         description:
             'Each colour moves a zodiac pyramid round the Star Wheel. Its segment gives one more use of a power used that turn, and a roll that matches it refills the hand.',
         default: false
+    },
+    {
+        id: 'minorStartingBoard',
+        type: ConfigOptionType.Boolean,
+        name: 'No major arcana on the starting board',
+        description:
+            'The nine starting territories are all minor arcana. Majors stay in the deck and the hands.',
+        default: false
     }
 ]
 
@@ -166,6 +175,14 @@ export function starWheelFromConfig(config: GameConfig): boolean {
         throw Error(`Unknown Star Wheel setting ${String(config.starWheel)}`)
     }
     return config.starWheel
+}
+
+export function minorStartingBoardFromConfig(config: GameConfig): boolean {
+    if (config.minorStartingBoard === undefined) return false
+    if (typeof config.minorStartingBoard !== 'boolean') {
+        throw Error(`Unknown starting board setting ${String(config.minorStartingBoard)}`)
+    }
+    return config.minorStartingBoard
 }
 
 // How the colours are shared out among the players, from the option and the player count.

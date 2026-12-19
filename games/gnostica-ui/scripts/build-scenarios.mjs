@@ -298,3 +298,17 @@ write(
         hands: [[Major.Chariot, Major.Death], [C(9)]]
     })
 )
+
+// The middle game under a challenge: Bob's called (Alice to play, before his last turn), and
+// Alice's own on its last turn (Alice to play it).
+for (const [slug, name, challenge] of [
+    ['challenge-called', 'Challenge called', { factionId: 1, lastTurn: false }],
+    ['challenge-last-turn', 'Challenge: last turn', { factionId: 0, lastTurn: true }]
+]) {
+    const scenario = position({
+        ...middleBoard,
+        hands: [[Major.Chariot, C(2), R(5), S(12), Major.Star, D(14)], bobsHand]
+    })
+    scenario.state.challenge = challenge
+    write(slug, name, scenario)
+}
