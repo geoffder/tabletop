@@ -44,6 +44,7 @@ import {
     type PowerUse,
     type Space,
     type Territory,
+    segmentPower,
     SkipPower,
     spacesInPlay,
     TakeBidCards,
@@ -74,6 +75,7 @@ import {
 } from './useChoices.js'
 import {
     chosenChoice,
+    chosenCredit,
     chosenFinish,
     chosenMinion,
     chosenPartner,
@@ -88,6 +90,7 @@ import {
     type PlaySelection,
     PlayStageOrder,
     withChoice,
+    withCredit,
     withFinish,
     withMinion,
     withPartner,
@@ -113,12 +116,51 @@ export type Choice = {
     fromDiscard?: true
 }
 
-const MINION_FREE: ReadonlySet<PowerKind> = new Set([
+// Powers whose targets are offered at once, with no minion to choose first: what a use does is
+// the same whichever minion reaches what it acts on (a rod's direction and a sword's damage
+// follow from the destination or damage chosen). The suits' minions are recorded for the Star
+// Wheel, which asks for the minion only where its bonus would follow it.
+const TARGET_FIRST: ReadonlySet<PowerKind> = new Set([
     PowerKind.OrientTarget,
     PowerKind.Replace,
     PowerKind.Relocate,
-    PowerKind.Trade
+    PowerKind.Trade,
+    PowerKind.Cup,
+    PowerKind.Rod,
+    PowerKind.Disc,
+    PowerKind.Sword,
+    PowerKind.Any
 ])
+
+// The suit a use is recorded under for the Star Wheel, if any.
+function suitOf(use: PowerUse): PowerKind | undefined {
+    switch (use.kind) {
+        case UseKind.CreatePyramid:
+        case UseKind.CreateTerritory:
+            return PowerKind.Cup
+        case UseKind.Move:
+        case UseKind.PushTerritory:
+            return PowerKind.Rod
+        case UseKind.GrowPyramid:
+        case UseKind.GrowTerritory:
+            return PowerKind.Disc
+        case UseKind.AttackPyramid:
+        case UseKind.AttackTerritory:
+            return PowerKind.Sword
+        default:
+            return undefined
+    }
+}
+
+// A use with its minions left out, to find the uses that differ only in which minion acts.
+function withoutMinion(use: PowerUse): PowerUse {
+    if (use.kind === UseKind.Move) {
+        return { ...use, legs: use.legs.map((leg) => ({ ...leg, minionId: -1 })) }
+    }
+    if ('minionIds' in use) return { ...use, minionIds: use.minionIds.map(() => -1) }
+    if ('minionId' in use) return { ...use, minionId: -1 }
+    return use
+}
 
 export class GnosticaGameSession extends GameSession<
     GnosticaProjectedState,
@@ -318,27 +360,50 @@ export class GnosticaGameSession extends GameSession<
         shortcutHalves(this.gameState, this.uses, new Set(this.singleUses.map(choiceKey)))
     )
 
-    // Powers whose minion only lends its reach: what they do is the same whichever minion targets
-    // what they act on, and no minion is recorded (the Star Wheel counts suit powers' minions
-    // only). Their targets are offered at once, with no minion to choose first.
-    minionFree: boolean = $derived(
-        this.currentPower !== undefined && MINION_FREE.has(this.currentPower)
+    // Whether the current power offers its targets at once (TARGET_FIRST). Not the first power
+    // of the Chariot, Strength, Death and the Sun, whose held halves still name their minion.
+    targetFirst: boolean = $derived(
+        this.currentPower !== undefined &&
+            TARGET_FIRST.has(this.currentPower) &&
+            this.gameState.combinedStep() === undefined
     )
 
-    // The current power's uses, one for each thing it can do: for a power whose minion only
-    // lends its reach, the uses alike but for their minion are one, by the minion that shows it
-    // acting: the pyramid acted on itself where it is a minion, otherwise the largest, then the
-    // one on the most valuable card.
-    private distinctUses: PowerUse[] = $derived.by(() => {
-        if (!this.minionFree) return this.singleUses
-        const best = new Map<string, PowerUse>()
+    // For a power offering its targets at once, the uses alike but for their minion, by the
+    // key of the one standing for them all: the pyramid acted on itself where it is a minion
+    // (a rod's minion moving itself), otherwise the largest, then the one on the most valuable
+    // card, then the lowest.
+    private alikeUses: ReadonlyMap<string, PowerUse[]> = $derived.by(() => {
+        if (!this.targetFirst) return new Map()
+        const groups = new Map<string, PowerUse[]>()
         for (const use of this.singleUses) {
-            // The Hermit's territory is the one its minion targets, so the target is part of it.
-            const key = `${targetOf(this.gameState, use)} ${choiceKey({ ...use, minionId: -1 } as PowerUse)}`
-            const held = best.get(key)
-            if (!held || this.actsBetter(use, held)) best.set(key, use)
+            // What it acts on and where it goes are part of it: a rod's minions push their own
+            // ways, and the Hermit's territory is the one its minion targets.
+            const destination = destinationOf(this.gameState, use)
+            const key = [
+                targetOf(this.gameState, use),
+                destination ? spaceKey(destination) : '',
+                choiceKey(withoutMinion(use))
+            ].join(' ')
+            groups.set(key, [...(groups.get(key) ?? []), use])
         }
-        return [...best.values()]
+        const alike = new Map<string, PowerUse[]>()
+        for (const uses of groups.values()) {
+            const best = uses.reduce((held, use) => (this.actsBetter(use, held) ? use : held))
+            alike.set(choiceKey(best), uses)
+        }
+        return alike
+    })
+
+    private distinctUses: PowerUse[] = $derived.by(() => {
+        if (!this.targetFirst) return this.singleUses
+        const keys = new Set(this.alikeUses.keys())
+        const seen = new Set<string>()
+        return this.singleUses.filter((use) => {
+            const key = choiceKey(use)
+            if (!keys.has(key) || seen.has(key)) return false
+            seen.add(key)
+            return true
+        })
     })
 
     // The minion with the most pips, then the one on the most valuable card, then the lowest.
@@ -364,8 +429,8 @@ export class GnosticaGameSession extends GameSession<
 
     private actsBetter(use: PowerUse, than: PowerUse): boolean {
         const rank = (candidate: PowerUse) => {
-            if (!('minionId' in candidate)) return [0, 0, 0, 0]
-            const minion = candidate.minionId
+            const minion = minionOf(candidate)
+            if (minion === undefined) return [0, 0, 0, 0]
             const self = 'pieceId' in candidate && candidate.pieceId === minion ? 1 : 0
             const pyramid = this.gameState.board.pyramid(minion)
             const card = pyramid && this.gameState.board.territoryAt(pyramid)
@@ -385,7 +450,7 @@ export class GnosticaGameSession extends GameSession<
     private firstChoices: Choice[] = $derived([
         ...this.distinctUses.map((use) => {
             const destination = destinationOf(this.gameState, use)
-            const minion = this.minionFree ? undefined : minionOf(use)
+            const minion = this.targetFirst ? undefined : minionOf(use)
             return {
                 key: choiceKey(use),
                 label: choiceLabel(this.gameState, use),
@@ -454,7 +519,7 @@ export class GnosticaGameSession extends GameSession<
     // minion only lends its reach. Not where a card is to be chosen, as the cards are offered
     // with the minion anyway.
     private onlyTarget: string | undefined = $derived.by(() => {
-        if (this.selectedMinion === undefined && !this.minionFree) return undefined
+        if (this.selectedMinion === undefined && !this.targetFirst) return undefined
         const [only, ...more] = this.targetChoices
         if (only === undefined || more.length > 0) return undefined
         if (!only.startsWith('piece:') && !only.startsWith('space:')) return undefined
@@ -598,15 +663,18 @@ export class GnosticaGameSession extends GameSession<
         return this.gameState.board.territories.find((candidate) => spaceKey(candidate) === key)
     }
 
-    // The territory an offered card would grow or shrink: a minion targets one space.
+    // The territory the offered cards would grow or shrink, where they all act on one: a minion
+    // targets one space, but with targets offered at once, the cards may be for several.
     cardSpace: string | undefined = $derived.by(() => {
+        const spaces = new Set<string>()
         for (const choice of this.cardChoices) {
             const use = choice.use ?? choice.half?.completions[0]?.use
             if (use?.kind === UseKind.GrowTerritory || use?.kind === UseKind.AttackTerritory) {
-                return spaceKey(use)
+                spaces.add(spaceKey(use))
             }
         }
-        return undefined
+        const [only, ...more] = spaces
+        return more.length === 0 ? only : undefined
     })
 
     cardPrompt: string | undefined = $derived.by(() => {
@@ -623,7 +691,11 @@ export class GnosticaGameSession extends GameSession<
                   ? 'a card from your hand'
                   : 'a card from the discards'
         if (kinds.size > 1) return `use ${card}`
-        const named = (this.cardSpace && this.territoryName(this.cardSpace)) ?? 'the territory'
+        const named =
+            (this.cardSpace && this.territoryName(this.cardSpace)) ??
+            (this.targetFirst && this.selectedTarget === undefined
+                ? 'a territory'
+                : 'the territory')
         const [kind] = kinds
         switch (kind) {
             case UseKind.GrowTerritory:
@@ -659,10 +731,53 @@ export class GnosticaGameSession extends GameSession<
         return this.finishingChoices.length === 1 && only && sun ? only : undefined
     })
 
+    // The minions that could be credited with the use chosen, asked for only where the Star
+    // Wheel's bonus would follow the one credited: the wheel is on, its bonus not yet offered this
+    // turn, and the colour's zodiac pyramid stands on the segment of the use's suit.
+    creditChoices: number[] = $derived.by(() => {
+        const choice = this.selectedChoice
+        if (!this.targetFirst || this.selectedHalf || !choice?.use) return []
+        if (!this.wheelFollows(choice.use)) return []
+        const alike = this.alikeUses.get(choice.key) ?? []
+        return [...new Set(alike.map(minionOf).filter((minion) => minion !== undefined))]
+    })
+
+    private wheelFollows(use: PowerUse): boolean {
+        const state = this.gameState
+        const turn = state.turn
+        const frame = turn?.frames.at(-1)
+        if (!state.starWheel || !turn || turn.bonusOffered || !frame || !isCardFrame(frame)) {
+            return false
+        }
+        const zodiac = state.turnFaction().zodiac
+        return zodiac !== undefined && segmentPower(zodiac) === suitOf(use)
+    }
+
+    selectedCredit: number | undefined = $derived.by(() => {
+        const credit = chosenCredit(this.ownPlay)
+        return credit !== undefined && this.creditChoices.includes(credit) ? credit : undefined
+    })
+
+    // Whether the use chosen waits for its minion to be credited.
+    awaitingCredit: boolean = $derived(
+        this.creditChoices.length > 1 && this.selectedCredit === undefined
+    )
+
+    // The choice as the minion credited makes it.
+    private credited(choice: Choice): Choice {
+        const credit = this.selectedCredit
+        if (credit === undefined || choice.key !== this.selectedChoice?.key) return choice
+        const use = (this.alikeUses.get(choice.key) ?? []).find(
+            (alike) => minionOf(alike) === credit
+        )
+        return use ? { ...choice, key: choiceKey(use), use } : choice
+    }
+
     // The pyramid whose way to point is being chosen: the selected use's, or an option's.
     facingFor: { pieceId?: number; space: Space; required: boolean } | undefined = $derived.by(
         () => {
             if (this.isChoosingOption) return this.optionFacing
+            if (this.awaitingCredit) return undefined
             const choice = this.selectedChoice
             const use = choice?.use
             if (!choice || !use) return undefined
@@ -839,6 +954,10 @@ export class GnosticaGameSession extends GameSession<
             }
             return
         }
+        if (this.awaitingCredit) {
+            if (this.creditChoices.includes(pieceId)) this.chooseCredit(pieceId)
+            return
+        }
         const key = pieceKey(pieceId)
         // A target once the minion is chosen, or at once where no minion is to be chosen.
         const targeting = this.selectedMinion !== undefined || this.minionChoices.length === 0
@@ -870,6 +989,21 @@ export class GnosticaGameSession extends GameSession<
         }
         const target = spaceTargetKey(space)
         if (this.boardTargets.has(target)) this.chooseTarget(target)
+    }
+
+    // The minion credited, the target and choice it follows kept as stages before it.
+    private chooseCredit(minion: number) {
+        let selection = this.ownPlay
+        const target = this.selectedTarget
+        const choice = this.selectedChoice
+        if (target !== undefined && chosenTarget(selection) === undefined) {
+            selection = withTarget(selection, target)
+        }
+        if (choice && chosenChoice(selection) === undefined) {
+            selection = withChoice(selection, choice.key, 'auto')
+        }
+        this.selectPlay(withCredit(selection, minion))
+        this.commitIfReady()
     }
 
     private chooseTarget(target: string) {
@@ -947,14 +1081,14 @@ export class GnosticaGameSession extends GameSession<
     // Commits as soon as nothing is left to choose: one choice and no way to turn.
     private commitIfReady() {
         const choice = this.selectedChoice
-        if (!choice || this.facingFor) return
+        if (!choice || this.awaitingCredit || this.facingFor) return
         this.sendUse(choice, undefined)
     }
 
     private sendUse(choice: Choice, facing: Facing | undefined) {
         const faction = this.actingFaction
         if (!faction) return
-        const use = this.useWithFacing(choice, facing)
+        const use = this.useWithFacing(this.credited(choice), facing)
         if (!use || !isLegalUse(this.gameState, use)) return
         const revealsInfo =
             use.kind === UseKind.Trade ||
@@ -1277,6 +1411,7 @@ export class GnosticaGameSession extends GameSession<
         if (this.selectedMinion === undefined && this.minionChoices.length > 0) {
             return new Set(this.minionChoices)
         }
+        if (this.awaitingCredit) return new Set(this.creditChoices)
         if (this.selectedTarget !== undefined) return new Set()
         return new Set(
             [...this.boardTargets]
@@ -1287,6 +1422,7 @@ export class GnosticaGameSession extends GameSession<
 
     spaceTargets: ReadonlySet<string> = $derived.by(() => {
         if (this.isChoosingOption) return new Set([...this.placeable, ...this.activatable])
+        if (this.awaitingCredit) return new Set()
         if (this.selectedTarget !== undefined) return new Set(this.destinationChoices.keys())
         if (this.selectedMinion === undefined && this.minionChoices.length > 0) return new Set()
         return new Set(
