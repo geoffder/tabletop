@@ -402,8 +402,10 @@ describe('cards from the hand a use takes', () => {
         expect(session.selectedTarget).toBeUndefined()
         expect([...session.handChoices.keys()].toSorted()).toEqual([page, king].toSorted())
         expect(session.playableCards.has(king)).toBe(true)
-        // The territory has nothing else to choose, so it is no target on the board.
-        expect(session.spaceTargets.has('1,0')).toBe(false)
+        // The territory the cards go to is marked, unlettered as the only one.
+        expect(session.spaceTargets.has('1,0')).toBe(true)
+        expect(session.cardSpaces.get('1,0')).toBe('')
+        expect(session.cardLetter(king)).toBeUndefined()
         expect(session.pieceTargets.has(0)).toBe(true)
         session.tapHandCard(king)
         await landed(session, 2)
@@ -434,10 +436,83 @@ describe('cards from the hand a use takes', () => {
         flushSync()
         expect([...session.handChoices.keys()]).toEqual([page])
         expect([...session.discardChoices.keys()]).toEqual([knight])
-        expect(session.spaceTargets.has('1,0')).toBe(false)
+        expect(session.spaceTargets.has('1,0')).toBe(true)
         session.tapDiscard(knight)
         await landed(session, 3)
         expect(session.gameState.board.territoryAt({ x: 1, y: 0 })?.cardId).toBe(knight)
+    })
+
+    it('letters the territories the cards go to, and each card as its territory', async () => {
+        const session = await sessionFor(
+            arranged(
+                [at(0, 0, 0, Facing.East), at(1, 0, 0, Facing.North)],
+                [disc, page, king, Major.Star],
+                [
+                    { x: 0, y: 0, cardId: minorCard(Suit.Cups, 4) },
+                    { x: 1, y: 0, cardId: minorCard(Suit.Rods, 5) },
+                    { x: 0, y: -1, cardId: minorCard(Suit.Swords, PAGE) }
+                ]
+            )
+        )
+        session.tapHandCard(disc)
+        await landed(session, 1)
+        flushSync()
+        // A court card grows the Five of Rods, a major arcana the Page of Swords: lettered top to
+        // bottom.
+        expect(Object.fromEntries(session.cardSpaces)).toEqual({ '0,-1': 'A', '1,0': 'B' })
+        expect(session.cardLetter(Major.Star)).toBe('A')
+        expect(session.cardLetter(king)).toBe('B')
+        expect(session.cardLetter(page)).toBe('B')
+        // Tapping a lettered territory leaves only its cards, and no letters.
+        session.tapSpace({ x: 1, y: 0 })
+        flushSync()
+        expect(session.selectedTarget).toBe('space:1,0')
+        expect(session.cardSpaces.size).toBe(0)
+        expect([...session.handChoices.keys()].toSorted()).toEqual([page, king].toSorted())
+    })
+
+    it('narrows the board to the territories a card picked first could go to', async () => {
+        const session = await sessionFor(
+            arranged(
+                [at(0, 0, 0, Facing.East), at(1, 0, 0, Facing.North)],
+                [disc, page, king, spot],
+                [
+                    { x: 0, y: 0, cardId: minorCard(Suit.Cups, 4) },
+                    { x: 1, y: 0, cardId: minorCard(Suit.Rods, 5) },
+                    { x: 0, y: -1, cardId: minorCard(Suit.Swords, 2) }
+                ]
+            )
+        )
+        session.tapHandCard(disc)
+        await landed(session, 1)
+        flushSync()
+        // Either court card grows either pip territory: offered, unlettered, and no card a tap uses.
+        expect(session.handChoices.size).toBe(0)
+        expect([...session.offeredHand].toSorted()).toEqual([page, king].toSorted())
+        expect(session.cardLetter(king)).toBeUndefined()
+        expect(session.cardPrompt).toBe('grow a territory into a card from hand')
+        session.tapHandCard(king)
+        flushSync()
+        expect(session.pickedCard).toBe(king)
+        expect(session.pieceTargets.size).toBe(0)
+        expect([...session.spaceTargets].toSorted()).toEqual(['0,-1', '1,0'])
+        expect(session.pickedPrompt).toBe('grow which territory into the King of Swords?')
+        // A second tap lets it go; Undo takes back a pick.
+        session.tapHandCard(king)
+        flushSync()
+        expect(session.pickedCard).toBeUndefined()
+        expect(session.pieceTargets.size).toBeGreaterThan(0)
+        session.tapHandCard(page)
+        flushSync()
+        expect(session.pickedCard).toBe(page)
+        await session.undo()
+        flushSync()
+        expect(session.pickedCard).toBeUndefined()
+        session.tapHandCard(king)
+        flushSync()
+        session.tapSpace({ x: 0, y: -1 })
+        await landed(session, 2)
+        expect(session.gameState.board.territoryAt({ x: 0, y: -1 })?.cardId).toBe(king)
     })
 
     it('keeps a territory a target while it has more to choose than a card', async () => {
