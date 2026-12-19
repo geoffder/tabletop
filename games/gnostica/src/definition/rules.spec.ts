@@ -5,6 +5,7 @@ import { Major, minorCard, Suit, KING, QUEEN } from '../model/cards.js'
 import { Facing } from '../model/pyramids.js'
 import { UseKind } from '../model/uses.js'
 import { isLegalUse } from '../model/uses.js'
+import { legalUses } from '../model/candidates.js'
 import { EndReason } from '../model/gameState.js'
 import { MachineState } from './states.js'
 import { ActionType } from './actions.js'
@@ -427,6 +428,31 @@ describe('major arcana', () => {
             ]
         })
         expect(table.piece(0)).toEqual(pyramid(0, 0, 2, Facing.South))
+    })
+
+    it('the Chariot turns a pyramid moving itself where the first rod leaves it', () => {
+        const territories = [
+            { x: 0, y: 0, cardId: RODS(4) },
+            { x: 2, y: 2, cardId: RODS(5) }
+        ]
+        const table = Table.at({
+            territories,
+            pyramids: [pyramid(10, 0, 0, Facing.South)],
+            hands: [[Major.Chariot]]
+        })
+        table.play(Major.Chariot)
+        // A large pyramid moves up to three. Two south leaves it in the void at (0, 2); turned east there, two more reach (2, 2).
+        const turned: PowerUse = {
+            kind: UseKind.Move,
+            pieceId: 10,
+            legs: [
+                { minionId: 10, distance: 2, facing: Facing.East },
+                { minionId: 10, distance: 2 }
+            ]
+        }
+        expect(legalUses(table.hydrated)).toContainEqual(turned)
+        table.use(turned)
+        expect(table.piece(10)).toEqual(pyramid(10, 2, 2, Facing.East))
     })
 
     it('the Fool plays the cards it turns over with every pyramid a minion', () => {
