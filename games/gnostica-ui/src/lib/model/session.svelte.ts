@@ -12,6 +12,7 @@ import {
     ActionType,
     ActivateCard,
     Bid,
+    cardValue,
     DrawCards,
     EndTurn,
     Facing,
@@ -23,15 +24,20 @@ import {
     type HydratedGnosticaGameState,
     HydratedActivateCard,
     HydratedPlacePyramid,
+    isActivateCard,
     isCardFrame,
+    isEndTurn,
     isLegalUse,
     isPlayCard,
+    isTurnOverCard,
+    isUsePower,
     legalUses,
     MachineState,
     mayTurn,
     MoveZodiac,
     Orient,
     pieceFaction,
+    pieceSize,
     PlacePyramid,
     PlayCard,
     PowerKind,
@@ -106,6 +112,13 @@ export type Choice = {
     card?: number
     fromDiscard?: true
 }
+
+const MINION_FREE: ReadonlySet<PowerKind> = new Set([
+    PowerKind.OrientTarget,
+    PowerKind.Replace,
+    PowerKind.Relocate,
+    PowerKind.Trade
+])
 
 export class GnosticaGameSession extends GameSession<
     GnosticaProjectedState,
@@ -305,12 +318,53 @@ export class GnosticaGameSession extends GameSession<
         shortcutHalves(this.gameState, this.uses, new Set(this.singleUses.map(choiceKey)))
     )
 
+    // Powers whose minion only lends its reach: what they do is the same whichever minion targets
+    // what they act on, and no minion is recorded (the Star Wheel counts suit powers' minions
+    // only). Their targets are offered at once, with no minion to choose first.
+    minionFree: boolean = $derived(
+        this.currentPower !== undefined && MINION_FREE.has(this.currentPower)
+    )
+
+    // The current power's uses, one for each thing it can do: for a power whose minion only
+    // lends its reach, the uses alike but for their minion are one, by the minion that shows it
+    // acting: the pyramid acted on itself where it is a minion, otherwise the largest, then the
+    // one on the most valuable card.
+    private distinctUses: PowerUse[] = $derived.by(() => {
+        if (!this.minionFree) return this.singleUses
+        const best = new Map<string, PowerUse>()
+        for (const use of this.singleUses) {
+            // The Hermit's territory is the one its minion targets, so the target is part of it.
+            const key = `${targetOf(this.gameState, use)} ${choiceKey({ ...use, minionId: -1 } as PowerUse)}`
+            const held = best.get(key)
+            if (!held || this.actsBetter(use, held)) best.set(key, use)
+        }
+        return [...best.values()]
+    })
+
+    private actsBetter(use: PowerUse, than: PowerUse): boolean {
+        const rank = (candidate: PowerUse) => {
+            if (!('minionId' in candidate)) return [0, 0, 0, 0]
+            const minion = candidate.minionId
+            const self = 'pieceId' in candidate && candidate.pieceId === minion ? 1 : 0
+            const pyramid = this.gameState.board.pyramid(minion)
+            const card = pyramid && this.gameState.board.territoryAt(pyramid)
+            return [self, pieceSize(minion), card ? cardValue(card.cardId) : 0, -minion]
+        }
+        const a = rank(use)
+        const b = rank(than)
+        for (let index = 0; index < a.length; index++) {
+            if (a[index] !== b[index]) return a[index]! > b[index]!
+        }
+        return false
+    }
+
     // Everything the current power could do first: single uses and the first halves of
-    // combined ones, each with the minion acting and what it acts on.
+    // combined ones, each with the minion acting (unless it only lends its reach) and what it
+    // acts on.
     private firstChoices: Choice[] = $derived([
-        ...this.singleUses.map((use) => {
+        ...this.distinctUses.map((use) => {
             const destination = destinationOf(this.gameState, use)
-            const minion = minionOf(use)
+            const minion = this.minionFree ? undefined : minionOf(use)
             return {
                 key: choiceKey(use),
                 label: choiceLabel(this.gameState, use),
@@ -367,10 +421,11 @@ export class GnosticaGameSession extends GameSession<
     })
 
     // The one pyramid or space a chosen minion can act on, chosen with it so it needs no second
-    // tap, as when the minion can only turn or move itself. Not where a card is to be chosen, as
-    // the cards are offered with the minion anyway.
+    // tap, as when the minion can only turn or move itself; or the one target of a power whose
+    // minion only lends its reach. Not where a card is to be chosen, as the cards are offered
+    // with the minion anyway.
     private onlyTarget: string | undefined = $derived.by(() => {
-        if (this.selectedMinion === undefined) return undefined
+        if (this.selectedMinion === undefined && !this.minionFree) return undefined
         const [only, ...more] = this.targetChoices
         if (only === undefined || more.length > 0) return undefined
         if (!only.startsWith('piece:') && !only.startsWith('space:')) return undefined
@@ -756,7 +811,9 @@ export class GnosticaGameSession extends GameSession<
             return
         }
         const key = pieceKey(pieceId)
-        if (this.selectedMinion !== undefined && this.boardTargets.has(key)) {
+        // A target once the minion is chosen, or at once where no minion is to be chosen.
+        const targeting = this.selectedMinion !== undefined || this.minionChoices.length === 0
+        if (targeting && this.boardTargets.has(key)) {
             this.chooseTarget(key)
             return
         }
@@ -999,10 +1056,12 @@ export class GnosticaGameSession extends GameSession<
         }
     }
 
-    skipPower(rest = false) {
+    // Passes over the current power. There is no ending every power left at once: a major's
+    // powers are rarely passed over so many times that tapping Skip for each is a burden.
+    skipPower() {
         const faction = this.actingFaction
         if (this.quiet || !faction || !this.canSkip) return
-        this.act(this.createPlayerAction(SkipPower, { factionId: faction.id, rest }))
+        this.act(this.createPlayerAction(SkipPower, { factionId: faction.id, rest: false }))
     }
 
     zodiacOptions: number[] = $derived(
@@ -1092,23 +1151,52 @@ export class GnosticaGameSession extends GameSession<
     // Whether a card in play is being swapped for another from the hand.
     swapping = $state(false)
 
-    // Cards whose powers are being used that are not on the board: the card played from the hand,
-    // and any the Fool turned over. Each shows over the hand until its powers are used, then
-    // goes to the discard pile, where the game already has it.
-    cardsInPlay: number[] = $derived(
-        (this.gameState.turn?.frames ?? []).flatMap((frame) =>
-            isCardFrame(frame) && frame.allMinions ? [frame.cardId] : []
-        )
-    )
-
-    // The card in play that the turn's colour played from its hand: the first frame of the turn,
-    // as the cards turned over or copied stack above it.
-    playedFromHand: number | undefined = $derived.by(() => {
-        const frame = this.gameState.turn?.frames[0]
-        return frame !== undefined && isCardFrame(frame) && frame.allMinions
-            ? frame.cardId
-            : undefined
+    // Cards in play, shown over the hand: the card played from the hand, any the Fool turned
+    // over and any the World copied, stacked in the order they came, for as long as any of them
+    // still has powers to use. A card spent before the others stays in the stack (the game drops
+    // it, so the stack is read from the turn's actions), and all go to the discard pile together
+    // once the last is spent; the game has them there all along. A position opened without its
+    // actions shows the cards the game still holds in play.
+    private inPlay: { cards: number[]; played?: number } = $derived.by(() => {
+        const frames = (this.gameState.turn?.frames ?? []).filter(isCardFrame)
+        const live = frames.filter((frame) => frame.allMinions)
+        if (live.length === 0) return { cards: [] }
+        // Back through the turn to the card that began it: played, or activated on the board.
+        const came: { cardId: number; copy: boolean }[] = []
+        let played: number | undefined
+        for (let index = this.actions.length - 1; index >= 0; index--) {
+            const action = this.actions[index]
+            if (isTurnOverCard(action)) {
+                const cardId = action.metadata?.cardId
+                if (cardId !== undefined) came.unshift({ cardId, copy: false })
+            } else if (isUsePower(action)) {
+                const copied = action.metadata?.copied
+                if (copied !== undefined) came.unshift({ cardId: copied, copy: true })
+            } else if (isPlayCard(action)) {
+                played = action.cardId
+                came.unshift({ cardId: action.cardId, copy: false })
+                break
+            } else if (isActivateCard(action) || isEndTurn(action)) break
+        }
+        // A card copied is in play over the hand only when the card copying it was.
+        const cards: number[] = []
+        for (const { cardId, copy } of came) {
+            if ((!copy || cards.length > 0) && !cards.includes(cardId)) cards.push(cardId)
+        }
+        for (const frame of live) {
+            if (!cards.includes(frame.cardId)) cards.push(frame.cardId)
+        }
+        const first = frames[0]
+        if (played === undefined && first?.allMinions && this.actions.length === 0) {
+            played = first.cardId
+        }
+        return { cards, played }
     })
+
+    cardsInPlay: number[] = $derived(this.inPlay.cards)
+
+    // The card in play that the turn's colour played from its hand, at the bottom of the stack.
+    playedFromHand: number | undefined = $derived(this.inPlay.played)
 
     // The discard pile as it shows, without the cards in play.
     shownDiscard: number[] = $derived(

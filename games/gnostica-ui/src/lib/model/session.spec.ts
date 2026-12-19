@@ -22,11 +22,13 @@ import {
     cardName,
     Facing,
     GnosticaRuntime,
+    isCardFrame,
     KING,
     Major,
     minorCard,
     PAGE,
     Suit,
+    UseKind,
     MachineState,
     type GnosticaProjectedState,
     type HydratedGnosticaGameState
@@ -204,6 +206,32 @@ describe('using a power', () => {
         expect(session.gameState.board.pyramid(11)).toMatchObject({ x: 0, y: -2 })
     })
 
+    it('offers what the Hermit can send at once, its minion only lending its reach', async () => {
+        const session = await sessionFor(scenario('major-arcana'))
+        session.tapHandCard(Major.Hermit)
+        await landed(session, 1)
+        // No minion to choose: the minions and what they target are marked together.
+        expect(session.minionChoices).toEqual([])
+        expect([...session.targetChoices]).toEqual(
+            expect.arrayContaining(['piece:0', 'piece:5', 'piece:10', 'piece:20'])
+        )
+        session.tapPiece(20)
+        flushSync()
+        expect(session.destinationChoices.has('2,0')).toBe(true)
+        session.tapSpace({ x: 2, y: 0 })
+        flushSync()
+        if (session.facingFor) session.chooseFacing(undefined)
+        await landed(session, 2)
+        // Sent by the one minion targeting it.
+        const sent = session.actions.at(-1)
+        expect(sent && 'use' in sent ? sent.use : undefined).toMatchObject({
+            kind: UseKind.RelocatePyramid,
+            minionId: 10,
+            pieceId: 20
+        })
+        expect(session.gameState.board.pyramid(20)).toMatchObject({ x: 2, y: 0 })
+    })
+
     it('takes back the stages one Undo at a time before the action', async () => {
         const session = await sessionFor(scenario('middle-game'))
         session.tapPiece(11)
@@ -267,6 +295,40 @@ describe('drawing', () => {
         await landed(session, 2)
         const turned = session.actions.at(-1)
         expect(turned?.type).toBe(ActionType.TurnOverCard)
+    })
+
+    it('stacks the cards the Fool turns over on it until the last is spent', async () => {
+        const session = await sessionFor(scenario('major-arcana'))
+        session.tapHandCard(Major.Fool)
+        await landed(session, 1)
+        session.tapDeck()
+        await landed(session, 2)
+        const first = session.gameState.currentFrame()
+        if (!first || !isCardFrame(first)) throw Error('A card turned over')
+        expect(session.cardsInPlay).toEqual([Major.Fool, first.cardId])
+        // The first card spent, power by power, it stays on the Fool, which stays in play.
+        let count = 2
+        while (session.deckAction !== 'turnOver') {
+            session.skipPower()
+            await landed(session, ++count)
+        }
+        expect(session.cardsInPlay).toEqual([Major.Fool, first.cardId])
+        session.tapDeck()
+        await landed(session, ++count)
+        const second = session.gameState.currentFrame()
+        if (!second || !isCardFrame(second)) throw Error('A second card turned over')
+        expect(session.cardsInPlay).toEqual([Major.Fool, first.cardId, second.cardId])
+        expect(session.playedFromHand).toBe(Major.Fool)
+        expect(session.shownDiscard).not.toContain(first.cardId)
+        // All go to the discard pile together once the last is spent.
+        while (session.gameState.currentFrame() !== undefined) {
+            session.skipPower()
+            await landed(session, ++count)
+        }
+        expect(session.cardsInPlay).toEqual([])
+        expect(session.shownDiscard).toEqual(
+            expect.arrayContaining([Major.Fool, first.cardId, second.cardId])
+        )
     })
 })
 
