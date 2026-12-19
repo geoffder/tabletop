@@ -21,6 +21,9 @@ export interface PowerPrompts {
     where: string
     // Several ways to act on the target, offered as buttons; a single one goes unprompted.
     how: string
+    // The target prompts once the minion is chosen first (Auto-pick minions off), where they
+    // differ from those for every minion's targets at once.
+    minionFirst?: Partial<Pick<PowerPrompts, 'target' | 'pyramid' | 'territory'>>
 }
 
 const GENERIC: PowerPrompts = {
@@ -41,6 +44,7 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
     [PowerKind.Rod]: {
         minion: 'move with which minion?',
         target: 'move a minion, or push what a minion targets',
+        minionFirst: { target: 'move your minion, or push what it targets' },
         where: 'move it where?',
         how: 'move how far?'
     },
@@ -71,30 +75,48 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
     },
     [PowerKind.OrientMinion]: { ...GENERIC, minion: 'turn which minion?', target: 'turn a minion' },
     // The Devil, Hierophant, Hermit, Justice and the Hanged Man: a minion only lends its reach,
-    // so their targets are offered without a minion chosen first, and say what reaches them.
+    // so with every minion's targets offered at once they say what reaches them.
     [PowerKind.OrientTarget]: {
         ...GENERIC,
-        target: 'turn a minion, or a pyramid a minion targets'
+        minion: 'turn a target with which minion?',
+        target: 'turn a minion, or a pyramid a minion targets',
+        minionFirst: { target: 'turn your minion, or a pyramid it targets' }
     },
     [PowerKind.Replace]: {
         ...GENERIC,
-        target: 'replace an enemy pyramid a minion targets'
+        minion: 'replace a target with which minion?',
+        target: 'replace an enemy pyramid a minion targets',
+        minionFirst: { target: 'replace an enemy pyramid your minion targets' }
     },
     [PowerKind.Relocate]: {
         ...GENERIC,
+        minion: 'send anywhere with which minion?',
         target: 'send a minion, or a pyramid or territory a minion targets',
         pyramid: 'send a minion, or a pyramid a minion targets',
         territory: 'send a territory a minion targets',
+        minionFirst: {
+            target: 'send your minion, or a pyramid or territory it targets',
+            pyramid: 'send your minion, or a pyramid it targets',
+            territory: 'send the territory your minion targets'
+        },
         where: 'send it where?'
     },
     [PowerKind.Trade]: {
         ...GENERIC,
-        target: 'trade hands with the owner of a pyramid a minion targets'
+        minion: 'trade hands with which minion?',
+        target: 'trade hands with the owner of a pyramid a minion targets',
+        minionFirst: { target: 'trade hands with the owner of a pyramid your minion targets' }
     },
-    [PowerKind.Recall]: GENERIC,
+    [PowerKind.Recall]: { ...GENERIC, minion: 'draw from the discards with which minion?' },
     [PowerKind.Refresh]: GENERIC,
     [PowerKind.Reveal]: GENERIC,
     [PowerKind.Copy]: { ...GENERIC, target: "copy another major's powers" }
+}
+
+// The prompts for a power, for its targets offered at once or after the minion is chosen.
+export function promptsFor(kind: PowerKind, minionFirst: boolean): PowerPrompts {
+    const prompts = POWER_PROMPTS[kind]
+    return minionFirst && prompts.minionFirst ? { ...prompts, ...prompts.minionFirst } : prompts
 }
 
 // What the board marks: pyramids and territories, whether every pyramid marked is at its lowest
