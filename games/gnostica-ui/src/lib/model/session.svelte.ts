@@ -684,26 +684,26 @@ export class GnosticaGameSession extends GameSession<
         if (kinds.size === 0) return undefined
         const fromHand = this.handChoices.size > 0
         const fromDiscard = this.discardChoices.size > 0
-        const card =
+        const cards =
             fromHand && fromDiscard
-                ? 'a card from your hand or the discards'
+                ? 'a card from hand or discards'
                 : fromHand
-                  ? 'a card from your hand'
-                  : 'a card from the discards'
-        if (kinds.size > 1) return `use ${card}`
+                  ? 'a card from hand'
+                  : 'a card from discards'
+        if (kinds.size > 1) return `use ${cards}`
+        // Named once it is tapped; before, unnamed, to keep the prompt short.
         const named =
-            (this.cardSpace && this.territoryName(this.cardSpace)) ??
-            (this.targetFirst && this.selectedTarget === undefined
+            this.selectedTarget === undefined
                 ? 'a territory'
-                : 'the territory')
+                : ((this.cardSpace && this.territoryName(this.cardSpace)) ?? 'the territory')
         const [kind] = kinds
         switch (kind) {
             case UseKind.GrowTerritory:
-                return `grow ${named} into ${card}`
+                return `grow ${named} into ${cards}`
             case UseKind.AttackTerritory:
-                return `shrink ${named} into ${card}`
+                return `shrink ${named} into ${cards}`
             default:
-                return `lay ${card} on the wasteland`
+                return `lay ${cards} on the wasteland`
         }
     })
 
@@ -713,6 +713,22 @@ export class GnosticaGameSession extends GameSession<
         this.choices.filter(
             (choice) => !choice.destination && !fromPile(choice) && !this.byCard(choice)
         )
+    )
+
+    // Whether every listed choice acts on the territory the offered cards act on, as a sword's
+    // blow that destroys it beside the cards it could shrink into: the prompt names it once,
+    // and the choices call it "it".
+    listedOnCardSpace: boolean = $derived(
+        this.cardSpace !== undefined &&
+            this.listedChoices.length > 0 &&
+            this.listedChoices.every((choice) => {
+                const use = choice.use
+                return (
+                    (use?.kind === UseKind.AttackTerritory ||
+                        use?.kind === UseKind.GrowTerritory) &&
+                    spaceKey(use) === this.cardSpace
+                )
+            })
     )
 
     // Laying the top card of the draw pile on the target, chosen by tapping the pile.

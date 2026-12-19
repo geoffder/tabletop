@@ -19,6 +19,7 @@
     import PowerCoin from './PowerCoin.svelte'
     import AttackGlyph from './AttackGlyph.svelte'
     import { untrack } from 'svelte'
+    import type { Choice } from '$lib/model/session.svelte.js'
 
     const session = getGameSession()
 
@@ -34,6 +35,7 @@
             still = untrack(() => live?.innerHTML)
         }
     })
+
     const game = $derived(session.gameState)
     const machineState = $derived(game.machineState)
 
@@ -89,22 +91,23 @@
 
     // What the board marks beside the territories `spaces`: the pyramids, and the one territory
     // among them named, each said to be at its lowest level where a sword would destroy it.
+    // A choice's label, the territory the prompt has just named called "it".
+    function labelOf(choice: Choice): string {
+        const named = session.cardSpace && session.territoryName(session.cardSpace)
+        if (!session.listedOnCardSpace || !named) return choice.label
+        return choice.label.replace(named, 'it')
+    }
+
+    // What the board marks, before a target is tapped. A territory goes unnamed until it is
+    // tapped: a name makes the prompt longer, and more often wrap.
     function marked(spaces: string[]): Marked {
         const pieces = [...session.pieceTargets]
-        const [only] = spaces.length === 1 ? spaces : []
-        const territory = only === undefined ? undefined : session.territoryAt(only)
         return {
             pyramids: pieces.length > 0,
             territories: spaces.length > 0,
             lowestPyramids:
                 pieces.length > 0 &&
-                pieces.every((pieceId) => pieceSize(pieceId) === PyramidSize.Small),
-            ...(territory
-                ? {
-                      named: session.territoryName(only!),
-                      lowestTerritory: cardValue(territory.cardId) === 1
-                  }
-                : {})
+                pieces.every((pieceId) => pieceSize(pieceId) === PyramidSize.Small)
         }
     }
 </script>
@@ -239,6 +242,8 @@
                     which way should it point?
                 {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
                     {asks.where}
+                {:else if session.cardPrompt && session.listedOnCardSpace}
+                    {session.cardPrompt}, or
                 {:else if session.cardPrompt}
                     {session.listedChoices.length > 0
                         ? `${asks.how} Or ${session.cardPrompt}`
@@ -258,28 +263,37 @@
             {#if listing || skipping}
                 <span class="choices">
                     {#if listing}
-                        {#each session.listedChoices as choice (choice.key)}
-                            {#if choice.use?.kind === UseKind.AttackPyramid}
-                                <!-- On a phone, what the sword leaves of the pyramid, so its
-                                     choices and the buttons to pass on keep to one line. -->
-                                <button
-                                    type="button"
-                                    class="inline attack"
-                                    aria-label={choice.label}
-                                    title={choice.label}
-                                    onclick={() => session.chooseChoice(choice.key)}
-                                >
-                                    <span class="word">{choice.label}</span>
-                                    <AttackGlyph
-                                        pieceId={choice.use.pieceId}
-                                        damage={choice.use.damage}
-                                    />
-                                </button>
-                            {:else}
-                                {@render button(choice.label, () =>
-                                    session.chooseChoice(choice.key)
-                                )}
-                            {/if}
+                        {@const victims = session.listedChoices.filter(
+                            (choice) => choice.use?.kind === UseKind.AttackPyramid
+                        )}
+                        {#if victims.length > 0}
+                            <!-- On a phone, what the sword leaves of the pyramid, so its choices
+                                 and the buttons to pass on keep to one line; kept together, as
+                                 one row of what the pyramid could become. -->
+                            <span class="victims">
+                                {#each victims as choice (choice.key)}
+                                    {#if choice.use?.kind === UseKind.AttackPyramid}
+                                        <button
+                                            type="button"
+                                            class="inline attack"
+                                            aria-label={choice.label}
+                                            title={choice.label}
+                                            onclick={() => session.chooseChoice(choice.key)}
+                                        >
+                                            <span class="word">{choice.label}</span>
+                                            <AttackGlyph
+                                                pieceId={choice.use.pieceId}
+                                                damage={choice.use.damage}
+                                            />
+                                        </button>
+                                    {/if}
+                                {/each}
+                            </span>
+                        {/if}
+                        {#each session.listedChoices.filter((choice) => !victims.includes(choice)) as choice (choice.key)}
+                            {@render button(labelOf(choice), () =>
+                                session.chooseChoice(choice.key)
+                            )}
                         {/each}
                         <!-- A trade shows the other hand, so it is never taken back. -->
                         {#if session.listedChoices.some((choice) => choice.use?.kind === UseKind.Trade)}
@@ -315,9 +329,12 @@
 </div>
 
 <style>
+    /* The prompt and its buttons as one run of text, so the buttons follow its last words on
+       their line where there is room rather than dropping to a line of their own; the still copy
+       held while a card in play is swapped lays out the same. */
     .live,
     .still {
-        display: contents;
+        display: block;
     }
 
     .live[hidden] {
@@ -350,11 +367,25 @@
         vertical-align: -6px;
     }
 
+    /* Inline, so each button wraps on its own after the prompt's words. */
     .choices {
+        display: inline;
+    }
+
+    .choices > * {
+        display: inline-block;
+        margin: 3px 0;
+        vertical-align: middle;
+    }
+
+    /* The pyramid's choices under a sword, kept on one line together. */
+    .victims {
+        white-space: nowrap;
+    }
+
+    .victims > .inline {
         display: inline-flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        justify-content: center;
+        vertical-align: middle;
     }
 
     /* Always the prompt's last words, so it wraps whole rather than splitting across lines. */
