@@ -1,7 +1,20 @@
 <script lang="ts">
-    import { cardPowers, majorName, Major, PowerKind, type PowerStep } from '@tabletop/gnostica'
+    import {
+        cardPowers,
+        majorName,
+        Major,
+        PowerKind,
+        SEGMENTS,
+        segmentPower,
+        signName,
+        type PowerStep
+    } from '@tabletop/gnostica'
     import PowerCoin from './PowerCoin.svelte'
-    import { coinFace } from '$lib/board/icons.js'
+    import { coinFace, POWER_TINTS } from '$lib/board/icons.js'
+    import { zodiacGlyph } from '$lib/board/zodiac.js'
+    import { getGameSession } from '$lib/model/sessionContext.svelte.js'
+
+    const session = getGameSession()
 
     // A player aid: what every suit and major arcana does, with the coins the board shows.
     const SUITS: { kind: PowerKind; name: string; text: string }[] = [
@@ -54,6 +67,18 @@
         [Major.Judgement]: 'Take a card per pip of your minion from the discard pile.',
         [Major.World]: 'Use the powers of another major arcana on the board.'
     }
+    // The Star Wheel's signs by suit, in the wheel's order of colours.
+    const SIGN_SUITS = [
+        { kind: PowerKind.Rod, name: 'Rods' },
+        { kind: PowerKind.Disc, name: 'Discs' },
+        { kind: PowerKind.Sword, name: 'Swords' },
+        { kind: PowerKind.Cup, name: 'Cups' }
+    ]
+    function signsOf(kind: PowerKind): number[] {
+        return Array.from({ length: SEGMENTS }, (_, index) => index + 1).filter(
+            (segment) => segmentPower(segment) === kind
+        )
+    }
     const faceOf = (step: PowerStep | undefined) => (step ? coinFace(step) : undefined)
     const majors = Object.values(Major).filter((value): value is Major => typeof value === 'number')
 </script>
@@ -82,14 +107,46 @@
             <div><strong>{majorName(major)}.</strong> {MAJOR_TEXT[major]}</div>
         </div>
     {/each}
+    {#if session.gameState.starWheel}
+        <h3>Star Wheel</h3>
+        <p class="text">
+            Each colour keeps one small pyramid on the wheel as its zodiac pyramid. On your first
+            turn you place it on any sign; at the start of each later turn you move it one to three
+            signs clockwise. Each sign belongs to the suit of its colour:
+        </p>
+        <div class="signs">
+            {#each SIGN_SUITS as { kind, name } (kind)}
+                <div class="suit">
+                    <svg class="coins" viewBox="-13 -13 26 26" aria-hidden="true"
+                        ><PowerCoin {kind} /></svg
+                    >
+                    <span>{name}</span>
+                    {#each signsOf(kind) as segment (segment)}
+                        <svg
+                            class="sign"
+                            viewBox="-11 -11 22 22"
+                            role="img"
+                            aria-label={signName(segment)}
+                            ><path d={zodiacGlyph(segment)} stroke={POWER_TINTS[kind]}></path></svg
+                        >
+                    {/each}
+                </div>
+            {/each}
+        </div>
+        <p class="text">
+            At the end of your turn, a minion that used the power of your sign's suit may use it
+            once more (you choose which, if several did); an extra sword or rod acts as a one-pip
+            minion. Then the twelve-sided die in the wheel's hub is rolled: if it shows your sign,
+            your hand fills to six.
+        </p>
+    {/if}
     <h3>Choosing minions</h3>
     <p class="text">
         By default a power asks which minion uses it, then marks what that minion targets. With
         <strong>Auto-pick minions</strong> on (in the view menu), it marks everything any of your minions
         can reach instead: tap the target and the minion is picked for you, the target itself if it is
         your minion, else the largest that reaches it. Where the Star Wheel's bonus would follow the minion,
-        you are asked which one did it. Judgement uses your strongest minion. The Chariot, Strength, Death
-        and the Sun work the same way for each of their powers; you still choose where each rod stops.
+        you are asked which one did it.
     </p>
 </div>
 
@@ -140,5 +197,34 @@
 
     .text {
         margin: 4px 0 2px;
+    }
+
+    .signs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2px 12px;
+        margin: 4px 0;
+    }
+
+    .suit {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .suit span {
+        min-width: 3.6em;
+    }
+
+    .sign {
+        width: 18px;
+        height: 18px;
+    }
+
+    .sign path {
+        fill: none;
+        stroke-width: 2.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
     }
 </style>

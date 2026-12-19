@@ -260,8 +260,8 @@
                     {#snippet overlay()}
                         <ChallengeNotice />
                         {#if session.gameState.starWheel}
-                            <div class="wheel pointer-events-auto absolute top-1 left-1 z-10">
-                                <StarWheel interactive={session.canMoveZodiac} size={112} />
+                            <div class="pointer-events-auto absolute top-1 left-1 z-10">
+                                <StarWheel interactive={session.canMoveZodiac} />
                             </div>
                         {/if}
                         <div class="view-menu" {@attach closeOnTapOff}>
@@ -447,18 +447,5 @@
     .view-menu .list button[aria-checked='true'] .dot {
         background: var(--gn-toggle-on);
         box-shadow: none;
-    }
-
-    .wheel {
-        padding: 4px;
-        border-radius: 999px;
-        background: rgb(28 20 48 / 0.7);
-    }
-
-    @media (max-width: 639px) {
-        .wheel :global(svg) {
-            width: 84px;
-            height: 84px;
-        }
     }
 </style>
