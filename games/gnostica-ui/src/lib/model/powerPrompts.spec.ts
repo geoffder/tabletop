@@ -4,14 +4,14 @@ import { boardPrompt, orCard, POWER_PROMPTS } from './powerPrompts.js'
 
 describe('a prompt for board targets or a card', () => {
     it('leaves out the verb both share', () => {
-        expect(
-            orCard('shrink a pyramid', 'shrink the Queen of Cups into a card from your hand')
-        ).toBe('shrink a pyramid, or the Queen of Cups into a card from your hand')
+        expect(orCard('shrink a pyramid', 'shrink the Queen of Cups into a card from hand')).toBe(
+            'shrink a pyramid, or the Queen of Cups into a card from hand'
+        )
     })
 
     it('keeps a verb of its own', () => {
-        expect(orCard('add a pyramid', 'lay a card from your hand on the wasteland')).toBe(
-            'add a pyramid, or lay a card from your hand on the wasteland'
+        expect(orCard('add a pyramid', 'lay a card from hand on the wasteland')).toBe(
+            'add a pyramid, or lay a card from hand on the wasteland'
         )
     })
 })
