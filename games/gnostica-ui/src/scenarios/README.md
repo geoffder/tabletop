@@ -36,6 +36,21 @@ Three players with the Star Wheel on; nobody has placed a zodiac pyramid yet.
 - The wheel in the board's top left takes the first tap: any segment. The player card shows the sign chosen.
 - Play a cup (Five of Cups) and end the turn on a blue segment: the same minion may use a cup again before the turn ends.
 
+## Challenge called
+
+The middle game with Bob's challenge standing, Alice to play before his last turn.
+
+- A banner in the board's bottom left corner reads **Bob's challenge | 9/9**; its tooltip gives the terms.
+- Bob's player card burns orange at its edge and carries a **Challenge!** band with "9 to win next turn, or out".
+- Tap **Draw**, **Pass**, then **End turn**: Bob's turn begins, and the banner (now **Your last turn**, Bob being the viewer) and Bob's card band turn deep red.
+
+## Challenge last turn
+
+The middle game on Alice's own challenge's last turn, Alice to play it.
+
+- The banner in the board's bottom left corner reads **Your last turn | 5/9**, deep red and breathing.
+- End the turn short of 9 points: Alice is out, and the banner and card band go.
+
 ## A hand of major arcana
 
 Alice holds the Fool, the Hermit, the Sun, the Chariot, the World and Justice; the board has Death, the Devil and Judgement, and the discards hold the Star.
