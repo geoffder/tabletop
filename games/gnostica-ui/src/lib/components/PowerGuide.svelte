@@ -89,7 +89,7 @@
         can reach instead: tap the target and the minion is picked for you, the target itself if it is
         your minion, else the largest that reaches it. Where the Star Wheel's bonus would follow the minion,
         you are asked which one did it. Judgement uses your strongest minion. The Chariot, Strength, Death
-        and the Sun still ask for each minion.
+        and the Sun work the same way for each of their powers; you still choose where each rod stops.
     </p>
 </div>
 

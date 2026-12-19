@@ -73,5 +73,5 @@ Alice holds the Hierophant, the Devil, the Empress, Judgement and the Hanged Man
 
 Alice holds the Chariot and Death. Her medium pyramid stands on the Four of Rods pointing towards a gap two spaces of void wide; her small one points at Bob's medium on the Eight of Cups, and all of Bob's small pyramids are on the board.
 
-- Play the Chariot and tap the medium: one space on is the wasteland, two on is the void, marked as a stop. Choose the void: the stop turns amber and the second rod must move it on, to the Five of Rods or past it.
-- Play Death and tap Bob's medium: shrinking it to small is the only first choice, since Bob has no small left, and the second sword must destroy it.
+- Play the Chariot and tap the medium: one space on is the wasteland, two on is the void, marked as a stop. Choose the void: the stop turns amber and the second rod must move it on, to the Five of Rods or past it. With **Auto-pick minions** on, the medium is tapped as the target with no minion chosen first, and the second rod's ends are offered with none asked for.
+- Play Death and tap Bob's medium: shrinking it to small is the only first choice, since Bob has no small left, and the second sword must destroy it. With **Auto-pick minions** on, the medium is tapped straight away and the destroy is offered with no minion asked for.

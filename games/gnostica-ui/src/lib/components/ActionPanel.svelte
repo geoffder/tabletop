@@ -209,15 +209,18 @@
                     nothing it can do here
                 {:else if session.selectedHalf}
                     {session.selectedHalf.label}; the next power finishes it:
-                    {session.selectedPartner === undefined
-                        ? 'which minion?'
-                        : session.destinationChoices.size > 0 && session.listedChoices.length === 0
-                          ? 'where does it end?'
+                    {session.awaitingCredit
+                        ? 'which minion did the deed?'
+                        : session.selectedPartner === undefined && session.partnerChoices.length > 0
+                          ? 'which minion?'
                           : session.facingFor
                             ? 'which way should it point?'
-                            : session.cardPrompt && session.listedChoices.length === 0
-                              ? session.cardPrompt
-                              : 'how?'}
+                            : session.destinationChoices.size > 0 &&
+                                session.listedChoices.length === 0
+                              ? 'where does it end?'
+                              : session.cardPrompt && session.listedChoices.length === 0
+                                ? session.cardPrompt
+                                : 'how?'}
                 {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
                     {asks.minion}
                 {:else if session.pickedPrompt}
