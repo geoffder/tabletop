@@ -10,6 +10,7 @@
     import type { PyramidColor } from '$lib/board/pyramid.js'
     import cardBack from '$lib/images/card-back.webp'
     import Swords from './Swords.svelte'
+    import { zodiacGlyph } from '$lib/board/zodiac.js'
 
     // One card per colour in turn order: its score against the target, hand, stash and standing.
     const session = getGameSession()
@@ -93,8 +94,10 @@
             </div>
             <div class="title">
                 <span class="name">{factionLabel(session, faction.id)}</span>
-                {#if faction.zodiac !== undefined}<span class="aside" title="Zodiac"
-                        >✶ {signName(faction.zodiac)}</span
+                {#if faction.zodiac !== undefined}<span class="aside sign" title="Zodiac"
+                        ><svg viewBox="-12 -12 24 24" width="11" height="11" aria-hidden="true"
+                            ><path d={zodiacGlyph(faction.zodiac)}></path></svg
+                        >{signName(faction.zodiac)}</span
                     >{/if}
                 {#if teamed}<span class="aside team">Team {faction.team + 1}</span>{/if}
                 {#if faction.eliminated}<span class="aside gone-out">Out</span>{/if}
@@ -490,5 +493,19 @@
         font-weight: 600;
         white-space: nowrap;
         opacity: 0.95;
+    }
+
+    .sign {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+    }
+
+    .sign path {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
     }
 </style>

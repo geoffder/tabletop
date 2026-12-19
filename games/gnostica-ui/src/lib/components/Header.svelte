@@ -54,8 +54,8 @@
             type="button"
             id={guideId}
             class="guide-button"
-            aria-label="Card powers"
-            title="Card powers"
+            aria-label="Rules summary"
+            title="Rules summary"
         >
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
                 <circle class="ring" cx="12" cy="12" r="11.25"></circle>
