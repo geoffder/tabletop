@@ -103,11 +103,13 @@
         .challenge {
             left: 6px;
             bottom: 16px;
-            gap: 6px;
+            gap: 5px;
             height: 30px;
-            max-width: calc(100% - 150px);
-            padding: 0 9px 0 8px;
+            /* Up to the zoom buttons, which take about 120 pixels at the right. */
+            max-width: calc(100% - 128px);
+            padding: 0 8px 0 7px;
             font-size: 12px;
+            letter-spacing: 0.04em;
         }
 
         .score {

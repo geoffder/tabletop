@@ -122,10 +122,18 @@ export function destinationOf(state: HydratedGnosticaGameState, use: PowerUse): 
     }
 }
 
-// The use without its new orientation, as the key of the choice it is.
+// The use without its new orientation, as the key of the choice it is. A two-leg move keeps the
+// turn where its first leg stops: a pyramid moving itself goes on the way it then points, so the
+// turn decides where it ends.
 export function choiceKey(use: PowerUse): string {
     if (use.kind === UseKind.Move) {
-        return stableKey({ ...use, legs: use.legs.map(({ facing: _facing, ...leg }) => leg) })
+        const last = use.legs.length - 1
+        return stableKey({
+            ...use,
+            legs: use.legs.map(({ facing, ...leg }, index) =>
+                index < last && facing !== undefined ? { ...leg, facing } : leg
+            )
+        })
     }
     if ('facing' in use) {
         const { facing: _facing, ...rest } = use

@@ -75,7 +75,9 @@ export type PowerEffect =
           kind: 'trail'
           from: Point
           to: Point
-          // How wide a path the leaves fall along, and how long the piece takes to go.
+          // Where the Chariot's first rod leaves it, the second going on from there.
+          via?: Point
+          // How wide a path the leaves fall along, and how long the piece takes on each leg.
           width: number
           time: number
           lift: number
@@ -216,9 +218,9 @@ export class PowerEffects {
             }
         } else if (effect?.kind === 'trail') {
             paint(parts.wash, { fill: '#7cc96a' })
-            const leaves = leavesOf(effect)
-            length = effect.time + LEAF
-            draw = (t) => drawTrail(effect, leaves, t, view, parts, set)
+            const legs = legsOf(effect).map((leg) => ({ ...leg, leaves: leavesOf(leg) }))
+            length = effect.time * legs.length + LEAF
+            draw = (t) => drawTrail(legs, t, view, parts, set)
         } else if (effect?.kind === 'splash') {
             paint(parts.wide, { stroke: CUP })
             paint(parts.line, { stroke: WATER })
@@ -396,7 +398,21 @@ type Leaf = {
     color: number
 }
 
-function leavesOf(effect: Extract<PowerEffect, { kind: 'trail' }>): Leaf[] {
+type Trail = Extract<PowerEffect, { kind: 'trail' }>
+// A stretch of a trail, from one place to the next, starting `start` into it.
+type TrailLeg = { from: Point; to: Point; width: number; time: number; lift: number; start: number }
+
+function legsOf(effect: Trail): TrailLeg[] {
+    const leg = { width: effect.width, time: effect.time, lift: effect.lift }
+    return effect.via
+        ? [
+              { ...leg, from: effect.from, to: effect.via, start: 0 },
+              { ...leg, from: effect.via, to: effect.to, start: effect.time }
+          ]
+        : [{ ...leg, from: effect.from, to: effect.to, start: 0 }]
+}
+
+function leavesOf(effect: TrailLeg): Leaf[] {
     const distance = Math.hypot(effect.to.x - effect.from.x, effect.to.y - effect.from.y)
     const count = Math.max(8, Math.min(22, Math.round(distance / 11)))
     const random = seeded(Math.round(distance * 31) + count)
@@ -412,46 +428,66 @@ function leavesOf(effect: Extract<PowerEffect, { kind: 'trail' }>): Leaf[] {
 }
 
 function drawTrail(
-    effect: Extract<PowerEffect, { kind: 'trail' }>,
-    leaves: Leaf[],
+    legs: (TrailLeg & { leaves: Leaf[] })[],
     t: number,
     view: BoardView,
     parts: Record<string, SVGPathElement | null>,
     set: (part: SVGPathElement | null, d: string, opacity?: number) => void
 ) {
+    let wash = ''
+    let washOpacity = 0
+    const groups: string[] = Array.from({ length: LEAVES.length }, () => '')
+    for (const leg of legs) {
+        const drawn = trailLeg(leg, leg.leaves, t - leg.start, view)
+        if (!drawn) continue
+        wash += drawn.wash
+        washOpacity = Math.max(washOpacity, drawn.washOpacity)
+        drawn.groups.forEach((group, index) => (groups[index] += group))
+    }
+    set(parts.wash, wash, washOpacity)
+    set(parts.bits, '', 0)
+    // Leaves are drawn in their greens through the four paths the layers have: the wash's
+    // colour stays on the table, the rest go over the pieces.
+    paintLeaves(parts, groups)
+}
+
+// One leg of a trail, `t` into it: the wash behind the piece and the leaves it has shed.
+function trailLeg(
+    leg: TrailLeg,
+    leaves: Leaf[],
+    t: number,
+    view: BoardView
+): { wash: string; washOpacity: number; groups: string[] } | undefined {
+    if (t <= 0) return undefined
     const ease = gsap.parseEase('power2.inOut')
-    const going = Math.min(1, t / effect.time)
+    const going = Math.min(1, t / leg.time)
     const head = ease(going)
     const point = (along: number) => ({
-        x: effect.from.x + (effect.to.x - effect.from.x) * along,
-        y: effect.from.y + (effect.to.y - effect.from.y) * along
+        x: leg.from.x + (leg.to.x - leg.from.x) * along,
+        y: leg.from.y + (leg.to.y - leg.from.y) * along
     })
     // A wash on the table behind the piece, narrowing back along its way.
     const tail = Math.max(0, head - 0.45)
-    const settled = t > effect.time ? (t - effect.time) / (LEAF * 0.6) : 0
+    const settled = t > leg.time ? (t - leg.time) / (LEAF * 0.6) : 0
     const wash =
         settled < 1 && head > tail
-            ? streak(point(0), point(1), tail + (head - tail) * settled, head, effect.width * 0.6)
+            ? streak(point(0), point(1), tail + (head - tail) * settled, head, leg.width * 0.6)
             : ''
-    set(parts.wash, wash, 0.4 * (1 - settled))
     // Each leaf falls from the piece as it passes, and drifts down to the table as it fades.
     const groups: string[] = Array.from({ length: LEAVES.length }, () => '')
     for (const leaf of leaves) {
-        const shed = passing(ease, leaf.along) * effect.time
+        const shed = passing(ease, leaf.along) * leg.time
         const age = t - shed
         if (age <= 0 || age >= LEAF) continue
         const u = age / LEAF
         const at = point(leaf.along)
-        const fall = effect.lift * (1 - easeOut(Math.min(1, u * 1.4)))
+        const fall = leg.lift * (1 - easeOut(Math.min(1, u * 1.4)))
         const x = at.x + leaf.side + leaf.drift * easeOut(u)
         const y = at.y + leaf.side * 0.2 * view.tilt - fall * view.rise + 4 * u
         const grow = Math.min(1, u * 5) * (1 - Math.max(0, (u - 0.7) / 0.3))
         groups[leaf.color] += leafPath(x, y, leaf.size * grow, leaf.turn + leaf.spin * u)
     }
-    set(parts.bits, '', 0)
-    // Leaves are drawn in their greens through the four paths the layers have: the wash's
-    // colour stays on the table, the rest go over the pieces.
-    paintLeaves(parts, groups)
+    return { wash, washOpacity: 0.4 * Math.max(0, 1 - settled), groups }
 }
 
 function paintLeaves(parts: Record<string, SVGPathElement | null>, groups: string[]) {

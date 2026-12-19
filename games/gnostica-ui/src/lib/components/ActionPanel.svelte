@@ -17,6 +17,7 @@
     import { boardPrompt, type Marked, orCard, POWER_PROMPTS } from '$lib/model/powerPrompts.js'
     import { describerOf, factionLabel } from '$lib/model/names.js'
     import PowerCoin from './PowerCoin.svelte'
+    import AttackGlyph from './AttackGlyph.svelte'
     import { untrack } from 'svelte'
 
     const session = getGameSession()
@@ -254,7 +255,27 @@
                 <span class="choices">
                     {#if listing}
                         {#each session.listedChoices as choice (choice.key)}
-                            {@render button(choice.label, () => session.chooseChoice(choice.key))}
+                            {#if choice.use?.kind === UseKind.AttackPyramid}
+                                <!-- On a phone, what the sword leaves of the pyramid, so its
+                                     choices and the buttons to pass on keep to one line. -->
+                                <button
+                                    type="button"
+                                    class="inline attack"
+                                    aria-label={choice.label}
+                                    title={choice.label}
+                                    onclick={() => session.chooseChoice(choice.key)}
+                                >
+                                    <span class="word">{choice.label}</span>
+                                    <AttackGlyph
+                                        pieceId={choice.use.pieceId}
+                                        damage={choice.use.damage}
+                                    />
+                                </button>
+                            {:else}
+                                {@render button(choice.label, () =>
+                                    session.chooseChoice(choice.key)
+                                )}
+                            {/if}
                         {/each}
                         <!-- A trade shows the other hand, so it is never taken back. -->
                         {#if session.listedChoices.some((choice) => choice.use?.kind === UseKind.Trade)}
@@ -356,6 +377,29 @@
         font-weight: 600;
         color: inherit;
         background: transparent;
+    }
+
+    .inline.attack {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .inline.attack :global(.glyph) {
+        display: none;
+    }
+
+    @media (max-width: 639px) {
+        .inline.attack {
+            padding: 1px 9px;
+        }
+
+        .inline.attack .word {
+            display: none;
+        }
+
+        .inline.attack :global(.glyph) {
+            display: block;
+        }
     }
 
     .inline.quiet {

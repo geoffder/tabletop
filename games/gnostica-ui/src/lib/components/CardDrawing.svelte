@@ -172,6 +172,8 @@
     }
     // Text a few pixels tall drifts on phones; set it large and scaled down.
     const textScale = 0.1
+    // SVGImageElement takes `decoding` as HTML images do, though Svelte's types leave it out.
+    const ASYNC_DECODING: Record<string, string> = { decoding: 'async' }
 </script>
 
 <defs>
@@ -256,7 +258,10 @@
         </g>
     {/if}
 {:else}
+    <!-- Decoded off the frame: a card's art first drawn, as a card is drawn into the hand, would
+         otherwise hold up the frame it first paints in (a 3x phone stalled 0.4 s on a draw). -->
     <image
+        {...ASYNC_DECODING}
         href={CARD_URLS[cardId]}
         x={art.x}
         y={art.y}

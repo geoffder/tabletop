@@ -83,12 +83,23 @@ export function* candidateUses(state: HydratedGnosticaGameState): Generator<Powe
                     const leg = { minionId, distance }
                     yield { kind: UseKind.Move, pieceId, legs: [leg] }
                     if (!chariot) continue
+                    // A pyramid moving itself with the second rod may turn where the first
+                    // leaves it, and goes on the way it then points.
+                    const turns = FACINGS.filter(
+                        (facing) =>
+                            facing !== Facing.Up && facing !== state.board.pyramid(pieceId)?.facing
+                    )
                     for (const second of minions) {
                         for (let more = 1; more <= MAX_DISTANCE; more++) {
-                            yield {
-                                kind: UseKind.Move,
-                                pieceId,
-                                legs: [leg, { minionId: second, distance: more }]
+                            const then = { minionId: second, distance: more }
+                            yield { kind: UseKind.Move, pieceId, legs: [leg, then] }
+                            if (second !== pieceId) continue
+                            for (const facing of turns) {
+                                yield {
+                                    kind: UseKind.Move,
+                                    pieceId,
+                                    legs: [{ ...leg, facing }, then]
+                                }
                             }
                         }
                     }
