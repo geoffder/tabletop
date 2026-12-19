@@ -22,7 +22,6 @@
         spaceKey
     } from '$lib/board/placement.js'
     import type { Board as BoardState } from '@tabletop/gnostica'
-    import { lastTurnTrial } from '$lib/model/lastTurnTrial.svelte.js'
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
     import { coinSlots, coinSpots } from '$lib/board/coins.js'
     import { pieceMark } from '$lib/board/marks.js'
@@ -300,7 +299,6 @@
     // Drawn on the state at rest, under the choices.
     const recentShown = $derived(animator.shown === undefined && !session.updatingVisibleState)
     const recent = $derived(session.lastTurns)
-    const recentStyle = $derived(lastTurnTrial.style)
     // A recent mark lies round a pyramid's foot where a choice mark would, and a choice mark on a
     // marked pyramid moves out past it, CHOICE_GAP beyond its outermost ring.
     const RECENT_MARGIN = 6
@@ -320,10 +318,6 @@
         const color = asPyramidColor(session.gameState.faction(factionId).color)
         const onCard = session.gameState.board.territoryAt(space) !== undefined
         return color === 'yellow' && onCard ? 'rgb(0 0 0 / 0.75)' : undefined
-    }
-    // The latest turn at full strength; older ones paler, when the trial asks.
-    function recentFade(age: number): number {
-        return lastTurnTrial.window === 'since-faded' && age < recent.turns - 1 ? 0.45 : 1
     }
     // A pyramid its own colour grew or shrank has a second, dashed ring for the size it was:
     // inside the solid one when it grew, outside when it shrank. One another colour resized has
@@ -538,10 +532,9 @@
                 {@const centre = centreOf(mark)}
                 {@const box = cardBox(layout, mark)}
                 <g
-                    class="recent recent-{recentStyle}"
+                    class="recent"
                     style:--recent={recentColor(mark.factionId, mark)}
                     style:--recent-edge={recentEdge(mark.factionId, mark)}
-                    opacity={recentFade(mark.age)}
                     transform="translate({centre.x} {centre.y}) scale(1 {view.tilt}) rotate({box.turn})"
                 >
                     <rect
@@ -566,10 +559,9 @@
                 {@const centre = centreOf(mark)}
                 {@const box = cardBox(layout, mark)}
                 <g
-                    class="recent recent-{recentStyle}"
+                    class="recent"
                     style:--recent={recentColor(mark.factionId, mark)}
                     style:--recent-edge={recentEdge(mark.factionId, mark)}
-                    opacity={recentFade(mark.age)}
                     transform="translate({centre.x} {centre.y}) scale(1 {view.tilt}) rotate({box.turn})"
                 >
                     <rect
@@ -593,11 +585,10 @@
             <!-- Pyramids that arrived or changed, and where pyramids left, on the cloth under them. -->
             {#each recentGhosts as ghost (ghost.key)}
                 <g
-                    class="recent recent-{recentStyle}"
+                    class="recent"
                     class:removed={ghost.removed}
                     style:--recent={recentColor(ghost.factionId, ghost.pyramid)}
                     style:--recent-edge={recentEdge(ghost.factionId, ghost.pyramid)}
-                    opacity={recentFade(ghost.age)}
                     transform="translate({ghost.at.x} {ghost.at.y})"
                     data-piece={ghost.pyramid.id}
                 >
@@ -643,10 +634,9 @@
             {/each}
             {#each recentPads as pad (pad.pieceId)}
                 <g
-                    class="recent recent-{recentStyle}"
+                    class="recent"
                     style:--recent={recentColor(pad.factionId, pad.space)}
                     style:--recent-edge={recentEdge(pad.factionId, pad.space)}
-                    opacity={recentFade(pad.age)}
                     transform="translate({pad.at.x} {pad.at.y})"
                     data-piece={pad.pieceId}
                 >
@@ -869,14 +859,13 @@
         fill: rgb(255 182 72 / 0.1);
     }
 
-    /* The turns since yours. outline: a loop in the colour over a dark band, dashed where
-       things left. tinted: the loop over a wash of the colour. fill: the wash alone. */
-    /* A line about as heavy as the choice marks', with only a thin edge either side to part it
-       from the card art and the cloth: a wide band turns each dash into a block. */
+    /* The turns since yours: a loop in the colour over a light wash of it, dashed where things
+       left. A line about as heavy as the choice marks', with only a thin edge either side to part
+       it from the card art and the cloth: a wide band turns each dash into a block. */
     .recent .recent-band {
-        fill: none;
-        stroke: rgb(0 0 0 / 0.55);
+        stroke: var(--recent-edge, rgb(255 255 255 / 0.8));
         stroke-width: 4;
+        fill: color-mix(in srgb, var(--recent) 50%, transparent);
     }
 
     .recent .recent-line {
@@ -897,35 +886,13 @@
         stroke-dasharray: 7 5;
     }
 
-    .recent-tinted .recent-band {
-        stroke: var(--recent-edge, rgb(255 255 255 / 0.8));
-        fill: color-mix(in srgb, var(--recent) 50%, transparent);
-    }
-
-    .recent-tinted .recent-band.old {
+    .recent .recent-band.old {
         fill: color-mix(in srgb, var(--recent) 24%, transparent);
     }
 
-    .recent-fill .recent-band,
-    .recent-fill .recent-line {
-        stroke: none;
-    }
-
-    .recent-fill .recent-band {
-        fill: color-mix(in srgb, var(--recent) 72%, transparent);
-    }
-
-    .recent-fill .recent-band.old {
-        fill: color-mix(in srgb, var(--recent) 34%, transparent);
-    }
-
     /* A wash over a whole card is lighter, to leave its art readable. */
-    .recent-tinted .recent-band.card {
+    .recent .recent-band.card {
         fill: color-mix(in srgb, var(--recent) 18%, transparent);
-    }
-
-    .recent-fill .recent-band.card {
-        fill: color-mix(in srgb, var(--recent) 32%, transparent);
     }
 
     /* A resized pyramid's ring for its old size, washed only inside its solid ring. */

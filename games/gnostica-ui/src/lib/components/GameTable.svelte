@@ -18,12 +18,8 @@
     import ActionPanel from './ActionPanel.svelte'
     import Hand from './Hand.svelte'
     import StarWheel from './StarWheel.svelte'
-    import {
-        cycleLastTurnStyle,
-        cycleLastTurnWindow,
-        lastTurnTrial
-    } from '$lib/model/lastTurnTrial.svelte.js'
     import CardFlights from './CardFlights.svelte'
+    import ChallengeNotice from './ChallengeNotice.svelte'
     import { GnosticaGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { fetchAllLooks } from '$lib/board/lookImages.js'
@@ -59,7 +55,7 @@
         session.letGo()
     }
 
-    type ToggleIcon = 'flat' | 'square' | 'turn' | 'plain' | 'names'
+    type ToggleIcon = 'flat' | 'square' | 'turn' | 'plain' | 'names' | 'recent'
     const viewToggles: {
         label: string
         icon: ToggleIcon
@@ -95,6 +91,12 @@
             icon: 'names',
             pressed: () => session.pipNames,
             onToggle: () => session.togglePipNames()
+        },
+        {
+            label: 'Mark recent turns',
+            icon: 'recent',
+            pressed: () => session.recentTurnMarks,
+            onToggle: () => session.toggleRecentTurnMarks()
         }
     ]
 
@@ -160,6 +162,11 @@
             <rect x="1.5" y="9" width="13" height="5.5" rx="1"></rect>
             <path d="M9 2.8 A6 6 0 0 1 13.4 7.4"></path>
             <path d="M11 6.8 L13.5 7.8 L14.6 5.2"></path>
+        {:else if icon === 'recent'}
+            <!-- A pyramid with a loop round its foot, and a dashed one where it came from. -->
+            <path d="M10.5 1.5 L14 11 H7 Z"></path>
+            <ellipse cx="10.5" cy="11" rx="4.6" ry="3"></ellipse>
+            <ellipse cx="2.8" cy="11.5" rx="1.9" ry="1.4" stroke-dasharray="1.2 1.2"></ellipse>
         {:else if icon === 'names'}
             <!-- A card with a name banner across its foot. -->
             <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>
@@ -236,6 +243,7 @@
                 >
                     <Board />
                     {#snippet overlay()}
+                        <ChallengeNotice />
                         {#if session.gameState.starWheel}
                             <div class="wheel pointer-events-auto absolute top-1 left-1 z-10">
                                 <StarWheel interactive={session.canMoveZodiac} size={112} />
@@ -280,23 +288,6 @@
                                             <span class="dot"></span>
                                         </button>
                                     {/each}
-                                    {#if import.meta.env.DEV}
-                                        <!-- TRIAL: last-turn marks. -->
-                                        <button
-                                            type="button"
-                                            role="menuitem"
-                                            onclick={cycleLastTurnStyle}
-                                        >
-                                            <span>Last turns: {lastTurnTrial.style}</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            role="menuitem"
-                                            onclick={cycleLastTurnWindow}
-                                        >
-                                            <span>Turns marked: {lastTurnTrial.window}</span>
-                                        </button>
-                                    {/if}
                                 </div>
                             {/if}
                         </div>

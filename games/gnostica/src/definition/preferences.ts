@@ -12,7 +12,9 @@ export const GnosticaPreferences = Type.Object(
         // Plain faces with the powers' icons in place of the tarot art.
         plainFaces: Type.Boolean(),
         // A name banner in the style of the art's own on the pip cards, whose art has none.
-        pipNames: Type.Boolean()
+        pipNames: Type.Boolean(),
+        // The turns since the viewer's own marked on the board in each colour.
+        recentTurns: Type.Boolean()
     },
     { additionalProperties: false }
 )
@@ -25,7 +27,8 @@ export const GnosticaPreferenceDefinition = {
             squareCards: false,
             turnedBoard: false,
             plainFaces: false,
-            pipNames: true
+            pipNames: true,
+            recentTurns: true
         },
         version: 1
     }

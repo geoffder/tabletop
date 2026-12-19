@@ -49,7 +49,6 @@ import {
 } from '@tabletop/gnostica'
 import { boardView, type BoardView } from '$lib/board/view.js'
 import { lastTurnMarks, NO_MARKS, recentTurns, type LastTurnMarks } from '$lib/board/lastTurns.js'
-import { lastTurnTrial } from './lastTurnTrial.svelte.js'
 import { cardLayout, type CardLayout } from '$lib/board/geometry.js'
 import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
 import {
@@ -129,6 +128,7 @@ export class GnosticaGameSession extends GameSession<
     turnedBoard: boolean = $derived(this.preferences.values.turnedBoard)
     plainFaces: boolean = $derived(this.preferences.values.plainFaces)
     pipNames: boolean = $derived(this.preferences.values.pipNames)
+    recentTurnMarks: boolean = $derived(this.preferences.values.recentTurns)
 
     view: BoardView = $derived(boardView(this.flatBoard))
     layout: CardLayout = $derived(cardLayout(this.squareCards, this.turnedBoard))
@@ -153,6 +153,10 @@ export class GnosticaGameSession extends GameSession<
         this.preferences.set({ pipNames: !this.pipNames })
     }
 
+    toggleRecentTurnMarks() {
+        this.preferences.set({ recentTurns: !this.recentTurnMarks })
+    }
+
     // ---- Who is acting ----
 
     myFactions: HydratedFaction[] = $derived(
@@ -160,14 +164,13 @@ export class GnosticaGameSession extends GameSession<
     )
 
     // What the turns since your own did on the board, to mark in each colour; nothing while the
-    // trial has it off.
+    // marks are switched off.
     lastTurns: LastTurnMarks = $derived.by(() => {
-        if (lastTurnTrial.style === 'off') return NO_MARKS
+        if (!this.recentTurnMarks) return NO_MARKS
         const turns = recentTurns(
             this.gameState.dehydrate(),
             this.actions,
             new Set(this.myFactions.map((faction) => faction.id)),
-            lastTurnTrial.window === 'latest' ? 'latest' : 'since',
             this.gameState.factions.length
         )
         return lastTurnMarks(turns, this.gameState.board)
