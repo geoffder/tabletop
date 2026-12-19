@@ -4,7 +4,8 @@
     // places, turns (`turn`) and tilts (`tilt`) it; the letter itself stays upright.
     // On the table (`edge` right) it is a dog-ear folded down over the card's own top right
     // corner, clear of its coins, its name and its neighbours. In the hand (`edge` left, the side
-    // a fanned card shows) it is a tab standing up from the card's cyan outline, joined to it.
+    // a fanned card shows) it is a tab standing up from the left of the card's cyan outline,
+    // joined to it.
     let {
         letter,
         width,
@@ -40,16 +41,18 @@
         // fan's usual card width) with the tab standing up from it, filleted into it.
         const [L, R, T, B, R0] = [-76.5, 76.5, -126.5, 126.5, 18]
         const [l, rr, t, b, r0] = [-69.75, 69.75, -119.75, 119.75, 11]
-        const x = -width / 2 + width * 0.32
         const half = r * 0.9
-        const [a, z] = [x - half, x + half]
         const peak = T - r * 0.85
         const k = r * 0.33
         const f = r * 0.33
+        // At the card's left, over its coins, its left edge running straight up from the
+        // outline's and its right filleted into the outline's top.
+        const z = L + half * 2
+        const x = (L + z) / 2 + 1.5
         const outer =
-            `M ${L} ${T + R0} Q ${L} ${T} ${L + R0} ${T} H ${a - f} Q ${a} ${T} ${a} ${T - f} ` +
-            `V ${peak + k} Q ${a} ${peak} ${a + k} ${peak} H ${z - k} Q ${z} ${peak} ${z} ${peak + k} ` +
-            `V ${T - f} Q ${z} ${T} ${z + f} ${T} H ${R - R0} Q ${R} ${T} ${R} ${T + R0} ` +
+            `M ${L} ${T + R0} V ${peak + k} Q ${L} ${peak} ${L + k} ${peak} H ${z - k} ` +
+            `Q ${z} ${peak} ${z} ${peak + k} V ${T - f} Q ${z} ${T} ${z + f} ${T} ` +
+            `H ${R - R0} Q ${R} ${T} ${R} ${T + R0} ` +
             `V ${B - R0} Q ${R} ${B} ${R - R0} ${B} H ${L + R0} Q ${L} ${B} ${L} ${B - R0} Z`
         const inner =
             `M ${l} ${t + r0} V ${b - r0} Q ${l} ${b} ${l + r0} ${b} H ${rr - r0} ` +
