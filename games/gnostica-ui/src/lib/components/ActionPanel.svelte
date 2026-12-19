@@ -14,7 +14,7 @@
     import { describeAction } from '$lib/history/describe.js'
     import { holdTallest } from './holdTallest.js'
     import { coinFace } from '$lib/board/icons.js'
-    import { boardPrompt, type Marked, orCard, POWER_PROMPTS } from '$lib/model/powerPrompts.js'
+    import { boardPrompt, type Marked, orCard, promptsFor } from '$lib/model/powerPrompts.js'
     import { describerOf, factionLabel } from '$lib/model/names.js'
     import PowerCoin from './PowerCoin.svelte'
     import AttackGlyph from './AttackGlyph.svelte'
@@ -187,7 +187,7 @@
                 >
             {/if}
         {:else if machineState === MachineState.UsingPowers && step}
-            {@const asks = POWER_PROMPTS[step.step.kind]}
+            {@const asks = promptsFor(step.step.kind, !session.targetFirst)}
             <span class="step">
                 {#if stepCard !== undefined}<strong>{cardName(stepCard)}</strong>{:else}<strong
                         >Star Wheel</strong
