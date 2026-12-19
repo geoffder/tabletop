@@ -59,6 +59,16 @@ Alice holds the Fool, the Hermit, the Sun, the Chariot, the World and Justice; t
 - Play the Hermit: any pyramid targeted may be sent to any empty space, which the board marks.
 - Play the World: the major arcana on the board are the targets; choosing Death gives its two swords.
 
+## More major arcana
+
+Alice holds the Hierophant, the Devil, the Empress, Judgement and the Hanged Man, with three pyramids on a 3×3 board: her large and medium both point at Bob's medium, her small at Bob's small. Twelve cards lie in the discard pile; Bob holds three.
+
+- Play the Hierophant: Bob's medium and small are marked at once, with no minion to choose ("replace an enemy pyramid a minion targets"). Tap the medium and pick a facing: a beam of pale light comes down and Alice's medium takes its place in it, the large minion flashing (the largest of the two reaching it).
+- Play the Devil: Alice's three pyramids and Bob's two are marked ("turn a minion, or a pyramid a minion targets"). Turn Bob's small: a crimson cord runs from Alice's small to it and a comet circles its foot the way it turns. Turn one of Alice's own: the comet without the cord.
+- Play the Empress: its first power turns a minion itself, which circles with the comet alone.
+- Play the Hanged Man, skip its rod and trade: a light in each colour passes between the minion and Bob's pyramid, and the hands swap.
+- Play Judgement with the large pyramid and take a card from the discard pile: it flies into the hand, and orange waves rise from the minion.
+
 ## Shortcuts
 
 Alice holds the Chariot and Death. Her medium pyramid stands on the Four of Rods pointing towards a gap two spaces of void wide; her small one points at Bob's medium on the Eight of Cups, and all of Bob's small pyramids are on the board.
