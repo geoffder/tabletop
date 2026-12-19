@@ -61,6 +61,7 @@
     /* Choices on the board: cyan over a dark band, as every title marks them. */
     --gn-mark: #5ef0ff;
     --gn-target: #ffb648;
+    --gn-challenge: #ff6a3a;
     /* What the turns since yours did, in each colour's plastic lit up to read on the cloth and
        on a card; black's is pale, as black would not show. */
     --gn-recent-red: #ff5446;

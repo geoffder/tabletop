@@ -41,27 +41,18 @@ function finishedTurns(actions: readonly GameAction[]): TurnSpan[] {
     return turns
 }
 
-export type LastTurnScope = 'latest' | 'since'
-
-// The finished turns to mark: the latest alone, or every one since the viewer's own colours
-// last took a turn (or, for a viewer with none, since the colour now to play last did), no more
-// than `limit` of them.
+// The finished turns to mark: every one since the viewer's own colours last took a turn (or, for
+// a viewer with none, since the colour now to play last did), no more than `limit` of them.
 export function recentTurns(
     state: GnosticaProjectedState,
     actions: readonly GameAction[],
     mine: ReadonlySet<number>,
-    scope: LastTurnScope,
     limit: number
 ): TurnChange[] {
     const turns = finishedTurns(actions)
-    let chosen: TurnSpan[]
-    if (scope === 'latest') {
-        chosen = turns.slice(-1)
-    } else {
-        const own = mine.size > 0 ? mine : new Set(state.turn ? [state.turn.factionId] : [])
-        const lastOwn = turns.findLastIndex((turn) => own.has(turn.factionId))
-        chosen = turns.slice(lastOwn + 1).slice(-limit)
-    }
+    const own = mine.size > 0 ? mine : new Set(state.turn ? [state.turn.factionId] : [])
+    const lastOwn = turns.findLastIndex((turn) => own.has(turn.factionId))
+    const chosen = turns.slice(lastOwn + 1).slice(-limit)
     const first = chosen[0]
     if (first === undefined) return []
     const transitions = new RecordedHistory(state, actions.slice(first.first)).select(
