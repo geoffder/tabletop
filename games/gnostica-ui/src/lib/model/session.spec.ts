@@ -812,6 +812,123 @@ describe('shortcuts, one power at a time', () => {
     })
 })
 
+describe('shortcuts with Auto-pick minions', () => {
+    // A small pointing at a full space, and a large pointing at it from the side.
+    const chariot = (): Prepared =>
+        arranged(
+            [
+                at(0, 0, 0, Facing.East),
+                at(10, 1, 1, Facing.North),
+                at(15, 1, 0),
+                at(16, 1, 0),
+                at(17, 1, 0)
+            ],
+            [Major.Chariot],
+            [
+                { x: 0, y: 0, cardId: minorCard(Suit.Cups, 2) },
+                { x: 1, y: 0, cardId: minorCard(Suit.Cups, 3) },
+                { x: 1, y: 1, cardId: minorCard(Suit.Cups, 4) },
+                { x: 1, y: -1, cardId: minorCard(Suit.Cups, 5) },
+                { x: 1, y: -2, cardId: minorCard(Suit.Cups, 6) }
+            ]
+        )
+
+    it('lets the Chariot pass a full space, a different minion pushing it on', async () => {
+        const session = await autoPicking(chariot())
+        session.tapHandCard(Major.Chariot)
+        await landed(session, 1)
+        flushSync()
+        expect(session.minionChoices).toEqual([])
+        // The small moves itself into the full space: legal only as the first rod.
+        session.tapPiece(0)
+        flushSync()
+        expect(session.destinationChoices.has('1,0')).toBe(true)
+        session.tapSpace({ x: 1, y: 0 })
+        flushSync()
+        expect(session.selectedHalf).toBeDefined()
+        expect(session.partnerChoices).toEqual([])
+        // Two spaces on is beyond the small's one pip: only the large pointing at the full space
+        // pushes it there.
+        expect(session.destinationChoices.has('1,-2')).toBe(true)
+        session.tapSpace({ x: 1, y: -2 })
+        flushSync()
+        if (session.facingFor) session.chooseFacing(undefined)
+        await landed(session, 2)
+        const moved = session.actions.at(-1)
+        expect(moved && 'use' in moved ? moved.use : undefined).toMatchObject({
+            kind: UseKind.Move,
+            pieceId: 0,
+            legs: [
+                { minionId: 0, distance: 1 },
+                { minionId: 10, distance: 2 }
+            ]
+        })
+    })
+
+    it('asks which minion pushed the Chariot on where the Star Wheel follows it', async () => {
+        const prepared = chariot()
+        const state = structuredClone(prepared.state)
+        state.starWheel = true
+        const mover = state.factions.find((faction) => faction.id === state.turn?.factionId)
+        if (!mover) throw Error('A colour to move')
+        // Aries, a rod segment.
+        mover.zodiac = 1
+        const session = await autoPicking({ ...prepared, state })
+        session.tapHandCard(Major.Chariot)
+        await landed(session, 1)
+        session.tapPiece(0)
+        flushSync()
+        session.tapSpace({ x: 1, y: 0 })
+        flushSync()
+        // One on, the small turning to go itself or the large pushing it: either could be
+        // credited.
+        session.tapSpace({ x: 1, y: -1 })
+        flushSync()
+        expect(session.awaitingCredit).toBe(true)
+        expect([...session.creditChoices].sort((a, b) => a - b)).toEqual([0, 10])
+        session.tapPiece(10)
+        flushSync()
+        if (session.facingFor) session.chooseFacing(undefined)
+        await landed(session, 2)
+        const moved = session.actions.at(-1)
+        expect(moved && 'use' in moved ? moved.use : undefined).toMatchObject({
+            pieceId: 0,
+            legs: [{ minionId: 0 }, { minionId: 10, distance: 1 }]
+        })
+    })
+
+    it('finishes Death on one target with no minion asked for', async () => {
+        const session = await autoPicking(
+            arranged(
+                [
+                    at(0, -1, 1, Facing.East),
+                    at(1, 1, 1, Facing.West),
+                    at(20, 0, 1),
+                    ...[-1, 0, 1].map((x, index) => at(15 + index, x, -1)),
+                    at(18, -1, 0),
+                    at(19, 1, 0)
+                ],
+                [Major.Death]
+            )
+        )
+        session.tapHandCard(Major.Death)
+        await landed(session, 1)
+        flushSync()
+        expect(session.minionChoices).toEqual([])
+        // Bob has no small left, so shrinking his medium by one waits for the second sword.
+        session.tapPiece(20)
+        flushSync()
+        expect(session.selectedHalf).toBeDefined()
+        expect(session.partnerChoices).toEqual([])
+        const [destroy, ...more] = session.listedChoices
+        if (!destroy) throw Error('A way to finish')
+        expect(more).toEqual([])
+        session.chooseChoice(destroy.key)
+        await landed(session, 2)
+        expect(session.gameState.board.pyramid(20)).toBeUndefined()
+    })
+})
+
 describe('suit powers, targets first', () => {
     const rod = minorCard(Suit.Rods, 3)
     // Alice's small (0) points east at Bob's medium (20); her large (10) points east at the
