@@ -75,6 +75,7 @@ import {
 } from './useChoices.js'
 import {
     chosenChoice,
+    chosenCard,
     chosenCredit,
     chosenFinish,
     chosenMinion,
@@ -90,7 +91,9 @@ import {
     type PlaySelection,
     PlayStageOrder,
     withChoice,
+    withCard,
     withCredit,
+    withoutCard,
     withFinish,
     withMinion,
     withPartner,
@@ -639,6 +642,83 @@ export class GnosticaGameSession extends GameSession<
     // Shown in a row of their own, as Judgement's picks are, in card order.
     discardChoices: ReadonlyMap<number, Choice> = $derived(cardMap(this.cardChoices, true))
 
+    // The spaces the offered cards go to, before one is tapped: each marked and tappable. Where
+    // the cards a tap uses go to several, those spaces are lettered, the letter shown on the space
+    // and on each such card, so a card's space reads at a glance; a card that could go to several
+    // carries none, and its tap narrows the board to its spaces instead.
+    cardSpaces: ReadonlyMap<string, string> = $derived.by(() => {
+        if (this.selectedTarget !== undefined) return new Map()
+        const spacesOf = (choices: Choice[]) => [
+            ...new Set(
+                choices
+                    .filter((choice) => choice.target.startsWith('space:'))
+                    .map((choice) => choice.target.slice(6))
+            )
+        ]
+        const lettered = spacesOf(this.cardChoices)
+            .map((key) => {
+                const [x = 0, y = 0] = key.split(',').map(Number)
+                return { key, x, y }
+            })
+            .sort((a, b) => a.y - b.y || a.x - b.x)
+            .map(({ key }) => key)
+        const letters = new Map(
+            lettered.length > 1
+                ? lettered.map((key, index) => [key, String.fromCharCode(65 + index)])
+                : []
+        )
+        return new Map(
+            spacesOf(this.offeredCardChoices).map((key) => [key, letters.get(key) ?? ''])
+        )
+    })
+
+    // The letter of the space an offered card goes to, where there are several.
+    cardLetter(cardId: number, fromDiscard = false): string | undefined {
+        const choice = (fromDiscard ? this.discardChoices : this.handChoices).get(cardId)
+        if (!choice?.target.startsWith('space:')) return undefined
+        return this.cardSpaces.get(choice.target.slice(6)) || undefined
+    }
+
+    // Cards that go to several spaces, before one is tapped: a tap picks the card (stage `card`)
+    // and the board then marks only its spaces, a tap on one using it there.
+    private pickableChoices: ReadonlyMap<number, Choice[]> = $derived.by(() => {
+        if (this.selectedChoice || this.selectedTarget !== undefined) return new Map()
+        const byCard = new Map<number, Choice[]>()
+        for (const choice of this.minionChoicesOf) {
+            if (choice.card !== undefined) {
+                byCard.set(choice.card, [...(byCard.get(choice.card) ?? []), choice])
+            }
+        }
+        return new Map(
+            [...byCard].filter(
+                ([, choices]) => new Set(choices.map((choice) => choice.target)).size > 1
+            )
+        )
+    })
+
+    pickedCard: number | undefined = $derived.by(() => {
+        const card = chosenCard(this.ownPlay)
+        return card !== undefined && this.pickableChoices.has(card) ? card : undefined
+    })
+
+    // The cards offered in the hand and the discards: those a tap uses, and those it picks.
+    offeredHand: ReadonlySet<number> = $derived(this.offeredFrom(false))
+    offeredDiscards: ReadonlySet<number> = $derived(this.offeredFrom(true))
+
+    private offeredFrom(fromDiscard: boolean): ReadonlySet<number> {
+        const picks = [...this.pickableChoices]
+            .filter(([, [first]]) => (first?.fromDiscard === true) === fromDiscard)
+            .map(([card]) => card)
+        const used = fromDiscard ? this.discardChoices : this.handChoices
+        return new Set([...used.keys(), ...picks].toSorted((a, b) => a - b))
+    }
+
+    // Every card choice offered before a target is tapped, picked by a tap or used by one.
+    private offeredCardChoices: Choice[] = $derived([
+        ...this.cardChoices,
+        ...[...this.pickableChoices.values()].flat()
+    ])
+
     private byCard(choice: Choice): boolean {
         return this.cardChoices.some((offered) => offered.key === choice.key)
     }
@@ -679,11 +759,13 @@ export class GnosticaGameSession extends GameSession<
 
     cardPrompt: string | undefined = $derived.by(() => {
         const kinds = new Set(
-            this.cardChoices.map((choice) => (choice.use ?? choice.half?.completions[0]?.use)?.kind)
+            this.offeredCardChoices.map(
+                (choice) => (choice.use ?? choice.half?.completions[0]?.use)?.kind
+            )
         )
         if (kinds.size === 0) return undefined
-        const fromHand = this.handChoices.size > 0
-        const fromDiscard = this.discardChoices.size > 0
+        const fromHand = this.offeredHand.size > 0
+        const fromDiscard = this.offeredDiscards.size > 0
         const cards =
             fromHand && fromDiscard
                 ? 'a card from hand or discards'
@@ -704,6 +786,22 @@ export class GnosticaGameSession extends GameSession<
                 return `shrink ${named} into ${cards}`
             default:
                 return `lay ${cards} on the wasteland`
+        }
+    })
+
+    // With a card picked: where it goes.
+    pickedPrompt: string | undefined = $derived.by(() => {
+        const card = this.pickedCard
+        if (card === undefined) return undefined
+        const [first] = this.pickableChoices.get(card) ?? []
+        const use = first?.use ?? first?.half?.completions[0]?.use
+        switch (use?.kind) {
+            case UseKind.GrowTerritory:
+                return `grow which territory into ${theCard(card)}?`
+            case UseKind.AttackTerritory:
+                return `shrink which territory into ${theCard(card)}?`
+            default:
+                return `lay ${theCard(card)} on which wasteland?`
         }
     })
 
@@ -858,6 +956,10 @@ export class GnosticaGameSession extends GameSession<
             this.chooseCard(offered)
             return
         }
+        if (this.offeredDiscards.has(cardId)) {
+            this.pickCard(cardId)
+            return
+        }
         if (this.recallLimit === 0) return
         if (this.picks.includes(cardId)) {
             this.selectPicks(
@@ -1004,7 +1106,17 @@ export class GnosticaGameSession extends GameSession<
             return
         }
         const target = spaceTargetKey(space)
-        if (this.boardTargets.has(target)) this.chooseTarget(target)
+        const picked = this.pickedCard
+        if (picked !== undefined) {
+            const there = (this.pickableChoices.get(picked) ?? []).filter(
+                (choice) => choice.target === target
+            )
+            const [only, ...more] = there
+            if (only && more.length === 0) this.chooseCard(only)
+            else if (only) this.chooseTarget(target)
+            return
+        }
+        if (this.boardTargets.has(target) || this.cardSpaces.has(key)) this.chooseTarget(target)
     }
 
     // The minion credited, the target and choice it follows kept as stages before it.
@@ -1029,6 +1141,19 @@ export class GnosticaGameSession extends GameSession<
         }
         this.selectPlay(withTarget(selection, target))
         this.commitIfReady()
+    }
+
+    // A card that goes to several spaces, picked, or let go of by a second tap.
+    private pickCard(cardId: number) {
+        if (this.pickedCard === cardId) {
+            this.selectPlay(withoutCard(this.ownPlay))
+            return
+        }
+        let selection = this.ownPlay
+        if (this.selectedMinion !== undefined && chosenMinion(selection) === undefined) {
+            selection = withMinion(selection, this.selectedMinion, 'auto')
+        }
+        this.selectPlay(withCard(selection, cardId))
     }
 
     // A card tapped in the hand or the discards chooses its use, and the target with it if none
@@ -1147,6 +1272,8 @@ export class GnosticaGameSession extends GameSession<
         const handChoice = this.handChoices.get(cardId)
         if (handChoice) {
             this.chooseCard(handChoice)
+        } else if (this.offeredHand.has(cardId)) {
+            this.pickCard(cardId)
         } else if (this.canBid) {
             this.act(this.createPlayerAction(Bid, { factionId: faction.id, cardId }))
         } else if (this.canTakeBackPlay) {
@@ -1428,7 +1555,7 @@ export class GnosticaGameSession extends GameSession<
             return new Set(this.minionChoices)
         }
         if (this.awaitingCredit) return new Set(this.creditChoices)
-        if (this.selectedTarget !== undefined) return new Set()
+        if (this.selectedTarget !== undefined || this.pickedCard !== undefined) return new Set()
         return new Set(
             [...this.boardTargets]
                 .filter((target) => target.startsWith('piece:'))
@@ -1441,11 +1568,20 @@ export class GnosticaGameSession extends GameSession<
         if (this.awaitingCredit) return new Set()
         if (this.selectedTarget !== undefined) return new Set(this.destinationChoices.keys())
         if (this.selectedMinion === undefined && this.minionChoices.length > 0) return new Set()
-        return new Set(
-            [...this.boardTargets]
+        const picked = this.pickedCard
+        if (picked !== undefined) {
+            return new Set(
+                (this.pickableChoices.get(picked) ?? [])
+                    .filter((choice) => choice.target.startsWith('space:'))
+                    .map((choice) => choice.target.slice(6))
+            )
+        }
+        return new Set([
+            ...[...this.boardTargets]
                 .filter((target) => target.startsWith('space:'))
-                .map((target) => target.slice(6))
-        )
+                .map((target) => target.slice(6)),
+            ...this.cardSpaces.keys()
+        ])
     })
 
     // A minion stays marked while its target is chosen.
@@ -1460,7 +1596,7 @@ export class GnosticaGameSession extends GameSession<
             return new Set(hand)
         }
         if (this.canTakeBackPlay) return new Set(hand)
-        return new Set(this.handChoices.keys())
+        return this.offeredHand
     })
 
     isOwnPiece(pieceId: number): boolean {

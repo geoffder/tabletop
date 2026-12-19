@@ -29,6 +29,7 @@
     import CardDrawing from './CardDrawing.svelte'
     import Pyramid from './Pyramid.svelte'
     import FacingPicker from './FacingPicker.svelte'
+    import SpaceLetter from './SpaceLetter.svelte'
     import { MediaQuery } from 'svelte/reactivity'
     import { prefersReducedMotion } from 'svelte/motion'
     import { untrack } from 'svelte'
@@ -796,6 +797,28 @@
                     ></polygon>
                 {/each}
             </g>
+        {/if}
+
+        <!-- Over the pyramids, each space the offered cards go to, lettered as the cards are. -->
+        {#if marking}
+            {#each [...session.cardSpaces].filter(([key, letter]) => letter && session.spaceTargets.has(key)) as [key, letter] (key)}
+                {@const [x = 0, y = 0] = key.split(',').map(Number)}
+                {@const centre = centreOf({ x, y })}
+                {@const box = cardBox(layout, { x, y })}
+                <g
+                    transform="translate({centre.x} {centre.y}) scale(1 {view.tilt}) rotate({box.turn})"
+                >
+                    <SpaceLetter
+                        {letter}
+                        width={box.width}
+                        height={box.height}
+                        edge="right"
+                        r={Math.min(box.width, box.height) * 0.16}
+                        turn={box.turn}
+                        tilt={view.tilt}
+                    />
+                </g>
+            {/each}
         {/if}
 
         {#if marking && session.facingFor}
