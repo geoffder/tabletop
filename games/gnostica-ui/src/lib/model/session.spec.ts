@@ -92,10 +92,19 @@ function scenario(name: string): Prepared {
 
 vi.stubGlobal('addEventListener', () => {})
 vi.stubGlobal('removeEventListener', () => {})
+// The harness keeps preferences in local storage, which the test environment lacks.
+const stored = new Map<string, string>()
+vi.stubGlobal('localStorage', {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+    removeItem: (key: string) => stored.delete(key),
+    clear: () => stored.clear()
+})
 
 const disposals: (() => void)[] = []
 afterEach(() => {
     for (const dispose of disposals.splice(0)) dispose()
+    stored.clear()
 })
 
 let current: GnosticaGameSession
@@ -127,6 +136,15 @@ async function sessionFor({ game, state, actions }: Prepared) {
     flushSync()
     current = session
     await session.waitForVisibleTransitionSettled()
+    return session
+}
+
+// With Auto-pick minions on: every minion's targets offered at once.
+async function autoPicking(prepared: Prepared) {
+    const session = await sessionFor(prepared)
+    expect(await session.preferences.save({ autoMinions: true })).toBe(true)
+    flushSync()
+    expect(session.autoMinions).toBe(true)
     return session
 }
 
@@ -193,9 +211,8 @@ describe('using a power', () => {
         session.tapPiece(11)
         session.activateUnderSelected()
         await landed(session, 1)
-        // No minion to choose: a rod's targets are offered at once.
-        expect(session.minionChoices).toEqual([])
-        // It can only move itself, so it is its own target with no tap.
+        expect(session.selectedMinion).toBe(11)
+        // It can only move itself, so it is its own target with no second tap.
         flushSync()
         expect(session.selectedTarget).toBe('piece:11')
         expect(session.destinationChoices.has('0,-2')).toBe(true)
@@ -208,7 +225,7 @@ describe('using a power', () => {
     })
 
     it('offers what the Hermit can send at once, its minion only lending its reach', async () => {
-        const session = await sessionFor(scenario('major-arcana'))
+        const session = await autoPicking(scenario('major-arcana'))
         session.tapHandCard(Major.Hermit)
         await landed(session, 1)
         // No minion to choose: the minions and what they target are marked together.
@@ -234,7 +251,7 @@ describe('using a power', () => {
     })
 
     it('takes back cards for Judgement with its strongest minion, none chosen', async () => {
-        const session = await sessionFor(scenario('more-major-arcana'))
+        const session = await autoPicking(scenario('more-major-arcana'))
         session.tapHandCard(Major.Judgement)
         await landed(session, 1)
         expect(session.minionChoices).toEqual([])
@@ -252,6 +269,57 @@ describe('using a power', () => {
             kind: UseKind.Recall,
             minionId: 10,
             cardIds: [first, second]
+        })
+    })
+
+    it('asks for the minion first with Auto-pick minions off', async () => {
+        const session = await sessionFor(scenario('major-arcana'))
+        session.tapHandCard(Major.Hermit)
+        await landed(session, 1)
+        flushSync()
+        expect(session.autoMinions).toBe(false)
+        expect(session.minionChoices.length).toBeGreaterThan(1)
+        expect(session.targetChoices.size).toBe(0)
+        session.tapPiece(10)
+        flushSync()
+        expect(session.selectedMinion).toBe(10)
+        expect(session.targetChoices.has('piece:20')).toBe(true)
+        session.tapPiece(20)
+        flushSync()
+        session.tapSpace({ x: 2, y: 0 })
+        flushSync()
+        if (session.facingFor) session.chooseFacing(undefined)
+        await landed(session, 2)
+        const sent = session.actions.at(-1)
+        expect(sent && 'use' in sent ? sent.use : undefined).toMatchObject({
+            kind: UseKind.RelocatePyramid,
+            minionId: 10,
+            pieceId: 20
+        })
+    })
+
+    it('takes back cards for Judgement with the minion chosen, auto-picking off', async () => {
+        const session = await sessionFor(scenario('more-major-arcana'))
+        session.tapHandCard(Major.Judgement)
+        await landed(session, 1)
+        flushSync()
+        expect(session.minionChoices.toSorted((a, b) => a - b)).toEqual([0, 5, 10])
+        expect(session.recallLimit).toBe(0)
+        // The small pyramid's one pip.
+        session.tapPiece(0)
+        flushSync()
+        expect(session.recallLimit).toBe(1)
+        const [first] = session.gameState.discard
+        if (first === undefined) throw Error('Cards discarded')
+        session.tapDiscard(first)
+        flushSync()
+        session.recall()
+        await landed(session, 2)
+        const taken = session.actions.at(-1)
+        expect(taken && 'use' in taken ? taken.use : undefined).toMatchObject({
+            kind: UseKind.Recall,
+            minionId: 0,
+            cardIds: [first]
         })
     })
 
@@ -443,7 +511,7 @@ describe('cards from the hand a use takes', () => {
     })
 
     it('letters the territories the cards go to, and each card as its territory', async () => {
-        const session = await sessionFor(
+        const session = await autoPicking(
             arranged(
                 [at(0, 0, 0, Facing.East), at(1, 0, 0, Facing.North)],
                 [disc, page, king, Major.Star],
@@ -472,7 +540,7 @@ describe('cards from the hand a use takes', () => {
     })
 
     it('narrows the board to the territories a card picked first could go to', async () => {
-        const session = await sessionFor(
+        const session = await autoPicking(
             arranged(
                 [at(0, 0, 0, Facing.East), at(1, 0, 0, Facing.North)],
                 [disc, page, king, spot],
@@ -774,7 +842,7 @@ describe('suit powers, targets first', () => {
     }
 
     it("offers every minion's way to move a pyramid, the way tapped choosing the minion", async () => {
-        const session = await sessionFor(minions())
+        const session = await autoPicking(minions())
         session.tapHandCard(rod)
         await landed(session, 1)
         expect(session.minionChoices).toEqual([])
@@ -788,7 +856,7 @@ describe('suit powers, targets first', () => {
     })
 
     it('moves a minion itself where it can, rather than with another pushing it', async () => {
-        const session = await sessionFor(minions())
+        const session = await autoPicking(minions())
         session.tapHandCard(rod)
         await landed(session, 1)
         session.tapPiece(0)
@@ -810,7 +878,7 @@ describe('suit powers, targets first', () => {
 
     it('asks which minion did the deed only where the Star Wheel follows it', async () => {
         // Aries, a rod segment: the bonus would follow the minion credited.
-        const session = await sessionFor(onWheel(1))
+        const session = await autoPicking(onWheel(1))
         session.tapHandCard(rod)
         await landed(session, 1)
         session.tapPiece(0)
@@ -830,7 +898,7 @@ describe('suit powers, targets first', () => {
 
     it('does not ask on a segment of another suit', async () => {
         // Taurus, a disc segment.
-        const session = await sessionFor(onWheel(2))
+        const session = await autoPicking(onWheel(2))
         session.tapHandCard(rod)
         await landed(session, 1)
         session.tapPiece(0)

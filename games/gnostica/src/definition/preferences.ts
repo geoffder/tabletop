@@ -14,7 +14,10 @@ export const GnosticaPreferences = Type.Object(
         // A name banner in the style of the art's own on the pip cards, whose art has none.
         pipNames: Type.Boolean(),
         // The turns since the viewer's own marked on the board in each colour.
-        recentTurns: Type.Boolean()
+        recentTurns: Type.Boolean(),
+        // A power's targets offered at once, every pyramid and territory the viewer's minions
+        // reach, the minion acting picked for them; otherwise the minion is chosen first.
+        autoMinions: Type.Boolean()
     },
     { additionalProperties: false }
 )
@@ -28,7 +31,8 @@ export const GnosticaPreferenceDefinition = {
             turnedBoard: false,
             plainFaces: false,
             pipNames: true,
-            recentTurns: true
+            recentTurns: true,
+            autoMinions: false
         },
         version: 1
     }

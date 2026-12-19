@@ -187,6 +187,9 @@ export class GnosticaGameSession extends GameSession<
     plainFaces: boolean = $derived(this.preferences.values.plainFaces)
     pipNames: boolean = $derived(this.preferences.values.pipNames)
     recentTurnMarks: boolean = $derived(this.preferences.values.recentTurns)
+    // Every minion's targets offered at once, the minion acting picked (TARGET_FIRST, Judgement),
+    // rather than the minion chosen first.
+    autoMinions: boolean = $derived(this.preferences.values.autoMinions)
 
     view: BoardView = $derived(boardView(this.flatBoard))
     layout: CardLayout = $derived(cardLayout(this.squareCards, this.turnedBoard))
@@ -213,6 +216,10 @@ export class GnosticaGameSession extends GameSession<
 
     toggleRecentTurnMarks() {
         this.preferences.set({ recentTurns: !this.recentTurnMarks })
+    }
+
+    toggleAutoMinions() {
+        this.preferences.set({ autoMinions: !this.autoMinions })
     }
 
     // ---- Who is acting ----
@@ -363,10 +370,12 @@ export class GnosticaGameSession extends GameSession<
         shortcutHalves(this.gameState, this.uses, new Set(this.singleUses.map(choiceKey)))
     )
 
-    // Whether the current power offers its targets at once (TARGET_FIRST). Not the first power
-    // of the Chariot, Strength, Death and the Sun, whose held halves still name their minion.
+    // Whether the current power offers its targets at once (TARGET_FIRST, with Auto-pick
+    // minions on). Not the first power of the Chariot, Strength, Death and the Sun, whose held
+    // halves still name their minion.
     targetFirst: boolean = $derived(
-        this.currentPower !== undefined &&
+        this.autoMinions &&
+            this.currentPower !== undefined &&
             TARGET_FIRST.has(this.currentPower) &&
             this.gameState.combinedStep() === undefined
     )
@@ -485,14 +494,16 @@ export class GnosticaGameSession extends GameSession<
     ])
 
     // The minions with something to do; a step without a minion (the World) goes straight on.
-    // Judgement's minion only sets how many cards it takes back, so the one taking the most acts
-    // with no choice made.
-    minionChoices: number[] = $derived(
-        this.currentPower === PowerKind.Recall ? [] : this.ableMinions
+    // Judgement's minion only sets how many cards it takes back, so with Auto-pick minions on
+    // the one taking the most acts with no choice made.
+    private pickedRecall: boolean = $derived(
+        this.autoMinions && this.currentPower === PowerKind.Recall
     )
 
+    minionChoices: number[] = $derived(this.pickedRecall ? [] : this.ableMinions)
+
     selectedMinion: number | undefined = $derived.by(() => {
-        if (this.currentPower === PowerKind.Recall) return this.strongest(this.ableMinions)
+        if (this.pickedRecall) return this.strongest(this.ableMinions)
         const minion = chosenMinion(this.ownPlay)
         if (minion !== undefined && this.minionChoices.includes(minion)) return minion
         const [only] = this.minionChoices

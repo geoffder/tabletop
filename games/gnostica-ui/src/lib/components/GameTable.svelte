@@ -55,12 +55,14 @@
         session.letGo()
     }
 
-    type ToggleIcon = 'flat' | 'square' | 'turn' | 'plain' | 'names' | 'recent'
+    type ToggleIcon = 'flat' | 'square' | 'turn' | 'plain' | 'names' | 'recent' | 'auto'
     const viewToggles: {
         label: string
         icon: ToggleIcon
         pressed: () => boolean
         onToggle: () => void
+        // Set apart from the view's own toggles above it, as a way of playing.
+        apart?: boolean
     }[] = [
         {
             label: 'Top-down view',
@@ -97,6 +99,13 @@
             icon: 'recent',
             pressed: () => session.recentTurnMarks,
             onToggle: () => session.toggleRecentTurnMarks()
+        },
+        {
+            label: 'Auto-pick minions',
+            icon: 'auto',
+            pressed: () => session.autoMinions,
+            onToggle: () => session.toggleAutoMinions(),
+            apart: true
         }
     ]
 
@@ -167,6 +176,12 @@
             <path d="M10.5 1.5 L14 11 H7 Z"></path>
             <ellipse cx="10.5" cy="11" rx="4.6" ry="3"></ellipse>
             <ellipse cx="2.8" cy="11.5" rx="1.9" ry="1.4" stroke-dasharray="1.2 1.2"></ellipse>
+        {:else if icon === 'auto'}
+            <!-- A target tapped, and the pyramid that reaches it found for it. -->
+            <path d="M4.5 7.5 L7.5 14 H1.5 Z"></path>
+            <path d="M5.5 6 Q7.5 2.5 10.5 3.5" stroke-dasharray="1.4 1.3"></path>
+            <circle cx="12" cy="5" r="2.6"></circle>
+            <circle cx="12" cy="5" r="0.6" fill="currentColor"></circle>
         {:else if icon === 'names'}
             <!-- A card with a name banner across its foot. -->
             <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>
@@ -280,6 +295,7 @@
                                         <button
                                             type="button"
                                             role="menuitemcheckbox"
+                                            class:apart={toggle.apart}
                                             aria-checked={toggle.pressed()}
                                             onclick={toggle.onToggle}
                                         >
@@ -393,6 +409,21 @@
         gap: 8px;
         padding: 6px 8px;
         border-radius: 5px;
+    }
+
+    /* A way of playing, set apart from the view's toggles above it. */
+    .view-menu .list button.apart {
+        position: relative;
+        margin-top: 9px;
+    }
+
+    .view-menu .list button.apart::before {
+        content: '';
+        position: absolute;
+        top: -5px;
+        right: 4px;
+        left: 4px;
+        border-top: 1px solid rgb(75 85 99);
     }
 
     @media (hover: hover) {
