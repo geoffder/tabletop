@@ -6,7 +6,7 @@ Written by `scripts/build-scenarios.mjs` (run it after building `@tabletop/gnost
 
 Two players on a 3×3 board grown to eleven territories, ten pyramids of every size and facing, three of them sharing the centre card.
 
-- Tap Alice's large pyramid on the Lovers: the facing picker opens round it, and the prompt offers **Activate The Lovers**. Activate it, tap the pyramid again and tap the wasteland beyond it: it slides there, and the picker asks which way it points (the tick leaves it as it is). The Lovers' cup follows.
+- Tap Alice's large pyramid on the Lovers: the facing picker opens round it, and the prompt offers **Activate The Lovers**. Activate it and tap the wasteland beyond it (the pyramid, the only thing its rod can move, is chosen at once): it slides there, and the picker asks which way it points (the tick leaves it as it is). The Lovers' cup follows.
 - Tap **Draw**, tap two cards in the hand, then **Draw 2**: the two go to the discards and two more come back.
 - Toggle **Top-down view**, **Square tiles** and **Plain faces**: the same position in each look.
 
@@ -14,7 +14,7 @@ Two players on a 3×3 board grown to eleven territories, ten pyramids of every s
 
 The middle game with Alice's hand in another order, the King of Discs at the right of the hand, in the middle or at the left, and the Chariot and the Star beside it (on both sides of it in the middle).
 
-- Play the King of Discs and tap Alice's medium pyramid pointing at the Queen of Cups: the Chariot and the Star are offered to grow the Queen into. Where the King, rising over the hand, would cover them (a desktop window, or a short phone), they stay in view by the harness's **Offered** trial.
+- Play the King of Discs: the Chariot and the Star are offered at once to grow the Queen of Cups into, the only territory a minion targets that they fit (no minion is chosen first). Where the King, rising over the hand, would cover them (a desktop window, or a short phone), they stay in view by the harness's **Offered** trial.
 
 ## Two colours each
 

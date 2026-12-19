@@ -232,6 +232,9 @@
                         : session.cardPrompt}
                 {:else if session.selectedTarget === undefined}
                     {boardPrompt(asks, marked([...session.spaceTargets]))}
+                {:else if session.awaitingCredit}
+                    <!-- Asked only where the Star Wheel's bonus would follow the minion credited. -->
+                    which minion did the deed?
                 {:else if session.facingFor}
                     which way should it point?
                 {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
@@ -248,6 +251,7 @@
                  where there is room. -->
             {@const listing =
                 session.selectedTarget !== undefined &&
+                !session.awaitingCredit &&
                 !session.facingFor &&
                 (session.listedChoices.length > 0 || session.deckAction === 'lay')}
             {@const skipping = session.canSkip && !game.currentTurn().moonSpace}

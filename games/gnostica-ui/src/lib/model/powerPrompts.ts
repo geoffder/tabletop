@@ -40,7 +40,7 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
     },
     [PowerKind.Rod]: {
         minion: 'move with which minion?',
-        target: 'move your minion, or push what it targets',
+        target: 'move a minion, or push what a minion targets',
         where: 'move it where?',
         how: 'move how far?'
     },

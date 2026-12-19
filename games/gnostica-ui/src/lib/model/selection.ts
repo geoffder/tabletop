@@ -18,6 +18,9 @@ export type PlaySelectionValues = {
     // that finishes it.
     partner: number
     finish: string
+    // The minion credited with a suit power's use, where several could have done it and the
+    // Star Wheel's bonus would follow the one credited.
+    credit: number
     facing: Facing
 }
 
@@ -29,6 +32,7 @@ export const PlayStageOrder = [
     'choice',
     'partner',
     'finish',
+    'credit',
     'facing'
 ] as const satisfies readonly (keyof PlaySelectionValues)[]
 type MissingPlayStages = Exclude<keyof PlaySelectionValues, (typeof PlayStageOrder)[number]>
@@ -53,6 +57,14 @@ export function chosenPartner(selection: PlaySelection): number | undefined {
 
 export function chosenFinish(selection: PlaySelection): string | undefined {
     return getStagedSelectionValue<PlaySelectionValues, 'finish'>(selection, 'finish')
+}
+
+export function chosenCredit(selection: PlaySelection): number | undefined {
+    return getStagedSelectionValue<PlaySelectionValues, 'credit'>(selection, 'credit')
+}
+
+export function withCredit(selection: PlaySelection, credit: number): PlaySelection {
+    return setStagedSelectionValue(selection, PlayStageOrder, 'credit', credit, 'manual')
 }
 
 export function withPartner(

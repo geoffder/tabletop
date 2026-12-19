@@ -193,8 +193,9 @@ describe('using a power', () => {
         session.tapPiece(11)
         session.activateUnderSelected()
         await landed(session, 1)
-        expect(session.selectedMinion).toBe(11)
-        // It can only move itself, so it is its own target with no second tap.
+        // No minion to choose: a rod's targets are offered at once.
+        expect(session.minionChoices).toEqual([])
+        // It can only move itself, so it is its own target with no tap.
         flushSync()
         expect(session.selectedTarget).toBe('piece:11')
         expect(session.destinationChoices.has('0,-2')).toBe(true)
@@ -665,5 +666,102 @@ describe('shortcuts, one power at a time', () => {
             y: 0,
             facing: Facing.North
         })
+    })
+})
+
+describe('suit powers, targets first', () => {
+    const rod = minorCard(Suit.Rods, 3)
+    // Alice's small (0) points east at Bob's medium (20); her large (10) points east at the
+    // small, and her medium (5) north at Bob's medium.
+    const minions = () =>
+        arranged(
+            [
+                at(0, 0, 0, Facing.East),
+                at(10, -1, 0, Facing.East),
+                at(5, 1, 1, Facing.North),
+                at(20, 1, 0)
+            ],
+            [rod]
+        )
+    // The same, with the Star Wheel on and Alice's zodiac pyramid on `segment`.
+    const onWheel = (segment: number): Prepared => {
+        const prepared = minions()
+        const state = structuredClone(prepared.state)
+        state.starWheel = true
+        const mover = state.factions.find((faction) => faction.id === state.turn?.factionId)
+        if (!mover) throw Error('A colour to move')
+        mover.zodiac = segment
+        return { ...prepared, state }
+    }
+    const sent = (session: GnosticaGameSession) => {
+        const action = session.actions.at(-1)
+        return action && 'use' in action ? action.use : undefined
+    }
+
+    it("offers every minion's way to move a pyramid, the way tapped choosing the minion", async () => {
+        const session = await sessionFor(minions())
+        session.tapHandCard(rod)
+        await landed(session, 1)
+        expect(session.minionChoices).toEqual([])
+        session.tapPiece(20)
+        flushSync()
+        // East as the small pushes it, north as the medium does.
+        expect([...session.destinationChoices.keys()].sort()).toEqual(['1,-1', '1,-2', '2,0'])
+        session.tapSpace({ x: 1, y: -1 })
+        await landed(session, 2)
+        expect(sent(session)).toMatchObject({ pieceId: 20, legs: [{ minionId: 5, distance: 1 }] })
+    })
+
+    it('moves a minion itself where it can, rather than with another pushing it', async () => {
+        const session = await sessionFor(minions())
+        session.tapHandCard(rod)
+        await landed(session, 1)
+        session.tapPiece(0)
+        flushSync()
+        // One space it can go by itself; further, only the large can push it.
+        expect(session.destinationChoices.get('1,0')?.use).toMatchObject({
+            legs: [{ minionId: 0 }]
+        })
+        expect(session.destinationChoices.get('2,0')?.use).toMatchObject({
+            legs: [{ minionId: 10 }]
+        })
+        session.tapSpace({ x: 1, y: 0 })
+        flushSync()
+        expect(session.awaitingCredit).toBe(false)
+        session.chooseFacing(undefined)
+        await landed(session, 2)
+        expect(sent(session)).toMatchObject({ pieceId: 0, legs: [{ minionId: 0 }] })
+    })
+
+    it('asks which minion did the deed only where the Star Wheel follows it', async () => {
+        // Aries, a rod segment: the bonus would follow the minion credited.
+        const session = await sessionFor(onWheel(1))
+        session.tapHandCard(rod)
+        await landed(session, 1)
+        session.tapPiece(0)
+        session.tapSpace({ x: 1, y: 0 })
+        flushSync()
+        expect(session.awaitingCredit).toBe(true)
+        expect([...session.creditChoices].sort((a, b) => a - b)).toEqual([0, 10])
+        expect(session.facingFor).toBeUndefined()
+        expect([...session.pieceTargets].sort((a, b) => a - b)).toEqual([0, 10])
+        session.tapPiece(10)
+        flushSync()
+        expect(session.facingFor).toBeDefined()
+        session.chooseFacing(undefined)
+        await landed(session, 2)
+        expect(sent(session)).toMatchObject({ pieceId: 0, legs: [{ minionId: 10, distance: 1 }] })
+    })
+
+    it('does not ask on a segment of another suit', async () => {
+        // Taurus, a disc segment.
+        const session = await sessionFor(onWheel(2))
+        session.tapHandCard(rod)
+        await landed(session, 1)
+        session.tapPiece(0)
+        session.tapSpace({ x: 1, y: 0 })
+        flushSync()
+        expect(session.awaitingCredit).toBe(false)
+        expect(session.facingFor).toBeDefined()
     })
 })
