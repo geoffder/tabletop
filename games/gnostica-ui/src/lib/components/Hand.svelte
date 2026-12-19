@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Popover } from 'flowbite-svelte'
-    import { MachineState } from '@tabletop/gnostica'
+    import { isUsePower, MachineState, UseKind } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { factionLabel } from '$lib/model/names.js'
     import { gnosticaPlayerColorPalette } from '$lib/definitions/runtime.js'
@@ -65,6 +65,8 @@
     let drew = false
     let discardSeen: number[] = []
     let takenBack = new Set<number>()
+    let handSeen: { faction?: number; key: string } = { key: '' }
+    let tradedWith: number | undefined
     $effect.pre(() => {
         const now = { remaining: game.deck.remaining, faction: faction?.id }
         drew =
@@ -75,9 +77,22 @@
         const left = new Set(discard)
         takenBack = new Set(discardSeen.filter((cardId) => !left.has(cardId)))
         discardSeen = [...discard]
+        // Hands traded by Justice or the Hanged Man: the cards given go to the other colour's
+        // player card, and those taken come from it.
+        const last = session.actions.at(-1)
+        const changed = handSeen.faction === now.faction && handSeen.key !== hand.join()
+        tradedWith = undefined
+        if (changed && isUsePower(last) && last.use.kind === UseKind.Trade) {
+            const other = last.metadata?.tradedWith
+            if (now.faction === last.factionId) tradedWith = other
+            else if (other !== undefined && now.faction === other) tradedWith = last.factionId
+        }
+        handSeen = { faction: now.faction, key: hand.join() }
     })
+    const partnerFan = () =>
+        tradedWith === undefined ? undefined : session.cardFlights.factionFan(tradedWith)
     const fromPile = (cardId: number) => () =>
-        takenBack.has(cardId) ? pile : drew ? deck : undefined
+        partnerFan() ?? (takenBack.has(cardId) ? pile : drew ? deck : undefined)
     // How far round from upright each card of the hand leans, and how far it rises, in a fan:
     // the outer cards stand on the strip's foot and those between rise in an arc above them.
     const LEAN = 3.5
@@ -453,7 +468,7 @@
                                     ? `translate(${lift.x}px, ${lift.y}px) scale(${lift.scale})`
                                     : undefined}
                                 in:receiveCard={{ key: cardId, from: fromPile(cardId) }}
-                                out:sendCard={{ key: cardId }}
+                                out:sendCard={{ key: cardId, to: partnerFan }}
                                 {@attach out ? lifting(cardId) : undefined}
                                 {@attach session.cardFlights.handCard(cardId)}
                             >
