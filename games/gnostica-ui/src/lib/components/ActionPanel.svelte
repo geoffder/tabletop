@@ -220,12 +220,14 @@
                               : 'how?'}
                 {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
                     {asks.minion}
+                {:else if session.pickedPrompt}
+                    {session.pickedPrompt}
                 {:else if session.selectedTarget === undefined && session.cardPrompt}
                     <!-- The territory the cards act on, also marked for what else it offers, goes
                          unsaid: the card's half names it. -->
                     {@const pyramids = session.pieceTargets.size > 0}
                     {@const others = [...session.spaceTargets].filter(
-                        (key) => key !== session.cardSpace
+                        (key) => !session.cardSpaces.has(key)
                     )}
                     {pyramids || others.length > 0
                         ? orCard(

@@ -28,16 +28,16 @@
     const pileTop = $derived(discard.slice(-PILE_SHOWN))
     // Cards the Star or the Tower may take from the discard pile, chosen in its view. The card in
     // play is among them, being in the discard pile already.
-    const offering = $derived(acting && session.discardChoices.size > 0)
+    const offering = $derived(acting && session.offeredDiscards.size > 0)
     const viewed = $derived([
         ...discard,
-        ...[...session.discardChoices.keys()].filter((cardId) => !discard.includes(cardId))
+        ...[...session.offeredDiscards.keys()].filter((cardId) => !discard.includes(cardId))
     ])
     // The whole discard pile laid out to look through, by suit and rank: its order plays no
     // part in the rules, as Judgement, the Tower and the Star take any card from it.
     const discardGroups = $derived(pileGroups(viewed))
     // The card in play may be one of them, and a tap on it there uses it, as one in the view.
-    const offeredInPlay = (cardId: number) => offering && session.discardChoices.has(cardId)
+    const offeredInPlay = (cardId: number) => offering && session.offeredDiscards.has(cardId)
     let viewOpen = $state(false)
     function chooseFromView(cardId: number) {
         viewOpen = false
@@ -137,7 +137,7 @@
     // where the board leaves it no room to rise clear: it slides along the strip, over the piles
     // if need be, the hand parts round its place as far as the strip leaves room, and the
     // offered cards are drawn over it for anything still covered.
-    const handOffering = $derived(lifted && acting && session.handChoices.size > 0)
+    const handOffering = $derived(lifted && acting && session.offeredHand.size > 0)
     let covers = $state(false)
     let parted = $state({ left: 0, right: 0 })
     let drawOver = $state(false)
@@ -455,8 +455,8 @@
                         <div
                             class="slot"
                             class:out
-                            class:over={drawOver && session.handChoices.has(cardId)}
-                            data-offered={!out && session.handChoices.has(cardId) ? '' : undefined}
+                            class:over={drawOver && session.offeredHand.has(cardId)}
+                            data-offered={!out && session.offeredHand.has(cardId) ? '' : undefined}
                             style:translate={spread === 0 ? undefined : `${spread}px 0`}
                             style:--tilt="{out ? splayOf(extras.length) : offset * LEAN}deg"
                             style:--drop="{out ? 0 : arcOf(offset)}px"
@@ -479,12 +479,20 @@
                                     choosable={out
                                         ? offeredInPlay(cardId)
                                         : acting && session.playableCards.has(cardId)}
-                                    chosen={!out && acting && session.picks.includes(cardId)}
+                                    chosen={!out &&
+                                        acting &&
+                                        (session.picks.includes(cardId) ||
+                                            session.pickedCard === cardId)}
                                     offered={out
                                         ? offeredInPlay(cardId)
-                                        : acting && session.handChoices.has(cardId)}
+                                        : acting && session.offeredHand.has(cardId)}
+                                    dimmed={!out &&
+                                        acting &&
+                                        session.offeredHand.size > 0 &&
+                                        !session.offeredHand.has(cardId)}
                                     liftable={session.cardsInPlay.length === 0 ||
-                                        session.handChoices.has(cardId)}
+                                        session.offeredHand.has(cardId)}
+                                    letter={out || !acting ? undefined : session.cardLetter(cardId)}
                                     onclick={() =>
                                         out
                                             ? session.tapDiscard(cardId)
@@ -638,8 +646,12 @@
                                             pipNames={session.pipNames}
                                             lifted={frontCard === cardId}
                                             choosable={offering &&
-                                                session.discardChoices.has(cardId)}
-                                            offered={offering && session.discardChoices.has(cardId)}
+                                                session.offeredDiscards.has(cardId)}
+                                            offered={offering &&
+                                                session.offeredDiscards.has(cardId)}
+                                            letter={offering
+                                                ? session.cardLetter(cardId, true)
+                                                : undefined}
                                             onclick={() => chooseFromView(cardId)}
                                         />
                                     </div>

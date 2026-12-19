@@ -1,4 +1,5 @@
 import {
+    clearStagedSelectionAtOrAfter,
     getStagedSelectionValue,
     pushStagedSelectionValue,
     setStagedSelectionValue,
@@ -12,6 +13,9 @@ import type { Facing } from '@tabletop/gnostica'
 // player's own is turned. An option needs only its target and a turn.
 export type PlaySelectionValues = {
     minion: number
+    // A card that could go to several spaces, picked before the space: the board then marks
+    // only its spaces.
+    card: number
     target: string
     choice: string
     // After the first half of a shortcut: the minion using the second power, and the use
@@ -28,6 +32,7 @@ export type PlaySelection = StagedSelectionState<PlaySelectionValues>
 
 export const PlayStageOrder = [
     'minion',
+    'card',
     'target',
     'choice',
     'partner',
@@ -41,6 +46,18 @@ void playStageCoverage
 
 export function chosenMinion(selection: PlaySelection): number | undefined {
     return getStagedSelectionValue<PlaySelectionValues, 'minion'>(selection, 'minion')
+}
+
+export function chosenCard(selection: PlaySelection): number | undefined {
+    return getStagedSelectionValue<PlaySelectionValues, 'card'>(selection, 'card')
+}
+
+export function withCard(selection: PlaySelection, card: number): PlaySelection {
+    return setStagedSelectionValue(selection, PlayStageOrder, 'card', card, 'manual')
+}
+
+export function withoutCard(selection: PlaySelection): PlaySelection {
+    return clearStagedSelectionAtOrAfter(selection, PlayStageOrder, 'card')
 }
 
 export function chosenTarget(selection: PlaySelection): string | undefined {
