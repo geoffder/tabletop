@@ -9,14 +9,20 @@ import {
     shuffle,
     type UninitializedGameState
 } from '@tabletop/common'
-import { ALL_CARDS, HAND_LIMIT } from '../model/cards.js'
+import { ALL_CARDS, HAND_LIMIT, isMajor } from '../model/cards.js'
 import type { Faction } from '../model/faction.js'
 import {
     type GnosticaGameState,
     type GnosticaProjectedState,
     HydratedGnosticaGameState
 } from '../model/gameState.js'
-import { effectiveSides, Sides, starWheelFromConfig, targetFromConfig } from './config.js'
+import {
+    effectiveSides,
+    minorStartingBoardFromConfig,
+    Sides,
+    starWheelFromConfig,
+    targetFromConfig
+} from './config.js'
 import { MachineState } from './states.js'
 
 // Colours by seat: in team games the teams alternate, so each team's colours share a temperature.
@@ -56,11 +62,14 @@ export class GnosticaGameInitializer
             const hand = cards.splice(0, HAND_LIMIT)
             return { id, playerId, color, team: id % teamCount, hand, handCount: hand.length }
         })
-        const territories = cards.splice(0, STARTING_TERRITORIES).map((cardId, index) => ({
+        const minorBoard = minorStartingBoardFromConfig(game.config)
+        const territories = startingCards(cards, minorBoard).map((cardId, index) => ({
             x: (index % 3) - 1,
             y: Math.floor(index / 3) - 1,
             cardId
         }))
+        // The majors passed over would otherwise lie bunched near the top of the deck.
+        if (minorBoard) shuffle(cards, deckPrng.random)
         const players = playerIds.map((playerId) => {
             const first = factions.find((faction) => faction.playerId === playerId)
             assertExists(first, 'Every player has a colour')
@@ -86,4 +95,18 @@ export class GnosticaGameInitializer
         })
         return new HydratedGnosticaGameState(gameState)
     }
+}
+
+// Takes the starting territories from the top of the shuffled deck: the first nine cards, or,
+// with majors kept off the board, the first nine minor cards (the deck is shuffled again after).
+function startingCards(cards: number[], minorOnly: boolean): number[] {
+    if (!minorOnly) return cards.splice(0, STARTING_TERRITORIES)
+    const taken: number[] = []
+    for (let index = 0; index < cards.length && taken.length < STARTING_TERRITORIES;) {
+        const cardId = cards[index]
+        assertExists(cardId, 'A card in the deck')
+        if (isMajor(cardId)) index += 1
+        else taken.push(...cards.splice(index, 1))
+    }
+    return taken
 }
