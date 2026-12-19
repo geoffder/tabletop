@@ -55,12 +55,16 @@
     const uid = $props.id()
     const discardOpener = `gn-discard-${uid}`
 
-    // A card that arrives here sent from nowhere else was drawn when the draw pile shrank in the
-    // change shown, for the same colour: it flies from the draw pile. Noted before the cards
-    // arriving are laid down.
+    // A card that arrives here sent from nowhere else was taken from the discard pile when it
+    // was there before the change shown, as Judgement takes them: it flies from the discard pile.
+    // Otherwise it was drawn when the draw pile shrank in the change, for the same colour: it
+    // flies from the draw pile. Noted before the cards arriving are laid down.
     let deck: HTMLButtonElement | undefined = $state()
+    let pile: HTMLDivElement | undefined = $state()
     let deckSeen: { remaining: number; faction?: number } | undefined
     let drew = false
+    let discardSeen: number[] = []
+    let takenBack = new Set<number>()
     $effect.pre(() => {
         const now = { remaining: game.deck.remaining, faction: faction?.id }
         drew =
@@ -68,8 +72,12 @@
             now.faction === deckSeen.faction &&
             now.remaining < deckSeen.remaining
         deckSeen = now
+        const left = new Set(discard)
+        takenBack = new Set(discardSeen.filter((cardId) => !left.has(cardId)))
+        discardSeen = [...discard]
     })
-    const fromDeck = () => (drew ? deck : undefined)
+    const fromPile = (cardId: number) => () =>
+        takenBack.has(cardId) ? pile : drew ? deck : undefined
     // How far round from upright each card of the hand leans, and how far it rises, in a fan:
     // the outer cards stand on the strip's foot and those between rise in an arc above them.
     const LEAN = 3.5
@@ -398,7 +406,7 @@
         {#each lifted ? [] : extras as cardId (cardId)}
             <div
                 class="played"
-                in:receiveCard={{ key: cardId, from: fromDeck }}
+                in:receiveCard={{ key: cardId, from: fromPile(cardId) }}
                 out:sendCard={{ key: cardId }}
             >
                 <HandCard
@@ -444,7 +452,7 @@
                                 style:transform={lift.cardId === cardId
                                     ? `translate(${lift.x}px, ${lift.y}px) scale(${lift.scale})`
                                     : undefined}
-                                in:receiveCard={{ key: cardId, from: fromDeck }}
+                                in:receiveCard={{ key: cardId, from: fromPile(cardId) }}
                                 out:sendCard={{ key: cardId }}
                                 {@attach out ? lifting(cardId) : undefined}
                                 {@attach session.cardFlights.handCard(cardId)}
@@ -474,7 +482,7 @@
                                             style:--tilt="{splayOf(extras.length - 1 - index)}deg"
                                             in:receiveCard|global={{
                                                 key: above,
-                                                from: fromDeck
+                                                from: fromPile(above)
                                             }}
                                             out:sendCard|global={{ key: above }}
                                         >
@@ -550,7 +558,11 @@
                 <span class="caption">Draw</span>
             </div>
             <div class="pile discard-pile" class:offering>
-                <div class="empty-pile" {@attach session.cardFlights.discardPile}></div>
+                <div
+                    class="empty-pile"
+                    bind:this={pile}
+                    {@attach session.cardFlights.discardPile}
+                ></div>
                 {#each pileTop as cardId (cardId)}
                     <div
                         class="top"

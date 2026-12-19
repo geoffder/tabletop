@@ -11,6 +11,31 @@ import {
 } from '$lib/board/pyramid.js'
 import type { BoardView } from '$lib/board/view.js'
 import { TEMPO } from '../tempo.js'
+import {
+    BEAM_LEAD,
+    drawMajor,
+    isMajorEffect,
+    majorLength,
+    paintMajor,
+    type MajorEffect
+} from './majorEffects.js'
+import {
+    streak,
+    crescent,
+    starPath,
+    sparkle,
+    leafPath,
+    dot,
+    loop,
+    outlineReach,
+    passing,
+    midpoint,
+    easeOut,
+    easeIn,
+    round,
+    seeded,
+    type Outline
+} from './shapes.js'
 
 // Each suit's power has its own flavour on the board, in its suit's colour, drawn as plain
 // shapes over the pieces it touches (no filters: see docs/phone-rendering.md):
@@ -46,10 +71,7 @@ const LEAVES = ['#2e9a4a', '#4cb85c', '#7cc96a', '#1f7a3a']
 const WATER = '#8cc4ff'
 const GOLD = '#ffe27a'
 
-// What shows on the table round a piece or card: an ellipse round a pyramid's base, or a
-// card's outline, as the table is tilted.
-export type Outline = { kind: 'round'; reach: number } | Card
-type Card = { kind: 'card'; width: number; height: number; turn: number }
+export type { Outline } from './shapes.js'
 
 // A pyramid as the board draws it, for the shards it breaks into.
 export type Drawn = {
@@ -84,6 +106,15 @@ export type PowerEffect =
       }
     | { kind: 'splash'; at: Point; outline: Outline; height: number; when: number }
     | { kind: 'glint'; at: Point; outline: Outline; height: number; when: number }
+    | MajorEffect
+
+// How long the board waits before it moves for an effect: a sword's blade flies, and the
+// Hierophant's beam comes down, before the pyramid under it changes.
+export function leadOf(effect: PowerEffect | undefined): number {
+    if (effect?.kind === 'strike') return STRIKE
+    if (effect?.kind === 'beam') return BEAM_LEAD
+    return 0
+}
 
 // A minion flashing its suit's ring as it acts.
 export type Charge = { at: Point; outline: Outline; color: string }
@@ -236,6 +267,10 @@ export class PowerEffects {
             paint(parts.bitsLight, { fill: GOLD })
             length = effect.when + Math.max(GLOW, GLINT)
             draw = (t) => drawGlint(effect, t - effect.when, view, parts, set)
+        } else if (isMajorEffect(effect)) {
+            paintMajor(effect, parts)
+            length = majorLength(effect)
+            draw = (t) => drawMajor(effect, t, view, parts, set)
         }
 
         const clock = { t: 0 }
@@ -651,170 +686,4 @@ function chipsOf(piece: Drawn, view: BoardView): Shard[] {
             )
             .join(' ')
     }))
-}
-
-// A streak along the line from `from` to `to`, between fractions `tail` and `head` of it,
-// widest at its head and tapering to a point at its tail.
-function streak(from: Point, to: Point, tail: number, head: number, width: number): string {
-    const dx = to.x - from.x
-    const dy = to.y - from.y
-    const length = Math.hypot(dx, dy) || 1
-    const nx = -dy / length
-    const ny = dx / length
-    const at = (along: number) => ({ x: from.x + dx * along, y: from.y + dy * along })
-    const t = at(tail)
-    const h = at(head)
-    const tip = at(Math.min(1, head + 6 / length))
-    const half = width / 2
-    return (
-        `M${round(t.x)} ${round(t.y)}` +
-        `L${round(h.x + nx * half)} ${round(h.y + ny * half)}` +
-        `L${round(tip.x)} ${round(tip.y)}` +
-        `L${round(h.x - nx * half)} ${round(h.y - ny * half)}Z`
-    )
-}
-
-// A crescent swept across `at` from upper left to lower right, `sweep` of the way through its
-// stroke: its leading edge runs ahead and its tail thins away behind it.
-function crescent(at: Point, reach: number, sweep: number, width: number): string {
-    if (sweep <= 0 || sweep >= 1.7) return ''
-    const from = (-150 * Math.PI) / 180
-    const to = (20 * Math.PI) / 180
-    const head = Math.min(1, sweep)
-    const tail = Math.max(0, sweep - 0.7)
-    if (head <= tail) return ''
-    const steps = 14
-    const outer: string[] = []
-    const inner: string[] = []
-    for (let step = 0; step <= steps; step++) {
-        const along = tail + ((head - tail) * step) / steps
-        const angle = from + (to - from) * along
-        const thick =
-            width *
-            Math.sin(Math.PI * Math.min(1, Math.max(0, (along - tail) / (head - tail || 1))))
-        const point = (r: number) =>
-            `${round(at.x + r * Math.cos(angle))} ${round(at.y + r * Math.sin(angle) * 0.62)}`
-        outer.push(point(reach + thick / 2))
-        inner.push(point(reach - thick / 2))
-    }
-    return `M${outer.join('L')}L${inner.reverse().join('L')}Z`
-}
-
-function starPath(at: Point, outer: number, inner: number, points: number, turn: number): string {
-    let d = ''
-    for (let index = 0; index < points * 2; index++) {
-        const angle = turn + (index / (points * 2)) * Math.PI * 2
-        const r = index % 2 === 0 ? outer * (index % 4 === 0 ? 1 : 0.62) : inner
-        const x = at.x + r * Math.cos(angle)
-        const y = at.y + r * Math.sin(angle)
-        d += `${index === 0 ? 'M' : 'L'}${round(x)} ${round(y)}`
-    }
-    return d + 'Z'
-}
-
-// A four-pointed glint.
-function sparkle(x: number, y: number, size: number): string {
-    if (size <= 0.2) return ''
-    const thin = size * 0.22
-    return (
-        `M${round(x)} ${round(y - size)}L${round(x + thin)} ${round(y - thin)}` +
-        `L${round(x + size)} ${round(y)}L${round(x + thin)} ${round(y + thin)}` +
-        `L${round(x)} ${round(y + size)}L${round(x - thin)} ${round(y + thin)}` +
-        `L${round(x - size)} ${round(y)}L${round(x - thin)} ${round(y - thin)}Z`
-    )
-}
-
-function leafPath(x: number, y: number, size: number, turn: number): string {
-    if (size <= 0.3) return ''
-    const angle = (turn * Math.PI) / 180
-    const cos = Math.cos(angle)
-    const sin = Math.sin(angle)
-    const at = (u: number, v: number) =>
-        `${round(x + u * cos - v * sin)} ${round(y + u * sin + v * cos)}`
-    const half = size / 2
-    const wide = size * 0.32
-    return `M${at(-half, 0)}Q${at(0, -wide)} ${at(half, 0)}Q${at(0, wide)} ${at(-half, 0)}Z`
-}
-
-function dot(x: number, y: number, r: number): string {
-    if (r <= 0) return ''
-    return `M${round(x - r)} ${round(y)}a${round(r)} ${round(r)} 0 1 0 ${round(r * 2)} 0a${round(r)} ${round(r)} 0 1 0 ${round(-r * 2)} 0`
-}
-
-// The outline of a piece or card on the table, spread out by `grow`.
-export function loop(centre: Point, outline: Outline, view: BoardView, grow: number): string {
-    if (outline.kind === 'round') {
-        const rx = outline.reach + grow
-        const ry = rx * view.tilt
-        return `M${round(centre.x - rx)} ${round(centre.y)}a${round(rx)} ${round(ry)} 0 1 0 ${round(rx * 2)} 0a${round(rx)} ${round(ry)} 0 1 0 ${round(-rx * 2)} 0`
-    }
-    // A card's corners rounded by how far the ring has spread, turned as the card lies and
-    // laid back with the table.
-    const halfWidth = outline.width / 2 + grow
-    const halfHeight = outline.height / 2 + grow
-    const corner = Math.min(halfWidth, halfHeight, 6 + grow)
-    const turn = (outline.turn * Math.PI) / 180
-    const points: Point[] = []
-    const corners = [
-        { x: halfWidth - corner, y: -halfHeight + corner, from: -Math.PI / 2 },
-        { x: halfWidth - corner, y: halfHeight - corner, from: 0 },
-        { x: -halfWidth + corner, y: halfHeight - corner, from: Math.PI / 2 },
-        { x: -halfWidth + corner, y: -halfHeight + corner, from: Math.PI }
-    ]
-    for (const { x, y, from } of corners) {
-        for (let step = 0; step <= 4; step++) {
-            const angle = from + (step / 4) * (Math.PI / 2)
-            points.push({ x: x + corner * Math.cos(angle), y: y + corner * Math.sin(angle) })
-        }
-    }
-    return (
-        points
-            .map(({ x, y }, index) => {
-                const tx = x * Math.cos(turn) - y * Math.sin(turn)
-                const ty = x * Math.sin(turn) + y * Math.cos(turn)
-                return `${index === 0 ? 'M' : 'L'}${round(centre.x + tx)} ${round(centre.y + ty * view.tilt)}`
-            })
-            .join('') + 'Z'
-    )
-}
-
-function outlineReach(outline: Outline): number {
-    return outline.kind === 'round' ? outline.reach : Math.min(outline.width, outline.height) / 2
-}
-
-// When a piece eased along its way by `ease` passes `along` of it, as a share of its time.
-function passing(ease: (t: number) => number, along: number): number {
-    let low = 0
-    let high = 1
-    for (let step = 0; step < 16; step++) {
-        const middle = (low + high) / 2
-        if (ease(middle) < along) low = middle
-        else high = middle
-    }
-    return (low + high) / 2
-}
-
-function midpoint(a: Point, b: Point): Point {
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-}
-
-function easeOut(t: number): number {
-    return 1 - (1 - t) ** 2
-}
-
-function easeIn(t: number): number {
-    return t * t
-}
-
-function round(value: number): number {
-    return Math.round(value * 10) / 10
-}
-
-// The same scatter every time a step plays, so a replay looks as the move did.
-function seeded(seed: number): () => number {
-    let state = (Math.abs(Math.floor(seed)) % 2147483646) + 1
-    return () => {
-        state = (state * 16807) % 2147483647
-        return (state - 1) / 2147483646
-    }
 }

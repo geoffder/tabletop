@@ -290,9 +290,6 @@
                     {/if}
                     {#if skipping}
                         {@render button('Skip', () => session.skipPower(), true)}
-                        {#if game.currentTurn().frames.length > 1 || (stepCard !== undefined && step.step.kind !== PowerKind.Reveal)}
-                            {@render button('End powers', () => session.skipPower(true), true)}
-                        {/if}
                     {/if}
                 </span>
             {/if}

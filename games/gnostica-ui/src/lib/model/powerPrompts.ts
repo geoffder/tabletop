@@ -70,26 +70,26 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
         how: 'use which power?'
     },
     [PowerKind.OrientMinion]: { ...GENERIC, minion: 'turn which minion?', target: 'turn a minion' },
+    // The Devil, Hierophant, Hermit, Justice and the Hanged Man: a minion only lends its reach,
+    // so their targets are offered without a minion chosen first, and say what reaches them.
     [PowerKind.OrientTarget]: {
         ...GENERIC,
-        minion: 'turn a target with which minion?',
-        target: 'turn a pyramid your minion targets'
+        target: 'turn a minion, or a pyramid a minion targets'
     },
     [PowerKind.Replace]: {
         ...GENERIC,
-        minion: 'replace a target with which minion?',
-        target: 'replace a pyramid with one of yours'
+        target: 'replace an enemy pyramid a minion targets'
     },
     [PowerKind.Relocate]: {
         ...GENERIC,
-        minion: 'send anywhere with which minion?',
-        target: 'send a pyramid or territory anywhere',
+        target: 'send a minion, or a pyramid or territory a minion targets',
+        pyramid: 'send a minion, or a pyramid a minion targets',
+        territory: 'send a territory a minion targets',
         where: 'send it where?'
     },
     [PowerKind.Trade]: {
         ...GENERIC,
-        minion: 'trade hands with which minion?',
-        target: "trade hands with a pyramid's owner"
+        target: 'trade hands with the owner of a pyramid a minion targets'
     },
     [PowerKind.Recall]: GENERIC,
     [PowerKind.Refresh]: GENERIC,

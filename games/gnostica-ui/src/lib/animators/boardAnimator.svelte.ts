@@ -10,6 +10,7 @@ import type {
 } from '@tabletop/frontend-components'
 import type { Point } from '@tabletop/common'
 import {
+    Facing,
     type HydratedGnosticaGameState,
     isUsePower,
     PowerKind,
@@ -33,15 +34,16 @@ import { destinationOf } from '$lib/model/useChoices.js'
 import { handOff } from '$lib/components/handFlight.js'
 import type { SpotOf } from './cardFlights.svelte.js'
 import type { PyramidPose } from '$lib/board/pyramid.js'
-import { PYRAMID_BASE, PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
+import { plasticColor, PYRAMID_BASE, PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
 import { POWER_TINTS } from '$lib/board/icons.js'
 import {
     type Charge,
+    leadOf,
     type Outline,
     type PowerEffect,
-    PowerEffects,
-    STRIKE
+    PowerEffects
 } from './effects/powerEffects.svelte.js'
+import { MAJOR_TINTS } from './effects/majorEffects.js'
 import { paintPyramid } from './paintPyramid.js'
 import { poseOf, setPose } from './svgPose.js'
 import { TEMPO } from './tempo.js'
@@ -372,10 +374,11 @@ export class BoardAnimator {
             if (node) this.liftOut(timeline, node, drop)
         }
 
-        // A sword's blade flies before the blow lands; every other power's flavour plays as its
-        // piece or card moves.
+        // A sword's blade flies before the blow lands, and the Hierophant's beam comes down
+        // before the pyramid is replaced; every other power's flavour plays as its piece or card
+        // moves.
         const whole = gsap.timeline()
-        whole.add(timeline, power?.effect?.kind === 'strike' ? STRIKE : 0)
+        whole.add(timeline, leadOf(power?.effect))
         if (power) {
             const effect = power.effect
             if (effect && (effect.kind === 'splash' || effect.kind === 'glint')) {
@@ -681,19 +684,20 @@ export class BoardAnimator {
             state.board.territories.find((territory) => territory.x === x && territory.y === y)
         const centreOf = (space: { x: number; y: number }) => screenCentre(layout, view, space)
         const minions = 'minionIds' in use ? use.minionIds : 'minionId' in use ? [use.minionId] : []
-        const chargesIn = (kind: PowerKind) =>
+        const chargesIn = (kind: PowerKind | keyof typeof MAJOR_TINTS) =>
             minions.flatMap((id) => {
                 const placed = before.get(id)
-                return placed
-                    ? [
-                          {
-                              at: placed.at,
-                              outline: round(placed),
-                              color: POWER_TINTS[kind] ?? '#fff'
-                          }
-                      ]
-                    : []
+                const color =
+                    kind in MAJOR_TINTS
+                        ? MAJOR_TINTS[kind as keyof typeof MAJOR_TINTS]
+                        : (POWER_TINTS[kind as PowerKind] ?? '#fff')
+                return placed ? [{ at: placed.at, outline: round(placed), color }] : []
             })
+        // A pyramid's tip on screen, where Judgement's call rises from.
+        const tip = (placed: PlacedPiece) => ({
+            x: placed.at.x,
+            y: placed.at.y - height(placed) * view.rise
+        })
         switch (use.kind) {
             case UseKind.AttackPyramid: {
                 const target = before.get(use.pieceId)
@@ -855,8 +859,111 @@ export class BoardAnimator {
                     landing: territory.cardId
                 }
             }
-            default:
-                return undefined
+            case UseKind.Orient: {
+                const target = before.get(use.pieceId)
+                const minion = before.get(use.minionId)
+                const was = from.board.pyramid(use.pieceId)
+                if (!target || !was) return undefined
+                const devil = use.minionId !== use.pieceId
+                return {
+                    effect: {
+                        kind: 'compel',
+                        at: target.at,
+                        outline: round(target),
+                        cord:
+                            devil && minion ? { from: body(minion), to: body(target) } : undefined,
+                        clockwise: clockwise(was.facing, use.facing),
+                        time: TURN
+                    },
+                    charges: devil ? chargesIn('devil') : []
+                }
+            }
+            case UseKind.Replace: {
+                const target = before.get(use.pieceId)
+                if (!target) return { charges: chargesIn('hierophant') }
+                return {
+                    effect: {
+                        kind: 'beam',
+                        at: target.at,
+                        outline: round(target),
+                        height: height(target)
+                    },
+                    charges: chargesIn('hierophant')
+                }
+            }
+            case UseKind.RelocatePyramid: {
+                const was = before.get(use.pieceId)
+                const now = after.get(use.pieceId)
+                if (!was || !now) return { charges: chargesIn('hermit') }
+                return {
+                    effect: {
+                        kind: 'lantern',
+                        from: was.at,
+                        to: now.at,
+                        fromOutline: round(was),
+                        toOutline: round(now),
+                        time: MOVE
+                    },
+                    charges: chargesIn('hermit')
+                }
+            }
+            case UseKind.RelocateTerritory: {
+                const now = territoryAt(to, use.x, use.y)
+                const was = now && from.board.territories.find((t) => t.cardId === now.cardId)
+                if (!now || !was) return { charges: chargesIn('hermit') }
+                return {
+                    effect: {
+                        kind: 'lantern',
+                        from: centreOf(was),
+                        to: centreOf(now),
+                        fromOutline: card(was),
+                        toOutline: card(now),
+                        time: MOVE
+                    },
+                    charges: chargesIn('hermit')
+                }
+            }
+            case UseKind.Trade: {
+                const minion = before.get(use.minionId)
+                const target = before.get(use.pieceId)
+                if (!minion || !target) return { charges: chargesIn('trade') }
+                const lit = (placed: PlacedPiece) =>
+                    plasticColor(pyramidColor(from, placed.pyramid.id), 'lit')
+                return {
+                    effect: {
+                        kind: 'swap',
+                        a: body(minion),
+                        b: body(target),
+                        aOutline: round(minion),
+                        aBase: minion.at,
+                        bOutline: round(target),
+                        bBase: target.at,
+                        colors: [lit(minion), lit(target)]
+                    },
+                    charges: chargesIn('trade')
+                }
+            }
+            case UseKind.Recall: {
+                const minion = before.get(use.minionId)
+                if (!minion) return undefined
+                return {
+                    effect: {
+                        kind: 'call',
+                        at: tip(minion),
+                        outline: round(minion),
+                        base: minion.at
+                    },
+                    charges: chargesIn('judgement')
+                }
+            }
+            case UseKind.Copy: {
+                const territory = territoryAt(from, use.x, use.y)
+                if (!territory) return undefined
+                return {
+                    effect: { kind: 'echo', at: centreOf(territory), outline: card(territory) },
+                    charges: []
+                }
+            }
         }
     }
 
@@ -1251,4 +1358,14 @@ function bodyHeight(placed: PlacedPiece): number {
 
 function samePiece(a: Pyramid, b: Pyramid): boolean {
     return a.x === b.x && a.y === b.y && a.facing === b.facing
+}
+
+// Whether a pyramid turning from one facing to another turns clockwise, seen from above: a
+// quarter or half turn round the compass, or any turn up or down.
+function clockwise(from: Facing, to: Facing): boolean {
+    const compass = [Facing.North, Facing.East, Facing.South, Facing.West]
+    const a = compass.indexOf(from)
+    const b = compass.indexOf(to)
+    if (a < 0 || b < 0) return true
+    return (b - a + 4) % 4 !== 3
 }
