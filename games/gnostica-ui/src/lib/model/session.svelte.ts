@@ -155,10 +155,23 @@ function suitOf(use: PowerUse): PowerKind | undefined {
     }
 }
 
-// A use with its minions left out, to find the uses that differ only in which minion acts.
+// Every minion a use names: both rods', discs' or swords' of a combined use.
+function minionsOf(use: PowerUse): number[] {
+    if (use.kind === UseKind.Move) return use.legs.map((leg) => leg.minionId)
+    if ('minionIds' in use) return [...use.minionIds]
+    if ('minionId' in use) return [use.minionId]
+    return []
+}
+
+// A use with its minions left out, to find the uses that differ only in which minion acts. A
+// Chariot's turn between its rods goes too: it shows in where the pyramid ends, and the pyramid
+// may be turned again once there.
 function withoutMinion(use: PowerUse): PowerUse {
     if (use.kind === UseKind.Move) {
-        return { ...use, legs: use.legs.map((leg) => ({ ...leg, minionId: -1 })) }
+        return {
+            ...use,
+            legs: use.legs.map((leg) => ({ minionId: -1, distance: leg.distance }))
+        }
     }
     if ('minionIds' in use) return { ...use, minionIds: use.minionIds.map(() => -1) }
     if ('minionId' in use) return { ...use, minionId: -1 }
@@ -371,13 +384,11 @@ export class GnosticaGameSession extends GameSession<
     )
 
     // Whether the current power offers its targets at once (TARGET_FIRST, with Auto-pick
-    // minions on). Not the first power of the Chariot, Strength, Death and the Sun, whose held
-    // halves still name their minion.
+    // minions on). The first power of the Chariot, Strength, Death and the Sun too: a first
+    // power held for the second (a half) is offered whichever minion uses it, and the second
+    // finishes it whichever minion reaches.
     targetFirst: boolean = $derived(
-        this.autoMinions &&
-            this.currentPower !== undefined &&
-            TARGET_FIRST.has(this.currentPower) &&
-            this.gameState.combinedStep() === undefined
+        this.autoMinions && this.currentPower !== undefined && TARGET_FIRST.has(this.currentPower)
     )
 
     // For a power offering its targets at once, the uses alike but for their minion, by the
@@ -439,14 +450,23 @@ export class GnosticaGameSession extends GameSession<
         return best
     }
 
+    // Of two uses alike but for their minions: the one whose pyramid acted on is its own minion,
+    // then the one with the larger minions, then on the more valuable cards, then the lowest.
     private actsBetter(use: PowerUse, than: PowerUse): boolean {
         const rank = (candidate: PowerUse) => {
-            const minion = minionOf(candidate)
-            if (minion === undefined) return [0, 0, 0, 0]
-            const self = 'pieceId' in candidate && candidate.pieceId === minion ? 1 : 0
-            const pyramid = this.gameState.board.pyramid(minion)
-            const card = pyramid && this.gameState.board.territoryAt(pyramid)
-            return [self, pieceSize(minion), card ? cardValue(card.cardId) : 0, -minion]
+            const minions = minionsOf(candidate)
+            const acted = 'pieceId' in candidate ? candidate.pieceId : undefined
+            const ranks = minions.map((minion) => {
+                const pyramid = this.gameState.board.pyramid(minion)
+                const card = pyramid && this.gameState.board.territoryAt(pyramid)
+                return [
+                    minion === acted ? 1 : 0,
+                    pieceSize(minion),
+                    card ? cardValue(card.cardId) : 0,
+                    -minion
+                ]
+            })
+            return [0, 1, 2, 3].map((at) => ranks.reduce((sum, rank) => sum + rank[at]!, 0))
         }
         const a = rank(use)
         const b = rank(than)
@@ -455,6 +475,26 @@ export class GnosticaGameSession extends GameSession<
         }
         return false
     }
+
+    // The halves on offer: with targets offered at once, those alike but for their first minion
+    // as one, finished by any of their completions.
+    private firstHalves: Half[] = $derived.by(() => {
+        if (!this.targetFirst) return this.halves
+        const groups = new Map<string, Half>()
+        for (const half of this.halves) {
+            const key = [
+                'half',
+                half.target,
+                half.destination ? spaceKey(half.destination) : '',
+                half.card ?? '',
+                half.label
+            ].join('|')
+            const held = groups.get(key)
+            if (held) held.completions.push(...half.completions)
+            else groups.set(key, { ...half, key, completions: [...half.completions] })
+        }
+        return [...groups.values()]
+    })
 
     // Everything the current power could do first: single uses and the first halves of
     // combined ones, each with the minion acting (unless it only lends its reach) and what it
@@ -473,11 +513,11 @@ export class GnosticaGameSession extends GameSession<
                 ...takenCardOf(use)
             }
         }),
-        ...this.halves.map((half) => ({
+        ...this.firstHalves.map((half) => ({
             key: half.key,
             label: half.label,
             target: half.target,
-            minion: half.minion,
+            ...(this.targetFirst ? {} : { minion: half.minion }),
             half,
             ...(half.destination ? { destination: half.destination } : {}),
             ...(half.card === undefined ? {} : { card: half.card })
@@ -581,8 +621,10 @@ export class GnosticaGameSession extends GameSession<
     // The first half chosen of a combined use, which the second power must finish.
     selectedHalf: Half | undefined = $derived(this.chosenFirst?.half)
 
+    // The minions that may use the second power, chosen first unless targets are offered at
+    // once, when every one's finish is offered together.
     partnerChoices: number[] = $derived(
-        this.selectedHalf
+        this.selectedHalf && !this.targetFirst
             ? [...new Set(this.selectedHalf.completions.map((completion) => completion.partner))]
             : []
     )
@@ -594,9 +636,50 @@ export class GnosticaGameSession extends GameSession<
         return this.partnerChoices.length === 1 ? only : undefined
     })
 
-    // The combined uses the chosen partner can finish the half with.
+    // With targets offered at once, the combined uses finishing the half, alike but for their
+    // minions, by the key of the one standing for them all (actsBetter): where a rod leaves the
+    // pyramid is part of it, as each minion pushes its own way.
+    private finishingAlike: ReadonlyMap<string, PowerUse[]> = $derived.by(() => {
+        const half = this.selectedHalf
+        if (!half || !this.targetFirst) return new Map()
+        const groups = new Map<string, PowerUse[]>()
+        for (const { use } of half.completions) {
+            const destination = destinationOf(this.gameState, use)
+            const key = [
+                destination ? spaceKey(destination) : '',
+                choiceKey(withoutMinion(use))
+            ].join(' ')
+            groups.set(key, [...(groups.get(key) ?? []), use])
+        }
+        const alike = new Map<string, PowerUse[]>()
+        for (const uses of groups.values()) {
+            const best = uses.reduce((held, use) => (this.actsBetter(use, held) ? use : held))
+            alike.set(choiceKey(best), uses)
+        }
+        return alike
+    })
+
+    // The combined uses the chosen partner can finish the half with, or with targets offered at
+    // once, any minion can.
     private finishingChoices: Choice[] = $derived.by(() => {
         const half = this.selectedHalf
+        if (half && this.targetFirst) {
+            return [...this.finishingAlike.keys()].flatMap((key) => {
+                const use = this.finishingAlike.get(key)?.find((alike) => choiceKey(alike) === key)
+                if (!use) return []
+                const destination = destinationOf(this.gameState, use)
+                return [
+                    {
+                        key,
+                        label: choiceLabel(this.gameState, use),
+                        target: half.target,
+                        use,
+                        ...(destination ? { destination } : {}),
+                        ...takenCardOf(use)
+                    }
+                ]
+            })
+        }
         const partner = this.selectedPartner
         if (!half || partner === undefined) return []
         const seen = new Map<string, Choice>()
@@ -859,13 +942,21 @@ export class GnosticaGameSession extends GameSession<
     // The minions that could be credited with the use chosen, asked for only where the Star
     // Wheel's bonus would follow the one credited: the wheel is on, its bonus not yet offered this
     // turn, and the colour's zodiac pyramid stands on the segment of the use's suit.
+    // A combined use credits both its minions, so the question is asked only where the uses
+    // alike credit different minions.
     creditChoices: number[] = $derived.by(() => {
         const choice = this.selectedChoice
-        if (!this.targetFirst || this.selectedHalf || !choice?.use) return []
+        if (!this.targetFirst || !choice?.use) return []
         if (!this.wheelFollows(choice.use)) return []
-        const alike = this.alikeUses.get(choice.key) ?? []
-        return [...new Set(alike.map(minionOf).filter((minion) => minion !== undefined))]
+        const alike = this.alikeOf(choice.key)
+        const credits = new Set(alike.map((use) => minionsOf(use).toSorted().join(',')))
+        if (credits.size < 2) return []
+        return [...new Set(alike.flatMap(minionsOf))]
     })
+
+    private alikeOf(key: string): PowerUse[] {
+        return (this.selectedHalf ? this.finishingAlike : this.alikeUses).get(key) ?? []
+    }
 
     private wheelFollows(use: PowerUse): boolean {
         const state = this.gameState
@@ -892,8 +983,12 @@ export class GnosticaGameSession extends GameSession<
     private credited(choice: Choice): Choice {
         const credit = this.selectedCredit
         if (credit === undefined || choice.key !== this.selectedChoice?.key) return choice
-        const use = (this.alikeUses.get(choice.key) ?? []).find(
-            (alike) => minionOf(alike) === credit
+        const crediting = this.alikeOf(choice.key).filter((alike) =>
+            minionsOf(alike).includes(credit)
+        )
+        const use = crediting.reduce<PowerUse | undefined>(
+            (held, alike) => (held === undefined || this.actsBetter(alike, held) ? alike : held),
+            undefined
         )
         return use ? { ...choice, key: choiceKey(use), use } : choice
     }
@@ -1076,15 +1171,15 @@ export class GnosticaGameSession extends GameSession<
             return
         }
         if (!this.canUsePower) return
+        if (this.awaitingCredit) {
+            if (this.creditChoices.includes(pieceId)) this.chooseCredit(pieceId)
+            return
+        }
         if (this.selectedHalf) {
             if (this.partnerChoices.includes(pieceId)) {
                 this.selectPlay(withPartner(this.ownPlay, pieceId, 'manual'))
                 this.commitIfReady()
             }
-            return
-        }
-        if (this.awaitingCredit) {
-            if (this.creditChoices.includes(pieceId)) this.chooseCredit(pieceId)
             return
         }
         const key = pieceKey(pieceId)
@@ -1138,7 +1233,11 @@ export class GnosticaGameSession extends GameSession<
         if (target !== undefined && chosenTarget(selection) === undefined) {
             selection = withTarget(selection, target)
         }
-        if (choice && chosenChoice(selection) === undefined) {
+        if (this.selectedHalf) {
+            if (choice && chosenFinish(selection) === undefined) {
+                selection = withFinish(selection, choice.key)
+            }
+        } else if (choice && chosenChoice(selection) === undefined) {
             selection = withChoice(selection, choice.key, 'auto')
         }
         this.selectPlay(withCredit(selection, minion))
@@ -1559,6 +1658,7 @@ export class GnosticaGameSession extends GameSession<
 
     pieceTargets: ReadonlySet<number> = $derived.by(() => {
         if (this.isChoosingOption) return this.orientable
+        if (this.awaitingCredit) return new Set(this.creditChoices)
         if (this.selectedHalf) {
             return this.selectedPartner === undefined ? new Set(this.partnerChoices) : new Set()
         }
