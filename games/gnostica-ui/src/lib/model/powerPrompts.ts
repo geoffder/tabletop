@@ -61,7 +61,7 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
         verb: 'shrink',
         lowest: 'destroy',
         where: GENERIC.where,
-        how: 'attack how?'
+        how: 'shrink how far?'
     },
     [PowerKind.Any]: {
         ...GENERIC,
