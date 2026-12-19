@@ -232,6 +232,28 @@ describe('using a power', () => {
         expect(session.gameState.board.pyramid(20)).toMatchObject({ x: 2, y: 0 })
     })
 
+    it('takes back cards for Judgement with its strongest minion, none chosen', async () => {
+        const session = await sessionFor(scenario('more-major-arcana'))
+        session.tapHandCard(Major.Judgement)
+        await landed(session, 1)
+        expect(session.minionChoices).toEqual([])
+        // The large pyramid's three pips, held to the two the hand has room for.
+        expect(session.recallLimit).toBe(2)
+        const [first, second] = session.gameState.discard
+        if (first === undefined || second === undefined) throw Error('Cards discarded')
+        session.tapDiscard(first)
+        session.tapDiscard(second)
+        flushSync()
+        session.recall()
+        await landed(session, 2)
+        const taken = session.actions.at(-1)
+        expect(taken && 'use' in taken ? taken.use : undefined).toMatchObject({
+            kind: UseKind.Recall,
+            minionId: 10,
+            cardIds: [first, second]
+        })
+    })
+
     it('takes back the stages one Undo at a time before the action', async () => {
         const session = await sessionFor(scenario('middle-game'))
         session.tapPiece(11)

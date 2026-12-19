@@ -341,6 +341,27 @@ export class GnosticaGameSession extends GameSession<
         return [...best.values()]
     })
 
+    // The minion with the most pips, then the one on the most valuable card, then the lowest.
+    private strongest(minionIds: number[]): number | undefined {
+        const rank = (minion: number) => {
+            const pyramid = this.gameState.board.pyramid(minion)
+            const card = pyramid && this.gameState.board.territoryAt(pyramid)
+            return [pieceSize(minion), card ? cardValue(card.cardId) : 0, -minion]
+        }
+        let best: number | undefined
+        for (const minion of minionIds) {
+            if (best === undefined) {
+                best = minion
+                continue
+            }
+            const a = rank(minion)
+            const b = rank(best)
+            const index = a.findIndex((value, at) => value !== b[at])
+            if (index >= 0 && a[index]! > b[index]!) best = minion
+        }
+        return best
+    }
+
     private actsBetter(use: PowerUse, than: PowerUse): boolean {
         const rank = (candidate: PowerUse) => {
             if (!('minionId' in candidate)) return [0, 0, 0, 0]
@@ -386,8 +407,8 @@ export class GnosticaGameSession extends GameSession<
         }))
     ])
 
-    // The minions with something to do; a step without a minion (the World) goes straight on.
-    minionChoices: number[] = $derived([
+    // The minions able to act, whether or not one is to be chosen.
+    private ableMinions: number[] = $derived([
         ...new Set(
             this.firstChoices
                 .map((choice) => choice.minion)
@@ -395,7 +416,15 @@ export class GnosticaGameSession extends GameSession<
         )
     ])
 
+    // The minions with something to do; a step without a minion (the World) goes straight on.
+    // Judgement's minion only sets how many cards it takes back, so the one taking the most acts
+    // with no choice made.
+    minionChoices: number[] = $derived(
+        this.currentPower === PowerKind.Recall ? [] : this.ableMinions
+    )
+
     selectedMinion: number | undefined = $derived.by(() => {
+        if (this.currentPower === PowerKind.Recall) return this.strongest(this.ableMinions)
         const minion = chosenMinion(this.ownPlay)
         if (minion !== undefined && this.minionChoices.includes(minion)) return minion
         const [only] = this.minionChoices
