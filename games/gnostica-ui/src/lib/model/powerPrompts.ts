@@ -130,7 +130,7 @@ export function boardPrompt(asks: PowerPrompts, marked: Marked): string {
 }
 
 // A prompt for the board's targets and a card's use together, the card's verb left out where
-// both share it: "shrink a pyramid, or the Queen of Cups into a card from your hand".
+// both share it: "shrink a pyramid, or the Queen of Cups into a card from hand".
 export function orCard(board: string, card: string): string {
     const [verb, ...rest] = card.split(' ')
     const shared = verb !== undefined && rest.length > 0 && board.startsWith(`${verb} `)
