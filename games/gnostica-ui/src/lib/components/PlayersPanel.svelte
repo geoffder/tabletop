@@ -448,7 +448,6 @@
 
     .card.challenging::before {
         border-color: rgb(255 140 72 / 0.55);
-        animation: gn-challenge-pulse 1.6s ease-in-out infinite;
     }
 
     /* What runs the card's whole width along its foot, over its frame and colour ribbon. */
@@ -491,17 +490,5 @@
         font-weight: 600;
         white-space: nowrap;
         opacity: 0.95;
-    }
-
-    @keyframes gn-challenge-pulse {
-        50% {
-            opacity: 0.25;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .card.challenging::before {
-            animation: none;
-        }
     }
 </style>
