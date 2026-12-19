@@ -519,12 +519,47 @@ describe('shortcuts, one power at a time', () => {
         session.tapSpace({ x: 0, y: 2 })
         flushSync()
         expect(session.selectedHalf).toBeDefined()
-        expect([...session.destinationChoices.keys()].toSorted()).toEqual(['0,3', '0,4'])
+        // On south, or turned north at the stop and back the way it came.
+        expect([...session.destinationChoices.keys()].toSorted()).toEqual([
+            '0,0',
+            '0,1',
+            '0,3',
+            '0,4'
+        ])
         session.tapSpace({ x: 0, y: 3 })
         flushSync()
         session.chooseFacing(undefined)
         await landed(session, 2)
         expect(session.gameState.board.pyramid(5)).toMatchObject({ x: 0, y: 3 })
+    })
+
+    it('lets the Chariot turn a pyramid moving itself at a stop in the void', async () => {
+        const session = await sessionFor(
+            arranged(
+                [at(5, 0, 0, Facing.South)],
+                [Major.Chariot],
+                [
+                    { x: 0, y: 0, cardId: 25 },
+                    { x: 0, y: 4, cardId: 26 }
+                ]
+            )
+        )
+        session.tapHandCard(Major.Chariot)
+        await landed(session, 1)
+        session.tapPiece(5)
+        flushSync()
+        session.tapSpace({ x: 0, y: 2 })
+        flushSync()
+        // Turned north in the void at (0, 2), the second rod takes it one back to (0, 1).
+        session.tapSpace({ x: 0, y: 1 })
+        flushSync()
+        session.chooseFacing(undefined)
+        await landed(session, 2)
+        expect(session.gameState.board.pyramid(5)).toMatchObject({
+            x: 0,
+            y: 1,
+            facing: Facing.North
+        })
     })
 
     it('lets the Sun make a medium pyramid when no small one is left', async () => {

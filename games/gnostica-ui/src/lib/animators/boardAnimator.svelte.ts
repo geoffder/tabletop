@@ -21,7 +21,15 @@ import {
     UseKind
 } from '@tabletop/gnostica'
 import type { GnosticaGameSession } from '$lib/model/session.svelte.js'
-import { cardBox, placePieces, screenCentre, type PlacedPiece } from '$lib/board/placement.js'
+import {
+    cardBox,
+    placeOnBoard,
+    placePieces,
+    pyramidColor,
+    screenCentre,
+    type PlacedPiece
+} from '$lib/board/placement.js'
+import { destinationOf } from '$lib/model/useChoices.js'
 import { handOff } from '$lib/components/handFlight.js'
 import type { SpotOf } from './cardFlights.svelte.js'
 import type { PyramidPose } from '$lib/board/pyramid.js'
@@ -241,6 +249,9 @@ export class BoardAnimator {
         this.arrivingCards = flights
             .filter((flight) => flight.arriving && hovering.has(spaceKeyOf(flight.territory)))
             .map(({ territory }) => ({ territory, at: cardAt(territory) }))
+        // The Chariot's two rods moving one pyramid: where the first leaves it, so it goes there
+        // and on, turning there if it was turned, rather than straight to where it ends.
+        const stop = quick || !isUsePower(action) ? undefined : this.stopOf(action, from)
         const turned = [...after.values()].flatMap((placed) => {
             const was = before.get(placed.pyramid.id) ?? exchanged.get(placed.pyramid.id)
             if (!was || was.pyramid.facing === placed.pyramid.facing) return []
@@ -249,10 +260,12 @@ export class BoardAnimator {
         const power =
             quick || !isUsePower(action)
                 ? undefined
-                : this.effectOf(action, from, to, before, after)
+                : this.effectOf(action, from, to, before, after, stop?.at)
         if (power) this.effects.show(power.effect, this.session.view)
-        const hops = this.planHops(before, after)
+        const hops = this.planHops(before, after, stop?.pyramid.id)
         for (const pieceId of hops.keys()) this.airborne.add(pieceId)
+        const legs = stop && this.legsVia(stop, before, after)
+        if (legs && legs.peaks.some((peak) => peak > 0)) this.airborne.add(stop.pyramid.id)
         if (!quick) {
             for (const { placed, from } of turned) {
                 if (from.kind === 'turning' || placed.pose.kind === 'turning') continue
@@ -260,6 +273,25 @@ export class BoardAnimator {
                     kind: 'turning',
                     from,
                     to: placed.pose,
+                    t: 0
+                })
+            }
+            // Turned at the stop and back again is turned all the same, and drawn live.
+            const was = stop && before.get(stop.pyramid.id)
+            const ends = stop && after.get(stop.pyramid.id)
+            if (
+                stop &&
+                was &&
+                ends &&
+                !this.turning.has(stop.pyramid.id) &&
+                was.pose.kind !== 'turning' &&
+                ends.pose.kind !== 'turning' &&
+                stop.pyramid.facing !== was.pyramid.facing
+            ) {
+                this.turning.set(stop.pyramid.id, {
+                    kind: 'turning',
+                    from: was.pose,
+                    to: ends.pose,
                     t: 0
                 })
             }
@@ -284,9 +316,13 @@ export class BoardAnimator {
                 const dy = was.at.y - placed.at.y
                 const moved = dx !== 0 || dy !== 0
                 const peak = hops.get(pieceId)
+                const turn = this.turning.get(pieceId)
+                if (legs && stop && pieceId === stop.pyramid.id) {
+                    this.twoLegs(timeline, node, was, stop, placed, legs.peaks, turn, move)
+                    continue
+                }
                 if (peak !== undefined) this.hop(timeline, node, pieceId, dx, dy, peak, move, quick)
                 else if (moved) this.slide(timeline, node, dx, dy, move)
-                const turn = this.turning.get(pieceId)
                 if (turn) {
                     this.turn(timeline, placed, turn, moved ? move : TURN)
                 } else if (!moved && !samePiece(was.pyramid, placed.pyramid)) {
@@ -615,7 +651,8 @@ export class BoardAnimator {
         from: HydratedGnosticaGameState,
         to: HydratedGnosticaGameState,
         before: Map<number, PlacedPiece>,
-        after: Map<number, PlacedPiece>
+        after: Map<number, PlacedPiece>,
+        via?: Point
     ):
         | { effect?: PowerEffect; charges: Charge[]; shattered?: number; landing?: number }
         | undefined {
@@ -715,6 +752,7 @@ export class BoardAnimator {
                         kind: 'trail',
                         from: start.at,
                         to: end.at,
+                        ...(via ? { via } : {}),
                         width: PYRAMID_BASE[pieceSize(use.pieceId)] * scale,
                         time: MOVE,
                         lift: height(end) * 0.55
@@ -827,41 +865,186 @@ export class BoardAnimator {
     // tallest it passes. One with a clear way slides along the table.
     private planHops(
         before: Map<number, PlacedPiece>,
-        after: Map<number, PlacedPiece>
+        after: Map<number, PlacedPiece>,
+        skip?: number
     ): Map<number, number> {
-        const scale = this.session.layout.pieceScale
-        const tilt = this.session.view.tilt
-        const moving = [...after.values()].filter((placed) => {
-            const was = before.get(placed.pyramid.id)
-            return was && (was.at.x !== placed.at.x || was.at.y !== placed.at.y)
-        })
-        const still = [...after.values()].filter((placed) => !moving.includes(placed))
+        const still = this.stillPieces(before, after)
         const hops = new Map<number, number>()
-        for (const placed of moving) {
+        for (const placed of after.values()) {
             const id = placed.pyramid.id
-            const start = before.get(id)!.at
-            // Measured on the table, the view's foreshortening of distances away undone.
-            const way = { x: placed.at.x - start.x, y: (placed.at.y - start.y) / tilt }
-            const length = way.x * way.x + way.y * way.y
-            let peak = 0
-            for (const other of still) {
-                const off = { x: other.at.x - start.x, y: (other.at.y - start.y) / tilt }
-                const t = (off.x * way.x + off.y * way.y) / length
-                // Those it leaves or joins on a space stand beside where it starts and ends.
-                if (t <= 0.1 || t >= 0.9) continue
-                const apart = Math.hypot(off.x - way.x * t, off.y - way.y * t)
-                const reach =
-                    (PYRAMID_BASE[pieceSize(id)] + PYRAMID_BASE[pieceSize(other.pyramid.id)]) *
-                    scale *
-                    0.5
-                if (apart >= reach) continue
-                const clear = bodyHeight(other) * scale + HOP_MARGIN
-                const at = Math.min(Math.max(t, 0.25), 0.75)
-                peak = Math.max(peak, clear / (4 * at * (1 - at)))
-            }
+            const was = before.get(id)
+            if (id === skip || !was || still.includes(placed)) continue
+            const peak = this.peakOver(id, was.at, placed.at, still)
             if (peak > 0) hops.set(id, peak)
         }
         return hops
+    }
+
+    // The pyramids that stay where they stood.
+    private stillPieces(
+        before: Map<number, PlacedPiece>,
+        after: Map<number, PlacedPiece>
+    ): PlacedPiece[] {
+        return [...after.values()].filter((placed) => {
+            const was = before.get(placed.pyramid.id)
+            return !was || (was.at.x === placed.at.x && was.at.y === placed.at.y)
+        })
+    }
+
+    // How high a pyramid must rise going from `start` to `end` to clear the still pyramids in its
+    // way: 0 where none is.
+    private peakOver(id: number, start: Point, end: Point, still: PlacedPiece[]): number {
+        const scale = this.session.layout.pieceScale
+        const tilt = this.session.view.tilt
+        // Measured on the table, the view's foreshortening of distances away undone.
+        const way = { x: end.x - start.x, y: (end.y - start.y) / tilt }
+        const length = way.x * way.x + way.y * way.y
+        if (length === 0) return 0
+        let peak = 0
+        for (const other of still) {
+            if (other.pyramid.id === id) continue
+            const off = { x: other.at.x - start.x, y: (other.at.y - start.y) / tilt }
+            const t = (off.x * way.x + off.y * way.y) / length
+            // Those it leaves or joins on a space stand beside where it starts and ends.
+            if (t <= 0.1 || t >= 0.9) continue
+            const apart = Math.hypot(off.x - way.x * t, off.y - way.y * t)
+            const reach =
+                (PYRAMID_BASE[pieceSize(id)] + PYRAMID_BASE[pieceSize(other.pyramid.id)]) *
+                scale *
+                0.5
+            if (apart >= reach) continue
+            const clear = bodyHeight(other) * scale + HOP_MARGIN
+            const at = Math.min(Math.max(t, 0.25), 0.75)
+            peak = Math.max(peak, clear / (4 * at * (1 - at)))
+        }
+        return peak
+    }
+
+    // Where the Chariot's first rod leaves the pyramid it moves with both: placed as it would
+    // stand there, turned as the first leg turns it.
+    private stopOf(action: UsePower, from: HydratedGnosticaGameState): PlacedPiece | undefined {
+        const use = action.use
+        if (use.kind !== UseKind.Move || use.legs.length !== 2) return undefined
+        const [first] = use.legs
+        const piece = from.board.pyramid(use.pieceId)
+        const space = first && destinationOf(from, { ...use, legs: [first] })
+        if (!piece || !first || !space) return undefined
+        const board = {
+            territories: from.board.territories,
+            pyramids: from.board.pyramids.map((pyramid) =>
+                pyramid.id === use.pieceId
+                    ? { ...pyramid, ...space, facing: first.facing ?? pyramid.facing }
+                    : pyramid
+            )
+        }
+        return placeOnBoard(
+            board,
+            (pieceId) => pyramidColor(from, pieceId),
+            this.session.layout,
+            this.session.view
+        ).find((placed) => placed.pyramid.id === use.pieceId)
+    }
+
+    // How high each leg of a two-leg move rises to clear what it passes.
+    private legsVia(
+        stop: PlacedPiece,
+        before: Map<number, PlacedPiece>,
+        after: Map<number, PlacedPiece>
+    ): { peaks: [number, number] } | undefined {
+        const id = stop.pyramid.id
+        const was = before.get(id)
+        const ends = after.get(id)
+        if (!was || !ends) return undefined
+        const still = this.stillPieces(before, after)
+        return {
+            peaks: [
+                this.peakOver(id, was.at, stop.at, still),
+                this.peakOver(id, stop.at, ends.at, still)
+            ]
+        }
+    }
+
+    // Moves a pyramid to the Chariot's stop and on to where it ends, a leg at a time, each a hop
+    // where it must clear others and a slide where it need not, turning on the leg that turns it.
+    private twoLegs(
+        timeline: gsap.core.Timeline,
+        node: SVGGElement,
+        was: PlacedPiece,
+        stop: PlacedPiece,
+        placed: PlacedPiece,
+        peaks: [number, number],
+        turn: PyramidPose | undefined,
+        time: number
+    ) {
+        this.touched.push(node)
+        const id = placed.pyramid.id
+        const rise = this.session.view.rise
+        const grow = HOP_GROW / (PYRAMID_HEIGHT[PyramidSize.Large] * this.session.layout.pieceScale)
+        const offset = (point: Point) => ({ x: point.x - placed.at.x, y: point.y - placed.at.y })
+        const points = [offset(was.at), offset(stop.at), { x: 0, y: 0 }]
+        const poses = [was.pose, stop.pose, placed.pose]
+        setPose(node, points[0])
+        for (const leg of [0, 1] as const) {
+            const start = points[leg]!
+            const end = points[leg + 1]!
+            const peak = peaks[leg]
+            const progress = { t: 0 }
+            timeline.to(
+                progress,
+                {
+                    t: 1,
+                    duration: time,
+                    ease: peak > 0 ? 'power1.inOut' : 'power2.inOut',
+                    onUpdate: () => {
+                        const t = progress.t
+                        const up = 4 * t * (1 - t) * peak
+                        setPose(node, {
+                            x: start.x + (end.x - start.x) * t,
+                            y: start.y + (end.y - start.y) * t - up * rise,
+                            scale: 1 + up * grow
+                        })
+                    }
+                },
+                leg * time
+            )
+            const from = poses[leg]!
+            const to = poses[leg + 1]!
+            if (turn?.kind === 'turning' && from.kind !== 'turning' && to.kind !== 'turning') {
+                const sameWay = JSON.stringify(from) === JSON.stringify(to)
+                if (!sameWay) {
+                    const turning = { t: 0 }
+                    timeline.to(
+                        turning,
+                        {
+                            t: 1,
+                            duration: time,
+                            ease: 'power1.inOut',
+                            onUpdate: () =>
+                                paintPyramid(
+                                    this.session.view,
+                                    {
+                                        color: placed.color,
+                                        size: pieceSize(id),
+                                        pose: { kind: 'turning', from, to, t: turning.t }
+                                    },
+                                    this.pieceNodes.get(id)
+                                )
+                        },
+                        leg * time
+                    )
+                }
+            }
+        }
+        timeline.call(() => this.airborne.delete(id), [], 2 * time)
+        // A hop lands with a bounce, as a single hop does.
+        if (peaks[1] === 0) return
+        const bounce = time * 0.18
+        timeline.to(
+            poseOf(node),
+            { y: -BOUNCE * 0.5, duration: bounce, ease: 'power2.out' },
+            2 * time
+        )
+        timeline.to(poseOf(node), { y: 0, duration: bounce, ease: 'power2.in' }, 2 * time + bounce)
     }
 
     // Hops a pyramid along a parabola to its place, rising `peak` above the table at the top:
