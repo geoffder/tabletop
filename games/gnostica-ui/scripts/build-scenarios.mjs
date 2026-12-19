@@ -274,6 +274,27 @@ write(
 )
 
 write(
+    'more-major-arcana',
+    'More major arcana',
+    position({
+        territories: grid([C(7), S(5), R(8), D(9), C(2), Major.Temperance, R(6), D(5), S(10)]),
+        pyramids: [
+            [piece(0, 3), 0, 0, North],
+            [piece(0, 2), -1, -1, East],
+            [piece(0, 1), 1, 1, West],
+            [piece(1, 2), 0, -1, South],
+            [piece(1, 1), 0, 1, Up],
+            [piece(1, 3), 1, 0, West]
+        ],
+        hands: [
+            [Major.Hierophant, Major.Devil, Major.Empress, Major.Judgement, Major.HangedMan],
+            [C(12), S(14), D(1)]
+        ],
+        discard: [C(1), R(10), S(2), D(3), C(5), R(11), S(4), D(10), C(9), R(1), S(12), D(14)]
+    })
+)
+
+write(
     'shortcuts',
     'Shortcuts',
     position({

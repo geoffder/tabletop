@@ -83,6 +83,13 @@ export class CardFlights {
         return node ? () => spotOf(node) : undefined
     }
 
+    // The fan of card backs on a colour's player card, where the cards traded with it go and come
+    // from; none where the player cards are not shown.
+    factionFan(factionId: number): HTMLElement | undefined {
+        const node = this.factionCards.get(factionId)
+        return node && node.offsetWidth > 0 ? node : undefined
+    }
+
     // A colour's player card, which a card played from a hand not shown comes from, small.
     factionSpot(factionId: number): SpotOf | undefined {
         const node = this.factionCards.get(factionId)
