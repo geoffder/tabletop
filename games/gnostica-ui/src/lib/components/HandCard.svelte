@@ -2,6 +2,7 @@
     import { cardName } from '@tabletop/gnostica'
     import { coinSlots, coinSpots } from '$lib/board/coins.js'
     import CardDrawing from './CardDrawing.svelte'
+    import SpaceLetter from './SpaceLetter.svelte'
 
     // A card held or shown in a strip: a tarot card upright, raised when chosen. Its coins run
     // down its left edge from the top corner, so they show while the card on its right overlaps
@@ -16,6 +17,7 @@
         dimmed = false,
         liftable = true,
         lifted = false,
+        letter,
         onclick
     }: {
         cardId: number
@@ -31,6 +33,8 @@
         liftable?: boolean
         // Lifted as hovering would, as by a tap where there is no hover.
         lifted?: boolean
+        // The letter of the space it goes to, where the offered cards go to several.
+        letter?: string
         onclick?: () => void
     } = $props()
 
@@ -48,11 +52,18 @@
     class:dimmed
     class:liftable
     class:lifted
+    class:lettered={letter !== undefined}
 >
     <div class="face" aria-hidden="true">
         <svg viewBox="-72 -122 144 244">
             <CardDrawing {cardId} width={140} height={240} {plain} {pipNames} {coins} />
         </svg>
+        <!-- Over the card's outline, which would otherwise draw over the part of it on the card. -->
+        {#if letter}
+            <svg class="letter" viewBox="-72 -122 144 244">
+                <SpaceLetter {letter} width={140} height={240} edge="left" r={24} />
+            </svg>
+        {/if}
     </div>
     <button
         type="button"
@@ -96,6 +107,19 @@
         overflow: visible;
         border-radius: 6px;
         box-shadow: var(--gn-card-shadow, 0 3px 4px -1px rgb(0 0 0 / 0.45));
+    }
+
+    /* A lettered card's outline is drawn with its tab, as one shape (SpaceLetter.svelte). */
+    .hand-card.lettered .face svg {
+        outline: none;
+    }
+
+    .hand-card .face svg.letter {
+        position: absolute;
+        inset: 0;
+        outline: none;
+        box-shadow: none;
+        pointer-events: none;
     }
 
     /* Firefox samples a turned image coarsely, blurring the art of every tilted card, unless
@@ -146,8 +170,18 @@
         outline-width: 3px;
     }
 
-    .dimmed .face {
-        opacity: 0.55;
+    /* Shaded rather than faded, so the cards it overlaps do not show through it. */
+    .dimmed .face::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 6px;
+        background: rgb(28 20 48 / 0.5);
+        pointer-events: none;
+    }
+
+    .dimmed .face svg {
+        outline-color: rgb(94 240 255 / 0.35);
     }
 
     /* How far a lifted face rises and grows: --gn-lift-rise and --gn-lift-scale. */
