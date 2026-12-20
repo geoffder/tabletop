@@ -98,6 +98,10 @@
         return choice.label.replace(named, 'it')
     }
 
+    const rolling = $derived(session.gameState.starWheel)
+    const canEnd = $derived(!session.repeatingEnds.plain)
+    const canCallChallenge = $derived(session.canChallenge && !session.repeatingEnds.challenge)
+
     // What the board marks, before a target is tapped. A territory goes unnamed until it is
     // tapped: a name makes the prompt longer, and more often wrap.
     function marked(spaces: string[]): Marked {
@@ -167,7 +171,11 @@
                     )}{/if}</span
             >
         {:else if machineState === MachineState.MovingZodiac}
-            <span>{factionNote}Move your zodiac pyramid round the Star Wheel (top left)</span>
+            <span
+                >{factionNote}{session.actingFaction?.zodiac === undefined
+                    ? 'Choose your sign: place your zodiac pyramid on any sign of the Star Wheel (top left)'
+                    : 'Move your zodiac pyramid one to three signs on round the Star Wheel (top left)'}</span
+            >
         {:else if machineState === MachineState.ChoosingOption}
             {#if session.facingFor && session.selectedPieceCard !== undefined}
                 <span
@@ -319,13 +327,13 @@
         {:else if machineState === MachineState.FinishingTurn}
             <span
                 >{factionNote}Score {myScore} of {target}.
-                {#if !session.repeatingEnds.plain}{@render button('End turn', () =>
-                        session.endTurn(false)
+                {#if canEnd}{@render button('End turn', () => session.endTurn(false))}{/if}
+                {#if rolling && canEnd && canCallChallenge}or{/if}
+                {#if canCallChallenge}{@render button('Challenge', () =>
+                        session.endTurn(true)
                     )}{/if}
-                {#if session.canChallenge && !session.repeatingEnds.challenge}{@render button(
-                        'Challenge',
-                        () => session.endTurn(true)
-                    )}{/if}
+                <!-- The Star Wheel's die is rolled as the turn ends, which nothing takes back. -->
+                {#if rolling && (canEnd || canCallChallenge)}then roll Zodiac {@render noUndo()}{/if}
                 {#if session.repeatingEnds.plain}<em>Ending here repeats an earlier position</em
                     >{/if}
             </span>
