@@ -1,15 +1,16 @@
 <script lang="ts">
     import type { Attachment } from 'svelte/attachments'
     import type { Point } from '@tabletop/common'
-    import { cardName, isMajor, rankOf, suitOf, Suit } from '@tabletop/gnostica'
+    import { cardName, isMajor, rankOf } from '@tabletop/gnostica'
     import { CARD_URLS } from '$lib/images/cardUrls.generated.js'
-    import { POWER_TINTS } from '$lib/board/icons.js'
-    import { COIN_RADIUS, coinSlots, NAME_BAND } from '$lib/board/coins.js'
+    import { COIN_RADIUS, coinSlots } from '$lib/board/coins.js'
     import { SQUARE_FOCUS } from '$lib/board/squareFocus.js'
+    import type { MinimalStyle } from '$lib/board/emblems.js'
+    import MinimalFace from './MinimalFace.svelte'
     import PowerCoin from './PowerCoin.svelte'
 
     // A card's face inside an SVG, centred on 0,0 and upright: the tarot art with the powers'
-    // coins in its upper left corner, as the stickers go, or a plain face of the coins alone. A
+    // coins in its upper left corner, as the stickers go, or a minimal face (MinimalFace). A
     // square tile shows the middle of the art. On the board the coins stand at `coins`, where the
     // pyramids keep off them (board/coins.ts).
     let {
@@ -17,6 +18,7 @@
         width,
         height,
         plain = false,
+        look,
         pipNames = true,
         coins
     }: {
@@ -24,7 +26,10 @@
         width: number
         height: number
         plain?: boolean
-        // Whether a pip card, whose art has no name banner, gets one drawn.
+        // How a minimal face is drawn, while its look is settled.
+        look?: MinimalStyle
+        // Whether a pip card, whose art has no name banner, gets one drawn; a minimal face's
+        // pip shows its power in place of its name.
         pipNames?: boolean
         coins?: readonly Point[]
     } = $props()
@@ -48,46 +53,6 @@
             height: artHeight
         }
     })
-    const suit = $derived(suitOf(cardId))
-    const tint = $derived(
-        suit === Suit.Cups
-            ? POWER_TINTS.cup
-            : suit === Suit.Rods
-              ? POWER_TINTS.rod
-              : suit === Suit.Discs
-                ? POWER_TINTS.disc
-                : suit === Suit.Swords
-                  ? POWER_TINTS.sword
-                  : '#9a7a2a'
-    )
-    const ROMAN = [
-        '0',
-        'I',
-        'II',
-        'III',
-        'IV',
-        'V',
-        'VI',
-        'VII',
-        'VIII',
-        'IX',
-        'X',
-        'XI',
-        'XII',
-        'XIII',
-        'XIV',
-        'XV',
-        'XVI',
-        'XVII',
-        'XVIII',
-        'XIX',
-        'XX',
-        'XXI'
-    ]
-    const RANK_MARKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'P', 'Kn', 'Q', 'K']
-    const mark = $derived(isMajor(cardId) ? ROMAN[cardId] : RANK_MARKS[(rankOf(cardId) ?? 1) - 1])
-    const name = $derived(cardName(cardId).replace(/^The /, ''))
-    const fontSize = $derived(Math.min(width, height) * 0.12)
     // On the board the name is in a band along the foot of the card, which its pyramids keep
     // clear of (board/coins.ts). The tarot art prints one on the majors, royalty and aces, which
     // the board draws in its place on a square tile, whose crop leaves it out; the board draws
@@ -95,12 +60,6 @@
     const rank = $derived(rankOf(cardId) ?? 0)
     const printedBanner = $derived(isMajor(cardId) || rank === 1 || rank > 10)
     const drawnBanner = $derived(printedBanner ? square : pipNames)
-    const bandFont = NAME_BAND * 0.5
-    const bandName = $derived(isMajor(cardId) ? `${mark} · ${name}` : name)
-    // Squeezed when `chars` characters, each about `em` of the font wide, would not fit the room.
-    function fitted(chars: number, room: number, font: number, em = 0.6): number | undefined {
-        return chars * font * em > room ? room * 10 : undefined
-    }
     // The drawn banner is the art's own, measured on its scans in the art's pixels (400 across):
     // a pale band inside the black frame, whose lines run 12.5 in from the art's sides and foot,
     // under a line 61.5 up from the foot, lettered in bold capitals some 29 tall, centred 36 up
@@ -181,82 +140,9 @@
         <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner}></rect>
     </clipPath>
 </defs>
-<rect
-    x={-width / 2}
-    y={-height / 2}
-    {width}
-    {height}
-    rx={corner}
-    fill={plain ? 'var(--gn-parchment)' : '#e9dfc4'}
-></rect>
+<rect x={-width / 2} y={-height / 2} {width} {height} rx={corner} fill="#e9dfc4"></rect>
 {#if plain}
-    <rect
-        x={-width / 2 + corner * 0.7}
-        y={-height / 2 + corner * 0.7}
-        width={width - corner * 1.4}
-        height={height - corner * 1.4}
-        rx={corner * 0.6}
-        fill="none"
-        stroke={tint}
-        stroke-width={corner * 0.35}
-    ></rect>
-    {#if coins}
-        {#each slots as kind, index (index)}
-            {@const at = coins[index]}
-            {#if at}
-                <PowerCoin {kind} x={at.x} y={at.y} r={COIN_RADIUS} />
-            {/if}
-        {/each}
-        <!-- Inside the face's border, which runs through the band. -->
-        <g
-            transform="translate(0 {height / 2 -
-                (NAME_BAND + corner * 1.05) / 2}) scale({textScale})"
-        >
-            <text
-                text-anchor="middle"
-                dy={bandFont * 0.9 * 0.36 * 10}
-                font-size={bandFont * 0.9 * 10}
-                textLength={fitted(bandName.length, width * 0.88, bandFont)}
-                lengthAdjust="spacingAndGlyphs"
-                font-family="Georgia, 'Times New Roman', serif"
-                font-weight="700"
-                fill={tint}>{bandName}</text
-            >
-        </g>
-    {:else}
-        {@const across = width > height * 0.9}
-        {@const step = across
-            ? Math.min(width * 0.28, radius * 2.5)
-            : Math.min(height * 0.2, radius * 2.6)}
-        {#each slots as kind, index (index)}
-            {@const offset = (index - (slots.length - 1) / 2) * step}
-            <PowerCoin
-                {kind}
-                x={across ? offset : 0}
-                y={across ? -height * 0.06 : offset - height * 0.04}
-                r={radius * (square ? 1.25 : 1.45)}
-            />
-        {/each}
-        <g transform="translate(0 {-height / 2 + fontSize * 1.35}) scale({textScale})">
-            <text
-                text-anchor="middle"
-                dy={fontSize * 0.35 * 10}
-                font-size={fontSize * 10}
-                font-family="Georgia, 'Times New Roman', serif"
-                font-weight="700"
-                fill={tint}>{mark}</text
-            >
-        </g>
-        <g transform="translate(0 {height / 2 - fontSize * 1.05}) scale({textScale})">
-            <text
-                text-anchor="middle"
-                dy={fontSize * 0.3 * 10}
-                font-size={fontSize * 0.78 * 10}
-                font-family="Georgia, 'Times New Roman', serif"
-                fill="var(--gn-parchment-ink)">{name}</text
-            >
-        </g>
-    {/if}
+    <MinimalFace {cardId} {width} {height} {corner} {coins} {pipNames} {look} />
 {:else}
     <!-- Decoded off the frame: a card's art first drawn, as a card is drawn into the hand, would
          otherwise hold up the frame it first paints in (a 3x phone stalled 0.4 s on a draw). -->
