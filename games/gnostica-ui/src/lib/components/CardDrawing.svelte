@@ -29,8 +29,8 @@
         plain?: boolean
         // How a minimal face is drawn: as in play unless given.
         look?: MinimalStyle
-        // Whether a pip card, whose art has no name banner, gets one drawn; a minimal face's
-        // pip shows its power in place of its name.
+        // Whether a pip card, whose art has no name banner, gets one drawn; on a minimal face,
+        // whether any minor card, pip or royal, is named.
         pipNames?: boolean
         coins?: readonly Point[]
     } = $props()
@@ -143,7 +143,7 @@
 </defs>
 <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner} fill="#e9dfc4"></rect>
 {#if plain}
-    <MinimalFace {cardId} {width} {height} {corner} {coins} {pipNames} {look} />
+    <MinimalFace {cardId} {width} {height} {corner} {coins} {look} />
 {:else}
     <!-- Decoded off the frame: a card's art first drawn, as a card is drawn into the hand, would
          otherwise hold up the frame it first paints in (a 3x phone stalled 0.4 s on a draw). -->

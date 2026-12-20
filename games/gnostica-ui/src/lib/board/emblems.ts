@@ -1,4 +1,4 @@
-import { Major, PowerKind, type SuitPower } from '@tabletop/gnostica'
+import { isMajor, isRoyalty, Major, PowerKind, type SuitPower } from '@tabletop/gnostica'
 
 // The minimal faces' emblems: bold flat silhouettes, as a print-and-play deck draws its cards,
 // each in a 100-unit box centred on 50,50. A part is filled with the emblem's colour, or with the
@@ -376,22 +376,30 @@ function lionA(notched: boolean): Emblem {
 }
 
 // Venus or Mars, a crown seated on the head: straight, or worn at a jaunty tilt to the right.
+// Venus, its stem running as far below its ring as Mars's arrow reaches, round tip and all, the
+// cross bar a little way down it; both set a little high, to centre them crown to foot.
 function venus(tilted: boolean): Emblem {
+    const head = 48
+    const foot = head + 19.25
+    const stem = 22 + 4.25
+    const bar = foot + stem * 0.4
     return [
-        line(circle(50, 52, 15), 8.5),
-        { d: rect(45.75, 66, 8.5, 27) },
-        { d: rect(34, 76, 32, 8) },
-        ...seated(52, tilted)
+        line(circle(50, head, 15), 8.5),
+        { d: rect(45.75, head + 14, 8.5, foot + stem - head - 14) },
+        { d: rect(34, bar - 4, 32, 8) },
+        ...seated(head, tilted)
     ]
 }
 
-// Mars pointing down: the arrow a chevron.
+// Mars pointing down, the arrow a chevron.
 function mars(tilted: boolean): Emblem {
+    const head = 48
+    const tip = head + 19.25 + 22
     return [
-        line(circle(50, 50, 15), 8.5),
-        { d: rect(45.75, 64, 8.5, 25) },
-        line('M37 77 L50 90 L63 77', 8.5),
-        ...seated(50, tilted)
+        line(circle(50, head, 15), 8.5),
+        { d: rect(45.75, head + 14, 8.5, tip - 1 - head - 14) },
+        line(`M37 ${tip - 13} L50 ${tip} L63 ${tip - 13}`, 8.5),
+        ...seated(head, tilted)
     ]
 }
 
@@ -593,7 +601,8 @@ export const MAJOR_EMBLEMS: Record<Major, Emblem> = {
     ],
     // A star of eight points.
     [Major.Star]: [{ d: star(50, 50, 40, 17, 8) }],
-    [Major.Moon]: [{ d: crescent(46, 52, 37, 62, 40, 31) }],
+    // A crescent, the circle of its back centred.
+    [Major.Moon]: [{ d: crescent(50, 50, 37, 66, 38, 31) }],
     // The sun and its rays.
     [Major.Sun]: [
         { d: circle(50, 50, 21) },
@@ -711,18 +720,15 @@ export const EMBLEM_VARIANTS: Record<string, { major: Major; emblem: Emblem }> =
     }
 }
 
-// How the minimal faces are drawn, while their look is settled: a frame in the suit's colour
-// (a line, a heavy line with a fine one inside it, or a band behind the name); the suits as bold
-// silhouettes or as the coins' drawings; how royalty's ring stands apart from the pips'; and any
+// How the minimal faces are drawn, while their look is settled: the suits as bold silhouettes or
+// as the coins' drawings; how royalty's ring stands apart from the pips'; and any
 // emblems swapped for their variants.
 export type MinimalStyle = {
-    frame: 'none' | 'line' | 'double' | 'edge' | 'corners'
     // What takes the suit's colour: nothing, the ring, the whole emblem, the name and number, or
     // a pale wash over the card.
     colour: 'mono' | 'ring' | 'emblem' | 'name' | 'wash'
-    // The card's number: small over the emblem, large there, large in the top right corner, or
-    // on a badge breaking the foot of a suit's ring.
-    number: 'small' | 'large' | 'corner' | 'ring'
+    // How far the wash goes from the card's colour to the suit's.
+    wash: number
     suits: 'bold' | 'coin'
     royal: 'filled' | 'double' | 'crowned'
     // A crowned ring's crown, where it stands, and whether a fine ring runs inside the ring.
@@ -730,28 +736,126 @@ export type MinimalStyle = {
     crownPlace: 'break' | 'rest'
     innerRing: boolean
     emblems: readonly string[]
+    // How far a pyramid alone on a card may stand aside from its emblem (and royalty's crown),
+    // as a share of its size: none when 0.
+    dodge: number
 }
 
 export const MINIMAL_STYLE: MinimalStyle = {
-    frame: 'none',
     colour: 'mono',
-    number: 'small',
+    wash: 0.13,
     suits: 'coin',
     royal: 'crowned',
     crown: 'points',
     crownPlace: 'rest',
     innerRing: true,
-    emblems: []
+    emblems: [],
+    dodge: 0
+}
+
+// Where a minimal face's emblem stands on the upright card, centred on 0,0, y down: its centre's
+// height and the size of its 100-unit box. On a square tile it is centred, midway between the
+// numeral and the name, as large as leaves the largest (the Devil, Strength) clear of them and
+// the coins.
+export function emblemPlace(width: number, height: number): { y: number; size: number } {
+    return Math.abs(width - height) < 1
+        ? { y: 0, size: width * 0.616 }
+        : { y: 4, size: width * 0.84 }
+}
+
+export type FaceBox = { left: number; right: number; top: number; bottom: number; weight: number }
+
+// The upright card's parts a lone pyramid keeps off where it can, y down, each weighed by how
+// much it tells the card: the emblem's key feature (a suit's coin drawing inside its ring, the
+// heart of a major's silhouette) and royalty's crown most, then the number (a major's over its
+// emblem, a minor's in its corners), then the rest of the emblem's middle.
+export function emblemBoxes(width: number, height: number, cardId: number): FaceBox[] {
+    const { y, size } = emblemPlace(width, height)
+    const middle = size * 0.36
+    const key = size * 0.22
+    const boxes: FaceBox[] = [
+        { left: -middle, right: middle, top: y - middle, bottom: y + middle, weight: 1 },
+        { left: -key, right: key, top: y - key, bottom: y + key, weight: 3 }
+    ]
+    if (!isMajor(cardId)) {
+        boxes.push(
+            {
+                left: width / 2 - 34,
+                right: width / 2,
+                top: -height / 2,
+                bottom: -height / 2 + 36,
+                weight: 1.5
+            },
+            {
+                left: -width / 2,
+                right: -width / 2 + 34,
+                top: height / 2 - 36,
+                bottom: height / 2,
+                weight: 1.5
+            }
+        )
+    } else {
+        boxes.push({
+            left: -width * 0.15,
+            right: width * 0.15,
+            top: -height / 2,
+            bottom: -height / 2 + 30,
+            weight: 1.5
+        })
+    }
+    if (isRoyalty(cardId)) {
+        const ringTop = y - size * 0.485
+        boxes.push({
+            left: -size * 0.2,
+            right: size * 0.2,
+            top: ringTop - size * 0.22,
+            bottom: ringTop + size * 0.05,
+            weight: 4
+        })
+    }
+    return boxes
 }
 
 // The colours a minimal face takes: the coins' own, deepened to read as ink on the pale card (the
-// discs' gold most), and the majors' violet, apart from every suit's.
+// discs' gold most), and the majors' plum, apart from every suit's (a violet washed much as the
+// cups' blue).
 export const MINIMAL_TINTS: Record<SuitPower | 'major', string> = {
     [PowerKind.Cup]: '#2a5fb8',
     [PowerKind.Rod]: '#23803c',
     [PowerKind.Disc]: '#a37c0a',
     [PowerKind.Sword]: '#b8321f',
-    major: '#6e4a9e'
+    major: '#9c3f86'
+}
+
+// How much larger than drawn each major's emblem is shown, so the slighter silhouettes fill about
+// as much of the card as the rest; the largest (the Devil, Strength) are shown as drawn, and none
+// grows past them.
+export const MAJOR_SCALE: Partial<Record<Major, number>> = {
+    [Major.Magician]: 1.1,
+    [Major.Empress]: 1.1,
+    [Major.Emperor]: 1.1,
+    [Major.Hierophant]: 1.1,
+    [Major.Lovers]: 1.12,
+    [Major.Chariot]: 1.05,
+    [Major.Hermit]: 1.05,
+    [Major.WheelOfFortune]: 1.2,
+    [Major.HangedMan]: 1.05,
+    [Major.Death]: 1.18,
+    [Major.Temperance]: 1.04,
+    [Major.Tower]: 1.05,
+    [Major.Star]: 1.05,
+    [Major.Sun]: 1.1,
+    [Major.World]: 1.15
+}
+
+// How much larger than drawn each suit's drawing is shown in its ring: the sword's tip and the
+// rod's leaf as near royalty's fine ring as the pentagram's points, and the cup's rim, which nears
+// the ring along its breadth, less.
+export const SUIT_SCALE: Record<SuitPower, number> = {
+    [PowerKind.Cup]: 1.12,
+    [PowerKind.Disc]: 1.18,
+    [PowerKind.Sword]: 1.192,
+    [PowerKind.Rod]: 1.018
 }
 
 export function emblemFor(major: Major, chosen: readonly string[]): Emblem {

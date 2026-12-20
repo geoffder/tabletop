@@ -7,8 +7,19 @@ export type Footprint = { readonly across: number; readonly deep: number }
 export type Zone = { left: number; right: number; near: number; far: number }
 
 // What a card shows that pyramids keep off: `clear` (its coins) always, and `spare` (its name)
-// where they can.
-export type KeepOff = { clear?: Zone; spare?: Zone }
+// where they can; and `dodge`, what a pyramid alone stands aside from (a minimal face's emblem),
+// judged as it is seen, rising `rise` of its size away from the viewer on the tilted table, moving
+// at most `reach` of its size from where it would otherwise stand.
+// A zone counted `weight` times (once when none is given).
+export type Weighed = Zone & { weight?: number }
+
+export type KeepOff = {
+    clear?: Zone
+    spare?: Zone
+    dodge?: readonly Weighed[]
+    rise?: number
+    reach?: number
+}
 
 // Where each of a space's pyramids stands, as offsets from its card's centre, in the order they
 // came. A few arrangements are tried in turn, each laid out from the room the pyramids take as
@@ -20,10 +31,27 @@ export type KeepOff = { clear?: Zone; spare?: Zone }
 export function slotOffsets(
     card: Footprint,
     pieces: readonly Footprint[],
-    { clear, spare }: KeepOff = {}
+    { clear, spare, dodge, rise = 0, reach = 0 }: KeepOff = {}
 ): Point[] {
     if (pieces.length === 0) return []
     const whole = zoneOf(card, { x: 0, y: 0 })
+    const settled = settle(whole, pieces, clear, spare)
+    const [lone] = pieces
+    const [from] = settled
+    if (lone && from && pieces.length === 1 && dodge?.length && reach > 0) {
+        const away = reach * Math.max(lone.across, lone.deep)
+        const spot = dodging(whole, lone, from, away, clear, spare, dodge, rise)
+        if (spot) return [spot]
+    }
+    return settled
+}
+
+function settle(
+    whole: Zone,
+    pieces: readonly Footprint[],
+    clear: Zone | undefined,
+    spare: Zone | undefined
+): Point[] {
     const tolerance = 0.005 * Math.min(...pieces.map(({ across, deep }) => across * deep))
     const keptOff = [clear, spare].filter((zone) => zone !== undefined)
     let best: Point[] | undefined
@@ -44,6 +72,48 @@ export function slotOffsets(
         }
     }
     return best ?? pieces.map(() => ({ x: 0, y: 0 }))
+}
+
+// Where a pyramid alone, within `away` of `from`, covers least of what it dodges as it is seen,
+// clear of the card's edge and `clear`, then least of `spare`, and rises least across `clear` or
+// off the card onto what
+// lies behind, staying as near the middle as that allows.
+function dodging(
+    card: Zone,
+    piece: Footprint,
+    from: Point,
+    away: number,
+    clear: Zone | undefined,
+    spare: Zone | undefined,
+    dodge: readonly Weighed[],
+    rise: number
+): Point | undefined {
+    const step = 3
+    const tolerance = 0.005 * piece.across * piece.deep
+    let best: Point | undefined
+    let least = Infinity
+    for (let x = card.left + piece.across / 2; x <= card.right - piece.across / 2; x += step) {
+        for (let y = card.near + piece.deep / 2; y <= card.far - piece.deep / 2; y += step) {
+            const at = { x, y }
+            const dx = x - from.x
+            const dy = y - from.y
+            if (dx * dx + dy * dy > away * away) continue
+            if (crowdingOf(card, [piece], [at], clear) > tolerance) continue
+            const box = zoneOf(piece, at)
+            const seen = { ...box, far: box.far + rise * Math.max(piece.across, piece.deep) }
+            const score =
+                dodge.reduce((sum, zone) => sum + overlap(seen, zone) * (zone.weight ?? 1), 0) +
+                (spare ? overlap(box, spare) * 0.5 : 0) +
+                (areaOf(seen) - overlap(seen, card)) * 1.5 +
+                (clear ? overlap(seen, clear) * 2 : 0) +
+                (dx * dx + dy * dy) * 0.05
+            if (score < least) {
+                least = score
+                best = at
+            }
+        }
+    }
+    return best
 }
 
 // The widest parts of `area` clear of all of `zones`, or of each alone, widest first.

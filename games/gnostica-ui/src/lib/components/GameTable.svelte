@@ -63,39 +63,33 @@
         icon: ToggleIcon
         pressed: () => boolean
         onToggle: () => void
+        // Left out of the menu while it would do nothing.
+        hidden?: () => boolean
     }
-    // In the dev harness only, the minimal faces' looks still being chosen between: a frame line,
-    // a wash of the suit's colour, and each way of showing the number (small when none is on).
-    const numberToggle = (label: string, number: MinimalStyle['number']): ViewToggle => ({
-        label: `Number ${label}`,
+    // In the dev harness only, the minimal faces' looks still being chosen between: a wash of the
+    // suit's colour at each strength (none when none is on), and lone pyramids dodging the
+    // emblem.
+    const washToggle = (share: number): ViewToggle => ({
+        label: `Colour wash ${Math.round(share * 100)}%`,
         icon: 'plain',
-        pressed: () => minimalLook.number === number,
+        pressed: () => minimalLook.colour === 'wash' && minimalLook.wash === share,
         onToggle: () => {
-            minimalLook.number = minimalLook.number === number ? 'small' : number
+            const on = minimalLook.colour === 'wash' && minimalLook.wash === share
+            minimalLook.colour = on ? 'mono' : 'wash'
+            minimalLook.wash = share
+        }
+    })
+    // A pyramid alone on a card standing aside from its emblem by at most this share of its size.
+    const dodgeToggle = (reach: number): ViewToggle => ({
+        label: `Lone pyramids dodge ${Math.round(reach * 100)}%`,
+        icon: 'plain',
+        pressed: () => minimalLook.dodge === reach,
+        onToggle: () => {
+            minimalLook.dodge = minimalLook.dodge === reach ? 0 : reach
         }
     })
     const lookToggles: ViewToggle[] = import.meta.env.DEV
-        ? [
-              {
-                  label: 'Frame line',
-                  icon: 'plain',
-                  pressed: () => minimalLook.frame === 'line',
-                  onToggle: () => {
-                      minimalLook.frame = minimalLook.frame === 'line' ? 'none' : 'line'
-                  }
-              },
-              {
-                  label: 'Colour wash',
-                  icon: 'plain',
-                  pressed: () => minimalLook.colour === 'wash',
-                  onToggle: () => {
-                      minimalLook.colour = minimalLook.colour === 'wash' ? 'mono' : 'wash'
-                  }
-              },
-              numberToggle('large', 'large'),
-              numberToggle('in corner', 'corner'),
-              numberToggle('on ring', 'ring')
-          ]
+        ? [...[0.13, 0.2, 0.28, 0.36].map(washToggle), ...[0.2, 0.35, 0.5].map(dodgeToggle)]
         : []
     const viewToggles: ViewToggle[] = [
         {
@@ -123,10 +117,12 @@
             onToggle: () => session.togglePlainFaces()
         },
         {
+            // Minimal faces name only the majors, whatever this says.
             label: 'Names on pip cards',
             icon: 'names',
             pressed: () => session.pipNames,
-            onToggle: () => session.togglePipNames()
+            onToggle: () => session.togglePipNames(),
+            hidden: () => session.plainFaces
         },
         {
             label: 'Mark recent turns',
@@ -370,7 +366,7 @@
                                             <path d="M1 5 L6 1 L11 5"></path>
                                         </svg>
                                     </div>
-                                    {#each viewToggles as toggle (toggle.label)}
+                                    {#each viewToggles.filter((toggle) => !toggle.hidden?.()) as toggle (toggle.label)}
                                         <button
                                             type="button"
                                             role="menuitemcheckbox"
