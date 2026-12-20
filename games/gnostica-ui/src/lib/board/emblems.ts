@@ -711,52 +711,6 @@ export const EMBLEM_VARIANTS: Record<string, { major: Major; emblem: Emblem }> =
     }
 }
 
-// Each card's power in a line or two (split at a bar), as the print-and-play deck words it, its
-// verbs between asterisks to be set bold.
-export const SUIT_LINES: Record<SuitPower, string> = {
-    [PowerKind.Cup]: '*Create*',
-    [PowerKind.Rod]: '*Move*',
-    [PowerKind.Disc]: '*Grow*',
-    [PowerKind.Sword]: '*Attack*'
-}
-
-export const MAJOR_LINES: Record<Major, string> = {
-    [Major.Fool]: 'Twice, *play* the top card.',
-    [Major.Magician]: '*Create*, *move*, *grow* or *attack*.',
-    [Major.HighPriestess]: 'Twice, *discard* & *draw*.',
-    [Major.Empress]: '*Orient* minion.|*Create* (no limit).',
-    [Major.Emperor]: '*Orient* minion.|*Move* (no limit).',
-    [Major.Hierophant]: '*Replace* target with yours.',
-    [Major.Lovers]: '*Move*. *Create*.',
-    [Major.Chariot]: '*Move* twice.',
-    [Major.Strength]: '*Grow* twice.',
-    [Major.Hermit]: '*Send* target to an empty space.',
-    [Major.WheelOfFortune]: '*Create* (may use the draw pile).',
-    [Major.Justice]: '*Trade* hands. *Attack*.',
-    [Major.HangedMan]: '*Move*. *Trade* hands.',
-    [Major.Death]: '*Attack* twice.',
-    [Major.Temperance]: '*Create* twice.',
-    [Major.Devil]: 'Thrice, *orient* targets.',
-    [Major.Tower]: '*Orient* minion.|*Attack* (may use discards).',
-    [Major.Star]: '*Orient* minion.|*Grow* (may use discards).',
-    [Major.Moon]: '*Move*. *Attack*.',
-    [Major.Sun]: '*Create*. *Grow*.',
-    [Major.Judgement]: '*Draw* 1 to 3 discards|(by minion size).',
-    [Major.World]: '*Copy* any major territory.'
-}
-
-export type Run = { text: string; bold: boolean }
-
-// The lines of a card's power, each cut into runs, bold or not.
-export function powerLines(text: string): Run[][] {
-    return text.split('|').map((line) =>
-        line
-            .split('*')
-            .map((run, index) => ({ text: run, bold: index % 2 === 1 }))
-            .filter((run) => run.text !== '')
-    )
-}
-
 // How the minimal faces are drawn, while their look is settled: a frame in the suit's colour
 // (a line, a heavy line with a fine one inside it, or a band behind the name); the suits as bold
 // silhouettes or as the coins' drawings; how royalty's ring stands apart from the pips'; and any

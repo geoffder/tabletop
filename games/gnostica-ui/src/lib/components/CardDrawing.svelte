@@ -6,6 +6,7 @@
     import { COIN_RADIUS, coinSlots } from '$lib/board/coins.js'
     import { SQUARE_FOCUS } from '$lib/board/squareFocus.js'
     import type { MinimalStyle } from '$lib/board/emblems.js'
+    import { minimalLook } from '$lib/board/minimalLook.svelte.js'
     import MinimalFace from './MinimalFace.svelte'
     import PowerCoin from './PowerCoin.svelte'
 
@@ -18,7 +19,7 @@
         width,
         height,
         plain = false,
-        look,
+        look = minimalLook,
         pipNames = true,
         coins
     }: {
@@ -26,7 +27,7 @@
         width: number
         height: number
         plain?: boolean
-        // How a minimal face is drawn, while its look is settled.
+        // How a minimal face is drawn: as in play unless given.
         look?: MinimalStyle
         // Whether a pip card, whose art has no name banner, gets one drawn; a minimal face's
         // pip shows its power in place of its name.

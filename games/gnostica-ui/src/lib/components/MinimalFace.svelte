@@ -14,23 +14,19 @@
         type Emblem,
         type EmblemPart,
         emblemFor,
-        MAJOR_LINES,
         MINIMAL_TINTS,
         MINIMAL_STYLE,
         type MinimalStyle,
-        powerLines,
         RING,
         ringCrown,
-        SUIT_EMBLEMS,
-        SUIT_LINES
+        SUIT_EMBLEMS
     } from '$lib/board/emblems.js'
     import { ICONS, LINE, LINE_SCALE } from '$lib/board/icons.js'
     import PowerCoin from './PowerCoin.svelte'
 
     // A card's minimal face, after the print-and-play deck's: a bold emblem in the middle, the
     // suits' in a ring that royalty marks; the card's number over it; its name in the band along
-    // its foot, which pyramids keep clear of on the board, its power in a line or two above (a pip
-    // without its name has its power there instead). The powers' coins stand where the tarot
+    // its foot, which pyramids keep clear of on the board. The powers' coins stand where the tarot
     // faces have them. Centred on 0,0 inside an SVG.
     let {
         cardId,
@@ -74,11 +70,9 @@
     const major = $derived(majorOf(cardId))
     const royal = $derived(isRoyalty(cardId))
     const power = $derived(suit !== undefined ? suitPower(suit) : undefined)
-    const unnamed = $derived(power !== undefined && !royal && !pipNames)
+    // A pip goes unnamed where Names on pip cards is off.
     const name = $derived(
-        unnamed && power
-            ? SUIT_LINES[power].replaceAll('*', '')
-            : cardName(cardId).replace(/^The /, '')
+        power !== undefined && !royal && !pipNames ? '' : cardName(cardId).replace(/^The /, '')
     )
     const tint = $derived(MINIMAL_TINTS[power ?? 'major'])
     // A colour `share` of the way from the card's to `color`.
@@ -123,9 +117,6 @@
                 : SUIT_EMBLEMS[power]
             : emblemFor(major ?? 0, look.emblems)
     )
-    const lines = $derived(
-        unnamed ? [] : powerLines(power ? SUIT_LINES[power] : MAJOR_LINES[major ?? 0])
-    )
     const filled = $derived(royal && look.royal === 'filled')
 
     const framed = $derived(
@@ -140,8 +131,7 @@
                       font: look.number === 'large' ? 19 : 10
                   },
                   emblem: { y: -8, size: width * 0.44 },
-                  name: { y: height / 2 - (framed ? 17 : 13), font: framed ? 13.5 : 15 },
-                  line: { font: 7.2, gap: 8.6 }
+                  name: { y: height / 2 - (framed ? 17 : 13), font: framed ? 13.5 : 15 }
               }
             : {
                   number: {
@@ -149,20 +139,11 @@
                       font: look.number === 'large' ? 26 : 11
                   },
                   emblem: { y: 4, size: width * 0.7 },
-                  name: { y: height / 2 - (framed ? 19 : 13.5), font: framed ? 15.5 : 17 },
-                  line: { font: 8, gap: 9.6 }
+                  name: { y: height / 2 - (framed ? 19 : 13.5), font: framed ? 15.5 : 17 }
               }
     )
     // The name as large as fits across the card, at about this width per letter of the font.
     const nameFont = $derived(Math.min(layout.name.font, (width * 0.86) / (name.length * 0.56)))
-    const lineFont = $derived.by(() => {
-        const longest = Math.max(
-            ...lines.map((runs) => runs.reduce((sum, run) => sum + run.text.length, 0))
-        )
-        return Math.min(layout.line.font, (width * 0.88) / (longest * 0.5))
-    })
-    // The power's lines stand on the name, the last a little over it.
-    const lineTop = $derived(layout.name.y - nameFont * 0.95 - (lines.length - 1) * lineFont * 1.2)
     // The number large in the top right corner, clear of the coins down the left; or on a badge
     // at the foot of a suit's ring, where the top then has none.
     const badged = $derived(look.number === 'ring' && suit !== undefined)
@@ -344,33 +325,19 @@
     </g>
 {/if}
 
-{#each lines as runs, index (index)}
-    <g transform="translate(0 {lineTop + index * lineFont * 1.2}) scale({TEXT_SCALE})">
+{#if name}
+    <g transform="translate(0 {layout.name.y}) scale({TEXT_SCALE})">
         <text
             text-anchor="middle"
-            dy={lineFont * 0.36 * 10}
-            font-size={lineFont * 10}
+            dy={nameFont * 0.36 * 10}
+            font-size={nameFont * 10}
             font-family={FONT}
-            fill={colors.line}
-            >{#each runs as run, at (at)}<tspan
-                    font-weight={run.bold ? 700 : 400}
-                    fill={run.bold ? colors.ink : colors.line}>{run.text}</tspan
-                >{/each}</text
+            font-weight="700"
+            letter-spacing={-nameFont * 0.02 * 10}
+            fill={textInk}>{name}</text
         >
     </g>
-{/each}
-
-<g transform="translate(0 {layout.name.y}) scale({TEXT_SCALE})">
-    <text
-        text-anchor="middle"
-        dy={nameFont * 0.36 * 10}
-        font-size={nameFont * 10}
-        font-family={FONT}
-        font-weight="700"
-        letter-spacing={-nameFont * 0.02 * 10}
-        fill={textInk}>{name}</text
-    >
-</g>
+{/if}
 
 {#each slots as kind, index (index)}
     {@const at = coins?.[index] ?? {
