@@ -9,7 +9,7 @@
         signName
     } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { tick } from 'svelte'
+    import { tick, untrack } from 'svelte'
     import type { Attachment } from 'svelte/attachments'
     import { prefersReducedMotion } from 'svelte/motion'
     import { MediaQuery } from 'svelte/reactivity'
@@ -33,8 +33,8 @@
     // The Star Wheel: the twelve signs in their suits' colours (as the power coins pencil them),
     // each colour's zodiac pyramid on its sign, and the twelve-sided die in the hub showing the
     // last roll. Tapping a sign moves the acting colour's pyramid there. On a narrow table the
-    // wheel sits small over the board's corner: a tap opens it, and a tap off it or its close
-    // chip shrinks it again. It opens of itself while the zodiac pyramid is to move.
+    // wheel sits small over the board's corner: a tap opens it, and a tap off it or Escape
+    // shrinks it again. It opens of itself while the zodiac pyramid is to move.
     let { interactive = false }: { interactive?: boolean } = $props()
 
     const session = getGameSession()
@@ -722,28 +722,40 @@
         )
     )
 
-    let choice: { open: boolean; moving: boolean } | undefined = $state()
+    // The player's own opening or closing, forgotten as the zodiac pyramid comes to move and
+    // once it has moved, so one made before never shuts the wheel on a move.
+    let choice: boolean | undefined = $state()
+    let wasInteractive = untrack(() => interactive)
+    $effect.pre(() => {
+        if (interactive === wasInteractive) return
+        wasInteractive = interactive
+        choice = undefined
+    })
     let holding = $state(false)
     let lingering: ReturnType<typeof setTimeout> | undefined
     const LINGER = 0.9
-    const open = $derived(
-        !narrow.current || holding || (choice?.moving === interactive ? choice.open : interactive)
-    )
+    const open = $derived(!narrow.current || holding || (choice ?? interactive))
     function moveTo(segment: number) {
         if (!session.zodiacOptions.includes(segment)) return
         holding = narrow.current
         session.moveZodiac(segment)
     }
-    function setOpen(value: boolean) {
+    function endHold() {
         clearTimeout(lingering)
         holding = false
-        choice = { open: value, moving: interactive }
+    }
+    function setOpen(value: boolean) {
+        endHold()
+        choice = value
     }
     const closeOnTapOff: Attachment<HTMLElement> = (node) => {
         const away = (event: PointerEvent) => {
             if (!narrow.current || !open) return
             if (event.target instanceof Node && node.contains(event.target)) return
-            setOpen(false)
+            // A tap while the wheel is held open to show a move or roll only lets it go: the
+            // device may be passing to the next player, whose move it then stays open for.
+            if (holding) endHold()
+            else setOpen(false)
         }
         const escape = (event: KeyboardEvent) => {
             if (event.key === 'Escape' && narrow.current && open) setOpen(false)

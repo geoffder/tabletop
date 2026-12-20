@@ -211,9 +211,13 @@ describe('using a power', () => {
         session.tapPiece(11)
         session.activateUnderSelected()
         await landed(session, 1)
+        // Asked for even as the only minion, with Auto-pick minions off.
+        expect(session.selectedMinion).toBeUndefined()
+        expect(session.minionChoices).toEqual([11])
+        session.tapPiece(11)
+        flushSync()
         expect(session.selectedMinion).toBe(11)
         // It can only move itself, so it is its own target with no second tap.
-        flushSync()
         expect(session.selectedTarget).toBe('piece:11')
         expect(session.destinationChoices.has('0,-2')).toBe(true)
         session.tapSpace({ x: 0, y: -2 })
@@ -328,6 +332,7 @@ describe('using a power', () => {
         session.tapPiece(11)
         session.activateUnderSelected()
         await landed(session, 1)
+        session.tapPiece(11)
         session.tapSpace({ x: 0, y: -2 })
         flushSync()
         expect(session.facingFor).toBeDefined()
@@ -336,6 +341,9 @@ describe('using a power', () => {
         expect(session.facingFor).toBeUndefined()
         // Chosen with the minion, the target takes no Undo of its own.
         expect(session.selectedTarget).toBe('piece:11')
+        void session.undo()
+        flushSync()
+        expect(session.selectedMinion).toBeUndefined()
         await settled(session.undo())
         expect(session.gameState.machineState).toBe(MachineState.ChoosingOption)
     })
@@ -465,8 +473,9 @@ describe('cards from the hand a use takes', () => {
         )
         session.tapHandCard(disc)
         await landed(session, 1)
+        session.tapPiece(0)
         flushSync()
-        // The only minion is chosen already, so its target is too: no tap on the territory.
+        // The minion chosen, its one territory goes unchosen: the cards are offered with it.
         expect(session.selectedTarget).toBeUndefined()
         expect([...session.handChoices.keys()].toSorted()).toEqual([page, king].toSorted())
         expect(session.playableCards.has(king)).toBe(true)
@@ -494,6 +503,7 @@ describe('cards from the hand a use takes', () => {
         const session = await sessionFor(prepared)
         session.tapHandCard(Major.Star)
         await landed(session, 1)
+        session.tapPiece(0)
         flushSync()
         // Its first power turns the minion: the minion is its own target, with no second tap,
         // and the picker's tick leaves it as it points, skipping the power.
@@ -501,6 +511,8 @@ describe('cards from the hand a use takes', () => {
         expect(session.facingOptional).toBe(true)
         session.chooseFacing(undefined)
         await landed(session, 2)
+        // Each power asks for its minion.
+        session.tapPiece(0)
         flushSync()
         expect([...session.handChoices.keys()]).toEqual([page])
         expect([...session.discardChoices.keys()]).toEqual([knight])
@@ -597,6 +609,7 @@ describe('cards from the hand a use takes', () => {
         )
         session.tapHandCard(sword)
         await landed(session, 1)
+        session.tapPiece(5)
         flushSync()
         expect([...session.handChoices.keys()]).toEqual([spot])
         expect(session.spaceTargets.has('1,0')).toBe(true)
@@ -656,6 +669,32 @@ describe('swords', () => {
             'Destroy the Queen of Cups'
         ])
     })
+
+    it('says so where the only minion would attack itself', async () => {
+        const sword = minorCard(Suit.Swords, 6)
+        const session = await sessionFor(
+            arranged([at(5, 0, 0, Facing.South), at(15, 0, 1)], [sword])
+        )
+        session.tapHandCard(sword)
+        await landed(session, 1)
+        // Asked for even alone, with Auto-pick minions off, and marked once chosen.
+        expect(session.selectedMinion).toBeUndefined()
+        expect([...session.pieceTargets]).toEqual([5])
+        session.tapPiece(5)
+        flushSync()
+        expect(session.markedMinion).toBe(5)
+        session.tapPiece(5)
+        flushSync()
+        expect(session.listedChoices.map((choice) => choice.label)).toEqual([
+            'Shrink itself to small',
+            'Destroy itself'
+        ])
+        // The pyramid it points at instead: a small, which the sword can only destroy.
+        session.tapPiece(15)
+        await landed(session, 2)
+        expect(session.gameState.board.pyramid(15)).toBeUndefined()
+        expect(session.gameState.board.pyramid(5)).toBeDefined()
+    })
 })
 
 describe('shortcuts, one power at a time', () => {
@@ -672,6 +711,7 @@ describe('shortcuts, one power at a time', () => {
         )
         session.tapHandCard(Major.Death)
         await landed(session, 1)
+        session.tapPiece(10)
         session.tapSpace({ x: 1, y: 0 })
         flushSync()
         expect(session.listedChoices.map((choice) => choice.label)).toEqual([
@@ -685,6 +725,7 @@ describe('shortcuts, one power at a time', () => {
         )
         session.tapHandCard(Major.Death)
         await landed(session, 1)
+        session.tapPiece(0)
         session.tapPiece(20)
         flushSync()
         // The only first choice, so it is taken at once: the second sword must finish it.
