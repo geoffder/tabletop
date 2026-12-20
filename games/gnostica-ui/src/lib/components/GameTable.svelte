@@ -260,7 +260,7 @@
                     {#snippet overlay()}
                         <ChallengeNotice />
                         {#if session.gameState.starWheel}
-                            <div class="pointer-events-auto absolute top-1 left-1 z-10">
+                            <div class="pointer-events-none absolute top-0 left-0 z-10">
                                 <StarWheel interactive={session.canMoveZodiac} />
                             </div>
                         {/if}

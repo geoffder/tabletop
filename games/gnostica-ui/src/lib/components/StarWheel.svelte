@@ -1,6 +1,7 @@
 <script lang="ts">
     import {
         Facing,
+        isMoveZodiac,
         isRollZodiac,
         PyramidSize,
         SEGMENTS,
@@ -8,6 +9,7 @@
         signName
     } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
+    import { tick } from 'svelte'
     import type { Attachment } from 'svelte/attachments'
     import { prefersReducedMotion } from 'svelte/motion'
     import { MediaQuery } from 'svelte/reactivity'
@@ -23,6 +25,10 @@
     import { FLAT_VIEW } from '$lib/board/view.js'
     import { LOOK_URLS } from '$lib/board/lookUrls.js'
     import { compose, drawDie, restingOn, turning } from '$lib/board/d12.js'
+    import { wheelSpots, type WheelSpot } from '$lib/board/wheelStacks.js'
+    import { PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
+    import { TILTED_VIEW } from '$lib/board/view.js'
+    import type { GameAction } from '@tabletop/common'
 
     // The Star Wheel: the twelve signs in their suits' colours (as the power coins pencil them),
     // each colour's zodiac pyramid on its sign, and the twelve-sided die in the hub showing the
@@ -37,7 +43,6 @@
     const INNER = 25
     const OUTER = 49.5
     const GLYPH_R = 40.5
-    const MARKER_R = 31.5
     const DIE_R = 16.5
 
     function tintOf(segment: number): string {
@@ -138,24 +143,133 @@
         }
     }
 
-    const markers = $derived(
-        session.gameState.factions
-            .filter((faction) => faction.zodiac !== undefined && faction.isActive())
-            .map((faction) => ({ faction, look: markerLook(faction.color) }))
-    )
-    // Pyramids sharing a sign stand side by side.
-    const nudges = $derived.by(() => {
-        const bySign = new Map<number, number[]>()
-        for (const { faction } of markers) {
-            const sign = faction.zodiac ?? 1
-            bySign.set(sign, [...(bySign.get(sign) ?? []), faction.id])
-        }
-        const nudge = new Map<number, number>()
-        for (const ids of bySign.values()) {
-            ids.forEach((id, index) => nudge.set(id, (index - (ids.length - 1) / 2) * 6))
-        }
-        return nudge
+    // The state the pyramids are drawn from while a move plays, and the moves that reached it,
+    // so one newly placed is there to drop in; any new state shown takes over from them.
+    let shown: HydratedGnosticaGameState | undefined = $derived.by(() => {
+        void session.gameState
+        return undefined
     })
+    let shownActions: readonly GameAction[] | undefined = $derived.by(() => {
+        void session.gameState
+        return undefined
+    })
+    // Pyramids on the move are drawn over the others at their height, which they hop over.
+    let aloft: ReadonlySet<number> = $derived.by(() => {
+        void session.gameState
+        return new Set<number>()
+    })
+
+    // Where each pyramid stands on its sign: alone in the middle, two side by side, more
+    // standing on one another (`board/wheelStacks.ts`).
+    function spotsFor(state: HydratedGnosticaGameState, actions: readonly GameAction[]) {
+        const arrivals = actions
+            .filter(isMoveZodiac)
+            .map(({ factionId, segment }) => ({ factionId, segment }))
+        const present = new Map<number, number>()
+        for (const faction of state.factions) {
+            if (faction.zodiac !== undefined && faction.isActive()) {
+                present.set(faction.id, faction.zodiac)
+            }
+        }
+        return wheelSpots(arrivals, present)
+    }
+    // A sign's three places, out from the hub and across (clockwise), in the wheel's units: the
+    // first where a pyramid alone stands, near the hub, the other two either side of the glyph
+    // in the sign's wide part.
+    const PLACES = [
+        { out: 31.5, across: 0 },
+        { out: 43, across: 7 },
+        { out: 43, across: -7 }
+    ]
+    // One standing on another nests over it as players stack them, its own height's 0.3 above it
+    // (as Homeworlds nests a pyramid on one of its size), seen from the near side even when the
+    // board is seen from above.
+    const NEST_RISE = $derived.by(() => {
+        const color = session.gameState.factions[0]?.color
+        const look =
+            color &&
+            lookFor(session.view, asPyramidColor(color), PyramidSize.Small, poseOfFacing(Facing.Up))
+        const scale = look ? MARKER_HEIGHT / lookBox(look).height : 0.2
+        return 0.3 * PYRAMID_HEIGHT[PyramidSize.Small] * TILTED_VIEW.rise * scale
+    })
+    // Each pyramid is drawn upright, so which way up its sign is decides how far across it can
+    // stand: each place beside the glyph is drawn in towards it as far as keeps the pyramid's
+    // lower half clear of the sign's frets. Its top may lean over a fret into the next sign. The
+    // lower half, about its look's middle: its sides at half height, the corners of its widest
+    // row and its near corner (its shadow falls to the right, over the fret if it must).
+    const BASE = [
+        { x: -5.35, y: -0.7 },
+        { x: 1.2, y: -0.7 },
+        { x: -5.4, y: 2.2 },
+        { x: 2.9, y: 2.2 },
+        { x: -3.3, y: 5.6 }
+    ]
+    // From the fret's middle line: past its width and its shadow.
+    const FRET_CLEAR = 1.4
+    function clearOfFrets(segment: number, out: number, across: number) {
+        const middle = (((segment - 0.5) / SEGMENTS) * 2 - 0.5) * Math.PI
+        const turn = Math.atan2(across, out)
+        const radius = Math.hypot(out, across)
+        const x = Math.cos(middle + turn) * radius
+        const y = Math.sin(middle + turn) * radius
+        const half = Math.PI / SEGMENTS
+        return [-1, 1].every((side) => {
+            const edge = middle + side * half
+            return BASE.every((corner) => {
+                const cx = x + corner.x
+                const cy = y + corner.y
+                return -side * (Math.cos(edge) * cy - Math.sin(edge) * cx) >= FRET_CLEAR
+            })
+        })
+    }
+    const fitted = new Map<string, number>()
+    function acrossOn(segment: number, place: number) {
+        const { out, across } = PLACES[place] ?? { out: 31.5, across: 0 }
+        if (across === 0) return 0
+        const key = `${segment}:${place}`
+        let fit = fitted.get(key)
+        if (fit === undefined) {
+            fit = across
+            while (Math.abs(fit) > 1 && !clearOfFrets(segment, out, fit)) fit *= 0.97
+            fitted.set(key, fit)
+        }
+        return fit
+    }
+
+    // Round the wheel at an angle and out from the hub, standing at a height up the screen.
+    type Pose = { angle: number; radius: number; base: number }
+    function poseOf(spot: WheelSpot): Pose {
+        const out = PLACES[spot.place]?.out ?? 31.5
+        const across = acrossOn(spot.segment, spot.place)
+        return {
+            angle: angleOf(spot.segment) + (Math.atan2(across, out) * 180) / Math.PI,
+            radius: Math.hypot(out, across),
+            base: spot.level * NEST_RISE
+        }
+    }
+    // How near the viewer a pyramid's stack stands: nearer ones draw over those behind.
+    function nearness(pose: Pose) {
+        return -Math.cos((pose.angle * Math.PI) / 180) * pose.radius
+    }
+
+    const spots = $derived(spotsFor(shown ?? session.gameState, shownActions ?? session.actions))
+    const markers = $derived(
+        (shown ?? session.gameState).factions
+            .filter((faction) => spots.has(faction.id))
+            .map((faction) => ({
+                faction,
+                look: markerLook(faction.color),
+                pose: poseOf(spots.get(faction.id) as WheelSpot)
+            }))
+            // Those hopping over the rest, then those nearer the viewer over those behind, and
+            // those standing on others over them.
+            .toSorted(
+                (a, b) =>
+                    Number(aloft.has(a.faction.id)) - Number(aloft.has(b.faction.id)) ||
+                    nearness(a.pose) - nearness(b.pose) ||
+                    (spots.get(a.faction.id)?.level ?? 0) - (spots.get(b.faction.id)?.level ?? 0)
+            )
+    )
 
     // The die shows the last roll, shown ahead of the state as the die lands (Pattern C).
     let face = $derived.by(() => {
@@ -166,8 +280,10 @@
         return undefined
     })
 
-    // A zodiac pyramid moved travels round the wheel the short way to its new segment, upright
-    // all the way: slowly as a move plays, quickly as History steps or Undo takes it back.
+    // A zodiac pyramid placed drops onto its sign and bounces; one moved hops sign by sign round
+    // the wheel to its new one, upright all the way, and lands with a bounce. One landing under
+    // another sees that one hop up and come down on it. As History steps or Undo takes a move
+    // back it makes one quick hop the short way.
     const markerNodes = new Map<number, SVGGElement>()
     function marker(factionId: number): Attachment<SVGGElement> {
         return (node) => {
@@ -177,12 +293,170 @@
             }
         }
     }
-    function turnTo(node: SVGGElement, angle: number) {
-        node.setAttribute('transform', `rotate(${angle})`)
+    // A pyramid round the wheel at an angle, standing at a height up the screen, raised `up`
+    // off it and larger as it nears the viewer.
+    function poseMarker(node: SVGGElement, pose: Pose, up = 0, opacity = 1) {
+        node.setAttribute('transform', `rotate(${pose.angle.toFixed(2)})`)
         node.firstElementChild?.setAttribute(
             'transform',
-            `translate(0 ${-MARKER_R}) rotate(${-angle})`
+            `translate(0 ${(-pose.radius).toFixed(2)}) rotate(${(-pose.angle).toFixed(2)})`
         )
+        const lift = node.firstElementChild?.firstElementChild
+        lift?.setAttribute(
+            'transform',
+            `translate(0 ${(-pose.base - up).toFixed(2)}) scale(${(1 + up * HOP_GROW).toFixed(3)})`
+        )
+        lift?.setAttribute('opacity', opacity.toFixed(2))
+    }
+    function restingPose(node: SVGGElement): Pose {
+        return {
+            angle: Number(node.dataset.angle),
+            radius: Number(node.dataset.radius),
+            base: Number(node.dataset.base)
+        }
+    }
+    function between(from: Pose, to: Pose, along: number): Pose {
+        return {
+            angle: from.angle + (to.angle - from.angle) * along,
+            radius: from.radius + (to.radius - from.radius) * along,
+            base: from.base + (to.base - from.base) * along
+        }
+    }
+    const HOP_PEAK = 7
+    const HOP_GROW = 0.025
+    const DROP_LIFT = 26
+    const BOUNCE = 3
+
+    // Lands at a pose from a height: down, a bounce and a smaller one. The bounces last as long
+    // after a hop as after a fall.
+    function land(
+        timeline: gsap.core.Timeline,
+        node: SVGGElement,
+        pose: Pose,
+        at: number,
+        fall = 0,
+        from = 0,
+        fade?: { opacity: number }
+    ) {
+        const height = { up: from }
+        const draw = () => poseMarker(node, pose, height.up, fade?.opacity ?? 1)
+        const hop = dropTime(false) * 0.3
+        const small = hop * 0.6
+        const to = (up: number, duration: number, ease: string, start: number) =>
+            timeline.to(height, { up, duration, ease, onUpdate: draw }, start)
+        if (fall > 0) to(0, fall, 'power2.in', at)
+        to(BOUNCE, hop, 'power2.out', at + fall)
+        to(0, hop, 'power2.in', at + fall + hop)
+        to(BOUNCE * 0.3, small, 'power2.out', at + fall + 2 * hop)
+        to(0, small, 'power2.in', at + fall + 2 * hop + small)
+        return draw
+    }
+
+    function dropTime(quick: boolean) {
+        return quick ? 0.18 : 0.32 * TEMPO
+    }
+    // Returns when it touches down.
+    function dropIn(
+        timeline: gsap.core.Timeline,
+        node: SVGGElement,
+        pose: Pose,
+        quick: boolean
+    ): number {
+        const time = dropTime(quick)
+        const fade = { opacity: 0 }
+        if (quick) {
+            const height = { up: DROP_LIFT }
+            const draw = () => poseMarker(node, pose, height.up, fade.opacity)
+            draw()
+            timeline.to(height, { up: 0, duration: time, ease: 'power2.in', onUpdate: draw }, 0)
+            timeline.to(fade, { opacity: 1, duration: time * 0.4, ease: 'none', onUpdate: draw }, 0)
+            return time
+        }
+        const draw = land(timeline, node, pose, 0, time, DROP_LIFT, fade)
+        draw()
+        timeline.to(fade, { opacity: 1, duration: time * 0.4, ease: 'none', onUpdate: draw }, 0)
+        return time
+    }
+
+    function hopsFor(change: number, quick: boolean) {
+        return quick ? 1 : Math.max(1, Math.round(Math.abs(change) / (360 / SEGMENTS)))
+    }
+    function hopTime(quick: boolean) {
+        return quick ? 0.18 : 0.3 * TEMPO
+    }
+
+    // One hop from a pose to another, clearing `peak` over the higher of the two.
+    function hopTo(
+        timeline: gsap.core.Timeline,
+        node: SVGGElement,
+        from: Pose,
+        to: Pose,
+        at: number,
+        duration: number,
+        peak: number,
+        ease = 'power1.inOut'
+    ) {
+        const hop = { t: 0 }
+        const clear = Math.abs(to.base - from.base) * 0.5 + peak
+        timeline.to(
+            hop,
+            {
+                t: 1,
+                duration,
+                ease,
+                onUpdate: () =>
+                    poseMarker(node, between(from, to, hop.t), 4 * hop.t * (1 - hop.t) * clear)
+            },
+            at
+        )
+    }
+
+    // Hops sign by sign the way it turns, over any sign another pyramid stands on in one longer,
+    // higher hop rather than landing on it, and lands with a bounce. Returns when it touches
+    // down on its new sign.
+    function hopRound(
+        timeline: gsap.core.Timeline,
+        node: SVGGElement,
+        was: number,
+        sign: number,
+        change: number,
+        from: Pose,
+        to: Pose,
+        quick: boolean,
+        occupied: ReadonlySet<number>
+    ): number {
+        const steps = hopsFor(change, quick)
+        const turn = Math.sign(change) || 1
+        // Round the short way between the signs, and across from its place on the one to its
+        // place on the other.
+        const across = to.angle - angleOf(sign)
+        const end = { ...to, angle: angleOf(was) + change + across }
+        const stops: number[] = []
+        for (let step = 1; step <= steps; step += 1) {
+            const passing = ((((was - 1 + turn * step) % SEGMENTS) + SEGMENTS) % SEGMENTS) + 1
+            if (step === steps || quick || !occupied.has(passing)) stops.push(step)
+        }
+        poseMarker(node, from)
+        let at = 0
+        let before = 0
+        for (const stop of stops) {
+            const span = stop - before
+            const duration = hopTime(quick) * (1 + 0.45 * (span - 1))
+            const peak = HOP_PEAK * (1 + 0.5 * (span - 1))
+            hopTo(
+                timeline,
+                node,
+                between(from, end, before / steps),
+                between(from, end, stop / steps),
+                at,
+                duration,
+                peak
+            )
+            at += duration
+            before = stop
+        }
+        if (!quick) land(timeline, node, end, at)
+        return at
     }
 
     const restingFaces = $derived(drawDie(restingOn(face ?? 1, yawOf(face ?? 1)), FLAT_VIEW, DIE_R))
@@ -212,17 +486,16 @@
     function stop() {
         running?.kill()
         running = undefined
-        for (const node of moved) turnTo(node, Number(node.dataset.angle))
+        for (const node of moved) poseMarker(node, restingPose(node))
         moved = []
         rest()
     }
 
-    function roll(timeline: gsap.core.Timeline, rolled: number, matched: boolean) {
+    function roll(timeline: gsap.core.Timeline, rolled: number, matched: boolean, at: number) {
         const tumbling = tumblingNode
         if (!tumbling) return
         const polygons = [...tumbling.querySelectorAll('polygon')]
         const glyphs = [...tumbling.querySelectorAll('path')]
-        face = rolled
         const time = 1.1 * TEMPO
         const landing = restingOn(rolled, yawOf(rolled))
         const axis: [number, number, number] = [Math.cos(rolled), Math.sin(rolled), 0.6]
@@ -261,18 +534,23 @@
                 glyph.setAttribute('transform', drawn.glyph)
             })
         }
-        draw()
-        restingNode?.setAttribute('opacity', '0')
-        tumbling.setAttribute('opacity', '1')
-        timeline.to(tumble, { progress: 1, duration: time, ease: 'none', onUpdate: draw }, 0)
-        timeline.call(rest, [], time)
+        const begin = () => {
+            face = rolled
+            draw()
+            restingNode?.setAttribute('opacity', '0')
+            tumbling.setAttribute('opacity', '1')
+        }
+        if (at === 0) begin()
+        else timeline.call(begin, [], at)
+        timeline.to(tumble, { progress: 1, duration: time, ease: 'none', onUpdate: draw }, at)
+        timeline.call(rest, [], at + time)
         if (matched && matchNode) {
             matchNode.setAttribute('d', arc(rolled, INNER - 1, OUTER + 1.5))
             timeline.fromTo(
                 matchNode,
                 { opacity: 0 },
                 { opacity: 1, duration: 0.22 * TEMPO, yoyo: true, repeat: 3, ease: 'sine.inOut' },
-                time
+                at + time
             )
         }
     }
@@ -285,47 +563,143 @@
             action,
             animationContext
         }: TransitionStep<HydratedGnosticaGameState, AnimationContext>) => {
+            const held = holding
+            const wasOpen = open
             stop()
-            if (!from || !ANIMATED_KINDS.has(kind) || prefersReducedMotion.current) return
-            const time = action === undefined ? 0.18 : 0.6 * TEMPO
-            const timeline = gsap.timeline()
-            for (const faction of to.factions) {
+            clearTimeout(lingering)
+            if (!from || !ANIMATED_KINDS.has(kind) || prefersReducedMotion.current) {
+                holding = false
+                return
+            }
+            const quick = action === undefined
+            const rolling = isRollZodiac(action) && action.metadata !== undefined
+            const journeys = to.factions.flatMap((faction) => {
                 const was = from.factions.find((other) => other.id === faction.id)?.zodiac
-                const node = markerNodes.get(faction.id)
-                if (was === undefined || faction.zodiac === undefined || !node) continue
-                if (was === faction.zodiac) continue
-                const start = angleOf(was)
-                let change = angleOf(faction.zodiac) - start
+                if (faction.zodiac === undefined || was === faction.zodiac) return []
+                return [{ id: faction.id, was, sign: faction.zodiac }]
+            })
+            const actions = shownActions ?? session.actions
+            const reached =
+                action && !actions.some((each) => each.id === action.id)
+                    ? [...actions, action]
+                    : actions
+            const before = spotsFor(from, actions)
+            const after = spotsFor(to, reached)
+            // A pyramid newly placed is drawn only once the incoming state has rendered, and
+            // those on the move over the rest.
+            shown = to
+            shownActions = reached
+            // Those on the move, and those hopping up onto one landing under them.
+            const movers = new Set(journeys.map(({ id }) => id))
+            aloft = new Set([
+                ...movers,
+                ...[...after]
+                    .filter(([id, spot]) => {
+                        const start = before.get(id)
+                        return start?.segment === spot.segment && spot.level > start.level
+                    })
+                    .map(([id]) => id)
+            ])
+            // On a narrow table the wheel opened for a move stays open until the pyramid has
+            // landed, and the wheel opens for the roll.
+            holding = narrow.current && ((held && journeys.length > 0) || rolling)
+            await tick()
+            const timeline = gsap.timeline()
+            const occupied = new Set(
+                [...after].filter(([id]) => !movers.has(id)).map(([, spot]) => spot.segment)
+            )
+            // When a pyramid touches down on each sign.
+            const arrivals = new Map<number, number>()
+            for (const { id, was, sign } of journeys) {
+                const node = markerNodes.get(id)
+                const spot = after.get(id)
+                if (!node || !spot) continue
+                moved.push(node)
+                const to = poseOf(spot)
+                const start = before.get(id)
+                if (was === undefined || !start) {
+                    arrivals.set(sign, dropIn(timeline, node, to, quick))
+                    continue
+                }
+                let change = angleOf(sign) - angleOf(was)
                 if (change > 180) change -= 360
                 if (change <= -180) change += 360
-                const turn = { angle: start }
-                moved.push(node)
-                timeline.to(
-                    turn,
-                    {
-                        angle: start + change,
-                        duration: time,
-                        ease: 'power2.inOut',
-                        onUpdate: () => turnTo(node, turn.angle)
-                    },
-                    0
+                arrivals.set(
+                    sign,
+                    hopRound(timeline, node, was, sign, change, poseOf(start), to, quick, occupied)
                 )
             }
-            if (isRollZodiac(action) && action.metadata) {
+            // Those staying on a sign another lands on or leaves make room or close up: one
+            // landed under hops up as it comes and down onto it, one left above another gone
+            // drops onto what is below, one beside steps across.
+            for (const [id, spot] of after) {
+                const node = markerNodes.get(id)
+                const start = before.get(id)
+                if (!node || !start || movers.has(id) || quick) continue
+                const from = poseOf(start)
+                const to = poseOf(spot)
+                if (Math.abs(from.angle - to.angle) < 0.01 && from.base === to.base) continue
+                moved.push(node)
+                poseMarker(node, from)
+                const arriving = arrivals.get(spot.segment)
+                const time = hopTime(false)
+                const across = Math.abs(from.angle - to.angle) >= 0.01
+                if (spot.level > start.level) {
+                    const up = time * 1.4
+                    const at = Math.max(0, (arriving ?? 0) - up * 0.55)
+                    hopTo(timeline, node, from, to, at, up, HOP_PEAK * 0.6, 'none')
+                    land(timeline, node, to, at + up)
+                } else if (spot.level < start.level && across) {
+                    const at = arriving === undefined ? time * 0.4 : arriving
+                    hopTo(timeline, node, from, to, at, time, HOP_PEAK * 0.4)
+                    land(timeline, node, to, at + time)
+                } else if (spot.level < start.level && to.base < from.base) {
+                    const at = arriving === undefined ? time * 0.4 : arriving
+                    const height = { up: from.base - to.base }
+                    const draw = () => poseMarker(node, to, height.up)
+                    timeline.to(
+                        height,
+                        { up: 0, duration: time * 0.8, ease: 'power2.in', onUpdate: draw },
+                        at
+                    )
+                    land(timeline, node, to, at + time * 0.8)
+                } else {
+                    const at = arriving === undefined ? 0 : Math.max(0, arriving - time * 0.7)
+                    const slide = { t: 0 }
+                    timeline.to(
+                        slide,
+                        {
+                            t: 1,
+                            duration: time,
+                            ease: 'power2.inOut',
+                            onUpdate: () => poseMarker(node, between(from, to, slide.t))
+                        },
+                        at
+                    )
+                }
+            }
+            if (rolling && isRollZodiac(action) && action.metadata) {
                 const rolled = action.metadata.roll
                 const roller = to.factions.find((faction) => faction.id === action.factionId)
-                roll(timeline, rolled, roller?.zodiac === rolled)
+                // Thrown once the wheel has opened.
+                const opening = narrow.current && !wasOpen ? 0.25 : 0
+                roll(timeline, rolled, roller?.zodiac === rolled, opening)
             }
             running = timeline
             animationContext.actionTimeline.add(timeline, 0)
             animationContext.afterAnimations(() => {
                 running = undefined
                 moved = []
+                // Left open a moment to show where the pyramid or the die came to rest.
+                if (holding) {
+                    lingering = setTimeout(() => (holding = false), LINGER * TEMPO * 1000)
+                }
             })
         }
         session.addGameStateChangeListener(listener)
         return () => {
             session.removeGameStateChangeListener(listener)
+            clearTimeout(lingering)
             stop()
         }
     }
@@ -349,10 +723,20 @@
     )
 
     let choice: { open: boolean; moving: boolean } | undefined = $state()
+    let holding = $state(false)
+    let lingering: ReturnType<typeof setTimeout> | undefined
+    const LINGER = 0.9
     const open = $derived(
-        !narrow.current || (choice?.moving === interactive ? choice.open : interactive)
+        !narrow.current || holding || (choice?.moving === interactive ? choice.open : interactive)
     )
+    function moveTo(segment: number) {
+        if (!session.zodiacOptions.includes(segment)) return
+        holding = narrow.current
+        session.moveZodiac(segment)
+    }
     function setOpen(value: boolean) {
+        clearTimeout(lingering)
+        holding = false
         choice = { open: value, moving: interactive }
     }
     const closeOnTapOff: Attachment<HTMLElement> = (node) => {
@@ -423,9 +807,9 @@
                 aria-label={signName(segment)}
                 d={arc(segment, INNER, OUTER)}
                 fill={deepen(tintOf(segment), 0.18)}
-                onclick={() => session.moveZodiac(segment)}
+                onclick={() => moveTo(segment)}
                 onkeydown={(event) => {
-                    if (event.key === 'Enter') session.moveZodiac(segment)
+                    if (event.key === 'Enter') moveTo(segment)
                 }}
             ></path>
             <path
@@ -459,20 +843,26 @@
         <circle r={INNER + 0.2} fill="url(#{id}-raised)"></circle>
         <circle r={INNER - 2.2} fill="url(#{id}-bowl)"></circle>
         <circle r={INNER - 2.2} fill="url(#{id}-sunk)"></circle>
-        {#each markers as { faction, look } (faction.id)}
-            {@const angle = angleOf(faction.zodiac ?? 1)}
-            {@const nudge = nudges.get(faction.id) ?? 0}
-            <g transform="rotate({angle})" data-angle={angle} {@attach marker(faction.id)}>
-                <g transform="translate(0 {-MARKER_R}) rotate({-angle})">
-                    {#if look}
-                        <image
-                            href={look.href}
-                            x={look.x + nudge}
-                            y={look.y}
-                            width={look.width}
-                            height={look.height}
-                        ></image>
-                    {/if}
+        {#each markers as { faction, look, pose } (faction.id)}
+            <g
+                transform="rotate({pose.angle})"
+                data-angle={pose.angle}
+                data-radius={pose.radius}
+                data-base={pose.base}
+                {@attach marker(faction.id)}
+            >
+                <g transform="translate(0 {-pose.radius}) rotate({-pose.angle})">
+                    <g transform="translate(0 {-pose.base})">
+                        {#if look}
+                            <image
+                                href={look.href}
+                                x={look.x}
+                                y={look.y}
+                                width={look.width}
+                                height={look.height}
+                            ></image>
+                        {/if}
+                    </g>
                 </g>
             </g>
         {/each}
@@ -511,23 +901,14 @@
             aria-label="Open the Star Wheel"
             onclick={() => setOpen(true)}
         ></button>
-    {:else if narrow.current}
-        <button
-            type="button"
-            class="close"
-            aria-label="Close the Star Wheel"
-            onclick={() => setOpen(false)}
-        >
-            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                <path d="M3 3 L9 9 M9 3 L3 9"></path>
-            </svg>
-        </button>
     {/if}
 </div>
 
 <style>
+    /* Only the wheel itself takes taps: the board shows through round it. */
     .dock {
         position: relative;
+        pointer-events: none;
         width: 132px;
         height: 132px;
         transition:
@@ -541,8 +922,8 @@
     }
 
     .dock.narrow.small {
-        width: 64px;
-        height: 64px;
+        width: 52px;
+        height: 52px;
     }
 
     .wheel {
@@ -647,30 +1028,16 @@
         stroke-linejoin: round;
     }
 
+    .rim,
+    .segment,
+    .opener {
+        pointer-events: auto;
+    }
+
     .opener {
         position: absolute;
         inset: 0;
         border-radius: 999px;
         cursor: pointer;
-    }
-
-    .close {
-        position: absolute;
-        top: 2px;
-        right: 2px;
-        display: grid;
-        place-items: center;
-        width: 26px;
-        height: 26px;
-        border-radius: 999px;
-        background: var(--gn-panel);
-        box-shadow: inset 0 0 0 1px var(--gn-gold);
-        color: var(--gn-ink);
-    }
-
-    .close path {
-        stroke: currentColor;
-        stroke-width: 1.6;
-        stroke-linecap: round;
     }
 </style>
