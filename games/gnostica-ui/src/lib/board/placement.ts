@@ -22,7 +22,9 @@ import {
     tableFacing
 } from './geometry.js'
 import { PYRAMID_BASE, shipFootprint, type PyramidColor, type PyramidPose } from './pyramid.js'
-import { coinSlots, coinZone, nameZone } from './coins.js'
+import { coinSlots, coinZone, faceZone, nameZone } from './coins.js'
+import { emblemBoxes } from './emblems.js'
+import { minimalLook } from './minimalLook.svelte.js'
 import { type Footprint, slotOffsets } from './slots.js'
 import { onTable, type BoardView } from './view.js'
 
@@ -128,7 +130,18 @@ export function placeOnBoard(
             territory
                 ? {
                       clear: coinZone(card, coinSlots(territory.cardId).length),
-                      spare: nameZone(card)
+                      spare: nameZone(card),
+                      // Tried in the dev harness: a lone pyramid standing aside from a minimal
+                      // face's emblem.
+                      ...(minimalLook.dodge > 0
+                          ? {
+                                dodge: dodgeZones(card, territory.cardId),
+                                reach: minimalLook.dodge,
+                                // A pyramid standing rises well past its foot on the tilted
+                                // table; one lying on its side, little.
+                                rise: view.flat ? 0 : poses[0]?.kind === 'star' ? 1.3 : 0.45
+                            }
+                          : {})
                   }
                 : {}
         )
@@ -146,4 +159,20 @@ export function placeOnBoard(
         })
     }
     return placed.toSorted((a, b) => b.depth - a.depth || a.at.x - b.at.x)
+}
+
+// A minimal face's emblem, its number and royalty's crown, where they lie on a card, each with
+// its weight.
+function dodgeZones(card: Footprint, cardId: number) {
+    const upright = liesAcrossFootprint(card)
+        ? { width: card.deep, height: card.across }
+        : { width: card.across, height: card.deep }
+    return emblemBoxes(upright.width, upright.height, cardId).map(({ weight, ...box }) => ({
+        ...faceZone(card, box),
+        weight
+    }))
+}
+
+function liesAcrossFootprint(card: Footprint): boolean {
+    return card.across > card.deep
 }

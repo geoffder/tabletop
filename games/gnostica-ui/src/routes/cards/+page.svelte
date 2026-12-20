@@ -15,7 +15,7 @@
     const size = $derived(
         square ? { width: SQUARE_SIDE, height: SQUARE_SIDE } : { width: 140, height: 240 }
     )
-    // Any of the style's settings given in the address, as ?frame=band&innerRing=0.
+    // Any of the style's settings given in the address, as ?colour=wash&innerRing=0.
     const base: MinimalStyle = $derived.by(() => {
         const style: Record<string, unknown> = { ...MINIMAL_STYLE }
         for (const [key, value] of Object.entries(MINIMAL_STYLE)) {
@@ -24,9 +24,11 @@
             style[key] =
                 typeof value === 'boolean'
                     ? given !== '0'
-                    : Array.isArray(value)
-                      ? given.split(',')
-                      : given
+                    : typeof value === 'number'
+                      ? Number(given)
+                      : Array.isArray(value)
+                        ? given.split(',')
+                        : given
         }
         return style as MinimalStyle
     })
@@ -59,26 +61,6 @@
             tiles: [Major.Lovers, Major.Death, seven, queen, minorCard(Suit.Discs, 4), king].map(
                 (cardId) => ({ label: colour, cardId, look: { colour } })
             )
-        })),
-        {
-            title: 'Frames',
-            tiles: (['line', 'double', 'edge', 'corners'] as const).flatMap((frame) => [
-                { label: frame, cardId: Major.Lovers, look: { frame } },
-                { label: frame, cardId: seven, look: { frame } },
-                { label: frame, cardId: king, look: { frame } }
-            ])
-        },
-        ...(['small', 'large', 'corner', 'ring'] as const).map((number) => ({
-            title: `Number: ${number}`,
-            tiles: [
-                Major.Fool,
-                Major.Moon,
-                minorCard(Suit.Cups, 1),
-                seven,
-                minorCard(Suit.Discs, 10),
-                queen,
-                king
-            ].map((cardId) => ({ label: number, cardId, look: { number } }))
         }))
     ]
 </script>
