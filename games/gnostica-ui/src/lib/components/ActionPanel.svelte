@@ -203,7 +203,11 @@
                 <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
                     ><PowerCoin kind={coinFace(step.step)} /></svg
                 >
-                {#if game.currentTurn().moonSpace}
+                <!-- While a choice made is sent and plays out, and taps go unheard, only the
+                     power's name: its prompt and choices would flash up and go again. -->
+                {#if !session.choosing}
+                    <!-- Nothing to ask. -->
+                {:else if game.currentTurn().moonSpace}
                     thin the space the Moon filled
                 {:else if session.deckAction === 'turnOver'}
                     turn over and play from the draw pile {@render noUndo()}
@@ -273,7 +277,7 @@
                 !session.facingFor &&
                 (session.listedChoices.length > 0 || session.deckAction === 'lay')}
             {@const skipping = session.canSkip && !game.currentTurn().moonSpace}
-            {#if listing || skipping}
+            {#if session.choosing && (listing || skipping)}
                 <span class="choices">
                     {#if listing}
                         {@const victims = session.listedChoices.filter(

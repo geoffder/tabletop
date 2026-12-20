@@ -546,6 +546,8 @@ export class GnosticaGameSession extends GameSession<
         if (this.pickedRecall) return this.strongest(this.ableMinions)
         const minion = chosenMinion(this.ownPlay)
         if (minion !== undefined && this.minionChoices.includes(minion)) return minion
+        // With Auto-pick minions off the player always chooses the minion, even a lone one.
+        if (!this.autoMinions) return undefined
         const [only] = this.minionChoices
         return this.minionChoices.length === 1 ? only : undefined
     })
@@ -1695,9 +1697,12 @@ export class GnosticaGameSession extends GameSession<
         ])
     })
 
-    // A minion stays marked while its target is chosen.
+    // A minion stays marked while its target is chosen: one the player chose, even alone, or one
+    // of several.
     markedMinion: number | undefined = $derived(
-        this.canUsePower && this.minionChoices.length > 1 ? this.selectedMinion : undefined
+        this.canUsePower && (this.minionChoices.length > 1 || !this.targetFirst)
+            ? this.selectedMinion
+            : undefined
     )
 
     // Hand cards the player may tap now.
@@ -1722,6 +1727,7 @@ export class GnosticaGameSession extends GameSession<
     }
 
     private sending = $state(false)
+    // Whether the player is choosing: nothing of theirs on its way, and nothing playing out.
     choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
 }
 
