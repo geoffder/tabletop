@@ -61,8 +61,6 @@
         icon: ToggleIcon
         pressed: () => boolean
         onToggle: () => void
-        // Set apart from the view's own toggles above it, as a way of playing.
-        apart?: boolean
     }[] = [
         {
             label: 'Top-down view',
@@ -104,8 +102,7 @@
             label: 'Auto-pick minions',
             icon: 'auto',
             pressed: () => session.autoMinions,
-            onToggle: () => session.toggleAutoMinions(),
-            apart: true
+            onToggle: () => session.toggleAutoMinions()
         }
     ]
 
@@ -143,6 +140,20 @@
             window.removeEventListener('pointerdown', away, true)
             window.removeEventListener('keydown', escape)
         }
+    }
+    // The open menu stands beside its opener, its foot level with the opener's, and scrolls
+    // where the board is too short for it, rather than running off the board's top.
+    const fitToBoard: Attachment<HTMLElement> = (list) => {
+        const fit = () => {
+            const menu = list.parentElement
+            const board = menu?.offsetParent
+            if (!menu || !board) return
+            const room = menu.getBoundingClientRect().bottom - board.getBoundingClientRect().top
+            list.style.maxHeight = `${Math.max(room - 6, 0)}px`
+        }
+        fit()
+        window.addEventListener('resize', fit)
+        return () => window.removeEventListener('resize', fit)
     }
 </script>
 
@@ -290,12 +301,11 @@
                                 </svg>
                             </button>
                             {#if menuOpen}
-                                <div class="list" role="menu">
+                                <div class="list" role="menu" {@attach fitToBoard}>
                                     {#each viewToggles as toggle (toggle.label)}
                                         <button
                                             type="button"
                                             role="menuitemcheckbox"
-                                            class:apart={toggle.apart}
                                             aria-checked={toggle.pressed()}
                                             onclick={toggle.onToggle}
                                         >
@@ -390,10 +400,13 @@
 
     .view-menu .list {
         position: absolute;
-        right: 0;
-        bottom: calc(100% + 4px);
+        right: calc(100% + 4px);
+        bottom: 0;
         display: flex;
         flex-direction: column;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
         padding: 4px;
         border: 2px solid rgb(55 65 81);
         border-radius: 8px;
@@ -408,22 +421,8 @@
         align-items: center;
         gap: 8px;
         padding: 6px 8px;
+        flex-shrink: 0;
         border-radius: 5px;
-    }
-
-    /* A way of playing, set apart from the view's toggles above it. */
-    .view-menu .list button.apart {
-        position: relative;
-        margin-top: 9px;
-    }
-
-    .view-menu .list button.apart::before {
-        content: '';
-        position: absolute;
-        top: -5px;
-        right: 4px;
-        left: 4px;
-        border-top: 1px solid rgb(75 85 99);
     }
 
     @media (hover: hover) {
