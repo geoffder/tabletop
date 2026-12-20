@@ -1,4 +1,6 @@
 <script lang="ts">
+    import type { MinimalStyle } from '$lib/board/emblems.js'
+    import { minimalLook } from '$lib/board/minimalLook.svelte.js'
     import { untrack } from 'svelte'
     import type { Attachment } from 'svelte/attachments'
     import {
@@ -56,12 +58,46 @@
     }
 
     type ToggleIcon = 'flat' | 'square' | 'turn' | 'plain' | 'names' | 'recent' | 'auto'
-    const viewToggles: {
+    type ViewToggle = {
         label: string
         icon: ToggleIcon
         pressed: () => boolean
         onToggle: () => void
-    }[] = [
+    }
+    // In the dev harness only, the minimal faces' looks still being chosen between: a frame line,
+    // a wash of the suit's colour, and each way of showing the number (small when none is on).
+    const numberToggle = (label: string, number: MinimalStyle['number']): ViewToggle => ({
+        label: `Number ${label}`,
+        icon: 'plain',
+        pressed: () => minimalLook.number === number,
+        onToggle: () => {
+            minimalLook.number = minimalLook.number === number ? 'small' : number
+        }
+    })
+    const lookToggles: ViewToggle[] = import.meta.env.DEV
+        ? [
+              {
+                  label: 'Frame line',
+                  icon: 'plain',
+                  pressed: () => minimalLook.frame === 'line',
+                  onToggle: () => {
+                      minimalLook.frame = minimalLook.frame === 'line' ? 'none' : 'line'
+                  }
+              },
+              {
+                  label: 'Colour wash',
+                  icon: 'plain',
+                  pressed: () => minimalLook.colour === 'wash',
+                  onToggle: () => {
+                      minimalLook.colour = minimalLook.colour === 'wash' ? 'mono' : 'wash'
+                  }
+              },
+              numberToggle('large', 'large'),
+              numberToggle('in corner', 'corner'),
+              numberToggle('on ring', 'ring')
+          ]
+        : []
+    const viewToggles: ViewToggle[] = [
         {
             label: 'Top-down view',
             icon: 'flat',
@@ -103,7 +139,8 @@
             icon: 'auto',
             pressed: () => session.autoMinions,
             onToggle: () => session.toggleAutoMinions()
-        }
+        },
+        ...lookToggles
     ]
 
     // Full screen is the board wrapper's modal dialog, which leaves the page behind it inert, so
@@ -142,18 +179,40 @@
         }
     }
     // The open menu stands beside its opener, its foot level with the opener's, and scrolls
-    // where the board is too short for it, rather than running off the board's top.
+    // where the board is too short for it, rather than running off the board's top: a fade and
+    // a chevron at either end show there is more that way. Its touches are kept from the board's
+    // pan and zoom, which would otherwise take a swipe on it and stop it scrolling.
+    let moreAbove = $state(false)
+    let moreBelow = $state(false)
     const fitToBoard: Attachment<HTMLElement> = (list) => {
+        const look = () => {
+            moreAbove = list.scrollTop > 1
+            moreBelow = list.scrollTop + list.clientHeight < list.scrollHeight - 1
+        }
         const fit = () => {
             const menu = list.parentElement
             const board = menu?.offsetParent
             if (!menu || !board) return
             const room = menu.getBoundingClientRect().bottom - board.getBoundingClientRect().top
             list.style.maxHeight = `${Math.max(room - 6, 0)}px`
+            look()
         }
+        const keep = (event: Event) => event.stopPropagation()
         fit()
         window.addEventListener('resize', fit)
-        return () => window.removeEventListener('resize', fit)
+        list.addEventListener('scroll', look, { passive: true })
+        list.addEventListener('touchstart', keep, { passive: true })
+        list.addEventListener('touchmove', keep, { passive: true })
+        list.addEventListener('touchend', keep, { passive: true })
+        list.addEventListener('wheel', keep, { passive: true })
+        return () => {
+            window.removeEventListener('resize', fit)
+            list.removeEventListener('scroll', look)
+            list.removeEventListener('touchstart', keep)
+            list.removeEventListener('touchmove', keep)
+            list.removeEventListener('touchend', keep)
+            list.removeEventListener('wheel', keep)
+        }
     }
 </script>
 
@@ -302,6 +361,15 @@
                             </button>
                             {#if menuOpen}
                                 <div class="list" role="menu" {@attach fitToBoard}>
+                                    <div
+                                        class="more above"
+                                        class:shown={moreAbove}
+                                        aria-hidden="true"
+                                    >
+                                        <svg viewBox="0 0 12 6" width="12" height="6">
+                                            <path d="M1 5 L6 1 L11 5"></path>
+                                        </svg>
+                                    </div>
                                     {#each viewToggles as toggle (toggle.label)}
                                         <button
                                             type="button"
@@ -314,6 +382,15 @@
                                             <span class="dot"></span>
                                         </button>
                                     {/each}
+                                    <div
+                                        class="more below"
+                                        class:shown={moreBelow}
+                                        aria-hidden="true"
+                                    >
+                                        <svg viewBox="0 0 12 6" width="12" height="6">
+                                            <path d="M1 1 L6 5 L11 1"></path>
+                                        </svg>
+                                    </div>
                                 </div>
                             {/if}
                         </div>
@@ -416,6 +493,50 @@
         white-space: nowrap;
     }
 
+    /* At either end of a list too long for the board, a fade and a chevron saying there is more
+       that way; each takes no room, standing over the rows it fades. */
+    .view-menu .more {
+        position: sticky;
+        z-index: 1;
+        flex-shrink: 0;
+        height: 0;
+        overflow: visible;
+        pointer-events: none;
+        visibility: hidden;
+    }
+    .view-menu .more.shown {
+        visibility: visible;
+    }
+    .view-menu .more.above {
+        top: 0;
+    }
+    .view-menu .more.below {
+        bottom: 0;
+    }
+    .view-menu .more svg {
+        position: absolute;
+        left: 0;
+        right: 0;
+        display: block;
+        width: 100%;
+        height: 22px;
+        padding: 0 calc(50% - 7px);
+        fill: none;
+        stroke: white;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .view-menu .more.above svg {
+        top: -4px;
+        padding-bottom: 12px;
+        background: linear-gradient(rgb(0 0 0 / 0.95) 40%, transparent);
+    }
+    .view-menu .more.below svg {
+        bottom: -4px;
+        padding-top: 12px;
+        background: linear-gradient(transparent, rgb(0 0 0 / 0.95) 60%);
+    }
     .view-menu .list button {
         display: flex;
         align-items: center;
