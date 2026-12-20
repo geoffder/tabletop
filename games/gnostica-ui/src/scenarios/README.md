@@ -34,8 +34,9 @@ Six players in two teams of three, seated alternately, two pyramids each round a
 Three players with the Star Wheel on; nobody has placed a zodiac pyramid yet.
 
 - The wheel in the board's top left takes the first tap: any segment. The player card shows the sign chosen.
-- On a phone the wheel opens by itself for the first tap and shrinks once the sign is chosen; tap it to open it again, tap off it or its close chip to shrink it.
-- End the turn (Draw, Pass, End turn): the die is thrown into the hub, tumbles, bounces and lands with the roll face up; a roll on the roller's sign lights the segment.
+- The prompt asks each colour to choose its sign; the pyramid drops onto it. Later moves hop sign by sign.
+- On a phone the wheel opens by itself for the first tap and shrinks once the pyramid lands; tap it to open it again, tap off it to shrink it.
+- End the turn (Draw, Pass, **End turn** … then roll Zodiac, marked can't be undone): the die is thrown into the hub, tumbles, bounces and lands with the roll face up; a roll on the roller's sign lights the segment.
 - Play a cup (Five of Cups) and end the turn on a blue segment: the same minion may use a cup again before the turn ends.
 
 ## Challenge called
