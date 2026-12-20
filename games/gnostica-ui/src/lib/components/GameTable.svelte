@@ -81,7 +81,7 @@
             onToggle: () => session.toggleTurnedBoard()
         },
         {
-            label: 'Plain faces',
+            label: 'Minimal faces',
             icon: 'plain',
             pressed: () => session.plainFaces,
             onToggle: () => session.togglePlainFaces()
