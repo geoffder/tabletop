@@ -4,7 +4,7 @@
     import { ALL_CARDS, Major, minorCard, Suit } from '@tabletop/gnostica'
     import { page } from '$app/state'
     import { coinSlots, coinSpots } from '$lib/board/coins.js'
-    import { type CrownStyle, MINIMAL_STYLE, type MinimalStyle } from '$lib/board/emblems.js'
+    import { MINIMAL_STYLE, type MinimalStyle } from '$lib/board/emblems.js'
     import { SQUARE_SIDE } from '$lib/board/geometry.js'
     import CardDrawing from '$lib/components/CardDrawing.svelte'
 
@@ -42,7 +42,6 @@
         cardId,
         look: name ? { emblems: [name] } : {}
     })
-    const crowns: CrownStyle[] = ['points', 'round', 'spikes', 'arched']
     const ROWS: Row[] = [
         {
             title: 'Emblems',
@@ -55,45 +54,32 @@
                 emblem('Strength: faceted', Major.Strength, 'strength-faceted')
             ]
         },
-        {
-            title: 'Royal crowns, breaking the ring',
-            tiles: crowns.flatMap((crown) => [
-                { label: `${crown}`, cardId: queen, look: { crown, crownPlace: 'break' } },
-                {
-                    label: `${crown}, no inner ring`,
-                    cardId: king,
-                    look: { crown, crownPlace: 'break', innerRing: false }
-                }
-            ])
-        },
-        {
-            title: 'Royal crowns, resting on the ring',
-            tiles: crowns.flatMap((crown) => [
-                { label: `${crown}`, cardId: queen, look: { crown, crownPlace: 'rest' } },
-                {
-                    label: `${crown}, no inner ring`,
-                    cardId: king,
-                    look: { crown, crownPlace: 'rest', innerRing: false }
-                }
-            ])
-        },
-        {
-            title: 'Suits as coins',
-            tiles: [Suit.Cups, Suit.Rods, Suit.Discs, Suit.Swords].flatMap((suit) =>
-                [1, 13].map((rank) => ({
-                    label: rank > 10 ? 'royal' : 'pip',
-                    cardId: minorCard(suit, rank)
-                }))
+        ...(['mono', 'ring', 'emblem', 'name', 'wash'] as const).map((colour) => ({
+            title: `Colour: ${colour}`,
+            tiles: [Major.Lovers, Major.Death, seven, queen, minorCard(Suit.Discs, 4), king].map(
+                (cardId) => ({ label: colour, cardId, look: { colour } })
             )
-        },
+        })),
         {
             title: 'Frames',
-            tiles: (['line', 'double', 'band'] as const).flatMap((frame) => [
+            tiles: (['line', 'double', 'edge', 'corners'] as const).flatMap((frame) => [
                 { label: frame, cardId: Major.Lovers, look: { frame } },
                 { label: frame, cardId: seven, look: { frame } },
                 { label: frame, cardId: king, look: { frame } }
             ])
-        }
+        },
+        ...(['small', 'large', 'corner', 'ring'] as const).map((number) => ({
+            title: `Number: ${number}`,
+            tiles: [
+                Major.Fool,
+                Major.Moon,
+                minorCard(Suit.Cups, 1),
+                seven,
+                minorCard(Suit.Discs, 10),
+                queen,
+                king
+            ].map((cardId) => ({ label: number, cardId, look: { number } }))
+        }))
     ]
 </script>
 

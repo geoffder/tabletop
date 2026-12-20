@@ -15,7 +15,7 @@
         type EmblemPart,
         emblemFor,
         MAJOR_LINES,
-        MAJOR_TINT,
+        MINIMAL_TINTS,
         MINIMAL_STYLE,
         type MinimalStyle,
         powerLines,
@@ -24,8 +24,7 @@
         SUIT_EMBLEMS,
         SUIT_LINES
     } from '$lib/board/emblems.js'
-    import { ICONS, LINE, LINE_SCALE, POWER_TINTS } from '$lib/board/icons.js'
-    import { NAME_BAND } from '$lib/board/coins.js'
+    import { ICONS, LINE, LINE_SCALE } from '$lib/board/icons.js'
     import PowerCoin from './PowerCoin.svelte'
 
     // A card's minimal face, after the print-and-play deck's: a bold emblem in the middle, the
@@ -81,7 +80,25 @@
             ? SUIT_LINES[power].replaceAll('*', '')
             : cardName(cardId).replace(/^The /, '')
     )
-    const tint = $derived((power && POWER_TINTS[power]) ?? MAJOR_TINT)
+    const tint = $derived(MINIMAL_TINTS[power ?? 'major'])
+    // A colour `share` of the way from the card's to `color`.
+    function mixed(color: string, share: number): string {
+        const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16)
+        return (
+            '#' +
+            [1, 3, 5]
+                .map((at) =>
+                    Math.round(channel(colors.card, at) * (1 - share) + channel(color, at) * share)
+                        .toString(16)
+                        .padStart(2, '0')
+                )
+                .join('')
+        )
+    }
+    const paper = $derived(look.colour === 'wash' ? mixed(tint, 0.13) : colors.card)
+    const emblemInk = $derived(look.colour === 'emblem' ? tint : colors.ink)
+    const ringInk = $derived(look.colour === 'emblem' || look.colour === 'ring' ? tint : colors.ink)
+    const textInk = $derived(look.colour === 'emblem' || look.colour === 'name' ? tint : colors.ink)
     // A suit drawn as its coin is: the coin's drawing in its ink lines, uncoloured, drawn heavier
     // as it is drawn larger.
     const coinEmblem = (kind: keyof typeof ICONS): Emblem => {
@@ -111,18 +128,26 @@
     )
     const filled = $derived(royal && look.royal === 'filled')
 
-    const framed = $derived(look.frame === 'line' || look.frame === 'double')
+    const framed = $derived(
+        look.frame === 'line' || look.frame === 'double' || look.frame === 'corners'
+    )
     // Where each part goes, upright or on a square tile, in the card's units.
     const layout = $derived(
         square
             ? {
-                  number: { y: -height / 2 + 15, font: 10 },
+                  number: {
+                      y: -height / 2 + (look.number === 'large' ? 19 : 15),
+                      font: look.number === 'large' ? 19 : 10
+                  },
                   emblem: { y: -8, size: width * 0.44 },
                   name: { y: height / 2 - (framed ? 17 : 13), font: framed ? 13.5 : 15 },
                   line: { font: 7.2, gap: 8.6 }
               }
             : {
-                  number: { y: -height / 2 + 17, font: 11 },
+                  number: {
+                      y: -height / 2 + (look.number === 'large' ? 24 : 17),
+                      font: look.number === 'large' ? 26 : 11
+                  },
                   emblem: { y: 4, size: width * 0.7 },
                   name: { y: height / 2 - (framed ? 19 : 13.5), font: framed ? 15.5 : 17 },
                   line: { font: 8, gap: 9.6 }
@@ -137,15 +162,20 @@
         return Math.min(layout.line.font, (width * 0.88) / (longest * 0.5))
     })
     // The power's lines stand on the name, the last a little over it.
-    const banded = $derived(look.frame === 'band')
-    const lineTop = $derived(
-        layout.name.y - nameFont * 0.95 - (lines.length - 1) * lineFont * 1.2 - (banded ? 7 : 0)
-    )
+    const lineTop = $derived(layout.name.y - nameFont * 0.95 - (lines.length - 1) * lineFont * 1.2)
+    // The number large in the top right corner, clear of the coins down the left; or on a badge
+    // at the foot of a suit's ring, where the top then has none.
+    const badged = $derived(look.number === 'ring' && suit !== undefined)
+    const cornerFont = $derived(Math.min(square ? 18 : 22, 36 / (mark.length * 0.62)))
+    const badge = $derived({
+        y: layout.emblem.y + (RING.radius * layout.emblem.size) / 100,
+        r: (11 * layout.emblem.size) / 98
+    })
     const inset = $derived(Math.min(width, height) * 0.045)
 
-    function paint(part: EmblemPart, inverted: boolean) {
-        const ink = inverted ? colors.card : colors.ink
-        const card = inverted ? colors.ink : colors.card
+    function paint(part: EmblemPart, inverted: boolean, drawn: string) {
+        const ink = inverted ? paper : drawn
+        const card = inverted ? drawn : paper
         if (part.parts) {
             // A coin's drawing: its ink and lines kept, its colours and paper left the card's.
             const tone = (value: string | undefined) =>
@@ -167,7 +197,7 @@
     const FONT = "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif"
 </script>
 
-<rect x={-width / 2} y={-height / 2} {width} {height} rx={corner} fill={colors.card}></rect>
+<rect x={-width / 2} y={-height / 2} {width} {height} rx={corner} fill={paper}></rect>
 {#if look.frame === 'line' || look.frame === 'double'}
     <rect
         x={-width / 2 + inset}
@@ -191,36 +221,44 @@
             stroke-width="0.9"
         ></rect>
     {/if}
-{:else if banded}
-    <path
-        d="M{-width / 2} {height / 2 - NAME_BAND - 2} H{width / 2} V{height / 2 -
-            corner} A{corner} {corner} 0 0 1 {width / 2 - corner} {height / 2} H{-width / 2 +
-            corner} A{corner} {corner} 0 0 1 {-width / 2} {height / 2 - corner} Z"
-        fill={tint}
-    ></path>
+{:else if look.frame === 'edge'}
+    <!-- A border of the colour round the card's edge. -->
     <rect
-        x={-width / 2 + inset * 0.7}
-        y={-height / 2 + inset * 0.7}
-        width={width - inset * 1.4}
-        height={height - inset * 0.7 - NAME_BAND - 2 - inset * 0.7}
-        rx={corner * 0.6}
+        x={-width / 2 + 2.6}
+        y={-height / 2 + 2.6}
+        width={width - 5.2}
+        height={height - 5.2}
+        rx={corner - 1.3}
         fill="none"
         stroke={tint}
-        stroke-width="1.2"
+        stroke-width="5.2"
     ></rect>
+{:else if look.frame === 'corners'}
+    <!-- A bracket of the colour in each corner. -->
+    {@const arm = Math.min(width, height) * 0.13}
+    {@const x = width / 2 - inset}
+    {@const y = height / 2 - inset}
+    <path
+        d="M{-x} {-y + arm} V{-y} H{-x + arm} M{x - arm} {-y} H{x} V{-y + arm} M{x} {y -
+            arm} V{y} H{x - arm} M{-x + arm} {y} H{-x} V{y - arm}"
+        fill="none"
+        stroke={tint}
+        stroke-width="2.6"
+        stroke-linecap="square"
+    ></path>
 {/if}
 
 <g transform="translate(0 {layout.emblem.y}) scale({layout.emblem.size / 100}) translate(-50 -50)">
     {#if suit !== undefined}
         {#if filled}
-            <circle cx="50" cy="50" r={RING.radius + RING.width / 2} fill={colors.ink}></circle>
+            <circle cx="50" cy="50" r={RING.radius + RING.width / 2} fill={ringInk}></circle>
         {:else}
             <circle
                 cx="50"
                 cy="50"
                 r={RING.radius}
                 fill="none"
-                stroke={colors.ink}
+                stroke={ringInk}
                 stroke-width={RING.width}
             ></circle>
             {#if royal && look.royal === 'double'}
@@ -229,7 +267,7 @@
                     cy="50"
                     r={RING.radius + RING.width + 1.5}
                     fill="none"
-                    stroke={colors.ink}
+                    stroke={ringInk}
                     stroke-width="2.4"
                 ></circle>
             {/if}
@@ -241,7 +279,7 @@
             transform={part.transform}
             stroke-linecap="round"
             stroke-linejoin="round"
-            {...paint(part, filled)}
+            {...paint(part, filled, filled ? ringInk : emblemInk)}
         ></path>
     {/each}
     {#if royal && look.royal === 'crowned' && look.innerRing}
@@ -250,7 +288,7 @@
             cy="50"
             r={RING.radius - RING.width / 2 - 4}
             fill="none"
-            stroke={colors.ink}
+            stroke={ringInk}
             stroke-width="2.2"
         ></circle>
     {/if}
@@ -260,22 +298,51 @@
                 d={part.d}
                 transform={part.transform}
                 stroke-linejoin="round"
-                {...paint(part, false)}
+                {...paint(part, false, ringInk)}
             ></path>
         {/each}
     {/if}
 </g>
 
-<g transform="translate(0 {layout.number.y}) scale({TEXT_SCALE})">
-    <text
-        text-anchor="middle"
-        dy={layout.number.font * 0.36 * 10}
-        font-size={layout.number.font * 10}
-        font-family={FONT}
-        font-weight="700"
-        fill={colors.ink}>{mark}</text
+{#if badged}
+    <circle cx="0" cy={badge.y} r={badge.r + 3.2} fill={paper}></circle>
+    <circle cx="0" cy={badge.y} r={badge.r} fill={ringInk}></circle>
+    <g transform="translate(0 {badge.y}) scale({TEXT_SCALE})">
+        <text
+            text-anchor="middle"
+            dy={badge.r * (mark.length > 1 ? 0.95 : 1.15) * 0.36 * 10}
+            font-size={badge.r * (mark.length > 1 ? 0.95 : 1.15) * 10}
+            font-family={FONT}
+            font-weight="700"
+            fill={paper}>{mark}</text
+        >
+    </g>
+{:else if look.number === 'corner'}
+    <g
+        transform="translate({width / 2 - (square ? 16 : 18)} {-height / 2 +
+            (square ? 18 : 21)}) scale({TEXT_SCALE})"
     >
-</g>
+        <text
+            text-anchor="middle"
+            dy={cornerFont * 0.36 * 10}
+            font-size={cornerFont * 10}
+            font-family={FONT}
+            font-weight="700"
+            fill={textInk}>{mark}</text
+        >
+    </g>
+{:else}
+    <g transform="translate(0 {layout.number.y}) scale({TEXT_SCALE})">
+        <text
+            text-anchor="middle"
+            dy={layout.number.font * 0.36 * 10}
+            font-size={layout.number.font * 10}
+            font-family={FONT}
+            font-weight="700"
+            fill={textInk}>{mark}</text
+        >
+    </g>
+{/if}
 
 {#each lines as runs, index (index)}
     <g transform="translate(0 {lineTop + index * lineFont * 1.2}) scale({TEXT_SCALE})">
@@ -301,7 +368,7 @@
         font-family={FONT}
         font-weight="700"
         letter-spacing={-nameFont * 0.02 * 10}
-        fill={banded ? colors.card : colors.ink}>{name}</text
+        fill={textInk}>{name}</text
     >
 </g>
 
