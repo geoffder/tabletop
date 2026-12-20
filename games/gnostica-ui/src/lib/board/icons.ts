@@ -1,4 +1,4 @@
-import { PowerKind, type PowerStep } from '@tabletop/gnostica'
+import { PowerKind, type PowerStep, type SuitPower } from '@tabletop/gnostica'
 
 // The suit colours the sticker sheet suggests pencilling in.
 export const POWER_TINTS: Partial<Record<PowerKind, string>> = {
@@ -191,11 +191,24 @@ const ROD_EDGE =
     'M10.6 4.2 C10.9 6.2 10.2 8 10.6 10 C11 12 10.3 13.8 10.7 15.8 C11 17.6 10.5 19.4 10.8 21 ' +
     'C11.4 21.8 12.8 21.8 13.4 21 C13.1 19.2 13.7 17.4 13.3 16.2 C13.9 15.8 14.1 15.2 13.7 14.8 ' +
     'C13.3 14.6 13.1 14.2 13.3 13.4 C13.6 12 13.4 10.8 13.2 9.6 C12.9 7.8 13.5 6 13.4 4.2 Z'
+// The sprig's twig, three quarters of the sticker's, its leaves drawn in along it to its end.
+const SPRIG = 'translate(-0.675 0.7)'
 const ROD: IconDrawing = [
-    { d: 'M13.2 9.4 C14.4 8.8 15.4 7.8 15.9 6.6', stroke: 'ink', width: LINE },
-    outlined('M15.9 6.6 C15.1 5.4 15.3 3.8 16.4 2.9 C17.3 4 17.1 5.6 15.9 6.6 Z'),
-    outlined('M15.9 6.6 C16.9 5.5 18.6 5.2 19.7 5.8 C18.9 7.1 17.2 7.4 15.9 6.6 Z'),
-    { d: 'M15.9 6.6 L16.4 4.2 M15.9 6.6 L18.2 5.9', stroke: 'ink', width: 0.5 },
+    { d: 'M13.2 9.4 C14.1 8.95 14.85 8.2 15.225 7.3', stroke: 'ink', width: LINE },
+    {
+        ...outlined('M15.9 6.6 C15.1 5.4 15.3 3.8 16.4 2.9 C17.3 4 17.1 5.6 15.9 6.6 Z'),
+        transform: SPRIG
+    },
+    {
+        ...outlined('M15.9 6.6 C16.9 5.5 18.6 5.2 19.7 5.8 C18.9 7.1 17.2 7.4 15.9 6.6 Z'),
+        transform: SPRIG
+    },
+    {
+        d: 'M15.9 6.6 L16.4 4.2 M15.9 6.6 L18.2 5.9',
+        stroke: 'ink',
+        width: 0.5,
+        transform: SPRIG
+    },
     outlined(ROD_EDGE),
     // The grain running down the stick, as the sticker rounds it.
     {
@@ -205,7 +218,16 @@ const ROD: IconDrawing = [
     },
     outlined('M10.6 4.2 A1.4 0.7 0 1 1 13.4 4.2 A1.4 0.7 0 1 1 10.6 4.2 Z'),
     { d: 'M11.4 4.2 A0.6 0.3 0 1 1 12.6 4.2 A0.6 0.3 0 1 1 11.4 4.2 Z', stroke: 'ink', width: 0.5 }
-].map((part) => ({ ...part, transform: 'rotate(-22 12 12)' }))
+].map((part) => ({ ...part, transform: `rotate(-22 12 12) ${part.transform ?? ''}`.trim() }))
+
+// The rod on its coin: drawn larger, so with its shorter twig it still comes as near the coin's
+// edge as before, its lines kept as fine.
+const ROD_GROWN = 1.053
+const ROD_COIN: IconDrawing = ROD.map((part) => ({
+    ...part,
+    width: (part.width ?? LINE) / ROD_GROWN,
+    transform: `translate(12 12) scale(${ROD_GROWN}) translate(-12 -12) ${part.transform ?? ''}`
+}))
 
 // A card standing for one dealt: paper, outlined, its corners rounded.
 // A small card's or pyramid's outline is finer, in proportion to its size, so it keeps its
@@ -322,9 +344,17 @@ const WING =
     'C4 10.8 4.8 10.6 5.2 10.4 C4.4 11 4.4 12 5.2 12.4 C5.8 12.6 6.6 12.4 7 12.2 ' +
     'C6.6 12.8 6.8 13.6 7.6 13.8 C8.6 13.9 9.8 13.6 10.8 13.4 Z'
 
-export const ICONS: Record<CoinFace, IconDrawing> = {
+// The suits' drawings as drawn, before the rod is grown to fill its coin.
+export const SUIT_ICONS: Record<SuitPower, IconDrawing> = {
     [PowerKind.Cup]: CUP,
     [PowerKind.Rod]: ROD,
+    [PowerKind.Disc]: DISC,
+    [PowerKind.Sword]: SWORD
+}
+
+export const ICONS: Record<CoinFace, IconDrawing> = {
+    [PowerKind.Cup]: CUP,
+    [PowerKind.Rod]: ROD_COIN,
     [PowerKind.Disc]: DISC,
     [PowerKind.Sword]: SWORD,
     // The Magician: the four suits in the quarters of a cross.
