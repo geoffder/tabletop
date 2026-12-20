@@ -83,3 +83,14 @@ export function nameZone(card: Footprint): Zone {
           }
         : { ...whole, near: -card.deep / 2, far: -card.deep / 2 + NAME_BAND }
 }
+
+// A part of the upright card's face, y down from its centre, where it lies on the table: as is,
+// or turned a quarter left on a card lying across, the top of its art at its left end.
+export function faceZone(
+    card: Footprint,
+    box: { left: number; right: number; top: number; bottom: number }
+): Zone {
+    return liesAcross(card)
+        ? { left: box.top, right: box.bottom, near: box.left, far: box.right }
+        : { left: box.left, right: box.right, near: -box.bottom, far: -box.top }
+}
