@@ -762,7 +762,13 @@ export function powerLines(text: string): Run[][] {
 // silhouettes or as the coins' drawings; how royalty's ring stands apart from the pips'; and any
 // emblems swapped for their variants.
 export type MinimalStyle = {
-    frame: 'none' | 'line' | 'double' | 'band'
+    frame: 'none' | 'line' | 'double' | 'edge' | 'corners'
+    // What takes the suit's colour: nothing, the ring, the whole emblem, the name and number, or
+    // a pale wash over the card.
+    colour: 'mono' | 'ring' | 'emblem' | 'name' | 'wash'
+    // The card's number: small over the emblem, large there, large in the top right corner, or
+    // on a badge breaking the foot of a suit's ring.
+    number: 'small' | 'large' | 'corner' | 'ring'
     suits: 'bold' | 'coin'
     royal: 'filled' | 'double' | 'crowned'
     // A crowned ring's crown, where it stands, and whether a fine ring runs inside the ring.
@@ -774,6 +780,8 @@ export type MinimalStyle = {
 
 export const MINIMAL_STYLE: MinimalStyle = {
     frame: 'none',
+    colour: 'mono',
+    number: 'small',
     suits: 'coin',
     royal: 'crowned',
     crown: 'points',
@@ -782,8 +790,15 @@ export const MINIMAL_STYLE: MinimalStyle = {
     emblems: []
 }
 
-// The majors' frame, apart from every suit's.
-export const MAJOR_TINT = '#6e4a9e'
+// The colours a minimal face takes: the coins' own, deepened to read as ink on the pale card (the
+// discs' gold most), and the majors' violet, apart from every suit's.
+export const MINIMAL_TINTS: Record<SuitPower | 'major', string> = {
+    [PowerKind.Cup]: '#2a5fb8',
+    [PowerKind.Rod]: '#23803c',
+    [PowerKind.Disc]: '#a37c0a',
+    [PowerKind.Sword]: '#b8321f',
+    major: '#6e4a9e'
+}
 
 export function emblemFor(major: Major, chosen: readonly string[]): Emblem {
     for (const name of chosen) {
