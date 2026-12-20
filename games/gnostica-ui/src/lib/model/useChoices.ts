@@ -180,10 +180,13 @@ export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): st
             return `Grow to ${sizeWord(use.pieceId, use.minionIds.length)}`
         case UseKind.GrowTerritory:
             return `Grow into ${cardName(use.cardId)}${use.fromDiscard ? ' (discards)' : ''}`
-        case UseKind.AttackPyramid:
+        case UseKind.AttackPyramid: {
+            // A minion may attack itself; said so, as it is easily tapped meaning to choose it.
+            const self = use.minionIds.includes(use.pieceId)
             return use.damage >= pieceSize(use.pieceId)
-                ? 'Destroy it'
-                : `Shrink to ${sizeWord(use.pieceId, -use.damage)}`
+                ? `Destroy ${self ? 'itself' : 'it'}`
+                : `Shrink ${self ? 'itself ' : ''}to ${sizeWord(use.pieceId, -use.damage)}`
+        }
         case UseKind.AttackTerritory: {
             const territory = state.board.territoryAt(use)
             const value = territory ? cardValue(territory.cardId) - use.damage : 0
