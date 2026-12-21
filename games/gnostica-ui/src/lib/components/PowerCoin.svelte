@@ -7,12 +7,8 @@
         LINE,
         LINE_SCALE,
         type Paint,
-        PAPER,
-        ROD_TRACED_COIN,
-        ROD_TRACED_FINE_COIN
+        PAPER
     } from '$lib/board/icons.js'
-    import { PowerKind } from '@tabletop/gnostica'
-    import { minimalLook } from '$lib/board/minimalLook.svelte.js'
 
     // A power as a coin, like the sticker sheet's: its drawing in black outline, the suits
     // pencilled in their colours, reaching nearly to the coin's ring, inside an SVG. A blank coin
@@ -31,16 +27,7 @@
         tinted?: boolean
     } = $props()
 
-    // Trial: the rod traced from the sticker sheet, where the harness shows it.
-    const drawing = $derived(
-        kind === PowerKind.Rod && minimalLook.rod === 'traced'
-            ? ROD_TRACED_COIN
-            : kind === PowerKind.Rod && minimalLook.rod === 'traced-fine'
-              ? ROD_TRACED_FINE_COIN
-              : kind
-                ? ICONS[kind]
-                : undefined
-    )
+    const drawing = $derived(kind ? ICONS[kind] : undefined)
     const tint = $derived((tinted && kind ? faceTint(kind) : undefined) ?? INK)
 
     function paint(value: Paint | undefined): string {
