@@ -191,24 +191,34 @@ const ROD_EDGE =
     'M10.6 4.2 C10.9 6.2 10.2 8 10.6 10 C11 12 10.3 13.8 10.7 15.8 C11 17.6 10.5 19.4 10.8 21 ' +
     'C11.4 21.8 12.8 21.8 13.4 21 C13.1 19.2 13.7 17.4 13.3 16.2 C13.9 15.8 14.1 15.2 13.7 14.8 ' +
     'C13.3 14.6 13.1 14.2 13.3 13.4 C13.6 12 13.4 10.8 13.2 9.6 C12.9 7.8 13.5 6 13.4 4.2 Z'
-// The sprig's twig, three quarters of the sticker's, its leaves drawn in along it to its end.
-const SPRIG = 'translate(-0.675 0.7)'
-const ROD: IconDrawing = [
-    { d: 'M13.2 9.4 C14.1 8.95 14.85 8.2 15.225 7.3', stroke: 'ink', width: LINE },
+// The sprig's twig, a share of the sticker's, its leaves drawn in along it to its end.
+const TWIG = 0.6
+const twig = (x: number, y: number) => `${round(13.2 + x * TWIG)} ${round(9.4 + y * TWIG)}`
+const DRAWN_IN = `translate(${round(2.7 * (TWIG - 1))} ${round(2.8 * (1 - TWIG))})`
+const ROD_SPRIG: IconDrawing = [
+    {
+        d: `M13.2 9.4 C${twig(1.2, -0.6)} ${twig(2.2, -1.6)} ${twig(2.7, -2.8)}`,
+        stroke: 'ink',
+        width: LINE
+    },
     {
         ...outlined('M15.9 6.6 C15.1 5.4 15.3 3.8 16.4 2.9 C17.3 4 17.1 5.6 15.9 6.6 Z'),
-        transform: SPRIG
+        transform: DRAWN_IN
     },
     {
         ...outlined('M15.9 6.6 C16.9 5.5 18.6 5.2 19.7 5.8 C18.9 7.1 17.2 7.4 15.9 6.6 Z'),
-        transform: SPRIG
+        transform: DRAWN_IN
     },
     {
         d: 'M15.9 6.6 L16.4 4.2 M15.9 6.6 L18.2 5.9',
         stroke: 'ink',
         width: 0.5,
-        transform: SPRIG
-    },
+        transform: DRAWN_IN
+    }
+]
+// How many of the rod's parts, drawn first, are its sprig.
+export const ROD_SPRIG_PARTS = 4
+const ROD_STICK: IconDrawing = [
     outlined(ROD_EDGE),
     // The grain running down the stick, as the sticker rounds it.
     {
@@ -218,11 +228,28 @@ const ROD: IconDrawing = [
     },
     outlined('M10.6 4.2 A1.4 0.7 0 1 1 13.4 4.2 A1.4 0.7 0 1 1 10.6 4.2 Z'),
     { d: 'M11.4 4.2 A0.6 0.3 0 1 1 12.6 4.2 A0.6 0.3 0 1 1 11.4 4.2 Z', stroke: 'ink', width: 0.5 }
-].map((part) => ({ ...part, transform: `rotate(-22 12 12) ${part.transform ?? ''}`.trim() }))
+]
 
-// The rod on its coin: drawn larger, so with its shorter twig it still comes as near the coin's
-// edge as before, its lines kept as fine.
-const ROD_GROWN = 1.053
+// The rod leaning back, its sprig `apart` further from its stick, centred on its stick, its
+// twig aside.
+const ROD_SHIFT = 'translate(-0.263 -0.486) rotate(-22 12 12)'
+function rod(apart = 0): IconDrawing {
+    return [
+        ...ROD_SPRIG.map((part) => ({
+            ...part,
+            transform: `${ROD_SHIFT} translate(${apart} 0) ${part.transform ?? ''}`.trim()
+        })),
+        ...ROD_STICK.map((part) => ({ ...part, transform: ROD_SHIFT }))
+    ]
+}
+const ROD = rod()
+// The minimal faces' rod: its outline drawn heavier, outward, its sprig set further off to keep
+// clear of it.
+const ROD_PIP = rod(0.58)
+
+// The rod on its coin: drawn larger, centred on its stick, so it comes as near the coin's edge
+// as the sword, its lines kept as fine.
+const ROD_GROWN = 1.107
 const ROD_COIN: IconDrawing = ROD.map((part) => ({
     ...part,
     width: (part.width ?? LINE) / ROD_GROWN,
@@ -344,10 +371,10 @@ const WING =
     'C4 10.8 4.8 10.6 5.2 10.4 C4.4 11 4.4 12 5.2 12.4 C5.8 12.6 6.6 12.4 7 12.2 ' +
     'C6.6 12.8 6.8 13.6 7.6 13.8 C8.6 13.9 9.8 13.6 10.8 13.4 Z'
 
-// The suits' drawings as drawn, before the rod is grown to fill its coin.
+// The suits' drawings as the minimal faces draw them, the rod's sprig set off its stick.
 export const SUIT_ICONS: Record<SuitPower, IconDrawing> = {
     [PowerKind.Cup]: CUP,
-    [PowerKind.Rod]: ROD,
+    [PowerKind.Rod]: ROD_PIP,
     [PowerKind.Disc]: DISC,
     [PowerKind.Sword]: SWORD
 }

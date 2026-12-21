@@ -15,7 +15,7 @@
     const size = $derived(
         square ? { width: SQUARE_SIDE, height: SQUARE_SIDE } : { width: 140, height: 240 }
     )
-    // Any of the style's settings given in the address, as ?colour=wash&innerRing=0.
+    // Any of the style's settings given in the address, as ?colour=wash&crownPlace=break.
     const base: MinimalStyle = $derived.by(() => {
         const style: Record<string, unknown> = { ...MINIMAL_STYLE }
         for (const [key, value] of Object.entries(MINIMAL_STYLE)) {

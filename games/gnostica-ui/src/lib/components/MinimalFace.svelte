@@ -25,7 +25,13 @@
         ringCrown,
         SUIT_EMBLEMS
     } from '$lib/board/emblems.js'
-    import { LINE, LINE_SCALE, SUIT_ICONS } from '$lib/board/icons.js'
+    import {
+        type IconPart,
+        LINE,
+        LINE_SCALE,
+        ROD_SPRIG_PARTS,
+        SUIT_ICONS
+    } from '$lib/board/icons.js'
     import PowerCoin from './PowerCoin.svelte'
 
     // A card's minimal face, after the print-and-play deck's: a bold emblem in the middle, the
@@ -94,22 +100,47 @@
     const ringInk = $derived(look.colour === 'emblem' || look.colour === 'ring' ? tint : colors.ink)
     const textInk = $derived(look.colour === 'emblem' || look.colour === 'name' ? tint : colors.ink)
     // A suit drawn as its coin is: the coin's drawing in its ink lines, uncoloured, drawn heavier
-    // as it is drawn larger.
+    // as it is drawn larger, as near royalty's ring as the others.
     const coinEmblem = (kind: SuitPower): Emblem => {
-        // The rod's stick is narrow: drawn heavy, its lines would fill it. It is widened and
-        // drawn finer, to keep its grain and its cut end.
-        // Each is drawn as far out in its ring as the rod, its lines kept as heavy as the rod's.
         const rod = kind === 'rod'
         const grown = SUIT_SCALE[kind]
-        return SUIT_ICONS[kind].map((part): EmblemPart => {
+        const transform = (part: IconPart) =>
+            `translate(50 50) scale(${2.7 * grown}) translate(-12 -12) ${part.transform ?? ''}`
+        return SUIT_ICONS[kind].flatMap((part, index): EmblemPart[] => {
             const width = part.width ?? LINE
-            const weight = (rod ? (width < LINE ? 1.1 : 1.4) : width < LINE ? 1.5 : 2.3) / grown
-            const widened = rod ? ' translate(12 12) scale(1.45 1) translate(-12 -12)' : ''
-            return {
-                d: part.d,
-                transform: `translate(50 50) scale(${(rod ? 2.72 : 2.7) * grown}) translate(-12 -12) ${part.transform ?? ''}${widened}`,
-                parts: { fill: part.fill, stroke: part.stroke, width: width * LINE_SCALE * weight }
-            }
+            // The rod's stick is narrow: its outline alone is drawn heavier, and outward, keeping
+            // the stick's inside clear; its sprig, grain and the ring on its cut end stay fine.
+            const outline =
+                rod &&
+                index >= ROD_SPRIG_PARTS &&
+                part.fill !== undefined &&
+                part.stroke !== undefined
+            const weight = rod
+                ? outline
+                    ? 1.85
+                    : width < LINE
+                      ? 1.1
+                      : 1.4
+                : width < LINE
+                  ? 1.5
+                  : 2.3
+            const line = (width * LINE_SCALE * weight) / grown
+            if (outline)
+                return [
+                    {
+                        d: part.d,
+                        transform: transform(part),
+                        parts: { stroke: part.stroke, width: line * 2 }
+                    },
+                    { d: part.d, transform: transform(part), parts: { fill: part.fill, width: 0 } }
+                ]
+            return [
+                {
+                    d: part.d,
+                    transform: transform(part),
+                    parts: { fill: part.fill, stroke: part.stroke, width: line }
+                }
+            ]
         })
     }
     const emblem: Emblem = $derived(
@@ -173,7 +204,7 @@
 <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner} fill={paper}></rect>
 
 <g transform="translate(0 {layout.emblem.y}) scale({layout.emblem.size / 100}) translate(-50 -50)">
-    {#if suit !== undefined}
+    {#if suit !== undefined && royal}
         {#if filled}
             <circle cx="50" cy="50" r={RING.radius + RING.width / 2} fill={ringInk}></circle>
         {:else}
@@ -208,16 +239,6 @@
             ></path>
         {/each}
     </g>
-    {#if royal && look.royal === 'crowned' && look.innerRing}
-        <circle
-            cx="50"
-            cy="50"
-            r={RING.radius - RING.width / 2 - 4}
-            fill="none"
-            stroke={ringInk}
-            stroke-width="2.2"
-        ></circle>
-    {/if}
     {#if royal && look.royal === 'crowned'}
         {#each ringCrown(look.crown, look.crownPlace) as part, index (index)}
             <path
