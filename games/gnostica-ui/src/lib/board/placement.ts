@@ -121,6 +121,14 @@ export function placeOnBoard(
         const territory = board.territories.find(
             (candidate) => candidate.x === first.x && candidate.y === first.y
         )
+        // A pyramid standing rises well past its foot on the tilted table; one lying on its side,
+        // little.
+        const rises = poses.map((pose) => (view.flat ? 0 : pose.kind === 'star' ? 1.3 : 0.45))
+        const tips = poses.map((pose) =>
+            pose.kind === 'ship'
+                ? { x: Math.sin(pose.heading), y: Math.cos(pose.heading) }
+                : undefined
+        )
         const offsets = slotOffsets(
             card,
             group.map((pyramid, index) =>
@@ -130,18 +138,14 @@ export function placeOnBoard(
                 ? {
                       clear: coinZone(card, coinSlots(territory.cardId).length),
                       spare: nameZone(card),
+                      rises,
+                      tips,
                       // A lone pyramid standing aside from a minimal face's emblem.
                       ...(layout.dodge
-                          ? {
-                                dodge: dodgeZones(card, territory.cardId),
-                                reach: layout.dodge,
-                                // A pyramid standing rises well past its foot on the tilted
-                                // table; one lying on its side, little.
-                                rise: view.flat ? 0 : poses[0]?.kind === 'star' ? 1.3 : 0.45
-                            }
+                          ? { dodge: dodgeZones(card, territory.cardId), reach: layout.dodge }
                           : {})
                   }
-                : {}
+                : { rises, tips }
         )
         const centre = planCentre(layout, first)
         group.forEach((pyramid, index) => {

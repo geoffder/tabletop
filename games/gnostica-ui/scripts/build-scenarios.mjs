@@ -384,3 +384,57 @@ for (const [slug, name, challenge] of [
         })
     )
 }
+
+// Three pyramids on each of sixteen territories, mostly majors and royalty, whose columns of
+// coins are the longest: how the coins and the pyramids crowd each other, the coins enlarged.
+{
+    const cards = [
+        Major.Magician,
+        C(13),
+        Major.Chariot,
+        R(14),
+        S(12),
+        Major.Justice,
+        D(13),
+        Major.Temperance,
+        Major.HighPriestess,
+        R(11),
+        Major.Hierophant,
+        C(5),
+        D(12),
+        Major.Strength,
+        S(3),
+        Major.Empress
+    ]
+    const patterns = [
+        [3, 2, 1],
+        [2, 2, 1],
+        [3, 1, 1],
+        [3, 3, 2]
+    ]
+    const ways = [Up, North, East, South, West]
+    const taken = { 1: 0, 2: 0, 3: 0 }
+    let turned = 0
+    const pyramids = cards.flatMap((_, index) => {
+        const x = (index % 4) - 2
+        const y = Math.floor(index / 4) - 2
+        return patterns[index % 4].map((size) => {
+            const k = taken[size]++
+            return [piece(k % 4, size, Math.floor(k / 4)), x, y, ways[turned++ % 5]]
+        })
+    })
+    write(
+        'crowded-cards',
+        'Crowded cards',
+        position({
+            players: 4,
+            territories: cards.map((cardId, index) => [
+                (index % 4) - 2,
+                Math.floor(index / 4) - 2,
+                cardId
+            ]),
+            pyramids,
+            hands: [[Major.Star, C(3), R(5)], [D(7)], [S(9)], [C(6)]]
+        })
+    )
+}

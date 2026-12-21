@@ -22,6 +22,7 @@
     import StarWheel from './StarWheel.svelte'
     import CardFlights from './CardFlights.svelte'
     import ChallengeNotice from './ChallengeNotice.svelte'
+    import CoinTrialMenu from './CoinTrialMenu.svelte'
     import { GnosticaGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { fetchAllLooks } from '$lib/board/lookImages.js'
@@ -330,6 +331,7 @@
                                 <StarWheel interactive={session.canMoveZodiac} />
                             </div>
                         {/if}
+                        {#if import.meta.env.DEV}<CoinTrialMenu />{/if}
                         <div class="view-menu" {@attach closeOnTapOff}>
                             <button
                                 type="button"
