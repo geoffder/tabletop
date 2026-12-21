@@ -55,12 +55,12 @@
     class:lettered={letter !== undefined}
 >
     <div class="face" aria-hidden="true">
-        <svg viewBox="-72 -122 144 244">
+        <svg viewBox="-70 -120 140 240">
             <CardDrawing {cardId} width={140} height={240} {plain} {pipNames} {coins} />
         </svg>
         <!-- Over the card's outline, which would otherwise draw over the part of it on the card. -->
         {#if letter}
-            <svg class="letter" viewBox="-72 -122 144 244">
+            <svg class="letter" viewBox="-70 -120 140 240">
                 <SpaceLetter {letter} width={140} height={240} edge="left" r={24} />
             </svg>
         {/if}
@@ -89,8 +89,14 @@
         transform-origin: 50% 100%;
     }
 
+    /* The card (140 by 240) centred in its place (144 by 244), the svg its own size so its shadow,
+       rounding, outline and shade follow the card's edge rather than a box round it, which left a
+       strip unshaded beside the card, seen as a second edge over a pale card behind. */
     .face {
+        --gn-card-inset: calc(100% * 2 / 244) calc(100% * 2 / 144);
         position: relative;
+        display: grid;
+        place-items: center;
         height: 100%;
         pointer-events: none;
         transition: transform 0.15s ease;
@@ -102,10 +108,11 @@
        picture, blurring it, where otherwise it draws the card where it sits. */
     .face svg {
         display: block;
-        width: 100%;
-        height: 100%;
+        width: calc(100% * 140 / 144);
+        height: calc(100% * 240 / 244);
         overflow: visible;
-        border-radius: 6px;
+        /* The card's own corners (CardDrawing: 6% of its width). */
+        border-radius: 6% / 3.5%;
         box-shadow: var(--gn-card-shadow, 0 3px 4px -1px rgb(0 0 0 / 0.45));
     }
 
@@ -116,7 +123,7 @@
 
     .hand-card .face svg.letter {
         position: absolute;
-        inset: 0;
+        inset: var(--gn-card-inset);
         outline: none;
         box-shadow: none;
         pointer-events: none;
@@ -150,7 +157,6 @@
 
     .choosable .face svg {
         outline: 2px solid var(--gn-mark);
-        outline-offset: -1px;
     }
 
     .chosen .face,
@@ -174,8 +180,8 @@
     .dimmed .face::after {
         content: '';
         position: absolute;
-        inset: 0;
-        border-radius: 6px;
+        inset: var(--gn-card-inset);
+        border-radius: 6% / 3.5%;
         background: rgb(28 20 48 / 0.5);
         pointer-events: none;
     }

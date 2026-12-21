@@ -131,12 +131,11 @@ export function placeOnBoard(
                 ? {
                       clear: coinZone(card, coinSlots(territory.cardId).length),
                       spare: nameZone(card),
-                      // Tried in the dev harness: a lone pyramid standing aside from a minimal
-                      // face's emblem.
-                      ...(minimalLook.dodge > 0
+                      // A lone pyramid standing aside from a minimal face's emblem.
+                      ...(layout.dodge
                           ? {
                                 dodge: dodgeZones(card, territory.cardId),
-                                reach: minimalLook.dodge,
+                                reach: layout.dodge,
                                 // A pyramid standing rises well past its foot on the tilted
                                 // table; one lying on its side, little.
                                 rise: view.flat ? 0 : poses[0]?.kind === 'star' ? 1.3 : 0.45
@@ -167,10 +166,12 @@ function dodgeZones(card: Footprint, cardId: number) {
     const upright = liesAcrossFootprint(card)
         ? { width: card.deep, height: card.across }
         : { width: card.across, height: card.deep }
-    return emblemBoxes(upright.width, upright.height, cardId).map(({ weight, ...box }) => ({
-        ...faceZone(card, box),
-        weight
-    }))
+    return emblemBoxes(upright.width, upright.height, cardId, minimalLook.rod).map(
+        ({ weight, ...box }) => ({
+            ...faceZone(card, box),
+            weight
+        })
+    )
 }
 
 function liesAcrossFootprint(card: Footprint): boolean {
