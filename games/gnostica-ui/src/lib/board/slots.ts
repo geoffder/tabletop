@@ -31,12 +31,38 @@ export type KeepOff = {
 // another, then over the name, and reaching past the card's edge least. A space holds at most
 // three pyramids, and three large ones fit clear of a major's coins at the settled piece scale,
 // however they lie.
+//
+// Working a space out takes a few milliseconds and a board holds many, so each is kept by what it
+// was worked out from: a move, its animation or a view change works out again only the spaces it
+// changes.
 export function slotOffsets(
     card: Footprint,
     pieces: readonly Footprint[],
-    { clear, spare, dodge, rises = [], tips = [], reach = 0 }: KeepOff = {}
+    keepOff: KeepOff = {}
 ): Point[] {
     if (pieces.length === 0) return []
+    const key = JSON.stringify([
+        card.across,
+        card.deep,
+        pieces.map((piece) => [piece.across, piece.deep]),
+        keepOff
+    ])
+    const known = worked.get(key)
+    if (known) return known
+    if (worked.size >= MOST_WORKED) worked.clear()
+    const offsets = workOut(card, pieces, keepOff)
+    worked.set(key, offsets)
+    return offsets
+}
+// The spaces worked out, by what they were worked out from: enough for many boards' worth.
+const worked = new Map<string, Point[]>()
+const MOST_WORKED = 2000
+
+function workOut(
+    card: Footprint,
+    pieces: readonly Footprint[],
+    { clear, spare, dodge, rises = [], tips = [], reach = 0 }: KeepOff
+): Point[] {
     const whole = zoneOf(card, { x: 0, y: 0 })
     const seen = pieces.map((piece, index) => ({
         ...piece,
@@ -64,7 +90,7 @@ function settle(
     spare: Zone | undefined
 ): Point[] {
     const keptOff = [clear, spare].filter((zone) => zone !== undefined)
-    const cost = (offsets: Point[]) => costOf(whole, pieces, offsets, clear, spare)
+    const cost = (offsets: readonly Point[]) => costOf(whole, pieces, offsets, clear, spare)
     const starts = [whole, ...partsClear(whole, keptOff)]
         .flatMap((area) => [...arrangements(area, pieces)])
         .map((offsets) => ({ offsets, cost: cost(offsets) }))
@@ -118,70 +144,115 @@ const RISE_PAST = 0.2
 const GAP = 10
 const NEAR_ANOTHER = 0.2
 
+// Worked out with plain numbers rather than zones, as it is called many thousands of times a
+// board; the sums are taken in the same order as the zones' would be.
 function costOf(
     card: Zone,
     pieces: readonly Seen[],
-    offsets: Point[],
+    offsets: readonly Point[],
     clear: Zone | undefined,
     spare: Zone | undefined
 ): number {
-    const boxes = pieces.map((piece, index) => zoneOf(piece, offsets[index] ?? { x: 0, y: 0 }))
-    const seen = boxes.map((box, index) => {
-        const piece = pieces[index]
-        return piece
-            ? { ...box, far: box.far + piece.rise * Math.max(piece.across, piece.deep) }
-            : box
-    })
+    const half = GAP / 2
     let cost = 0
-    boxes.forEach((box, index) => {
-        const view = seen[index] ?? box
-        cost += offCard(box, card, pieces[index]?.tip)
-        cost +=
-            Math.max(0, view.far - Math.max(box.far, card.far)) * (box.right - box.left) * RISE_PAST
+    for (let index = 0; index < pieces.length; index++) {
+        const piece = pieces[index]
+        if (!piece) continue
+        const at = offsets[index] ?? ORIGIN
+        const left = at.x - piece.across / 2
+        const right = at.x + piece.across / 2
+        const near = at.y - piece.deep / 2
+        const far = at.y + piece.deep / 2
+        const seenFar = far + piece.rise * Math.max(piece.across, piece.deep)
+        cost += offCard(left, right, near, far, card, piece.tip)
+        cost += Math.max(0, seenFar - Math.max(far, card.far)) * (right - left) * RISE_PAST
         if (clear) {
             cost +=
-                overlap(box, clear) * OVER_CLEAR +
-                overlap(view, clear) * RISING_OVER_CLEAR +
-                overlap(grown(box, GAP / 2), clear) * NEAR_CLEAR
+                overlapOf(left, right, near, far, clear) * OVER_CLEAR +
+                overlapOf(left, right, near, seenFar, clear) * RISING_OVER_CLEAR +
+                overlapOf(left - half, right + half, near - half, far + half, clear) * NEAR_CLEAR
         }
-        if (spare) cost += overlap(box, spare) * OVER_SPARE
-        const wide = grown(view, GAP / 2)
-        boxes.slice(index + 1).forEach((other, past) => {
-            const otherView = seen[index + 1 + past] ?? other
+        if (spare) cost += overlapOf(left, right, near, far, spare) * OVER_SPARE
+        for (let past = index + 1; past < pieces.length; past++) {
+            const other = pieces[past]
+            if (!other) continue
+            const there = offsets[past] ?? ORIGIN
+            const otherLeft = there.x - other.across / 2
+            const otherRight = there.x + other.across / 2
+            const otherNear = there.y - other.deep / 2
+            const otherFar = there.y + other.deep / 2
+            const otherSeenFar = otherFar + other.rise * Math.max(other.across, other.deep)
             cost +=
-                overlap(box, other) +
-                overlap(view, otherView) * SEEN_OVER +
-                overlap(wide, grown(otherView, GAP / 2)) * NEAR_ANOTHER
-        })
-    })
+                overlapOfBoth(left, right, near, far, otherLeft, otherRight, otherNear, otherFar) +
+                overlapOfBoth(
+                    left,
+                    right,
+                    near,
+                    seenFar,
+                    otherLeft,
+                    otherRight,
+                    otherNear,
+                    otherSeenFar
+                ) *
+                    SEEN_OVER +
+                overlapOfBoth(
+                    left - half,
+                    right + half,
+                    near - half,
+                    seenFar + half,
+                    otherLeft - half,
+                    otherRight + half,
+                    otherNear - half,
+                    otherSeenFar + half
+                ) *
+                    NEAR_ANOTHER
+        }
+    }
     return cost
 }
+const ORIGIN: Point = { x: 0, y: 0 }
 
 // What reaching past the card's edges costs, each side by how far past it: the side a lying
 // pyramid's tip points to costs less, its tip being narrow.
-function offCard(box: Zone, card: Zone, tip: Point | undefined): number {
-    const across = box.right - box.left
-    const deep = box.far - box.near
-    const sides = [
-        { past: card.left - box.left, length: deep, toward: { x: -1, y: 0 } },
-        { past: box.right - card.right, length: deep, toward: { x: 1, y: 0 } },
-        { past: card.near - box.near, length: across, toward: { x: 0, y: -1 } },
-        { past: box.far - card.far, length: across, toward: { x: 0, y: 1 } }
-    ]
-    return sides.reduce((sum, { past, length, toward }) => {
-        if (past <= 0) return sum
-        const pointed = tip !== undefined && tip.x * toward.x + tip.y * toward.y > 0.7
-        return sum + past * length * (pointed ? TIP_OFF_CARD : OFF_CARD)
-    }, 0)
+function offCard(
+    left: number,
+    right: number,
+    near: number,
+    far: number,
+    card: Zone,
+    tip: Point | undefined
+): number {
+    const across = right - left
+    const deep = far - near
+    let sum = 0
+    const pastLeft = card.left - left
+    if (pastLeft > 0) sum += pastLeft * deep * (tip && -tip.x > 0.7 ? TIP_OFF_CARD : OFF_CARD)
+    const pastRight = right - card.right
+    if (pastRight > 0) sum += pastRight * deep * (tip && tip.x > 0.7 ? TIP_OFF_CARD : OFF_CARD)
+    const pastNear = card.near - near
+    if (pastNear > 0) sum += pastNear * across * (tip && -tip.y > 0.7 ? TIP_OFF_CARD : OFF_CARD)
+    const pastFar = far - card.far
+    if (pastFar > 0) sum += pastFar * across * (tip && tip.y > 0.7 ? TIP_OFF_CARD : OFF_CARD)
+    return sum
 }
 
-function grown(zone: Zone, by: number): Zone {
-    return {
-        left: zone.left - by,
-        right: zone.right + by,
-        near: zone.near - by,
-        far: zone.far + by
-    }
+function overlapOf(left: number, right: number, near: number, far: number, zone: Zone): number {
+    return overlapOfBoth(left, right, near, far, zone.left, zone.right, zone.near, zone.far)
+}
+
+function overlapOfBoth(
+    left: number,
+    right: number,
+    near: number,
+    far: number,
+    otherLeft: number,
+    otherRight: number,
+    otherNear: number,
+    otherFar: number
+): number {
+    const across = Math.min(right, otherRight) - Math.max(left, otherLeft)
+    const deep = Math.min(far, otherFar) - Math.max(near, otherNear)
+    return across > 0 && deep > 0 ? across * deep : 0
 }
 
 // Each pyramid in turn moved a step any of eight ways where that costs less,
@@ -199,9 +270,11 @@ const NUDGES = [
 function refine(
     card: Zone,
     start: { offsets: Point[]; cost: number },
-    cost: (offsets: Point[]) => number
+    cost: (offsets: readonly Point[]) => number
 ): { offsets: Point[]; cost: number } {
-    let { offsets, cost: least } = start
+    // One array, each pyramid moved in it and put back where the move does not help.
+    const offsets = [...start.offsets]
+    let least = start.cost
     let step = Math.min(card.right - card.left, card.far - card.near) / 4
     while (step >= 0.5 && least > 0) {
         let moved = false
@@ -209,12 +282,13 @@ function refine(
             for (const [dx, dy] of NUDGES) {
                 const at = offsets[index]
                 if (!at) continue
-                const nudged = offsets.with(index, { x: at.x + dx * step, y: at.y + dy * step })
-                const nudgedCost = cost(nudged)
+                offsets[index] = { x: at.x + dx * step, y: at.y + dy * step }
+                const nudgedCost = cost(offsets)
                 if (nudgedCost < least - 1e-6) {
-                    offsets = nudged
                     least = nudgedCost
                     moved = true
+                } else {
+                    offsets[index] = at
                 }
             }
         }

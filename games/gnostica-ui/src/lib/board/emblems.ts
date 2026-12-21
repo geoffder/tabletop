@@ -745,10 +745,13 @@ export const EMBLEM_VARIANTS: Record<string, { major: Major; emblem: Emblem }> =
 // emblems swapped for their variants.
 export type MinimalStyle = {
     // What takes the suit's colour: nothing, the ring, the whole emblem, the name and number, or
-    // a pale wash over the card.
+    // a pale wash over the card's pale parts (the view menu's Colour wash).
     colour: 'mono' | 'ring' | 'emblem' | 'name' | 'wash'
-    // How far the wash goes from the card's colour to the suit's.
+    // How far the wash goes from the pale parts' colour to the suit's.
     wash: number
+    // Trial: the card dark and its emblem, number and name pale, a negative of the print-and-play
+    // deck's; a wash then colours the pale emblem, number and name.
+    negative: boolean
     suits: 'bold' | 'coin'
     royal: 'filled' | 'double' | 'crowned'
     // A crowned ring's crown and where it stands.
@@ -762,7 +765,8 @@ export type MinimalStyle = {
 
 export const MINIMAL_STYLE: MinimalStyle = {
     colour: 'mono',
-    wash: 0.13,
+    wash: 0.36,
+    negative: false,
     suits: 'coin',
     royal: 'crowned',
     crown: 'points',
