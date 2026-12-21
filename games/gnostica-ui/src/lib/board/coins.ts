@@ -2,6 +2,7 @@ import type { Point } from '@tabletop/common'
 import { cardPowers, isMajor, rankOf } from '@tabletop/gnostica'
 import { type CoinFace, coinFace } from './icons.js'
 import { CARD_SHORT } from './geometry.js'
+import { coinLook } from './coinLook.svelte.js'
 import type { Footprint, Zone } from './slots.js'
 
 // The coins a card shows, as the stickers go: as many as the card's value, three on a major
@@ -14,8 +15,10 @@ export function coinSlots(cardId: number): (CoinFace | undefined)[] {
 
 // A coin's radius on a card, tarot or square, on the table or in hand: small enough to hide
 // little of the art, and to leave room for three large pyramids beside a major arcana's coins
-// (slots.spec.ts).
-export const COIN_RADIUS = CARD_SHORT * 0.095
+// (slots.spec.ts). The dev harness may try them larger (coinLook).
+export function coinRadius(): number {
+    return CARD_SHORT * 0.095 * coinLook.size
+}
 // How far in from the card's edges a coin's centre stands, in coin radii: on a tarot card a
 // little in from the corner, its rim over the white margin and the black frame rather than the
 // art; on a square tile, cut inside the frame, nearly at the edge.
@@ -45,16 +48,16 @@ function liesAcross(card: Footprint): boolean {
 export function coinSpots(card: Upright, count: number): Point[] {
     const inset = insetOf(card)
     return Array.from({ length: count }, (_, index) => ({
-        x: -card.width / 2 + inset * COIN_RADIUS,
-        y: -card.height / 2 + (inset + index * STEP) * COIN_RADIUS
+        x: -card.width / 2 + inset * coinRadius(),
+        y: -card.height / 2 + (inset + index * STEP) * coinRadius()
     }))
 }
 
 // The corner of the card the coins take, as it lies on the table.
 export function coinZone(card: Footprint, count: number): Zone {
     const inset = insetOf({ width: card.across, height: card.deep })
-    const wide = (inset + CLEAR) * COIN_RADIUS
-    const long = (inset + Math.max(0, count - 1) * STEP + CLEAR) * COIN_RADIUS
+    const wide = (inset + CLEAR) * coinRadius()
+    const long = (inset + Math.max(0, count - 1) * STEP + CLEAR) * coinRadius()
     // Turned a quarter left, the art's left edge lies along the near edge of the card.
     return liesAcross(card)
         ? {

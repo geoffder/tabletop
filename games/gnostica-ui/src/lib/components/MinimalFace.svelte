@@ -10,7 +10,7 @@
         suitOf,
         suitPower
     } from '@tabletop/gnostica'
-    import { coinSlots, COIN_RADIUS } from '$lib/board/coins.js'
+    import { coinRadius, coinSlots } from '$lib/board/coins.js'
     import {
         type Emblem,
         type EmblemPart,
@@ -32,7 +32,8 @@
         ROD_SPRIG_PARTS,
         SUIT_ICONS
     } from '$lib/board/icons.js'
-    import PowerCoin from './PowerCoin.svelte'
+    import PowerCoin, { type CoinTable } from './PowerCoin.svelte'
+    import { coinLook } from '$lib/board/coinLook.svelte.js'
 
     // A card's minimal face, after the print-and-play deck's: a bold emblem in the middle, the
     // suits' in a ring that royalty marks; the card's number over it; its name in the band along
@@ -44,7 +45,9 @@
         height,
         corner,
         coins,
-        look = MINIMAL_STYLE
+        look = MINIMAL_STYLE,
+        table,
+        drawCoins = true
     }: {
         cardId: number
         width: number
@@ -52,6 +55,9 @@
         corner: number
         coins?: readonly Point[]
         look?: MinimalStyle
+        table?: CoinTable
+        // Whether its coins are drawn with it, or by the board over the marks on the table.
+        drawCoins?: boolean
     } = $props()
 
     const colors = {
@@ -287,10 +293,19 @@
     </g>
 {/if}
 
-{#each slots as kind, index (index)}
-    {@const at = coins?.[index] ?? {
-        x: -width / 2 + radius * 1.35,
-        y: -height / 2 + radius * 1.35 + index * radius * 2.05
-    }}
-    <PowerCoin {kind} x={at.x} y={at.y} r={coins ? COIN_RADIUS : radius} />
-{/each}
+{#if drawCoins}
+    {#each slots as kind, index (index)}
+        {@const at = coins?.[index] ?? {
+            x: -width / 2 + radius * 1.35,
+            y: -height / 2 + radius * 1.35 + index * radius * 2.05
+        }}
+        <PowerCoin
+            {kind}
+            x={at.x}
+            y={at.y}
+            r={coins ? coinRadius() : radius}
+            thickness={coins ? coinLook.thickness : 0}
+            {table}
+        />
+    {/each}
+{/if}

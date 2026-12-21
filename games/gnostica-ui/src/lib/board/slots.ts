@@ -8,8 +8,9 @@ export type Zone = { left: number; right: number; near: number; far: number }
 
 // What a card shows that pyramids keep off: `clear` (its coins) always, and `spare` (its name)
 // where they can; and `dodge`, what a pyramid alone stands aside from (a minimal face's emblem),
-// judged as it is seen, rising `rise` of its size away from the viewer on the tilted table, moving
-// at most `reach` of its size from where it would otherwise stand.
+// moving at most `reach` of its size from where it would otherwise stand. Each pyramid is seen
+// rising its `rises` share of its size away from the viewer on the tilted table, over what
+// stands behind it; one lying on its side points its narrow tip along `tips` (x across, y away).
 // A zone counted `weight` times (once when none is given).
 export type Weighed = Zone & { weight?: number }
 
@@ -17,61 +18,207 @@ export type KeepOff = {
     clear?: Zone
     spare?: Zone
     dodge?: readonly Weighed[]
-    rise?: number
+    rises?: readonly number[]
+    tips?: readonly (Point | undefined)[]
     reach?: number
 }
 
 // Where each of a space's pyramids stands, as offsets from its card's centre, in the order they
-// came. A few arrangements are tried in turn, each laid out from the room the pyramids take as
-// they lie or stand: over the whole card, then in each of the widest parts of it clear of what
-// they keep off. The first in which none overlaps another, the card's edge or what they keep off
-// is used; failing any, the one clear of `clear` that covers least of `spare`; failing that, the
-// least crowded. A space holds at most three pyramids, and three large ones fit clear of a
-// major's coins at the layout's piece scale, however they lie.
+// came. A few arrangements are laid out from the room the pyramids take as they lie or stand:
+// over the whole card, then in each of the widest parts of it clear of what they keep off. The
+// most promising are nudged a pyramid at a time, in ever smaller steps, while that helps
+// (refine), to crowd least: a pyramid over the coins counting most, then one over or close by
+// another, then over the name, and reaching past the card's edge least. A space holds at most
+// three pyramids, and three large ones fit clear of a major's coins at the settled piece scale,
+// however they lie.
 export function slotOffsets(
     card: Footprint,
     pieces: readonly Footprint[],
-    { clear, spare, dodge, rise = 0, reach = 0 }: KeepOff = {}
+    { clear, spare, dodge, rises = [], tips = [], reach = 0 }: KeepOff = {}
 ): Point[] {
     if (pieces.length === 0) return []
     const whole = zoneOf(card, { x: 0, y: 0 })
-    const settled = settle(whole, pieces, clear, spare)
+    const seen = pieces.map((piece, index) => ({
+        ...piece,
+        rise: rises[index] ?? 0,
+        tip: tips[index]
+    }))
+    const settled = settle(whole, seen, clear, spare)
     const [lone] = pieces
     const [from] = settled
     if (lone && from && pieces.length === 1 && dodge?.length && reach > 0) {
         const away = reach * Math.max(lone.across, lone.deep)
-        const spot = dodging(whole, lone, from, away, clear, spare, dodge, rise)
+        const spot = dodging(whole, lone, from, away, clear, spare, dodge, rises[0] ?? 0)
         if (spot) return [spot]
     }
     return settled
 }
 
+// A pyramid's footprint and how far it is seen to rise past it, as a share of its size.
+type Seen = Footprint & { readonly rise: number; readonly tip?: Point }
+
 function settle(
     whole: Zone,
-    pieces: readonly Footprint[],
+    pieces: readonly Seen[],
     clear: Zone | undefined,
     spare: Zone | undefined
 ): Point[] {
-    const tolerance = 0.005 * Math.min(...pieces.map(({ across, deep }) => across * deep))
     const keptOff = [clear, spare].filter((zone) => zone !== undefined)
-    let best: Point[] | undefined
-    let least = { crowding: Infinity, covered: Infinity }
-    for (const area of [whole, ...partsClear(whole, keptOff)]) {
-        for (const offsets of arrangements(area, pieces)) {
-            const crowding = crowdingOf(whole, pieces, offsets, clear)
-            const covered = spare ? coverOf(pieces, offsets, spare) : 0
-            if (crowding <= tolerance && covered <= tolerance) return offsets
-            const better =
-                crowding <= tolerance
-                    ? least.crowding > tolerance || covered < least.covered
-                    : crowding < least.crowding
-            if (better) {
-                least = { crowding, covered }
-                best = offsets
+    const cost = (offsets: Point[]) => costOf(whole, pieces, offsets, clear, spare)
+    const starts = [whole, ...partsClear(whole, keptOff)]
+        .flatMap((area) => [...arrangements(area, pieces)])
+        .map((offsets) => ({ offsets, cost: cost(offsets) }))
+        .toSorted((a, b) => a.cost - b.cost)
+        .slice(0, STARTS)
+    let best: { offsets: Point[]; cost: number } | undefined
+    for (const start of starts) {
+        const refined = refine(whole, start, cost)
+        if (!best || refined.cost < best.cost) best = refined
+    }
+    if (!best) return pieces.map(() => ({ x: 0, y: 0 }))
+    // Nudging alone never lets two pyramids pass each other: each pair is tried swapped, and
+    // refined again, while that helps.
+    let swapped = true
+    while (swapped && best.cost > 0) {
+        swapped = false
+        for (let a = 0; a < pieces.length; a++) {
+            for (let b = a + 1; b < pieces.length; b++) {
+                const at = best.offsets
+                const offsets = at.with(a, at[b] ?? { x: 0, y: 0 }).with(b, at[a] ?? { x: 0, y: 0 })
+                const refined = refine(whole, { offsets, cost: cost(offsets) }, cost)
+                if (refined.cost < best.cost - 1e-6) {
+                    best = refined
+                    swapped = true
+                }
             }
         }
     }
-    return best ?? pieces.map(() => ({ x: 0, y: 0 }))
+    return best.offsets
+}
+
+// How many of the arrangements tried, the least costly, are refined.
+const STARTS = 6
+// What crowding costs: a pyramid's foot over the coins most, which it hides, and close by them a
+// little; rising, as seen, over them less, as they show through its top; its foot over another's
+// its share; rising, as seen, over another, half that, and within GAP of one a little, so they
+// stand apart where there is room; over the name less, which shows round it; its foot past the
+// card's edge more than over another, where it would stand over the card beside, its coins and
+// pyramids unseen here, though its narrow tip, lying, less; and its rise past the card's far
+// edge, over the card behind, a little.
+const OVER_CLEAR = 8
+const RISING_OVER_CLEAR = 0.6
+const NEAR_CLEAR = 0.4
+const OVER_SPARE = 0.35
+const OFF_CARD = 2
+const TIP_OFF_CARD = 0.6
+const SEEN_OVER = 0.35
+const RISE_PAST = 0.2
+const GAP = 10
+const NEAR_ANOTHER = 0.2
+
+function costOf(
+    card: Zone,
+    pieces: readonly Seen[],
+    offsets: Point[],
+    clear: Zone | undefined,
+    spare: Zone | undefined
+): number {
+    const boxes = pieces.map((piece, index) => zoneOf(piece, offsets[index] ?? { x: 0, y: 0 }))
+    const seen = boxes.map((box, index) => {
+        const piece = pieces[index]
+        return piece
+            ? { ...box, far: box.far + piece.rise * Math.max(piece.across, piece.deep) }
+            : box
+    })
+    let cost = 0
+    boxes.forEach((box, index) => {
+        const view = seen[index] ?? box
+        cost += offCard(box, card, pieces[index]?.tip)
+        cost +=
+            Math.max(0, view.far - Math.max(box.far, card.far)) * (box.right - box.left) * RISE_PAST
+        if (clear) {
+            cost +=
+                overlap(box, clear) * OVER_CLEAR +
+                overlap(view, clear) * RISING_OVER_CLEAR +
+                overlap(grown(box, GAP / 2), clear) * NEAR_CLEAR
+        }
+        if (spare) cost += overlap(box, spare) * OVER_SPARE
+        const wide = grown(view, GAP / 2)
+        boxes.slice(index + 1).forEach((other, past) => {
+            const otherView = seen[index + 1 + past] ?? other
+            cost +=
+                overlap(box, other) +
+                overlap(view, otherView) * SEEN_OVER +
+                overlap(wide, grown(otherView, GAP / 2)) * NEAR_ANOTHER
+        })
+    })
+    return cost
+}
+
+// What reaching past the card's edges costs, each side by how far past it: the side a lying
+// pyramid's tip points to costs less, its tip being narrow.
+function offCard(box: Zone, card: Zone, tip: Point | undefined): number {
+    const across = box.right - box.left
+    const deep = box.far - box.near
+    const sides = [
+        { past: card.left - box.left, length: deep, toward: { x: -1, y: 0 } },
+        { past: box.right - card.right, length: deep, toward: { x: 1, y: 0 } },
+        { past: card.near - box.near, length: across, toward: { x: 0, y: -1 } },
+        { past: box.far - card.far, length: across, toward: { x: 0, y: 1 } }
+    ]
+    return sides.reduce((sum, { past, length, toward }) => {
+        if (past <= 0) return sum
+        const pointed = tip !== undefined && tip.x * toward.x + tip.y * toward.y > 0.7
+        return sum + past * length * (pointed ? TIP_OFF_CARD : OFF_CARD)
+    }, 0)
+}
+
+function grown(zone: Zone, by: number): Zone {
+    return {
+        left: zone.left - by,
+        right: zone.right + by,
+        near: zone.near - by,
+        far: zone.far + by
+    }
+}
+
+// Each pyramid in turn moved a step any of eight ways where that costs less,
+// the step halved when none does, from a quarter of the card's shorter side down to half a unit.
+const NUDGES = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1]
+] as const
+function refine(
+    card: Zone,
+    start: { offsets: Point[]; cost: number },
+    cost: (offsets: Point[]) => number
+): { offsets: Point[]; cost: number } {
+    let { offsets, cost: least } = start
+    let step = Math.min(card.right - card.left, card.far - card.near) / 4
+    while (step >= 0.5 && least > 0) {
+        let moved = false
+        for (let index = 0; index < offsets.length; index++) {
+            for (const [dx, dy] of NUDGES) {
+                const at = offsets[index]
+                if (!at) continue
+                const nudged = offsets.with(index, { x: at.x + dx * step, y: at.y + dy * step })
+                const nudgedCost = cost(nudged)
+                if (nudgedCost < least - 1e-6) {
+                    offsets = nudged
+                    least = nudgedCost
+                    moved = true
+                }
+            }
+        }
+        if (!moved) step /= 2
+    }
+    return { offsets, cost: least }
 }
 
 // Where a pyramid alone, within `away` of `from`, covers least of what it dodges as it is seen,
@@ -263,14 +410,6 @@ function overlap(a: Zone, b: Zone): number {
     const across = Math.min(a.right, b.right) - Math.max(a.left, b.left)
     const deep = Math.min(a.far, b.far) - Math.max(a.near, b.near)
     return across > 0 && deep > 0 ? across * deep : 0
-}
-
-// How much of `zone` the pyramids cover.
-function coverOf(pieces: readonly Footprint[], offsets: Point[], zone: Zone): number {
-    return pieces.reduce(
-        (sum, piece, index) => sum + overlap(zoneOf(piece, offsets[index] ?? { x: 0, y: 0 }), zone),
-        0
-    )
 }
 
 // How much the pyramids cover one another and `clear`, and reach off the card.
