@@ -19,23 +19,30 @@ export function coinSlots(cardId: number): (CoinFace | undefined)[] {
 export function coinRadius(): number {
     return CARD_SHORT * 0.095 * coinLook.size
 }
-// How far in from the card's edges a coin's centre stands, in coin radii: on a tarot card a
-// little in from the corner, its rim over the white margin and the black frame rather than the
-// art; on a square tile, cut inside the frame, nearly at the edge.
+// How far in from the card's edges a coin's centre stands, in coin radii: on a tarot card just
+// in from the corner, its rim over the white margin and the black frame rather than the art; on a
+// square tile, cut inside the frame, nearly at the edge.
 function insetOf(card: Upright): number {
-    return card.width === card.height ? 1.1 : 1.25
+    return card.width === card.height ? 1.06 : 1.12
 }
 const STEP = 2.05
-// Past a coin's edge, room for its shadow and a little air before a pyramid.
+// From a coin's centre to its rim, which a pyramid's foot may come up to: the board draws the
+// coins over the pyramids.
 const CLEAR = 1
+
+// How far a coin's edge (coinLook's thickness) reaches towards the viewer on the table, on a
+// table tilted `tilt` (1 seen from above): as far on screen however far the table tilts.
+export function coinEdge(tilt: number): number {
+    return (coinLook.thickness * coinRadius()) / tilt
+}
 // The banner along the foot of a card's art that carries its name, as the tarot art's does.
 export const NAME_BAND = 23
 
 // A card's coins run down the left edge of its art from the top corner, as in hand, however the
 // card lies on the table, so the eye knows where to find them. A card lying across has its art
 // turned a quarter left: the top of its art at its left end and the foot at its right, so its
-// coins run along its near edge from the left. Pyramids keep off them (slots.ts), and the board
-// draws them over any pyramid that rises across them.
+// coins run along its near edge from the left, set in by their edges' depth so they show on the
+// card. Pyramids keep off them (slots.ts), and the board draws them over the pyramids.
 
 // The upright card, before it is turned to lie across.
 type Upright = { readonly width: number; readonly height: number }
@@ -45,19 +52,24 @@ function liesAcross(card: Footprint): boolean {
 }
 
 // Each coin's centre on the upright card, as an offset from its centre: x to the right, y down.
-export function coinSpots(card: Upright, count: number): Point[] {
+// On a card lying across, the art's left edge is the near edge, which the coins' edges, `edge`
+// deep (coinEdge), reach towards.
+export function coinSpots(card: Upright, count: number, edge = 0, across = false): Point[] {
     const inset = insetOf(card)
     return Array.from({ length: count }, (_, index) => ({
-        x: -card.width / 2 + inset * coinRadius(),
+        x: -card.width / 2 + inset * coinRadius() + (across ? edge : 0),
         y: -card.height / 2 + (inset + index * STEP) * coinRadius()
     }))
 }
 
-// The corner of the card the coins take, as it lies on the table.
-export function coinZone(card: Footprint, count: number): Zone {
+// The corner of the card the coins take, as it lies on the table, their edges `edge` deep
+// towards the viewer with them.
+export function coinZone(card: Footprint, count: number, edge = 0): Zone {
     const inset = insetOf({ width: card.across, height: card.deep })
-    const wide = (inset + CLEAR) * coinRadius()
-    const long = (inset + Math.max(0, count - 1) * STEP + CLEAR) * coinRadius()
+    const wide = (inset + CLEAR) * coinRadius() + (liesAcross(card) ? edge : 0)
+    const long =
+        (inset + Math.max(0, count - 1) * STEP + CLEAR) * coinRadius() +
+        (liesAcross(card) ? 0 : edge)
     // Turned a quarter left, the art's left edge lies along the near edge of the card.
     return liesAcross(card)
         ? {
