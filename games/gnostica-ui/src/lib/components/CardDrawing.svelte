@@ -4,7 +4,7 @@
     import { cardName, isMajor, rankOf } from '@tabletop/gnostica'
     import { CARD_URLS } from '$lib/images/cardUrls.generated.js'
     import { coinRadius, coinSlots } from '$lib/board/coins.js'
-    import { SQUARE_FOCUS } from '$lib/board/squareFocus.js'
+    import { type SquareCut, squareArt } from '$lib/board/squareCut.js'
     import type { MinimalStyle } from '$lib/board/emblems.js'
     import { minimalLook } from '$lib/board/minimalLook.svelte.js'
     import MinimalFace from './MinimalFace.svelte'
@@ -24,7 +24,8 @@
         pipNames = true,
         coins,
         table,
-        drawCoins = true
+        drawCoins = true,
+        crop
     }: {
         cardId: number
         width: number
@@ -40,6 +41,9 @@
         table?: CoinTable
         // Whether its coins are drawn with it, or by the board over the marks on the table.
         drawCoins?: boolean
+        // A square tile's cut of its art in place of the settled one (board/squareFocus.ts), as
+        // the dev harness's /crop page sets it.
+        crop?: SquareCut
     } = $props()
 
     const uid = $props.id()
@@ -47,20 +51,11 @@
     const radius = $derived(Math.min(width, height) * 0.11)
     const corner = $derived(Math.min(width, height) * 0.06)
     const square = $derived(Math.abs(width - height) < 1)
-    // The art drawn at its own 7:12, covering the tile. A square tile crops a square of it
-    // around the card's own focus (board/squareFocus.ts), inside the black frame whose inner
-    // edges stand 14 in from the sides of the art's 400 across.
-    const art = $derived.by(() => {
-        if (!square) return { x: -width / 2, y: -height / 2, width, height }
-        const artWidth = (width * 400) / 372
-        const artHeight = (artWidth * 12) / 7
-        return {
-            x: -artWidth / 2,
-            y: -artHeight * SQUARE_FOCUS[cardId],
-            width: artWidth,
-            height: artHeight
-        }
-    })
+    // The art drawn at its own 7:12, covering the tile. A square tile cuts a square from inside
+    // its black frame around the card's own focus (board/squareCut.ts).
+    const art = $derived(
+        square ? squareArt(cardId, width, crop) : { x: -width / 2, y: -height / 2, width, height }
+    )
     // On the board the name is in a band along the foot of the card, which its pyramids keep
     // clear of (board/coins.ts). The tarot art prints one on the majors, royalty and aces, which
     // the board draws in its place on a square tile, whose crop leaves it out; the board draws

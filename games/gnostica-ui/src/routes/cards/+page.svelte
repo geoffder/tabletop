@@ -7,6 +7,7 @@
     import { MINIMAL_STYLE, type MinimalStyle } from '$lib/board/emblems.js'
     import { SQUARE_SIDE } from '$lib/board/geometry.js'
     import CardDrawing from '$lib/components/CardDrawing.svelte'
+    import { coinLook } from '$lib/board/coinLook.svelte.js'
 
     const params = $derived(page.url.searchParams)
     const square = $derived(params.get('square') === '1')
@@ -33,6 +34,13 @@
         return style as MinimalStyle
     })
     const pipNames = $derived(params.get('pipNames') !== '0')
+    // The tarot art in place of the minimal faces (?faces=tarot), and the coins' trial size and
+    // thickness (?coinSize=1.45&coinThickness=0.28).
+    const plain = $derived(params.get('faces') !== 'tarot')
+    $effect(() => {
+        coinLook.size = Number(params.get('coinSize') ?? 1)
+        coinLook.thickness = Number(params.get('coinThickness') ?? 0)
+    })
 
     type Tile = { label: string; cardId: number; look?: Partial<MinimalStyle> }
     type Row = { title: string; tiles: Tile[] }
@@ -76,7 +84,7 @@
             {cardId}
             width={size.width}
             height={size.height}
-            plain
+            {plain}
             {pipNames}
             {look}
             coins={coinSpots(size, coinSlots(cardId).length)}

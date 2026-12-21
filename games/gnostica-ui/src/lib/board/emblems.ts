@@ -155,6 +155,14 @@ function turned(emblem: Emblem, transform: string): Emblem {
     return emblem.map((part) => ({ ...part, transform }))
 }
 
+// Mirrored left for right about the middle of its 100-unit box.
+function mirrored(emblem: Emblem): Emblem {
+    return emblem.map((part) => ({
+        ...part,
+        transform: `translate(100 0) scale(-1 1) ${part.transform ?? ''}`.trim()
+    }))
+}
+
 // A crown of three points, each tipped with a ball, `width` across and `height` tall from its
 // foot at `base`.
 function crown(cx: number, base: number, width: number, height: number): Emblem {
@@ -593,12 +601,12 @@ export const MAJOR_EMBLEMS: Record<Major, Emblem> = {
         cut(rect(48.7, 73, 2.6, 11)),
         cut(rect(54.9, 73, 2.6, 11))
     ],
-    // One cup pouring into another.
-    [Major.Temperance]: [
+    // One cup pouring into another, poured from the right, clear of the coins in the top left.
+    [Major.Temperance]: mirrored([
         ...turned(goblet(30, 12, 30), 'rotate(62 30 31)'),
         ...goblet(68, 50, 30),
         line('M54 33 C61 38 66 45 67.5 56', 4)
-    ],
+    ]),
     // A goat's head, horned and bearded, a pentagram standing on its point on its brow.
     [Major.Devil]: goat(),
     // A tower, struck.
@@ -800,7 +808,7 @@ const MAJOR_KEYS: Partial<Record<Major, readonly KeyBox[]>> = {
     [Major.Justice]: [[0, 10, 100, 70]],
     [Major.HangedMan]: [[25, 35, 75, 88]],
     [Major.Death]: [[23, 36, 77, 99]],
-    [Major.Temperance]: [[47, 25, 98, 70]],
+    [Major.Temperance]: [[2, 25, 53, 70]],
     [Major.Devil]: [[32, 17, 81, 60]],
     [Major.Tower]: [[25, 0, 100, 52]],
     [Major.Star]: [[10, 5, 90, 50]],

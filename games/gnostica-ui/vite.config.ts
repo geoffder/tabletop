@@ -2,10 +2,11 @@ import devtoolsJson from 'vite-plugin-devtools-json'
 import { sveltekit } from '@sveltejs/kit/vite'
 import { defineProject, mergeConfig } from 'vitest/config'
 import { VitestConfig } from '@tabletop/vitest-config'
+import { saveSquareFocus } from './scripts/save-square-focus.js'
 
 export default defineProject(
     mergeConfig(VitestConfig, {
-        plugins: [sveltekit(), devtoolsJson()],
+        plugins: [sveltekit(), devtoolsJson(), saveSquareFocus()],
         server: {
             // Bind every interface rather than loopback alone. Without this vite listens
             // on [::1] only, so a container port forwarded over IPv4 - as VS Code's
