@@ -4,7 +4,8 @@
     import { cardName, isMajor, rankOf } from '@tabletop/gnostica'
     import { CARD_URLS } from '$lib/images/cardUrls.generated.js'
     import { coinRadius, coinSlots } from '$lib/board/coins.js'
-    import { type SquareCut, squareArt } from '$lib/board/squareCut.js'
+    import { type SquareCut, cardArt } from '$lib/board/squareCut.js'
+    import { squareness } from '$lib/board/geometry.js'
     import type { MinimalStyle } from '$lib/board/emblems.js'
     import { minimalLook } from '$lib/board/minimalLook.svelte.js'
     import MinimalFace from './MinimalFace.svelte'
@@ -50,48 +51,56 @@
     const slots = $derived(coinSlots(cardId))
     const radius = $derived(Math.min(width, height) * 0.11)
     const corner = $derived(Math.min(width, height) * 0.06)
-    const square = $derived(Math.abs(width - height) < 1)
-    // The art drawn at its own 7:12, covering the tile. A square tile cuts a square from inside
+    // 0 on a tarot card, 1 on a square tile, between on a card changing shape as it flies.
+    const shape = $derived(squareness(width, height))
+    // The art drawn at its own 7:12, covering the card. A square tile cuts a square from inside
     // its black frame around the card's own focus (board/squareCut.ts).
-    const art = $derived(
-        square ? squareArt(cardId, width, crop) : { x: -width / 2, y: -height / 2, width, height }
-    )
+    const art = $derived(cardArt(cardId, width, height, crop))
     // On the board the name is in a band along the foot of the card, which its pyramids keep
     // clear of (board/coins.ts). The tarot art prints one on the majors, royalty and aces, which
     // the board draws in its place on a square tile, whose crop leaves it out; the board draws
     // one like it on the other pips if asked.
     const rank = $derived(rankOf(cardId) ?? 0)
     const printedBanner = $derived(isMajor(cardId) || rank === 1 || rank > 10)
-    const drawnBanner = $derived(printedBanner ? square : pipNames)
+    const drawnBanner = $derived(printedBanner ? shape > 0 : pipNames)
+    // Changing shape, a drawn banner in place of the art's own comes in as the art's goes.
+    const bannerShown = $derived(printedBanner ? shape : 1)
     // The drawn banner is the art's own, measured on its scans in the art's pixels (400 across):
     // a pale band inside the black frame, whose lines run 12.5 in from the art's sides and foot,
     // under a line 61.5 up from the foot, lettered in bold capitals some 29 tall, centred 36 up
     // from the foot, with a small "of". A square
     // tile, cropped inside the frame, has it across its whole foot under the line alone.
+    // On a card changing shape, the banner moves between the two, the tarot one with its art.
     const px = $derived(width / 400)
-    const banner = $derived(
-        square
-            ? {
-                  x: -width / 2,
-                  y: height / 2 - 50 * px,
-                  width,
-                  height: 50 * px + corner,
-                  framed: false,
-                  line: 3 * px,
-                  middle: height / 2 - 24 * px,
-                  font: 41 * px
-              }
-            : {
-                  x: -width / 2 + 12.5 * px,
-                  y: height / 2 - 61.5 * px,
-                  width: width - 25 * px,
-                  height: 49 * px,
-                  framed: true,
-                  line: 3 * px,
-                  middle: height / 2 - 36 * px,
-                  font: 41 * px
-              }
-    )
+    const banner = $derived.by(() => {
+        const artPx = art.width / 400
+        const tarot = {
+            x: art.x + 12.5 * artPx,
+            y: art.y + art.height - 61.5 * artPx,
+            width: art.width - 25 * artPx,
+            height: 49 * artPx,
+            middle: art.y + art.height - 36 * artPx,
+            font: 41 * artPx
+        }
+        const square = {
+            x: -width / 2,
+            y: height / 2 - 50 * px,
+            width,
+            height: 50 * px + corner,
+            middle: height / 2 - 24 * px,
+            font: 41 * px
+        }
+        const mix = (key: keyof typeof tarot) => tarot[key] + (square[key] - tarot[key]) * shape
+        return {
+            x: mix('x'),
+            y: mix('y'),
+            width: mix('width'),
+            height: mix('height'),
+            middle: mix('middle'),
+            font: mix('font'),
+            line: 3 * px
+        }
+    })
     const bannerWords = $derived.by(() => {
         const [before, after] = cardName(cardId).toUpperCase().split(' OF ')
         return { before, after }
@@ -176,28 +185,35 @@
         {/each}
     {/if}
     {#if coins && drawnBanner}
-        <g clip-path="url(#{uid}-clip)">
+        <!-- Framed inside the tarot art's frame; on a square tile, cut inside it, under a line
+             alone. -->
+        <g clip-path="url(#{uid}-clip)" opacity={bannerShown < 1 ? bannerShown : undefined}>
             <rect
                 x={banner.x}
                 y={banner.y}
                 width={banner.width}
                 height={banner.height}
                 fill="#d3cac7"
-                stroke={banner.framed ? '#1c1512' : 'none'}
+                stroke={shape < 1 ? '#1c1512' : 'none'}
+                stroke-opacity={shape > 0 ? 1 - shape : undefined}
                 stroke-width={banner.line}
             ></rect>
-            {#if !banner.framed}
+            {#if shape > 0}
                 <line
                     x1={banner.x}
                     x2={banner.x + banner.width}
                     y1={banner.y}
                     y2={banner.y}
                     stroke="#1c1512"
+                    stroke-opacity={shape < 1 ? shape : undefined}
                     stroke-width={banner.line}
                 ></line>
             {/if}
         </g>
-        <g transform="translate(0 {banner.middle}) scale({textScale})">
+        <g
+            transform="translate(0 {banner.middle}) scale({textScale})"
+            opacity={bannerShown < 1 ? bannerShown : undefined}
+        >
             <text
                 text-anchor="middle"
                 dy={banner.font * 0.35 * 10}

@@ -11,6 +11,7 @@
         suitPower
     } from '@tabletop/gnostica'
     import { coinRadius, coinSlots } from '$lib/board/coins.js'
+    import { squareness } from '$lib/board/geometry.js'
     import {
         type Emblem,
         type EmblemPart,
@@ -68,7 +69,8 @@
 
     const slots = $derived(coinSlots(cardId))
     const radius = $derived(Math.min(width, height) * 0.11)
-    const square = $derived(Math.abs(width - height) < 1)
+    // 0 upright, 1 on a square tile, between on a card changing shape as it flies.
+    const square = $derived(squareness(width, height))
 
     const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
     const ROMAN_TENS = ['', 'X', 'XX']
@@ -154,19 +156,13 @@
     const grown = $derived(major !== undefined ? (MAJOR_SCALE[major] ?? 1) : 1)
 
     // Where each part goes, upright or on a square tile, in the card's units.
-    const layout = $derived(
-        square
-            ? {
-                  number: -height / 2 + 15,
-                  emblem: emblemPlace(width, height),
-                  name: { y: height / 2 - 13.5, font: 17 }
-              }
-            : {
-                  number: -height / 2 + 17,
-                  emblem: emblemPlace(width, height),
-                  name: { y: height / 2 - 14.5, font: 19.5 }
-              }
-    )
+    const between = (upright: number, onSquare: number) => upright + (onSquare - upright) * square
+    const layout = $derived({
+        number: -height / 2 + between(17, 15),
+        emblem: emblemPlace(width, height),
+        name: { y: height / 2 - between(14.5, 13.5), font: between(19.5, 17) },
+        inset: between(10, 9)
+    })
     // The name as large as fits across the card, at about this width per letter of the font: the
     // longest (Wheel of Fortune) to within about 6 of the card's sides.
     const nameFont = $derived(Math.min(layout.name.font, (width * 0.986) / (name.length * 0.56)))
@@ -254,7 +250,7 @@
     {#each [0, 180] as turn (turn)}
         <g
             transform="rotate({turn}) translate({width / 2 -
-                (square ? 9 : 10)} {layout.number}) scale({TEXT_SCALE})"
+                layout.inset} {layout.number}) scale({TEXT_SCALE})"
         >
             <text
                 text-anchor="end"

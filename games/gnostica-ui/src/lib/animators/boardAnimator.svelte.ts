@@ -32,7 +32,7 @@ import {
 } from '$lib/board/placement.js'
 import { destinationOf } from '$lib/model/useChoices.js'
 import { handOff } from '$lib/components/handFlight.js'
-import type { SpotOf } from './cardFlights.svelte.js'
+import { type SpotOf, TAROT_SHAPE } from './cardFlights.svelte.js'
 import type { PyramidPose } from '$lib/board/pyramid.js'
 import { plasticColor, PYRAMID_BASE, PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
 import { POWER_TINTS } from '$lib/board/icons.js'
@@ -236,7 +236,8 @@ export class BoardAnimator {
         const flights = quick ? [] : this.planFlights(from, to, fromCards, toCards)
         this.session.cardFlights.flying = flights.map(({ cardId }) => ({
             key: String(cardId),
-            cardId
+            cardId,
+            shape: TAROT_SHAPE
         }))
         // Pyramids standing on a space whose card flies off or on, as they were: they rise off it
         // while it changes.
@@ -454,7 +455,9 @@ export class BoardAnimator {
         }
         for (const flight of flights) {
             if (hovering.has(spaceKeyOf(flight.territory))) continue
-            const at = flight.arriving && leaving ? 0.12 : 0
+            // A card leaving the hand waits for the cards in its way to start parting.
+            const lead = flight.face ? places.handLead(flight.cardId) : 0
+            const at = (flight.arriving && leaving ? 0.12 : 0) + lead
             const flyer = places.fly(timeline, String(flight.cardId), flight.from, flight.to, {
                 at,
                 time: FLY,
@@ -465,8 +468,12 @@ export class BoardAnimator {
             if (flight.arriving) {
                 landings.set(flight.cardId, at + FLY)
                 if (flight.face) {
-                    flight.face.style.visibility = 'hidden'
-                    this.hiddenFaces.push(flight.face)
+                    places.partHand(timeline, flight.cardId, flight.from, flight.to, {
+                        at,
+                        time: FLY,
+                        lead
+                    })
+                    this.hideAt(timeline, flight.face, at)
                 }
                 const node = this.cardNodes.get(flight.cardId)
                 if (node) {
@@ -482,7 +489,7 @@ export class BoardAnimator {
                     timeline.to(node, { opacity: 0, duration: fade, ease: 'none' }, at)
                 }
                 const cardId = flight.cardId
-                timeline.call(() => handOff(cardId, flyer.getBoundingClientRect()), [], at + FLY)
+                timeline.call(() => handOff(cardId, places.landed(flyer)), [], at + FLY)
             }
         }
         return flown
@@ -500,7 +507,6 @@ export class BoardAnimator {
         landings: Map<number, number>
     ) {
         const places = this.session.cardFlights
-        const fade = FLY * 0.18
         const nodes = pieces.flatMap(({ placed, was }) => {
             const node = this.pieceNodes.get(placed.pyramid.id)
             return node ? [{ node, dx: was.at.x - placed.at.x, dy: was.at.y - placed.at.y }] : []
@@ -515,24 +521,28 @@ export class BoardAnimator {
         if (old) {
             const away = this.clearOf(old.territory, old.to)
             const node = this.leavingCardNodes.get(old.cardId)
-            const flyer = places.fly(
-                timeline,
-                String(old.cardId),
-                this.boardSpot(old.territory, away),
-                old.to,
-                { at: cursor + UNDER, time: FLY, fadeIn: true }
-            )
+            const leave = this.boardSpot(old.territory, away)
+            const flyer = places.fly(timeline, String(old.cardId), leave, old.to, {
+                at: cursor + UNDER,
+                time: FLY
+            })
             if (node && flyer) {
                 flown.add(old.cardId)
                 this.touched.push(node)
-                timeline.to(poseOf(node), { ...away, duration: UNDER, ease: 'power1.in' }, cursor)
-                timeline.to(node, { opacity: 0, duration: fade, ease: 'none' }, cursor + UNDER)
-                const cardId = old.cardId
-                timeline.call(
-                    () => handOff(cardId, flyer.getBoundingClientRect()),
-                    [],
-                    cursor + UNDER + FLY
+                // Sliding out, the part past the board's edge is the flying card's; it takes
+                // the whole card over once clear.
+                places.slideWithBoard(
+                    timeline,
+                    String(old.cardId),
+                    this.boardSpot(old.territory),
+                    leave,
+                    () => this.boardShown(),
+                    { at: cursor, time: UNDER, ease: 'power1.in' }
                 )
+                timeline.to(poseOf(node), { ...away, duration: UNDER, ease: 'power1.in' }, cursor)
+                timeline.set(node, { opacity: 0 }, cursor + UNDER)
+                const cardId = old.cardId
+                timeline.call(() => handOff(cardId, places.landed(flyer)), [], cursor + UNDER + FLY)
                 cursor += UNDER
             }
         }
@@ -540,28 +550,41 @@ export class BoardAnimator {
         if (next) {
             const start = old ? cursor - UNDER * 0.8 : cursor
             const beside = this.clearOf(next.territory, next.from)
-            const flyer = places.fly(
-                timeline,
-                String(next.cardId),
-                next.from,
-                this.boardSpot(next.territory, beside),
-                { at: start, time: FLY, fadeIn: next.fadeIn }
-            )
+            const land = this.boardSpot(next.territory, beside)
+            const flyer = places.fly(timeline, String(next.cardId), next.from, land, {
+                at: start,
+                time: FLY,
+                fadeIn: next.fadeIn
+            })
             const node = this.arrivingCardNodes.get(next.cardId)
             const card = this.cardNodes.get(next.cardId)
             if (flyer && node && card) {
                 flown.add(next.cardId)
                 if (next.face) {
-                    next.face.style.visibility = 'hidden'
-                    this.hiddenFaces.push(next.face)
+                    places.partHand(timeline, next.cardId, next.from, land, {
+                        at: start,
+                        time: FLY,
+                        lead: Math.min(start, places.handLead(next.cardId))
+                    })
+                    this.hideAt(timeline, next.face, start)
                 }
                 this.touched.push(node, card)
                 gsap.set(card, { opacity: 0 })
                 setPose(node, beside)
                 gsap.set(node, { opacity: 0 })
                 const landed = start + FLY
-                timeline.to(flyer, { opacity: 0, duration: fade, ease: 'none' }, landed - fade)
-                timeline.to(node, { opacity: 1, duration: fade, ease: 'none' }, landed - fade)
+                // Landed, the board draws the part of it on the board, sliding in under the
+                // pyramids, and the flying card the part past the board's edge.
+                timeline.set(node, { opacity: 1 }, landed)
+                places.slideWithBoard(
+                    timeline,
+                    String(next.cardId),
+                    land,
+                    this.boardSpot(next.territory),
+                    () => this.boardShown(),
+                    { at: landed, time: UNDER, ease: 'power2.out' }
+                )
+                timeline.set(flyer, { opacity: 0 }, landed + UNDER)
                 timeline.to(
                     poseOf(node),
                     { x: 0, y: 0, duration: UNDER, ease: 'power2.out' },
@@ -582,6 +605,13 @@ export class BoardAnimator {
             timeline.to(poseOf(node), { x: 0, duration: LAND, ease: 'power2.inOut' }, cursor)
             this.land(timeline, node, cursor, LAND)
         }
+    }
+
+    // A card's face in the hand, hidden as its flight takes over from it at `at`.
+    private hideAt(timeline: gsap.core.Timeline, face: HTMLElement, at: number) {
+        this.hiddenFaces.push(face)
+        if (at <= 0) face.style.visibility = 'hidden'
+        else timeline.call(() => (face.style.visibility = 'hidden'), [], at)
     }
 
     // How far a card slides on the board, towards a spot it flies from or to, to be clear of
@@ -609,6 +639,18 @@ export class BoardAnimator {
         return { x: x * distance, y: y * distance }
     }
 
+    // The part of the screen the board shows anything in: the area it scrolls in.
+    private boardShown(): DOMRect | undefined {
+        const svg = this.container?.querySelector<SVGSVGElement>('svg.board')
+        for (let node = svg?.parentElement; node; node = node.parentElement) {
+            const { overflowX, overflowY } = getComputedStyle(node)
+            if ([overflowX, overflowY].some((value) => value !== 'visible')) {
+                return node.getBoundingClientRect()
+            }
+        }
+        return undefined
+    }
+
     // A pyramid dropping onto the board lands with a little bounce.
     private land(timeline: gsap.core.Timeline, node: SVGGElement, at: number, time: number) {
         const pose = poseOf(node)
@@ -624,20 +666,35 @@ export class BoardAnimator {
 
     // Where a territory card shows on screen, as the board is fitted now, or off its space by an
     // offset in the board's units.
+    // Where the board is drawn on screen: its top left corner, the board's own point there, and
+    // screen pixels to each of its units.
+    private boardFrame():
+        { left: number; top: number; x: number; y: number; scale: number } | undefined {
+        const svg = this.container?.querySelector<SVGSVGElement>('svg.board')
+        const viewBox = svg?.viewBox.baseVal
+        if (!svg || !viewBox || viewBox.width === 0) return undefined
+        const box = svg.getBoundingClientRect()
+        return {
+            left: box.left,
+            top: box.top,
+            x: viewBox.x,
+            y: viewBox.y,
+            scale: box.width / viewBox.width
+        }
+    }
+
     private boardSpot(territory: Territory, offset = { x: 0, y: 0 }): SpotOf {
         return () => {
-            const svg = this.container?.querySelector<SVGSVGElement>('svg.board')
-            const viewBox = svg?.viewBox.baseVal
-            if (!svg || !viewBox || viewBox.width === 0) return undefined
-            const box = svg.getBoundingClientRect()
-            const scale = box.width / viewBox.width
+            const frame = this.boardFrame()
+            if (!frame) return undefined
+            const scale = frame.scale
             const layout = this.session.layout
             const view = this.session.view
             const centre = screenCentre(layout, view, territory)
             const card = cardBox(layout, territory)
             return {
-                x: box.left + (centre.x + offset.x - viewBox.x) * scale,
-                y: box.top + (centre.y + offset.y - viewBox.y) * scale,
+                x: frame.left + (centre.x + offset.x - frame.x) * scale,
+                y: frame.top + (centre.y + offset.y - frame.y) * scale,
                 width: card.width * scale,
                 height: card.height * scale,
                 turn: card.turn,
@@ -1336,6 +1393,7 @@ export class BoardAnimator {
         // as the change is shown.
         this.hiddenFaces = []
         this.session.cardFlights.flying = []
+        this.session.cardFlights.closeHand()
         this.effects.clear()
     }
 

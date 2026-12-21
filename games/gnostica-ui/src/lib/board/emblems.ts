@@ -7,6 +7,7 @@ import {
     suitPower,
     type SuitPower
 } from '@tabletop/gnostica'
+import { squareness } from './geometry.js'
 
 // The minimal faces' emblems: bold flat silhouettes, as a print-and-play deck draws its cards,
 // each in a 100-unit box centred on 50,50. A part is filled with the emblem's colour, or with the
@@ -775,9 +776,9 @@ export const MINIMAL_STYLE: MinimalStyle = {
 // numeral and the name, as large as leaves the largest (the Devil, Strength) clear of them and
 // the coins.
 export function emblemPlace(width: number, height: number): { y: number; size: number } {
-    return Math.abs(width - height) < 1
-        ? { y: 0, size: width * 0.616 }
-        : { y: 4, size: width * 0.84 }
+    // Between the two on a card changing shape as it flies.
+    const square = squareness(width, height)
+    return { y: 4 * (1 - square), size: width * (0.84 - 0.224 * square) }
 }
 
 export type FaceBox = { left: number; right: number; top: number; bottom: number; weight: number }

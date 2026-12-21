@@ -1,7 +1,7 @@
 import type { Point } from '@tabletop/common'
 import { cardPowers, isMajor, rankOf } from '@tabletop/gnostica'
 import { type CoinFace, coinFace } from './icons.js'
-import { CARD_SHORT } from './geometry.js'
+import { CARD_SHORT, squareness } from './geometry.js'
 import { coinLook } from './coinLook.svelte.js'
 import type { Footprint, Zone } from './slots.js'
 
@@ -21,9 +21,10 @@ export function coinRadius(): number {
 }
 // How far in from the card's edges a coin's centre stands, in coin radii: on a tarot card just
 // in from the corner, its rim over the white margin and the black frame rather than the art; on a
-// square tile, cut inside the frame, nearly at the edge.
+// square tile, cut inside the frame, nearly at the edge; between the two on a card changing shape
+// as it flies.
 function insetOf(card: Upright): number {
-    return card.width === card.height ? 1.06 : 1.12
+    return 1.12 - 0.06 * squareness(card.width, card.height)
 }
 const STEP = 2.05
 // From a coin's centre to its rim, which a pyramid's foot may come up to: the board draws the

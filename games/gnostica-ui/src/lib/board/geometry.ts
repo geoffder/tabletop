@@ -8,6 +8,15 @@ export const CARD_LONG = 240
 export const SQUARE_SIDE = 172
 const GAP = 10
 
+// How far a card of this shape is from a tarot card's 7:12 towards a square tile, 0 to 1, lying
+// either way: a card flying between the two changes shape on the way (animators/cardFlights),
+// its art, coins and lettering moving between where each shape has them.
+export function squareness(width: number, height: number): number {
+    const long = Math.max(width, height) / Math.min(width, height)
+    const tarot = CARD_LONG / CARD_SHORT
+    return Math.min(1, Math.max(0, (tarot - long) / (tarot - 1)))
+}
+
 // Tarot cards lie in a basket weave, as in the rulebook's picture: every other space turned a
 // quarter, the spaces a step of the cards' mean side apart, so neighbours never overlap. Square
 // tiles sit in a plain grid. Turned, the whole table is seen from its east side, a quarter round:
