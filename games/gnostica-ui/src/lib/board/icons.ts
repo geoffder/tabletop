@@ -185,88 +185,17 @@ const SWORD: IconDrawing = SWORD_UPRIGHT.map((part) => ({
     transform: 'rotate(42 12 12)'
 }))
 
-// A gnarled stick of wood leaning back, its cut end showing at the top and one side in shade,
-// as the sticker draws it, a sprig of three leaves off its side.
-const ROD_EDGE =
-    'M10.6 4.2 C10.9 6.2 10.2 8 10.6 10 C11 12 10.3 13.8 10.7 15.8 C11 17.6 10.5 19.4 10.8 21 ' +
-    'C11.4 21.8 12.8 21.8 13.4 21 C13.1 19.2 13.7 17.4 13.3 16.2 C13.9 15.8 14.1 15.2 13.7 14.8 ' +
-    'C13.3 14.6 13.1 14.2 13.3 13.4 C13.6 12 13.4 10.8 13.2 9.6 C12.9 7.8 13.5 6 13.4 4.2 Z'
-// The sprig's twig, a share of the sticker's, its leaves drawn in along it to its end.
-const TWIG = 0.6
-const twig = (x: number, y: number) => `${round(13.2 + x * TWIG)} ${round(9.4 + y * TWIG)}`
-const DRAWN_IN = `translate(${round(2.7 * (TWIG - 1))} ${round(2.8 * (1 - TWIG))})`
-const ROD_SPRIG: IconDrawing = [
-    {
-        d: `M13.2 9.4 C${twig(1.2, -0.6)} ${twig(2.2, -1.6)} ${twig(2.7, -2.8)}`,
-        stroke: 'ink',
-        width: LINE
-    },
-    {
-        ...outlined('M15.9 6.6 C15.1 5.4 15.3 3.8 16.4 2.9 C17.3 4 17.1 5.6 15.9 6.6 Z'),
-        transform: DRAWN_IN
-    },
-    {
-        ...outlined('M15.9 6.6 C16.9 5.5 18.6 5.2 19.7 5.8 C18.9 7.1 17.2 7.4 15.9 6.6 Z'),
-        transform: DRAWN_IN
-    },
-    {
-        d: 'M15.9 6.6 L16.4 4.2 M15.9 6.6 L18.2 5.9',
-        stroke: 'ink',
-        width: 0.5,
-        transform: DRAWN_IN
-    }
-]
-// How many of the rod's parts, drawn first, are its sprig.
-export const ROD_SPRIG_PARTS = 4
-const ROD_STICK: IconDrawing = [
-    outlined(ROD_EDGE),
-    // The grain running down the stick, as the sticker rounds it.
-    {
-        d: 'M11.6 5.4 C11.9 7.4 11.4 9.2 11.8 11.2 C12.1 13 11.6 14.8 11.9 16.8 C12.1 18 11.8 19.2 11.9 20',
-        stroke: 'ink',
-        width: 0.6
-    },
-    outlined('M10.6 4.2 A1.4 0.7 0 1 1 13.4 4.2 A1.4 0.7 0 1 1 10.6 4.2 Z'),
-    { d: 'M11.4 4.2 A0.6 0.3 0 1 1 12.6 4.2 A0.6 0.3 0 1 1 11.4 4.2 Z', stroke: 'ink', width: 0.5 }
-]
-
-// The rod leaning back, its sprig `apart` further from its stick, centred on its stick, its
-// twig aside.
-const ROD_SHIFT = 'translate(-0.263 -0.486) rotate(-22 12 12)'
-function rod(apart = 0): IconDrawing {
-    return [
-        ...ROD_SPRIG.map((part) => ({
-            ...part,
-            transform: `${ROD_SHIFT} translate(${apart} 0) ${part.transform ?? ''}`.trim()
-        })),
-        ...ROD_STICK.map((part) => ({ ...part, transform: ROD_SHIFT }))
-    ]
-}
-const ROD = rod()
-// The minimal faces' rod: its outline drawn heavier, outward, its sprig set further off to keep
-// clear of it.
-const ROD_PIP = rod(0.58)
-
-// The rod on its coin: drawn larger, centred on its stick, so it comes as near the coin's edge
-// as the sword, its lines kept as fine.
-const ROD_GROWN = 1.107
-const ROD_COIN: IconDrawing = ROD.map((part) => ({
-    ...part,
-    width: (part.width ?? LINE) / ROD_GROWN,
-    transform: `translate(12 12) scale(${ROD_GROWN}) translate(-12 -12) ${part.transform ?? ''}`
-}))
-
-// A trial of the sticker's rod traced from the sticker sheet itself, leaning as it does: its
-// outline with the knot on its side, the cut end, the grain down the shaded side, and two leaves
-// at the side, one veined. Its sprig (the leaves and vein) is drawn first, behind the stick.
-const TRACED_LEAF_BEHIND =
+// A gnarled stick of wood leaning back, traced from the sticker sheet: its outline with the knot
+// on its side, the cut end, the grain down the shaded side, and two leaves at the side, one
+// veined. Its sprig (the leaves and vein) is drawn first, behind the stick.
+const ROD_LEAF_BEHIND =
     'M14.85 6.69 C15.10 6.60 16.09 6.26 16.34 6.17 C16.33 6.35 16.38 6.82 16.30 7.25 ' +
     'C16.22 7.68 16.07 8.31 15.87 8.74 C15.68 9.17 15.39 9.51 15.12 9.82 ' +
     'C14.84 10.12 14.50 10.38 14.22 10.57 C13.94 10.76 13.68 10.89 13.44 10.96 ' +
     'C13.19 11.04 12.85 11.03 12.73 11.04 C12.82 10.98 13.09 10.84 13.28 10.65 ' +
     'C13.47 10.46 13.65 10.24 13.87 9.88 C14.10 9.53 14.45 9.05 14.61 8.52 ' +
     'C14.77 7.98 14.81 6.99 14.85 6.69 Z'
-const TRACED_LEAF =
+const ROD_LEAF =
     'M12.73 11.04 C12.70 10.96 12.64 10.70 12.57 10.53 ' +
     'C12.51 10.36 12.40 10.22 12.34 10.02 C12.27 9.82 12.20 9.59 12.18 9.32 ' +
     'C12.16 9.04 12.17 8.69 12.20 8.37 C12.23 8.06 12.25 7.74 12.34 7.43 ' +
@@ -274,11 +203,11 @@ const TRACED_LEAF =
     'C13.50 5.61 14.04 5.11 14.20 4.96 C14.31 5.25 14.78 6.09 14.85 6.69 ' +
     'C14.92 7.28 14.77 7.98 14.61 8.52 C14.45 9.05 14.10 9.53 13.87 9.88 ' +
     'C13.65 10.24 13.47 10.46 13.28 10.65 C13.09 10.84 12.82 10.98 12.73 11.04 Z'
-const TRACED_VEIN =
+const ROD_VEIN =
     'M13.85 6.48 C13.78 6.67 13.53 7.20 13.43 7.62 C13.32 8.03 13.27 8.63 13.21 8.96 ' +
     'C13.15 9.28 13.11 9.41 13.04 9.59 C12.98 9.77 12.89 9.92 12.81 10.06 ' +
     'C12.73 10.20 12.61 10.36 12.57 10.41'
-const TRACED_EDGE =
+const ROD_EDGE =
     'M5.97 6.15 C5.89 5.96 5.86 5.72 5.90 5.50 C5.93 5.27 6.06 4.99 6.19 4.80 ' +
     'C6.32 4.61 6.43 4.47 6.68 4.37 C6.94 4.27 7.38 4.13 7.70 4.21 ' +
     'C8.03 4.29 8.31 4.62 8.61 4.84 C8.90 5.06 9.26 5.30 9.47 5.52 ' +
@@ -308,7 +237,7 @@ const TRACED_EDGE =
     'C8.21 9.09 8.11 8.79 7.95 8.52 C7.80 8.26 7.59 8.04 7.42 7.82 ' +
     'C7.25 7.60 7.11 7.41 6.94 7.22 C6.77 7.03 6.57 6.85 6.41 6.68 ' +
     'C6.25 6.50 6.06 6.35 5.97 6.15 Z'
-const TRACED_GRAIN =
+const ROD_GRAIN =
     'M7.86 6.19 C7.94 6.30 8.15 6.60 8.29 6.83 C8.43 7.06 8.55 7.32 8.69 7.59 ' +
     'C8.83 7.86 9.01 8.15 9.13 8.43 C9.24 8.72 9.31 8.99 9.36 9.29 ' +
     'C9.42 9.59 9.41 9.97 9.48 10.21 C9.54 10.45 9.63 10.60 9.74 10.75 ' +
@@ -319,40 +248,31 @@ const TRACED_GRAIN =
     'C14.50 16.78 14.63 17.07 14.80 17.32 C14.96 17.57 15.11 17.87 15.28 18.06 ' +
     'C15.46 18.26 15.68 18.32 15.86 18.50 C16.04 18.69 16.25 18.96 16.36 19.14 ' +
     'C16.46 19.33 16.45 19.51 16.48 19.63 C16.52 19.76 16.57 19.85 16.58 19.89'
-const TRACED_CUT =
+const ROD_CUT =
     'M6.01 5.75 C5.94 5.52 6.21 5.05 6.39 4.81 C6.57 4.58 6.84 4.44 7.11 4.36 ' +
     'C7.38 4.29 7.82 4.23 8.00 4.36 C8.18 4.50 8.24 4.90 8.19 5.15 ' +
     'C8.13 5.39 7.90 5.66 7.67 5.83 C7.45 6.00 7.12 6.18 6.84 6.17 ' +
     'C6.56 6.16 6.09 5.98 6.01 5.75 Z'
-// Its leaves, vein and grain at a line's weight, as the sticker draws them, or finer, as the
-// sword's ridge; its sprig (the leaves and vein) `apart` further off the stick, square to it.
-function tracedRod(detail: number, apart = 0): IconDrawing {
-    const off = apart
-        ? { transform: `translate(${round(0.839 * apart)} ${round(-0.544 * apart)})` }
-        : {}
-    return [
-        { ...outlined(TRACED_LEAF_BEHIND, 'tint', detail), ...off },
-        { ...outlined(TRACED_LEAF, 'tint', detail), ...off },
-        { d: TRACED_VEIN, stroke: 'ink', width: detail, ...off },
-        outlined(TRACED_EDGE),
-        { d: TRACED_GRAIN, stroke: 'ink', width: detail },
-        outlined(TRACED_CUT)
-    ]
-}
-export const ROD_TRACED = tracedRod(LINE)
-export const ROD_TRACED_FINE = tracedRod(0.6)
-export const ROD_TRACED_SPRIG_PARTS = 3
-// On its coin, as near the coin's edge as the sword, its lines as fine.
-const TRACED_GROWN = 1.083
-const onTracedCoin = (drawing: IconDrawing): IconDrawing =>
-    drawing.map((part) => ({
-        ...part,
-        width: (part.width ?? LINE) / TRACED_GROWN,
-        transform:
-            `translate(12 12) scale(${TRACED_GROWN}) translate(-12 -12) ${part.transform ?? ''}`.trim()
-    }))
-export const ROD_TRACED_COIN = onTracedCoin(ROD_TRACED)
-export const ROD_TRACED_FINE_COIN = onTracedCoin(ROD_TRACED_FINE)
+// Its leaves at a line's weight, as the sticker draws them, its vein and grain as fine as the
+// sword's ridge.
+const ROD: IconDrawing = [
+    outlined(ROD_LEAF_BEHIND),
+    outlined(ROD_LEAF),
+    { d: ROD_VEIN, stroke: 'ink', width: 0.6 },
+    outlined(ROD_EDGE),
+    { d: ROD_GRAIN, stroke: 'ink', width: 0.6 },
+    outlined(ROD_CUT)
+]
+// How many of the rod's parts, drawn first, are its sprig.
+export const ROD_SPRIG_PARTS = 3
+// The rod on its coin: drawn larger, so it comes as near the coin's edge as the sword, its lines
+// kept as fine.
+const ROD_GROWN = 1.083
+const ROD_COIN: IconDrawing = ROD.map((part) => ({
+    ...part,
+    width: (part.width ?? LINE) / ROD_GROWN,
+    transform: `translate(12 12) scale(${ROD_GROWN}) translate(-12 -12)`
+}))
 
 // A card standing for one dealt: paper, outlined, its corners rounded.
 // A small card's or pyramid's outline is finer, in proportion to its size, so it keeps its
@@ -469,10 +389,10 @@ const WING =
     'C4 10.8 4.8 10.6 5.2 10.4 C4.4 11 4.4 12 5.2 12.4 C5.8 12.6 6.6 12.4 7 12.2 ' +
     'C6.6 12.8 6.8 13.6 7.6 13.8 C8.6 13.9 9.8 13.6 10.8 13.4 Z'
 
-// The suits' drawings as the minimal faces draw them, the rod's sprig set off its stick.
+// The suits' drawings as the minimal faces draw them.
 export const SUIT_ICONS: Record<SuitPower, IconDrawing> = {
     [PowerKind.Cup]: CUP,
-    [PowerKind.Rod]: ROD_PIP,
+    [PowerKind.Rod]: ROD,
     [PowerKind.Disc]: DISC,
     [PowerKind.Sword]: SWORD
 }

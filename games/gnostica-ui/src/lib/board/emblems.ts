@@ -749,9 +749,6 @@ export type MinimalStyle = {
     // How far a pyramid alone on a card may stand aside from its emblem (and royalty's crown),
     // as a share of its size: none when 0.
     dodge: number
-    // Trial: the rod as drawn now, or traced from the sticker sheet, its leaves, vein and grain
-    // at a line's weight or finer.
-    rod: 'sticker' | 'traced' | 'traced-fine'
 }
 
 export const MINIMAL_STYLE: MinimalStyle = {
@@ -762,8 +759,7 @@ export const MINIMAL_STYLE: MinimalStyle = {
     crown: 'points',
     crownPlace: 'rest',
     emblems: [],
-    dodge: 0.35,
-    rod: 'sticker'
+    dodge: 0.35
 }
 
 // Where a minimal face's emblem stands on the upright card, centred on 0,0, y down: its centre's
@@ -817,27 +813,19 @@ const SUIT_KEYS: Record<SuitPower, readonly KeyBox[]> = {
     [PowerKind.Cup]: [[31, 6, 81, 63]],
     [PowerKind.Disc]: [[36, 34, 74, 79]],
     [PowerKind.Sword]: [[10, 40, 75, 100]],
-    [PowerKind.Rod]: [[27, 2, 88, 56]]
+    [PowerKind.Rod]: [[10, 2, 85, 60]]
 }
-const TRACED_ROD_KEYS: readonly KeyBox[] = [[10, 2, 85, 60]]
 
-function keysOf(cardId: number, rod: MinimalStyle['rod']): readonly KeyBox[] | undefined {
+function keysOf(cardId: number): readonly KeyBox[] | undefined {
     const suit = suitOf(cardId)
-    if (suit === undefined) return MAJOR_KEYS[cardId as Major]
-    const power = suitPower(suit)
-    return power === PowerKind.Rod && rod !== 'sticker' ? TRACED_ROD_KEYS : SUIT_KEYS[power]
+    return suit === undefined ? MAJOR_KEYS[cardId as Major] : SUIT_KEYS[suitPower(suit)]
 }
 
 // The upright card's parts a lone pyramid keeps off where it can, y down, each weighed by how
 // much it tells the card: what tells the emblem apart (KeyBox) and royalty's crown most, then the
 // number (a major's over its emblem, a minor's in its corners), then the rest of the emblem's
 // middle.
-export function emblemBoxes(
-    width: number,
-    height: number,
-    cardId: number,
-    rod: MinimalStyle['rod'] = 'sticker'
-): FaceBox[] {
+export function emblemBoxes(width: number, height: number, cardId: number): FaceBox[] {
     const { y, size } = emblemPlace(width, height)
     const middle = size * 0.36
     const key = size * 0.22
@@ -848,7 +836,7 @@ export function emblemBoxes(
         bottom: y + ((bottom - 50) / 100) * size,
         weight: 3
     })
-    const keys = keysOf(cardId, rod)
+    const keys = keysOf(cardId)
     const boxes: FaceBox[] = [
         { left: -middle, right: middle, top: y - middle, bottom: y + middle, weight: 1 },
         ...(keys?.length
@@ -933,10 +921,8 @@ export const SUIT_SCALE: Record<SuitPower, number> = {
     [PowerKind.Cup]: 1.296,
     [PowerKind.Disc]: 1.365,
     [PowerKind.Sword]: 1.379,
-    [PowerKind.Rod]: 1.494
+    [PowerKind.Rod]: 1.4489
 }
-// Trial: the traced rod's, as near royalty's ring as the others.
-export const TRACED_ROD_SCALE = 1.4489
 
 export function emblemFor(major: Major, chosen: readonly string[]): Emblem {
     for (const name of chosen) {

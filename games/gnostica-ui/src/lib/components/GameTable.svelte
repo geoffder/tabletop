@@ -88,23 +88,8 @@
             minimalLook.dodge = minimalLook.dodge > 0 ? 0 : MINIMAL_STYLE.dodge
         }
     }
-    // The rod traced from the sticker sheet, on the coins and the minimal faces: its leaves, vein
-    // and grain at a line's weight, or finer.
-    const rodToggle = (rod: 'traced' | 'traced-fine', label: string): ViewToggle => ({
-        label,
-        icon: 'plain',
-        pressed: () => minimalLook.rod === rod,
-        onToggle: () => {
-            minimalLook.rod = minimalLook.rod === rod ? 'sticker' : rod
-        }
-    })
     const lookToggles: ViewToggle[] = import.meta.env.DEV
-        ? [
-              ...[0.28, 0.36].map(washToggle),
-              dodgeToggle,
-              rodToggle('traced', 'Traced rod'),
-              rodToggle('traced-fine', 'Traced rod, fine leaves and grain')
-          ]
+        ? [...[0.28, 0.36].map(washToggle), dodgeToggle]
         : []
     const viewToggles: ViewToggle[] = [
         {

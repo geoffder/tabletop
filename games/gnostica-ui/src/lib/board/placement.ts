@@ -24,7 +24,6 @@ import {
 import { PYRAMID_BASE, shipFootprint, type PyramidColor, type PyramidPose } from './pyramid.js'
 import { coinSlots, coinZone, faceZone, nameZone } from './coins.js'
 import { emblemBoxes } from './emblems.js'
-import { minimalLook } from './minimalLook.svelte.js'
 import { type Footprint, slotOffsets } from './slots.js'
 import { onTable, type BoardView } from './view.js'
 
@@ -166,12 +165,10 @@ function dodgeZones(card: Footprint, cardId: number) {
     const upright = liesAcrossFootprint(card)
         ? { width: card.deep, height: card.across }
         : { width: card.across, height: card.deep }
-    return emblemBoxes(upright.width, upright.height, cardId, minimalLook.rod).map(
-        ({ weight, ...box }) => ({
-            ...faceZone(card, box),
-            weight
-        })
-    )
+    return emblemBoxes(upright.width, upright.height, cardId).map(({ weight, ...box }) => ({
+        ...faceZone(card, box),
+        weight
+    }))
 }
 
 function liesAcrossFootprint(card: Footprint): boolean {
