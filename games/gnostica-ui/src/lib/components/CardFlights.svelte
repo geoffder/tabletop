@@ -1,25 +1,43 @@
 <script lang="ts">
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { FLYER_WIDTH } from '$lib/animators/cardFlights.svelte.js'
-    import HandCard from './HandCard.svelte'
+    import { coinEdge, coinSlots, coinSpots } from '$lib/board/coins.js'
+    import CardDrawing from './CardDrawing.svelte'
 
-    // Cards on their way between the hand, the piles and the board, over everything on the table.
+    // Cards on their way between the hand, the piles and the board, over everything on the table:
+    // each drawn at the shape it has come to (animators/cardFlights), from a tarot card's to a
+    // square tile's or back, its coins standing as the board's do once it lies on the table.
     const session = getGameSession()
     const flights = session.cardFlights
 </script>
 
 <div class="flights" aria-hidden="true">
     {#each flights.flying as flight (flight.key)}
-        <div
-            class="flyer"
-            style:--gn-card-width="{FLYER_WIDTH}px"
-            {@attach flights.flyer(flight.key)}
-        >
-            <HandCard
-                cardId={flight.cardId}
-                plain={session.plainFaces}
-                pipNames={session.pipNames}
-            />
+        {@const { width, height, turn, tilt } = flight.shape}
+        {@const lying = Math.abs(Math.sin((turn * Math.PI) / 180))}
+        <!-- Clipped to past the board's edge while the board draws the rest of it. -->
+        <div class="clip">
+            <div class="flyer" style:width="{FLYER_WIDTH}px" {@attach flights.flyer(flight.key)}>
+                <svg
+                    viewBox="{-width / 2} {-height / 2} {width} {height}"
+                    style:border-radius="6% / {(6 * width) / height}%"
+                >
+                    <CardDrawing
+                        cardId={flight.cardId}
+                        {width}
+                        {height}
+                        plain={session.plainFaces}
+                        pipNames={session.pipNames}
+                        coins={coinSpots(
+                            { width, height },
+                            coinSlots(flight.cardId).length,
+                            coinEdge(tilt) * lying,
+                            true
+                        )}
+                        table={{ turn, tilt }}
+                    />
+                </svg>
+            </div>
         </div>
     {/each}
 </div>
@@ -33,12 +51,29 @@
         overflow: hidden;
     }
 
+    .clip {
+        position: absolute;
+        inset: 0;
+    }
+
     .flyer {
         position: absolute;
         top: 0;
         left: 0;
         transform-origin: 50% 50%;
         will-change: transform;
-        --gn-card-shadow: 0 10px 18px -4px rgb(0 0 0 / 0.55);
+    }
+
+    /* As a card in hand is drawn (HandCard), its shadow a box shadow round its own corners. */
+    .flyer svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        box-shadow: 0 10px 18px -4px rgb(0 0 0 / 0.55);
+    }
+
+    .flyer svg :global(image) {
+        image-rendering: smooth;
     }
 </style>
