@@ -83,5 +83,13 @@ Alice holds the Chariot and Death. Her medium pyramid stands on the Four of Rods
 
 Four players on a 5×4 board of twenty territories (majors, royalty and spot cards of every suit), a large pyramid alone on each: every colour's five, pointing every way in turn.
 
-- Toggle **Minimal faces**: each pyramid stands on its card's emblem. Toggle **Lone pyramids dodge 20%**, **35%** and **50%**: each pyramid moves further off its emblem.
+- Toggle **Minimal faces**: each pyramid stands aside from what tells its card's emblem apart. Toggle **Lone pyramids dodge** off: each stands on its emblem.
 - Toggle **Top-down view** and **Square tiles**: the same pyramids on the same faces in each look.
+
+## Crowded cards
+
+Four players on a 4×4 board of sixteen territories, mostly majors and royalty (the longest columns of coins), three pyramids on each in a mix of sizes and facings. Bob (red) to play.
+
+- Open the coin trial menu (the dashed coin button beside the view options) and pick each **Coin size**: the coins grow and the pyramids move to keep clear of them, crowding each other on the cards.
+- Pick a **Coin thickness** other than Flat: each coin shows its edge below it, towards the viewer, on cards lying across too, and the cyan marks round the pyramids Bob may choose, and round the cards, draw under the coins, the pyramids still over them.
+- Toggle **Minimal faces**, **Square tiles** and **Top-down view**: the same crowding in each look.

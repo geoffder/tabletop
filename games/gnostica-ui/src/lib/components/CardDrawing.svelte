@@ -3,12 +3,13 @@
     import type { Point } from '@tabletop/common'
     import { cardName, isMajor, rankOf } from '@tabletop/gnostica'
     import { CARD_URLS } from '$lib/images/cardUrls.generated.js'
-    import { COIN_RADIUS, coinSlots } from '$lib/board/coins.js'
+    import { coinRadius, coinSlots } from '$lib/board/coins.js'
     import { SQUARE_FOCUS } from '$lib/board/squareFocus.js'
     import type { MinimalStyle } from '$lib/board/emblems.js'
     import { minimalLook } from '$lib/board/minimalLook.svelte.js'
     import MinimalFace from './MinimalFace.svelte'
-    import PowerCoin from './PowerCoin.svelte'
+    import PowerCoin, { type CoinTable } from './PowerCoin.svelte'
+    import { coinLook } from '$lib/board/coinLook.svelte.js'
 
     // A card's face inside an SVG, centred on 0,0 and upright: the tarot art with the powers'
     // coins in its upper left corner, as the stickers go, or a minimal face (MinimalFace). A
@@ -21,7 +22,9 @@
         plain = false,
         look = minimalLook,
         pipNames = true,
-        coins
+        coins,
+        table,
+        drawCoins = true
     }: {
         cardId: number
         width: number
@@ -33,6 +36,10 @@
         // whether any minor card, pip or royal, is named.
         pipNames?: boolean
         coins?: readonly Point[]
+        // How the card lies on the table, so a coin's edge shows towards the viewer.
+        table?: CoinTable
+        // Whether its coins are drawn with it, or by the board over the marks on the table.
+        drawCoins?: boolean
     } = $props()
 
     const uid = $props.id()
@@ -143,7 +150,7 @@
 </defs>
 <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner} fill="#e9dfc4"></rect>
 {#if plain}
-    <MinimalFace {cardId} {width} {height} {corner} {coins} {look} />
+    <MinimalFace {cardId} {width} {height} {corner} {coins} {look} {table} {drawCoins} />
 {:else}
     <!-- Decoded off the frame: a card's art first drawn, as a card is drawn into the hand, would
          otherwise hold up the frame it first paints in (a 3x phone stalled 0.4 s on a draw). -->
@@ -157,13 +164,22 @@
         preserveAspectRatio="xMidYMid slice"
         clip-path="url(#{uid}-clip)"
     ></image>
-    {#each slots as kind, index (index)}
-        {@const at = coins?.[index] ?? {
-            x: -width / 2 + radius * 1.35 + index * radius * 2.05,
-            y: -height / 2 + radius * 1.35
-        }}
-        <PowerCoin {kind} x={at.x} y={at.y} r={coins ? COIN_RADIUS : radius} />
-    {/each}
+    {#if drawCoins}
+        {#each slots as kind, index (index)}
+            {@const at = coins?.[index] ?? {
+                x: -width / 2 + radius * 1.35 + index * radius * 2.05,
+                y: -height / 2 + radius * 1.35
+            }}
+            <PowerCoin
+                {kind}
+                x={at.x}
+                y={at.y}
+                r={coins ? coinRadius() : radius}
+                thickness={coins ? coinLook.thickness : 0}
+                {table}
+            />
+        {/each}
+    {/if}
     {#if coins && drawnBanner}
         <g clip-path="url(#{uid}-clip)">
             <rect
