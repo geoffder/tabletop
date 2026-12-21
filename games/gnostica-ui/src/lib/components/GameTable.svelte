@@ -1,6 +1,7 @@
 <script lang="ts">
     import { MINIMAL_STYLE, type MinimalStyle } from '$lib/board/emblems.js'
     import { minimalLook } from '$lib/board/minimalLook.svelte.js'
+    import { COIN_THICKNESS, coinLook } from '$lib/board/coinLook.svelte.js'
     import { untrack } from 'svelte'
     import type { Attachment } from 'svelte/attachments'
     import {
@@ -58,7 +59,7 @@
         session.letGo()
     }
 
-    type ToggleIcon = 'flat' | 'square' | 'turn' | 'plain' | 'names' | 'recent' | 'auto'
+    type ToggleIcon = 'flat' | 'square' | 'turn' | 'plain' | 'names' | 'coins' | 'recent' | 'auto'
     type ViewToggle = {
         label: string
         icon: ToggleIcon
@@ -126,6 +127,12 @@
             hidden: () => session.plainFaces
         },
         {
+            label: 'Flat coins',
+            icon: 'coins',
+            pressed: () => session.flatCoins,
+            onToggle: () => session.toggleFlatCoins()
+        },
+        {
             label: 'Mark recent turns',
             icon: 'recent',
             pressed: () => session.recentTurnMarks,
@@ -139,6 +146,10 @@
         },
         ...lookToggles
     ]
+    // The coins on the cards thick, or flat where the player picks it.
+    $effect.pre(() => {
+        coinLook.thickness = session.flatCoins ? 0 : COIN_THICKNESS
+    })
 
     // Full screen is the board wrapper's modal dialog, which leaves the page behind it inert, so
     // while it is open the action panel and the hand are drawn inside it instead.
@@ -249,6 +260,10 @@
             <path d="M5.5 6 Q7.5 2.5 10.5 3.5" stroke-dasharray="1.4 1.3"></path>
             <circle cx="12" cy="5" r="2.6"></circle>
             <circle cx="12" cy="5" r="0.6" fill="currentColor"></circle>
+        {:else if icon === 'coins'}
+            <!-- A coin lying flat, its face's rim inside its edge, and no edge below. -->
+            <ellipse cx="8" cy="8" rx="6" ry="3.6"></ellipse>
+            <ellipse cx="8" cy="8" rx="3.4" ry="1.9"></ellipse>
         {:else if icon === 'names'}
             <!-- A card with a name banner across its foot. -->
             <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>

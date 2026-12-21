@@ -13,6 +13,8 @@ export const GnosticaPreferences = Type.Object(
         plainFaces: Type.Boolean(),
         // A name banner in the style of the art's own on the pip cards, whose art has none.
         pipNames: Type.Boolean(),
+        // The coins on the cards drawn flat, without the edge that makes them thick.
+        flatCoins: Type.Boolean(),
         // The turns since the viewer's own marked on the board in each colour.
         recentTurns: Type.Boolean(),
         // A power's targets offered at once, every pyramid and territory the viewer's minions
@@ -31,6 +33,7 @@ export const GnosticaPreferenceDefinition = {
             turnedBoard: false,
             plainFaces: false,
             pipNames: true,
+            flatCoins: false,
             recentTurns: true,
             autoMinions: false
         },
