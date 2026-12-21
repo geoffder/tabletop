@@ -100,7 +100,8 @@ function settle(
 const STARTS = 16
 // What crowding costs: a pyramid's foot over the coins most, which it hides; rising, as seen, from
 // in front of them across them less, as only its top hides them (one behind them they cover, the
-// board drawing far things first, so its foot may come right up to them); its foot over another's
+// board drawing far things first, so its foot may come right up to them), and close by them a
+// little, so it stands off them where there is room; its foot over another's
 // its share; rising, as seen, over another, half that, and within GAP of one a little, so they
 // stand apart where there is room; over the name less, which shows round it; its foot past the
 // card's edge more than over another, where it would stand over the card beside, its coins and
@@ -108,6 +109,7 @@ const STARTS = 16
 // edge, over the card behind, a little.
 const OVER_CLEAR = 8
 const RISING_OVER_CLEAR = 0.6
+const NEAR_CLEAR = 0.4
 const OVER_SPARE = 0.35
 const OFF_CARD = 2
 const TIP_OFF_CARD = 0.6
@@ -137,7 +139,10 @@ function costOf(
         cost +=
             Math.max(0, view.far - Math.max(box.far, card.far)) * (box.right - box.left) * RISE_PAST
         if (clear) {
-            cost += overlap(box, clear) * OVER_CLEAR + overlap(view, clear) * RISING_OVER_CLEAR
+            cost +=
+                overlap(box, clear) * OVER_CLEAR +
+                overlap(view, clear) * RISING_OVER_CLEAR +
+                overlap(grown(box, GAP / 2), clear) * NEAR_CLEAR
         }
         if (spare) cost += overlap(box, spare) * OVER_SPARE
         const wide = grown(view, GAP / 2)
