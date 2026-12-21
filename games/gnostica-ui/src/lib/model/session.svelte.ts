@@ -57,6 +57,7 @@ import {
 import { boardView, type BoardView } from '$lib/board/view.js'
 import { lastTurnMarks, NO_MARKS, recentTurns, type LastTurnMarks } from '$lib/board/lastTurns.js'
 import { cardLayout, type CardLayout } from '$lib/board/geometry.js'
+import { minimalLook } from '$lib/board/minimalLook.svelte.js'
 import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
 import {
     choiceKey,
@@ -205,7 +206,10 @@ export class GnosticaGameSession extends GameSession<
     autoMinions: boolean = $derived(this.preferences.values.autoMinions)
 
     view: BoardView = $derived(boardView(this.flatBoard))
-    layout: CardLayout = $derived(cardLayout(this.squareCards, this.turnedBoard))
+    layout: CardLayout = $derived({
+        ...cardLayout(this.squareCards, this.turnedBoard),
+        dodge: this.plainFaces ? minimalLook.dodge : 0
+    })
 
     toggleFlatBoard() {
         this.preferences.set({ flatBoard: !this.flatBoard })

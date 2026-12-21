@@ -19,6 +19,9 @@ export type CardLayout = {
     // How large the pyramids are drawn: as large as lets three large pyramids share a card clear
     // of a major's coins, whichever ways they lie (slots.ts, coins.ts).
     readonly pieceScale: number
+    // How far a pyramid alone on a minimal face stands aside from its emblem, as a share of its
+    // size (minimalLook's dodge); none on the tarot art.
+    readonly dodge?: number
 }
 
 const TAROT = { square: false, pitch: (CARD_LONG + CARD_SHORT) / 2 + GAP, pieceScale: 1.07 }

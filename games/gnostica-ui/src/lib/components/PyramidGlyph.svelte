@@ -1,28 +1,24 @@
 <script lang="ts">
-    import { Facing, pieceSize, type PyramidSize } from '@tabletop/gnostica'
+    import { Facing, type PyramidSize } from '@tabletop/gnostica'
     import { lookBox, lookFor } from '$lib/board/looks.js'
     import { LOOK_URLS } from '$lib/board/lookUrls.js'
     import { TILTED_VIEW } from '$lib/board/view.js'
-    import { poseOfFacing, pyramidColor } from '$lib/board/placement.js'
-    import { getGameSession } from '$lib/model/sessionContext.svelte.js'
+    import { poseOfFacing } from '$lib/board/placement.js'
     import { snapOf } from '$lib/board/snap.js'
-    import { drawPyramid } from '$lib/board/pyramid.js'
+    import { drawPyramid, type PyramidColor } from '$lib/board/pyramid.js'
     import { brushStroke } from '$lib/board/brush.js'
 
-    // What a sword leaves of the pyramid it attacks, drawn small for a phone's prompt: the
-    // pyramid standing at its new size, in its colour, as the board draws it, a dark one edged in
-    // pale so it does not sink into the dark button; or, destroyed, the pyramid snapped in two and
-    // faded as the board shows one taken off, its outline at full strength, under an X of two red
-    // strokes of an ink brush.
-    let { pieceId, damage }: { pieceId: number; damage: number } = $props()
+    // A pyramid drawn small for a phone's prompt, as a choice leaves it: standing at its size, in
+    // its colour, as the board draws it, edged in pale so it stands out of the dark button
+    // (every colour alike, so none looks the larger for it); or, destroyed, snapped in two and faded as the board shows one taken off, its
+    // outline at full strength, under an X of two red strokes of an ink brush.
+    let {
+        color,
+        size,
+        destroyed = false
+    }: { color: PyramidColor; size: PyramidSize; destroyed?: boolean } = $props()
     const uid = $props.id()
-    const session = getGameSession()
-    const color = $derived(pyramidColor(session.gameState, pieceId))
-    // Colours that would sink into the dark button, given a pale edge to stand out.
-    const DARK = new Set(['blue', 'purple', 'black'])
-    const left = $derived(pieceSize(pieceId) - damage)
-    const shown = $derived((left > 0 ? left : pieceSize(pieceId)) as PyramidSize)
-    const look = $derived(lookFor(TILTED_VIEW, color, shown, poseOfFacing(Facing.Up)))
+    const look = $derived(lookFor(TILTED_VIEW, color, size, poseOfFacing(Facing.Up)))
     const href = $derived(look ? LOOK_URLS[look.name] : undefined)
     const box = $derived(look ? lookBox(look) : undefined)
     // Screen pixels per pyramid unit, and the height every glyph takes, a large pyramid's.
@@ -34,11 +30,9 @@
 
     // Broken as the board breaks a pyramid taken off it in the recent turns: snapped across its
     // middle, the tip end knocked askew (board/snap.ts).
-    const snap = $derived(snapOf(TILTED_VIEW, shown, poseOfFacing(Facing.Up)))
-    // The pyramid's silhouette, for a dark one's edge and a destroyed one's outline.
-    const outline = $derived(
-        drawPyramid(TILTED_VIEW, color, shown, poseOfFacing(Facing.Up)).outline
-    )
+    const snap = $derived(snapOf(TILTED_VIEW, size, poseOfFacing(Facing.Up)))
+    // The pyramid's silhouette, for its pale edge and a destroyed one's outline.
+    const outline = $derived(drawPyramid(TILTED_VIEW, color, size, poseOfFacing(Facing.Up)).outline)
     // An X of two red strokes of an ink brush (board/brush.ts), crossing over the middle of the
     // pyramid. In pyramid units.
     const slashes = $derived.by(() => {
@@ -71,8 +65,8 @@
         viewBox="{-half} {top} {2 * half} {HEIGHT / SCALE}"
         aria-hidden="true"
     >
-        {#if left > 0}
-            {#if DARK.has(color)}<polygon class="edge" points={outline}></polygon>{/if}
+        {#if !destroyed}
+            <polygon class="edge" points={outline}></polygon>
             <image {href} x={box.x} y={box.y} width={box.width} height={box.height}></image>
         {:else}
             <defs>
@@ -122,7 +116,7 @@
         overflow: visible;
     }
 
-    /* A dark pyramid's pale edge, a stroke along its silhouette drawn under it. */
+    /* The pyramid's pale edge, a stroke along its silhouette drawn under it. */
     .edge {
         fill: #efe6d0;
         stroke: #efe6d0;

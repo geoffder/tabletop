@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { MinimalStyle } from '$lib/board/emblems.js'
+    import { MINIMAL_STYLE, type MinimalStyle } from '$lib/board/emblems.js'
     import { minimalLook } from '$lib/board/minimalLook.svelte.js'
     import { untrack } from 'svelte'
     import type { Attachment } from 'svelte/attachments'
@@ -79,17 +79,32 @@
             minimalLook.wash = share
         }
     })
-    // A pyramid alone on a card standing aside from its emblem by at most this share of its size.
-    const dodgeToggle = (reach: number): ViewToggle => ({
-        label: `Lone pyramids dodge ${Math.round(reach * 100)}%`,
+    // A pyramid alone on a card standing aside from its emblem, as the settled look has it, or not.
+    const dodgeToggle: ViewToggle = {
+        label: 'Lone pyramids dodge',
         icon: 'plain',
-        pressed: () => minimalLook.dodge === reach,
+        pressed: () => minimalLook.dodge > 0,
         onToggle: () => {
-            minimalLook.dodge = minimalLook.dodge === reach ? 0 : reach
+            minimalLook.dodge = minimalLook.dodge > 0 ? 0 : MINIMAL_STYLE.dodge
+        }
+    }
+    // The rod traced from the sticker sheet, on the coins and the minimal faces: its leaves, vein
+    // and grain at a line's weight, or finer.
+    const rodToggle = (rod: 'traced' | 'traced-fine', label: string): ViewToggle => ({
+        label,
+        icon: 'plain',
+        pressed: () => minimalLook.rod === rod,
+        onToggle: () => {
+            minimalLook.rod = minimalLook.rod === rod ? 'sticker' : rod
         }
     })
     const lookToggles: ViewToggle[] = import.meta.env.DEV
-        ? [...[0.13, 0.2, 0.28, 0.36].map(washToggle), ...[0.2, 0.35, 0.5].map(dodgeToggle)]
+        ? [
+              ...[0.28, 0.36].map(washToggle),
+              dodgeToggle,
+              rodToggle('traced', 'Traced rod'),
+              rodToggle('traced-fine', 'Traced rod, fine leaves and grain')
+          ]
         : []
     const viewToggles: ViewToggle[] = [
         {

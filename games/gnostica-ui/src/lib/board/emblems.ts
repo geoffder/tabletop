@@ -1,4 +1,12 @@
-import { isMajor, isRoyalty, Major, PowerKind, type SuitPower } from '@tabletop/gnostica'
+import {
+    isMajor,
+    isRoyalty,
+    Major,
+    PowerKind,
+    suitOf,
+    suitPower,
+    type SuitPower
+} from '@tabletop/gnostica'
 
 // The minimal faces' emblems: bold flat silhouettes, as a print-and-play deck draws its cards,
 // each in a 100-unit box centred on 50,50. A part is filled with the emblem's colour, or with the
@@ -741,6 +749,9 @@ export type MinimalStyle = {
     // How far a pyramid alone on a card may stand aside from its emblem (and royalty's crown),
     // as a share of its size: none when 0.
     dodge: number
+    // Trial: the rod as drawn now, or traced from the sticker sheet, its leaves, vein and grain
+    // at a line's weight or finer.
+    rod: 'sticker' | 'traced' | 'traced-fine'
 }
 
 export const MINIMAL_STYLE: MinimalStyle = {
@@ -751,7 +762,8 @@ export const MINIMAL_STYLE: MinimalStyle = {
     crown: 'points',
     crownPlace: 'rest',
     emblems: [],
-    dodge: 0
+    dodge: 0.35,
+    rod: 'sticker'
 }
 
 // Where a minimal face's emblem stands on the upright card, centred on 0,0, y down: its centre's
@@ -766,17 +778,82 @@ export function emblemPlace(width: number, height: number): { y: number; size: n
 
 export type FaceBox = { left: number; right: number; top: number; bottom: number; weight: number }
 
+// What tells each emblem apart, which a lone pyramid keeps off most, as left, top, right and
+// bottom in its 100-unit box as drawn (grown, as MAJOR_SCALE and SUIT_SCALE grow it): chosen by
+// eye from the whole sheet of them. The World has none; the middle of its globe stands for it.
+type KeyBox = readonly [left: number, top: number, right: number, bottom: number]
+const MAJOR_KEYS: Partial<Record<Major, readonly KeyBox[]>> = {
+    [Major.Fool]: [[12, 12, 88, 62]],
+    [Major.Magician]: [[8, 30, 92, 72]],
+    [Major.HighPriestess]: [[8, 30, 92, 72]],
+    // The crowns and the cross and arrow below them.
+    [Major.Empress]: [
+        [45, 0, 90, 36],
+        [30, 70, 75, 100]
+    ],
+    [Major.Emperor]: [
+        [48, 0, 95, 40],
+        [30, 62, 80, 100]
+    ],
+    [Major.Hierophant]: [[25, 0, 95, 60]],
+    [Major.Lovers]: [[10, 5, 92, 50]],
+    [Major.Chariot]: [[15, 35, 100, 92]],
+    [Major.Strength]: [[34, 35, 66, 88]],
+    [Major.Hermit]: [[25, 35, 80, 100]],
+    [Major.WheelOfFortune]: [[5, 8, 95, 58]],
+    [Major.Justice]: [[0, 10, 100, 70]],
+    [Major.HangedMan]: [[25, 35, 75, 88]],
+    [Major.Death]: [[23, 36, 77, 99]],
+    [Major.Temperance]: [[47, 25, 98, 70]],
+    [Major.Devil]: [[32, 17, 81, 60]],
+    [Major.Tower]: [[25, 0, 100, 52]],
+    [Major.Star]: [[10, 5, 90, 50]],
+    [Major.Moon]: [[20, 50, 95, 95]],
+    [Major.Sun]: [[10, 5, 100, 58]],
+    [Major.Judgement]: [[45, 10, 100, 80]]
+}
+// A suit's: its cup's bowl, its pentagram's middle, its sword's hilt, its rod's cut end and leaves.
+const SUIT_KEYS: Record<SuitPower, readonly KeyBox[]> = {
+    [PowerKind.Cup]: [[31, 6, 81, 63]],
+    [PowerKind.Disc]: [[36, 34, 74, 79]],
+    [PowerKind.Sword]: [[10, 40, 75, 100]],
+    [PowerKind.Rod]: [[27, 2, 88, 56]]
+}
+const TRACED_ROD_KEYS: readonly KeyBox[] = [[10, 2, 85, 60]]
+
+function keysOf(cardId: number, rod: MinimalStyle['rod']): readonly KeyBox[] | undefined {
+    const suit = suitOf(cardId)
+    if (suit === undefined) return MAJOR_KEYS[cardId as Major]
+    const power = suitPower(suit)
+    return power === PowerKind.Rod && rod !== 'sticker' ? TRACED_ROD_KEYS : SUIT_KEYS[power]
+}
+
 // The upright card's parts a lone pyramid keeps off where it can, y down, each weighed by how
-// much it tells the card: the emblem's key feature (a suit's coin drawing inside its ring, the
-// heart of a major's silhouette) and royalty's crown most, then the number (a major's over its
-// emblem, a minor's in its corners), then the rest of the emblem's middle.
-export function emblemBoxes(width: number, height: number, cardId: number): FaceBox[] {
+// much it tells the card: what tells the emblem apart (KeyBox) and royalty's crown most, then the
+// number (a major's over its emblem, a minor's in its corners), then the rest of the emblem's
+// middle.
+export function emblemBoxes(
+    width: number,
+    height: number,
+    cardId: number,
+    rod: MinimalStyle['rod'] = 'sticker'
+): FaceBox[] {
     const { y, size } = emblemPlace(width, height)
     const middle = size * 0.36
     const key = size * 0.22
+    const inBox = ([left, top, right, bottom]: KeyBox): FaceBox => ({
+        left: ((left - 50) / 100) * size,
+        right: ((right - 50) / 100) * size,
+        top: y + ((top - 50) / 100) * size,
+        bottom: y + ((bottom - 50) / 100) * size,
+        weight: 3
+    })
+    const keys = keysOf(cardId, rod)
     const boxes: FaceBox[] = [
         { left: -middle, right: middle, top: y - middle, bottom: y + middle, weight: 1 },
-        { left: -key, right: key, top: y - key, bottom: y + key, weight: 3 }
+        ...(keys?.length
+            ? keys.map(inBox)
+            : [{ left: -key, right: key, top: y - key, bottom: y + key, weight: 3 }])
     ]
     if (!isMajor(cardId)) {
         boxes.push(
@@ -858,6 +935,8 @@ export const SUIT_SCALE: Record<SuitPower, number> = {
     [PowerKind.Sword]: 1.379,
     [PowerKind.Rod]: 1.494
 }
+// Trial: the traced rod's, as near royalty's ring as the others.
+export const TRACED_ROD_SCALE = 1.4489
 
 export function emblemFor(major: Major, chosen: readonly string[]): Emblem {
     for (const name of chosen) {
