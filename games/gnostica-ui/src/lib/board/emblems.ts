@@ -253,10 +253,13 @@ const CROWNS: Record<CrownStyle, typeof crown> = {
     arched: archedCrown
 }
 
-// A crown for royalty's ring: breaking it at the top, outlined clear of it, or resting on it.
+// A crown for royalty's ring: breaking it at the top, outlined clear of it, or resting on it,
+// its foot carried down into the ring where the ring curves away under its corners.
 export function ringCrown(style: CrownStyle, place: 'break' | 'rest'): Emblem {
     const draw = CROWNS[style]
-    return place === 'break' ? standingClear(draw(50, 10, 34, 22), 6) : draw(50, 4, 34, 22)
+    return place === 'break'
+        ? standingClear(draw(50, 10, 34, 22), 6)
+        : [{ d: rect(33, 3, 34, 5) }, ...draw(50, 4, 34, 22)]
 }
 
 // The same, outlined in the card's colour so that it stands clear of what it lies on.
@@ -436,7 +439,7 @@ export const SUIT_EMBLEMS: Record<SuitPower, Emblem> = {
     ]
 }
 
-// The ring a suit's emblem sits in.
+// The ring royalty's emblem sits in.
 export const RING = { radius: 45, width: 6.5 }
 
 export const MAJOR_EMBLEMS: Record<Major, Emblem> = {
@@ -731,10 +734,9 @@ export type MinimalStyle = {
     wash: number
     suits: 'bold' | 'coin'
     royal: 'filled' | 'double' | 'crowned'
-    // A crowned ring's crown, where it stands, and whether a fine ring runs inside the ring.
+    // A crowned ring's crown and where it stands.
     crown: CrownStyle
     crownPlace: 'break' | 'rest'
-    innerRing: boolean
     emblems: readonly string[]
     // How far a pyramid alone on a card may stand aside from its emblem (and royalty's crown),
     // as a share of its size: none when 0.
@@ -748,7 +750,6 @@ export const MINIMAL_STYLE: MinimalStyle = {
     royal: 'crowned',
     crown: 'points',
     crownPlace: 'rest',
-    innerRing: true,
     emblems: [],
     dodge: 0
 }
@@ -848,14 +849,14 @@ export const MAJOR_SCALE: Partial<Record<Major, number>> = {
     [Major.World]: 1.15
 }
 
-// How much larger than drawn each suit's drawing is shown in its ring: the sword's tip and the
-// rod's leaf as near royalty's fine ring as the pentagram's points, and the cup's rim, which nears
-// the ring along its breadth, less.
+// How much larger than drawn each suit's drawing is shown: the sword's tip and the rod's leaf as
+// near royalty's ring as the pentagram's points, and the cup's rim, which nears the ring along its
+// breadth, less.
 export const SUIT_SCALE: Record<SuitPower, number> = {
-    [PowerKind.Cup]: 1.12,
-    [PowerKind.Disc]: 1.18,
-    [PowerKind.Sword]: 1.192,
-    [PowerKind.Rod]: 1.018
+    [PowerKind.Cup]: 1.296,
+    [PowerKind.Disc]: 1.365,
+    [PowerKind.Sword]: 1.379,
+    [PowerKind.Rod]: 1.494
 }
 
 export function emblemFor(major: Major, chosen: readonly string[]): Emblem {
