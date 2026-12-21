@@ -1,7 +1,7 @@
-// How the coins on the cards are drawn. Their thickness is the edge that shows below each, a share
-// of its radius: the settled edge, or none where the player picks flat coins (the view menu), as
-// the table sets it. Their size, a share of their settled size, is a trial in the dev harness's
-// coin menu.
+// How the coins on the cards are drawn, as the table sets it from the player's view menu: their
+// size, a share of their settled size (COIN_SIZE_RANGE), and their thickness, the edge that shows
+// below each as a share of its radius: the settled edge, or none for flat coins. `placedSize` is
+// the size the pyramids keep clear of: it follows `size` once the menu's slider is let go, as
+// placing every pyramid again is too slow to keep up with the slider while it is dragged.
 export const COIN_THICKNESS = 0.28
-export const COIN_SIZES = [1, 1.15, 1.3, 1.45] as const
-export const coinLook = $state({ size: 1, thickness: COIN_THICKNESS })
+export const coinLook = $state({ size: 1, placedSize: 1, thickness: COIN_THICKNESS })

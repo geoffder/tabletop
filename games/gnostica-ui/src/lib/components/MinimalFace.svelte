@@ -89,24 +89,30 @@
     // Only the majors are named: a minor card, pip or royal, reads by its number and suit.
     const name = $derived(power !== undefined ? '' : cardName(cardId).replace(/^The /, ''))
     const tint = $derived(MINIMAL_TINTS[power ?? 'major'])
-    // A colour `share` of the way from the card's to `color`.
-    function mixed(color: string, share: number): string {
+    // A colour `share` of the way from `from` to `color`.
+    function mixed(from: string, color: string, share: number): string {
         const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16)
         return (
             '#' +
             [1, 3, 5]
                 .map((at) =>
-                    Math.round(channel(colors.card, at) * (1 - share) + channel(color, at) * share)
+                    Math.round(channel(from, at) * (1 - share) + channel(color, at) * share)
                         .toString(16)
                         .padStart(2, '0')
                 )
                 .join('')
         )
     }
-    const paper = $derived(look.colour === 'wash' ? mixed(tint, look.wash) : colors.card)
-    const emblemInk = $derived(look.colour === 'emblem' ? tint : colors.ink)
-    const ringInk = $derived(look.colour === 'emblem' || look.colour === 'ring' ? tint : colors.ink)
-    const textInk = $derived(look.colour === 'emblem' || look.colour === 'name' ? tint : colors.ink)
+    // The card's pale parts and its dark ones: the card pale and its drawing dark, or, on a
+    // negative face (trial), the other way round. A wash colours the pale parts.
+    const pale = $derived(
+        look.colour === 'wash' ? mixed(colors.card, tint, look.wash) : colors.card
+    )
+    const paper = $derived(look.negative ? colors.ink : pale)
+    const figure = $derived(look.negative ? pale : colors.ink)
+    const emblemInk = $derived(look.colour === 'emblem' ? tint : figure)
+    const ringInk = $derived(look.colour === 'emblem' || look.colour === 'ring' ? tint : figure)
+    const textInk = $derived(look.colour === 'emblem' || look.colour === 'name' ? tint : figure)
     // A suit drawn as its coin is: the coin's drawing in its ink lines, uncoloured, drawn heavier
     // as it is drawn larger, as near royalty's ring as the others.
     const coinEmblem = (kind: SuitPower): Emblem => {

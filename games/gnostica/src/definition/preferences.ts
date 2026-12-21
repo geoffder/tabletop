@@ -1,6 +1,10 @@
 import * as Type from 'typebox'
 import type { TitlePreferenceDefinition } from '@tabletop/common'
 
+// The coins on the cards drawn larger, as a share of their settled size: the view menu's slider
+// runs from `min` to `max` in steps of `step`.
+export const COIN_SIZE_RANGE = { min: 1, max: 1.5, step: 0.05 } as const
+
 export const GnosticaPreferences = Type.Object(
     {
         // Looked at from straight above instead of from the near side of the table.
@@ -13,8 +17,12 @@ export const GnosticaPreferences = Type.Object(
         plainFaces: Type.Boolean(),
         // A name banner in the style of the art's own on the pip cards, whose art has none.
         pipNames: Type.Boolean(),
+        // On the plain faces, the card washed in its suit's colour (the majors' plum).
+        colourWash: Type.Boolean(),
         // The coins on the cards drawn flat, without the edge that makes them thick.
         flatCoins: Type.Boolean(),
+        // The coins on the cards drawn larger than their settled size (COIN_SIZE_RANGE).
+        coinSize: Type.Number({ minimum: COIN_SIZE_RANGE.min, maximum: COIN_SIZE_RANGE.max }),
         // The turns since the viewer's own marked on the board in each colour.
         recentTurns: Type.Boolean(),
         // A power's targets offered at once, every pyramid and territory the viewer's minions
@@ -33,7 +41,9 @@ export const GnosticaPreferenceDefinition = {
             turnedBoard: false,
             plainFaces: false,
             pipNames: true,
+            colourWash: false,
             flatCoins: false,
+            coinSize: 1,
             recentTurns: true,
             autoMinions: false
         },

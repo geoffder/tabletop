@@ -1,6 +1,11 @@
 <script lang="ts" module>
     // How the card a coin is on lies on the table: its turn, and the table's tilt.
     export type CoinTable = { readonly turn: number; readonly tilt: number }
+
+    // A coin's edge, `depth` deep below its face of radius `r`, centred on the face's centre.
+    export function coinEdgePath(r: number, depth: number): string {
+        return `M${-r} 0 V${depth} A${r} ${r} 0 0 0 ${r} ${depth} V0 A${r} ${r} 0 0 0 ${-r} 0 Z`
+    }
 </script>
 
 <script lang="ts">
@@ -41,9 +46,7 @@
     // The edge is drawn down the screen however the card lies: turned back from the card's turn,
     // and as deep on screen however far the table tilts.
     const depth = $derived((thickness * r) / table.tilt)
-    const edge = $derived(
-        `M${-r} 0 V${depth} A${r} ${r} 0 0 0 ${r} ${depth} V0 A${r} ${r} 0 0 0 ${-r} 0 Z`
-    )
+    const edge = $derived(coinEdgePath(r, depth))
     const MILLING = Array.from({ length: 11 }, (_, index) => Math.cos(((index + 1) * Math.PI) / 12))
 
     const drawing = $derived(kind ? ICONS[kind] : undefined)
