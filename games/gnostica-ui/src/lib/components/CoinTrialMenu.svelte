@@ -1,9 +1,8 @@
 <script lang="ts">
     import type { Attachment } from 'svelte/attachments'
-    import { COIN_SIZES, COIN_THICKNESSES, coinLook } from '$lib/board/coinLook.svelte.js'
+    import { COIN_SIZES, coinLook } from '$lib/board/coinLook.svelte.js'
 
-    // Temporary, in the dev harness only: the coins' trial sizes and thicknesses, beside the view
-    // menu's opener.
+    // Temporary, in the dev harness only: the coins' trial sizes, beside the view menu's opener.
     let open = $state(false)
     const closeOnTapOff: Attachment<HTMLElement> = (node) => {
         const tap = (event: PointerEvent) => {
@@ -19,7 +18,6 @@
             document.removeEventListener('keydown', key)
         }
     }
-    const THICKNESS_NAMES = ['Flat', 'Thin', 'Medium', 'Thick']
 </script>
 
 <div class="coin-menu" {@attach closeOnTapOff}>
@@ -59,18 +57,6 @@
                         role="radio"
                         aria-checked={coinLook.size === size}
                         onclick={() => (coinLook.size = size)}>{size}×</button
-                    >
-                {/each}
-            </div>
-            <div class="title">Coin thickness</div>
-            <div class="row" role="radiogroup" aria-label="Coin thickness">
-                {#each COIN_THICKNESSES as thickness, index (thickness)}
-                    <button
-                        type="button"
-                        role="radio"
-                        aria-checked={coinLook.thickness === thickness}
-                        onclick={() => (coinLook.thickness = thickness)}
-                        >{THICKNESS_NAMES[index]}</button
                     >
                 {/each}
             </div>
