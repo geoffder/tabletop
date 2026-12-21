@@ -10,6 +10,7 @@ import {
 } from '@tabletop/gnostica'
 import {
     choiceKey,
+    choiceLabel,
     destinationOf,
     spaceTargetKey,
     pieceKey,
@@ -191,7 +192,7 @@ function splits(state: HydratedGnosticaGameState, use: PowerUse): Split[] {
                 {
                     key: `half:${choiceKey(half)}`,
                     single: choiceKey(half),
-                    label: 'Add a small pyramid',
+                    label: choiceLabel(state, half),
                     minion: use.minionId,
                     partner: use.minionId,
                     target: targetOf(state, use)

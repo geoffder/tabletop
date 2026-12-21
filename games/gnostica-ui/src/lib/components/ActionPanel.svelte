@@ -17,7 +17,10 @@
     import { boardPrompt, type Marked, orCard, promptsFor } from '$lib/model/powerPrompts.js'
     import { describerOf, factionLabel } from '$lib/model/names.js'
     import PowerCoin from './PowerCoin.svelte'
-    import AttackGlyph from './AttackGlyph.svelte'
+    import PyramidGlyph from './PyramidGlyph.svelte'
+    import { pyramidColor } from '$lib/board/placement.js'
+    import type { PyramidColor } from '$lib/board/pyramid.js'
+    import { createdColor, createdWords } from '$lib/model/useChoices.js'
     import { untrack } from 'svelte'
     import type { Choice } from '$lib/model/session.svelte.js'
 
@@ -96,6 +99,46 @@
         const named = session.cardSpace && session.territoryName(session.cardSpace)
         if (!session.listedOnCardSpace || !named) return choice.label
         return choice.label.replace(named, 'it')
+    }
+
+    // The pyramid a choice leaves, pictured on a phone in place of its words: what a sword leaves
+    // of the pyramid it attacks, or the one a cup adds, in the colour it adds.
+    function pictureOf(
+        choice: Choice
+    ): { color: PyramidColor; size: PyramidSize; destroyed: boolean; words?: string } | undefined {
+        const use = choice.use
+        if (use?.kind === UseKind.AttackPyramid) {
+            const size = pieceSize(use.pieceId)
+            const left = size - use.damage
+            return {
+                color: pyramidColor(game, use.pieceId),
+                size: (left > 0 ? left : size) as PyramidSize,
+                destroyed: left <= 0
+            }
+        }
+        if (use?.kind === UseKind.CreatePyramid) {
+            return {
+                color: createdColor(game, use),
+                size: use.grown ? PyramidSize.Medium : PyramidSize.Small,
+                destroyed: false,
+                words: createdWords(game, use)
+            }
+        }
+        return undefined
+    }
+
+    // A cup's several pyramids, offered in one sentence: add a [small red] or a [small blue]
+    // pyramid.
+    const creating = $derived(
+        session.listedChoices.length > 1 &&
+            session.listedChoices.every((choice) => choice.use?.kind === UseKind.CreatePyramid)
+    )
+    // The words before each of them: "a", then ", a", and before the last "or a" (", or a" after
+    // two or more).
+    function before(index: number, count: number): string {
+        if (index === 0) return 'add a'
+        if (index < count - 1) return ', a'
+        return count > 2 ? ', or a' : ' or a'
     }
 
     const rolling = $derived(session.gameState.starWheel)
@@ -262,10 +305,12 @@
                 {:else if session.cardPrompt && session.listedOnCardSpace}
                     {session.cardPrompt}, or
                 {:else if session.cardPrompt}
-                    {session.listedChoices.length > 0
-                        ? `${asks.how} Or ${session.cardPrompt}`
-                        : session.cardPrompt}
-                {:else if session.listedChoices.length !== 1}
+                    {creating
+                        ? `${session.cardPrompt}, or`
+                        : session.listedChoices.length > 0
+                          ? `${asks.how} Or ${session.cardPrompt}`
+                          : session.cardPrompt}
+                {:else if session.listedChoices.length !== 1 && !creating}
                     {asks.how}
                 {/if}
             </span>
@@ -280,34 +325,42 @@
             {#if session.choosing && (listing || skipping)}
                 <span class="choices">
                     {#if listing}
-                        {@const victims = session.listedChoices.filter(
-                            (choice) => choice.use?.kind === UseKind.AttackPyramid
+                        {@const pictured = session.listedChoices.filter(
+                            (choice) => pictureOf(choice) !== undefined
                         )}
-                        {#if victims.length > 0}
-                            <!-- On a phone, what the sword leaves of the pyramid, so its choices
-                                 and the buttons to pass on keep to one line; kept together, as
-                                 one row of what the pyramid could become. -->
-                            <span class="victims">
-                                {#each victims as choice (choice.key)}
-                                    {#if choice.use?.kind === UseKind.AttackPyramid}
+                        {#if pictured.length > 0}
+                            <!-- On a phone, the pyramid each leaves (what a sword leaves of it, or
+                                 what a cup adds), so the choices and the buttons to pass on keep
+                                 to one line; kept together, as one row of what could be. A cup's
+                                 are one sentence, its buttons naming only the size and colour. -->
+                            <span class="pictured">
+                                {#each pictured as choice, index (choice.key)}
+                                    {@const picture = pictureOf(choice)}
+                                    {#if picture}
+                                        {#if creating}{before(index, pictured.length)}{/if}
                                         <button
                                             type="button"
-                                            class="inline attack"
+                                            class="inline pictured-choice"
                                             aria-label={choice.label}
                                             title={choice.label}
                                             onclick={() => session.chooseChoice(choice.key)}
                                         >
-                                            <span class="word">{choice.label}</span>
-                                            <AttackGlyph
-                                                pieceId={choice.use.pieceId}
-                                                damage={choice.use.damage}
+                                            <span class="word"
+                                                >{creating ? picture.words : choice.label}</span
+                                            >
+                                            <PyramidGlyph
+                                                color={picture.color}
+                                                size={picture.size}
+                                                destroyed={picture.destroyed}
                                             />
                                         </button>
                                     {/if}
                                 {/each}
+                                <!-- Unsaid on a phone, where the buttons picture the pyramids. -->
+                                {#if creating}<span class="noun">pyramid</span>{/if}
                             </span>
                         {/if}
-                        {#each session.listedChoices.filter((choice) => !victims.includes(choice)) as choice (choice.key)}
+                        {#each session.listedChoices.filter((choice) => !pictured.includes(choice)) as choice (choice.key)}
                             {@render button(labelOf(choice), () =>
                                 session.chooseChoice(choice.key)
                             )}
@@ -395,12 +448,12 @@
         vertical-align: middle;
     }
 
-    /* The pyramid's choices under a sword, kept on one line together. */
-    .victims {
+    /* The pyramids the choices leave, kept on one line together. */
+    .pictured {
         white-space: nowrap;
     }
 
-    .victims > .inline {
+    .pictured > .inline {
         display: inline-flex;
         vertical-align: middle;
     }
@@ -428,25 +481,29 @@
         background: transparent;
     }
 
-    .inline.attack {
+    .inline.pictured-choice {
         display: inline-flex;
         align-items: center;
     }
 
-    .inline.attack :global(.glyph) {
+    .inline.pictured-choice :global(.glyph) {
         display: none;
     }
 
     @media (max-width: 639px) {
-        .inline.attack {
+        .inline.pictured-choice {
             padding: 1px 9px;
         }
 
-        .inline.attack .word {
+        .inline.pictured-choice .word {
             display: none;
         }
 
-        .inline.attack :global(.glyph) {
+        .pictured .noun {
+            display: none;
+        }
+
+        .inline.pictured-choice :global(.glyph) {
             display: block;
         }
     }

@@ -27,6 +27,7 @@ import {
     Major,
     minorCard,
     PAGE,
+    pieceFaction,
     Suit,
     UseKind,
     MachineState,
@@ -639,7 +640,9 @@ describe('laying a territory from the draw pile', () => {
         session.tapPiece(0)
         session.tapSpace({ x: 1, y: 0 })
         flushSync()
-        expect(session.listedChoices.map((choice) => choice.label)).toEqual(['Add a small pyramid'])
+        expect(session.listedChoices.map((choice) => choice.label)).toEqual([
+            `Add a small ${session.gameState.faction(session.gameState.currentTurn().factionId).color} pyramid`
+        ])
         expect(session.selectedChoice).toBeUndefined()
         expect(session.deckAction).toBe('lay')
         session.tapDeck()
@@ -841,7 +844,9 @@ describe('shortcuts, one power at a time', () => {
         session.tapPiece(10)
         session.tapSpace({ x: 1, y: 0 })
         flushSync()
-        expect(session.selectedHalf?.label).toBe('Add a small pyramid')
+        expect(session.selectedHalf?.label).toBe(
+            `Add a small ${session.gameState.faction(session.gameState.currentTurn().factionId).color} pyramid`
+        )
         expect(session.facingFor?.required).toBe(true)
         session.chooseFacing(Facing.North)
         await landed(session, 2)
@@ -1064,5 +1069,32 @@ describe('suit powers, targets first', () => {
         flushSync()
         expect(session.awaitingCredit).toBe(false)
         expect(session.facingFor).toBeDefined()
+    })
+})
+
+describe('a cup on an enemy pyramid', () => {
+    it('names the colour of each pyramid it could add', async () => {
+        const seven = minorCard(Suit.Cups, 7)
+        const session = await autoPicking(
+            arranged(
+                [at(5, 0, 0, Facing.East), at(15, 1, 0)],
+                [seven],
+                [
+                    { x: 0, y: 0, cardId: minorCard(Suit.Rods, 4) },
+                    { x: 1, y: 0, cardId: minorCard(Suit.Discs, 5) }
+                ]
+            )
+        )
+        session.tapHandCard(seven)
+        await landed(session, 1)
+        session.tapPiece(15)
+        flushSync()
+        const mine = session.gameState.faction(session.gameState.currentTurn().factionId).color
+        const theirs = session.gameState.faction(pieceFaction(15)).color
+        expect(mine).not.toBe(theirs)
+        expect(session.listedChoices.map((choice) => choice.label)).toEqual([
+            `Add a small ${theirs} pyramid`,
+            `Add a small ${mine} pyramid`
+        ])
     })
 })

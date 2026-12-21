@@ -7,6 +7,7 @@
     import { MINIMAL_STYLE, type MinimalStyle } from '$lib/board/emblems.js'
     import { SQUARE_SIDE } from '$lib/board/geometry.js'
     import CardDrawing from '$lib/components/CardDrawing.svelte'
+    import { minimalLook } from '$lib/board/minimalLook.svelte.js'
 
     const params = $derived(page.url.searchParams)
     const square = $derived(params.get('square') === '1')
@@ -31,6 +32,10 @@
                         : given
         }
         return style as MinimalStyle
+    })
+    // The coins follow the look in play: given the trial rod here too.
+    $effect(() => {
+        minimalLook.rod = base.rod
     })
     const pipNames = $derived(params.get('pipNames') !== '0')
 

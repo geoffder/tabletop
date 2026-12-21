@@ -11,6 +11,8 @@ import {
     targetSpaceOf,
     UseKind
 } from '@tabletop/gnostica'
+import { asPyramidColor, pyramidColor } from '$lib/board/placement.js'
+import type { PyramidColor } from '$lib/board/pyramid.js'
 
 // A card by name after a verb: a major keeps its own capital "The", any other takes "the".
 export function theCard(cardId: number): string {
@@ -160,11 +162,32 @@ function sizeWord(pieceId: number, change: number): string {
     return size >= 1 && size <= 3 ? sizeName(size) : 'nothing'
 }
 
+// The colour of the pyramid a cup adds: a copy of the enemy targeted, or the player's own.
+export function createdColor(
+    state: HydratedGnosticaGameState,
+    use: Extract<PowerUse, { kind: UseKind.CreatePyramid }>
+): PyramidColor {
+    return use.copyOf === undefined
+        ? asPyramidColor(state.faction(state.currentTurn().factionId).color)
+        : pyramidColor(state, use.copyOf)
+}
+
+// The size and colour of the pyramid a cup adds, as "small red".
+export function createdWords(
+    state: HydratedGnosticaGameState,
+    use: Extract<PowerUse, { kind: UseKind.CreatePyramid }>
+): string {
+    return `${use.grown ? 'medium' : 'small'} ${createdColor(state, use)}`
+}
+
 // A short label for a use among others on the same target.
 export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): string {
     switch (use.kind) {
         case UseKind.CreatePyramid:
-            return use.grown ? 'Add a medium pyramid (cup and disc)' : 'Add a small pyramid'
+            // Named by colour: a cup on an enemy may add a copy of theirs or one of the player's.
+            return use.grown
+                ? `Add a medium ${createdColor(state, use)} pyramid (cup and disc)`
+                : `Add a small ${createdColor(state, use)} pyramid`
         case UseKind.CreateTerritory:
             return use.fromDrawPile
                 ? 'Lay the top card of the draw pile'

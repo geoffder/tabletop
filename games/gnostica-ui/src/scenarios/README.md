@@ -78,3 +78,10 @@ Alice holds the Chariot and Death. Her medium pyramid stands on the Four of Rods
 
 - Play the Chariot and tap the medium: one space on is the wasteland, two on is the void, marked as a stop. Choose the void: the stop turns amber and the second rod must move it on, to the Five of Rods or past it. With **Auto-pick minions** on, the medium is tapped as the target with no minion chosen first, and the second rod's ends are offered with none asked for.
 - Play Death and tap Bob's medium: shrinking it to small is the only first choice, since Bob has no small left, and the second sword must destroy it. With **Auto-pick minions** on, the medium is tapped straight away and the destroy is offered with no minion asked for.
+
+## Lone larges
+
+Four players on a 5×4 board of twenty territories (majors, royalty and spot cards of every suit), a large pyramid alone on each: every colour's five, pointing every way in turn.
+
+- Toggle **Minimal faces**: each pyramid stands on its card's emblem. Toggle **Lone pyramids dodge 20%**, **35%** and **50%**: each pyramid moves further off its emblem.
+- Toggle **Top-down view** and **Square tiles**: the same pyramids on the same faces in each look.

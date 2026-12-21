@@ -333,3 +333,54 @@ for (const [slug, name, challenge] of [
     scenario.state.challenge = challenge
     write(slug, name, scenario)
 }
+
+// A large pyramid alone on each of twenty territories, every colour's five, pointing every way
+// in turn, on majors, royalty and spot cards of every suit: how lone pyramids sit on the faces.
+{
+    const cards = [
+        Major.WheelOfFortune,
+        C(14),
+        R(3),
+        Major.Sun,
+        D(5),
+        S(7),
+        Major.Star,
+        R(13),
+        C(1),
+        Major.World,
+        D(2),
+        S(12),
+        Major.Moon,
+        C(10),
+        R(9),
+        D(11),
+        Major.Tower,
+        S(4),
+        Major.Lovers,
+        Major.Hermit
+    ]
+    const ways = [Up, North, East, South, West]
+    write(
+        'lone-larges',
+        'Lone larges',
+        position({
+            players: 4,
+            territories: cards.map((cardId, index) => [
+                (index % 5) - 2,
+                Math.floor(index / 5) - 2,
+                cardId
+            ]),
+            pyramids: cards.map((_, index) => {
+                const faction = index % 4
+                const which = Math.floor(index / 4)
+                return [
+                    piece(faction, 3, which),
+                    (index % 5) - 2,
+                    Math.floor(index / 5) - 2,
+                    ways[(index + which) % 5]
+                ]
+            }),
+            hands: [[C(3), R(5)], [D(7)], [S(9)], [C(6)]]
+        })
+    )
+}
