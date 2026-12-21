@@ -17,7 +17,6 @@
         emblemFor,
         MAJOR_SCALE,
         SUIT_SCALE,
-        TRACED_ROD_SCALE,
         emblemPlace,
         MINIMAL_TINTS,
         MINIMAL_STYLE,
@@ -31,9 +30,6 @@
         LINE,
         LINE_SCALE,
         ROD_SPRIG_PARTS,
-        ROD_TRACED,
-        ROD_TRACED_FINE,
-        ROD_TRACED_SPRIG_PARTS,
         SUIT_ICONS
     } from '$lib/board/icons.js'
     import PowerCoin from './PowerCoin.svelte'
@@ -107,36 +103,20 @@
     // as it is drawn larger, as near royalty's ring as the others.
     const coinEmblem = (kind: SuitPower): Emblem => {
         const rod = kind === 'rod'
-        const traced = rod && look.rod !== 'sticker'
-        const grown = traced ? TRACED_ROD_SCALE : SUIT_SCALE[kind]
-        const sprigParts = traced ? ROD_TRACED_SPRIG_PARTS : ROD_SPRIG_PARTS
+        const grown = SUIT_SCALE[kind]
         const transform = (part: IconPart) =>
             `translate(50 50) scale(${2.7 * grown}) translate(-12 -12) ${part.transform ?? ''}`
-        const drawing = !rod
-            ? SUIT_ICONS[kind]
-            : look.rod === 'traced'
-              ? ROD_TRACED
-              : look.rod === 'traced-fine'
-                ? ROD_TRACED_FINE
-                : SUIT_ICONS[kind]
-        return drawing.flatMap((part, index): EmblemPart[] => {
+        return SUIT_ICONS[kind].flatMap((part, index): EmblemPart[] => {
             const width = part.width ?? LINE
-            // The rod's stick is narrow: its outline alone is drawn heavier, and outward, keeping
-            // the stick's inside clear; its sprig, grain and the ring on its cut end stay fine.
+            // The rod's stick is narrow: its outline and cut end alone are drawn heavier, and
+            // outward, keeping the stick's inside clear; its leaves stay lighter, and its vein and
+            // grain as fine as the sword's ridge.
             const outline =
-                rod && index >= sprigParts && part.fill !== undefined && part.stroke !== undefined
-            // The traced rod's finer leaves, vein and grain as fine as the sword's ridge.
-            const weight = rod
-                ? outline
-                    ? 1.85
-                    : width < LINE
-                      ? traced
-                          ? 1.5
-                          : 1.1
-                      : 1.4
-                : width < LINE
-                  ? 1.5
-                  : 2.3
+                rod &&
+                index >= ROD_SPRIG_PARTS &&
+                part.fill !== undefined &&
+                part.stroke !== undefined
+            const weight = width < LINE ? 1.5 : rod ? (outline ? 1.85 : 1.4) : 2.3
             const line = (width * LINE_SCALE * weight) / grown
             if (outline)
                 return [
