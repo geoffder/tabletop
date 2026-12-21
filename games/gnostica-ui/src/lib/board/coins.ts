@@ -15,9 +15,9 @@ export function coinSlots(cardId: number): (CoinFace | undefined)[] {
 
 // A coin's radius on a card, tarot or square, on the table or in hand: small enough to hide
 // little of the art, and to leave room for three large pyramids beside a major arcana's coins
-// (slots.spec.ts). The dev harness may try them larger (coinLook).
-export function coinRadius(): number {
-    return CARD_SHORT * 0.095 * coinLook.size
+// (slots.spec.ts). The player may set them larger (coinLook, the view menu's Coin size).
+export function coinRadius(size: number = coinLook.size): number {
+    return CARD_SHORT * 0.095 * size
 }
 // How far in from the card's edges a coin's centre stands, in coin radii: on a tarot card just
 // in from the corner, its rim over the white margin and the black frame rather than the art; on a
@@ -33,8 +33,8 @@ const CLEAR = 1
 
 // How far a coin's edge (coinLook's thickness) reaches towards the viewer on the table, on a
 // table tilted `tilt` (1 seen from above): as far on screen however far the table tilts.
-export function coinEdge(tilt: number): number {
-    return (coinLook.thickness * coinRadius()) / tilt
+export function coinEdge(tilt: number, size: number = coinLook.size): number {
+    return (coinLook.thickness * coinRadius(size)) / tilt
 }
 // The banner along the foot of a card's art that carries its name, as the tarot art's does.
 export const NAME_BAND = 23
@@ -63,14 +63,23 @@ export function coinSpots(card: Upright, count: number, edge = 0, across = false
     }))
 }
 
-// The corner of the card the coins take, as it lies on the table, their edges `edge` deep
-// towards the viewer with them.
-export function coinZone(card: Footprint, count: number, edge = 0): Zone {
+// The corner of the card the coins take, as it lies on the table, at the size the pyramids keep
+// clear of (coinLook's placedSize). On a card standing their edges, `edge` deep towards the
+// viewer, take room below the column, where they would hide a pyramid's foot in front of them. On
+// a card lying across the pyramids keep clear of them as of flat coins: the coins are set in by
+// their edges' depth, and may stand over the foot of a pyramid behind them, as the board draws
+// them over it.
+export function coinZone(
+    card: Footprint,
+    count: number,
+    edge = 0,
+    size: number = coinLook.placedSize
+): Zone {
     const inset = insetOf({ width: card.across, height: card.deep })
-    const wide = (inset + CLEAR) * coinRadius() + (liesAcross(card) ? edge : 0)
+    const radius = coinRadius(size)
+    const wide = (inset + CLEAR) * radius
     const long =
-        (inset + Math.max(0, count - 1) * STEP + CLEAR) * coinRadius() +
-        (liesAcross(card) ? 0 : edge)
+        (inset + Math.max(0, count - 1) * STEP + CLEAR) * radius + (liesAcross(card) ? 0 : edge)
     // Turned a quarter left, the art's left edge lies along the near edge of the card.
     return liesAcross(card)
         ? {

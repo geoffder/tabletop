@@ -26,7 +26,7 @@
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
     import { coinEdge, coinRadius, coinSlots, coinSpots } from '$lib/board/coins.js'
     import { coinLook } from '$lib/board/coinLook.svelte.js'
-    import PowerCoin from './PowerCoin.svelte'
+    import PowerCoin, { coinEdgePath } from './PowerCoin.svelte'
     import { pieceMark } from '$lib/board/marks.js'
     import { snapOf } from '$lib/board/snap.js'
     import CardDrawing from './CardDrawing.svelte'
@@ -114,6 +114,58 @@
         })
         return [...placed, ...coins].toSorted((a, b) => b.depth - a.depth)
     })
+
+    // A choice mark goes under the coins, even round a pyramid nearer than they are, which still
+    // covers them: the coins' shapes are cut out of a mark that crosses them, with a mask the
+    // size of the mark (none where it crosses no coin). `holes` are the coins' boxes on screen.
+    const ids = $props.id()
+    const MARK_REACH = 4
+    const holes = $derived(
+        layers.flatMap((layer) => {
+            if (!layer.coin) return []
+            const { centre, at, turn } = layer.coin
+            const angle = (turn * Math.PI) / 180
+            const x = centre.x + at.x * Math.cos(angle) - at.y * Math.sin(angle)
+            const y = centre.y + view.tilt * (at.x * Math.sin(angle) + at.y * Math.cos(angle))
+            const reach = coinRadius() * 1.05
+            return [
+                {
+                    coin: layer.coin,
+                    left: x - reach,
+                    right: x + reach,
+                    top: y - reach * view.tilt,
+                    bottom: y + reach * view.tilt + coinLook.thickness * coinRadius()
+                }
+            ]
+        })
+    )
+    // The box round a pyramid's choice marks, relative to the pyramid, where they cross a coin.
+    function markHoles(piece: PlacedPiece, points: string | undefined) {
+        if (!points) return undefined
+        const xs: number[] = []
+        const ys: number[] = []
+        for (const pair of points.split(' ')) {
+            const [x, y] = pair.split(',').map(Number)
+            xs.push(x ?? 0)
+            ys.push(y ?? 0)
+        }
+        const box = {
+            x: Math.min(...xs) - MARK_REACH,
+            y: Math.min(...ys) - MARK_REACH,
+            width: Math.max(...xs) - Math.min(...xs) + 2 * MARK_REACH,
+            height: Math.max(...ys) - Math.min(...ys) + 2 * MARK_REACH
+        }
+        const left = piece.at.x + box.x
+        const top = piece.at.y + box.y
+        const crosses = holes.some(
+            (hole) =>
+                hole.left < left + box.width &&
+                hole.right > left &&
+                hole.top < top + box.height &&
+                hole.bottom > top
+        )
+        return crosses ? box : undefined
+    }
 
     function centreOf(space: Space) {
         return screenCentre(layout, view, space)
@@ -761,6 +813,33 @@
             </g>
         {/if}
 
+        {#if holes.length > 0}
+            <defs>
+                <g id="{ids}-coins">
+                    {#each holes as { coin }, index (index)}
+                        <g
+                            transform="translate({coin.centre.x} {coin.centre
+                                .y}) scale(1 {view.tilt}) rotate({coin.turn}) translate({coin.at
+                                .x} {coin.at.y})"
+                        >
+                            {#if coinLook.thickness > 0}
+                                <path
+                                    d={coinEdgePath(
+                                        coinRadius(),
+                                        (coinLook.thickness * coinRadius()) / view.tilt
+                                    )}
+                                    transform="rotate({-coin.turn})"
+                                    stroke="black"
+                                    stroke-width={coinRadius() * 0.09}
+                                ></path>
+                            {/if}
+                            <circle r={coinRadius() * 1.045}></circle>
+                        </g>
+                    {/each}
+                </g>
+            </defs>
+        {/if}
+
         {#each layers as layer (layer.key)}
             {#if layer.coin}
                 {@const coin = layer.coin}
@@ -792,14 +871,40 @@
                         {@const mark = markPoints(piece, margin)}
                         {@const outer =
                             target && chosen ? markPoints(piece, margin + OUTER_MARK) : undefined}
-                        {#if outer}
-                            <polygon class="piece-mark-band" points={outer}></polygon>
-                            <polygon class="piece-mark" points={outer}></polygon>
+                        {@const under = markHoles(piece, outer ?? mark)}
+                        {@const maskId = `${ids}-mark-${piece.pyramid.id}`}
+                        {#if under}
+                            <mask
+                                id={maskId}
+                                maskUnits="userSpaceOnUse"
+                                x={under.x}
+                                y={under.y}
+                                width={under.width}
+                                height={under.height}
+                            >
+                                <rect
+                                    x={under.x}
+                                    y={under.y}
+                                    width={under.width}
+                                    height={under.height}
+                                    fill="white"
+                                ></rect>
+                                <use
+                                    href="#{ids}-coins"
+                                    transform="translate({-piece.at.x} {-piece.at.y})"
+                                ></use>
+                            </mask>
                         {/if}
-                        {#if mark}
-                            <polygon class="piece-mark-band" points={mark}></polygon>
-                            <polygon class="piece-mark" class:chosen points={mark}></polygon>
-                        {/if}
+                        <g mask={under ? `url(#${maskId})` : undefined}>
+                            {#if outer}
+                                <polygon class="piece-mark-band" points={outer}></polygon>
+                                <polygon class="piece-mark" points={outer}></polygon>
+                            {/if}
+                            {#if mark}
+                                <polygon class="piece-mark-band" points={mark}></polygon>
+                                <polygon class="piece-mark" class:chosen points={mark}></polygon>
+                            {/if}
+                        </g>
                     {/if}
                     <g {@attach animator.piece(piece.pyramid.id)}>
                         <g transform="scale({layout.pieceScale})">

@@ -4,9 +4,9 @@
     // every card, is set above, its saved level marked. Save writes board/squareFocus.ts through
     // the dev server.
     // Not part of the game.
-    import { ALL_CARDS, cardName } from '@tabletop/gnostica'
+    import { ALL_CARDS, cardName, COIN_SIZE_RANGE } from '@tabletop/gnostica'
     import { coinSlots, coinSpots } from '$lib/board/coins.js'
-    import { COIN_SIZES, coinLook } from '$lib/board/coinLook.svelte.js'
+    import { coinLook } from '$lib/board/coinLook.svelte.js'
     import { SQUARE_SIDE } from '$lib/board/geometry.js'
     import { SQUARE_ACROSS, SQUARE_FOCUS, SQUARE_ZOOM } from '$lib/board/squareFocus.js'
     import { artSize, insideFrame } from '$lib/board/squareCut.js'
@@ -128,11 +128,14 @@
         </label>
         <label>
             Coins
-            <select bind:value={coinLook.size}>
-                {#each COIN_SIZES as coinSize (coinSize)}
-                    <option value={coinSize}>{coinSize}×</option>
-                {/each}
-            </select>
+            <input
+                type="range"
+                min={COIN_SIZE_RANGE.min}
+                max={COIN_SIZE_RANGE.max}
+                step={COIN_SIZE_RANGE.step}
+                bind:value={coinLook.size}
+            />
+            {coinLook.size}×
         </label>
         <button type="button" onclick={save} disabled={!anyChanged}>Save</button>
         <button type="button" onclick={revert} disabled={!anyChanged}>Revert</button>

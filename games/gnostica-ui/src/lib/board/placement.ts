@@ -23,6 +23,7 @@ import {
 } from './geometry.js'
 import { PYRAMID_BASE, shipFootprint, type PyramidColor, type PyramidPose } from './pyramid.js'
 import { coinEdge, coinSlots, coinZone, faceZone, nameZone } from './coins.js'
+import { coinLook } from './coinLook.svelte.js'
 import { emblemBoxes } from './emblems.js'
 import { type Footprint, slotOffsets } from './slots.js'
 import { onTable, type BoardView } from './view.js'
@@ -141,7 +142,7 @@ export function placeOnBoard(
                       clear: coinZone(
                           card,
                           coinSlots(territory.cardId).length,
-                          coinEdge(view.tilt)
+                          coinEdge(view.tilt, coinLook.placedSize)
                       ),
                       spare: nameZone(card),
                       rises,

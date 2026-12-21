@@ -107,3 +107,17 @@ describe("a card's name", () => {
         })
     }
 })
+
+describe("thick coins' edges", () => {
+    const edge = 6
+    it('take room below the column on a card standing', () => {
+        const card = { across: 140, deep: 240 }
+        const flat = coinZone(card, 3)
+        expect(coinZone(card, 3, edge)).toEqual({ ...flat, near: flat.near - edge })
+    })
+
+    it('take none on a card lying across, where the coins may stand over a pyramid behind', () => {
+        const card = { across: 240, deep: 140 }
+        expect(coinZone(card, 3, edge)).toEqual(coinZone(card, 3))
+    })
+})

@@ -13,7 +13,11 @@
         ScalingWrapper
     } from '@tabletop/frontend-components'
     import { assert } from '@tabletop/common'
-    import type { GnosticaProjectedState, HydratedGnosticaGameState } from '@tabletop/gnostica'
+    import {
+        COIN_SIZE_RANGE,
+        type GnosticaProjectedState,
+        type HydratedGnosticaGameState
+    } from '@tabletop/gnostica'
     import History from './History.svelte'
     import PlayersPanel from './PlayersPanel.svelte'
     import Board from './Board.svelte'
@@ -23,7 +27,6 @@
     import StarWheel from './StarWheel.svelte'
     import CardFlights from './CardFlights.svelte'
     import ChallengeNotice from './ChallengeNotice.svelte'
-    import CoinTrialMenu from './CoinTrialMenu.svelte'
     import { GnosticaGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { fetchAllLooks } from '$lib/board/lookImages.js'
@@ -59,7 +62,17 @@
         session.letGo()
     }
 
-    type ToggleIcon = 'flat' | 'square' | 'turn' | 'plain' | 'names' | 'coins' | 'recent' | 'auto'
+    type ToggleIcon =
+        | 'flat'
+        | 'square'
+        | 'turn'
+        | 'plain'
+        | 'wash'
+        | 'names'
+        | 'coins'
+        | 'coinSize'
+        | 'recent'
+        | 'auto'
     type ViewToggle = {
         label: string
         icon: ToggleIcon
@@ -68,19 +81,17 @@
         // Left out of the menu while it would do nothing.
         hidden?: () => boolean
     }
-    // In the dev harness only, the minimal faces' looks still being chosen between: a wash of the
-    // suit's colour at each strength (none when none is on), and lone pyramids dodging the
-    // emblem.
-    const washToggle = (share: number): ViewToggle => ({
-        label: `Colour wash ${Math.round(share * 100)}%`,
+    // In the dev harness only, the minimal faces' looks still being chosen between: negative
+    // faces, and lone pyramids dodging the emblem.
+    const negativeToggle: ViewToggle = {
+        label: 'Negative faces (trial)',
         icon: 'plain',
-        pressed: () => minimalLook.colour === 'wash' && minimalLook.wash === share,
+        pressed: () => minimalLook.negative,
         onToggle: () => {
-            const on = minimalLook.colour === 'wash' && minimalLook.wash === share
-            minimalLook.colour = on ? 'mono' : 'wash'
-            minimalLook.wash = share
-        }
-    })
+            minimalLook.negative = !minimalLook.negative
+        },
+        hidden: () => !session.plainFaces
+    }
     // A pyramid alone on a card standing aside from its emblem, as the settled look has it, or not.
     const dodgeToggle: ViewToggle = {
         label: 'Lone pyramids dodge',
@@ -90,10 +101,10 @@
             minimalLook.dodge = minimalLook.dodge > 0 ? 0 : MINIMAL_STYLE.dodge
         }
     }
-    const lookToggles: ViewToggle[] = import.meta.env.DEV
-        ? [...[0.28, 0.36].map(washToggle), dodgeToggle]
-        : []
-    const viewToggles: ViewToggle[] = [
+    const lookToggles: ViewToggle[] = import.meta.env.DEV ? [negativeToggle, dodgeToggle] : []
+    // The menu's rows: its toggles, and the coins' size, which opens a slider beside it.
+    type MenuItem = ViewToggle | 'coinSize'
+    const viewToggles: MenuItem[] = [
         {
             label: 'Top-down view',
             icon: 'flat',
@@ -119,6 +130,14 @@
             onToggle: () => session.togglePlainFaces()
         },
         {
+            // On the minimal faces only.
+            label: 'Colour wash',
+            icon: 'wash',
+            pressed: () => session.colourWash,
+            onToggle: () => session.toggleColourWash(),
+            hidden: () => !session.plainFaces
+        },
+        {
             // Minimal faces name only the majors, whatever this says.
             label: 'Names on pip cards',
             icon: 'names',
@@ -132,6 +151,7 @@
             pressed: () => session.flatCoins,
             onToggle: () => session.toggleFlatCoins()
         },
+        'coinSize',
         {
             label: 'Mark recent turns',
             icon: 'recent',
@@ -146,10 +166,83 @@
         },
         ...lookToggles
     ]
-    // The coins on the cards thick, or flat where the player picks it.
+    // The minimal faces washed in their suits' colours, where the player picks it.
+    $effect.pre(() => {
+        minimalLook.colour = session.colourWash ? 'wash' : 'mono'
+    })
+    // The coins on the cards thick, or flat where the player picks it, and at the player's size.
     $effect.pre(() => {
         coinLook.thickness = session.flatCoins ? 0 : COIN_THICKNESS
     })
+    $effect.pre(() => {
+        coinLook.size = session.coinSize
+        coinLook.placedSize = session.coinSize
+    })
+    // As 1.3, never 1.30000001.
+    const sizeLabel = (size: number) => `×${Number(size.toFixed(2))}`
+
+    // The coin size row opens a slider beside the menu, level with the row, or, where the board
+    // has no room for it there (a phone), in the menu itself, a row of its own under the coin size
+    // row: never over the list, which WebKit on iOS draws on a layer of its own above anything
+    // standing over it. While it is dragged the coins follow it a frame at a time; once it is let
+    // go the size is kept and the pyramids take their places clear of the coins at it.
+    let sizeOpen = $state(false)
+    let sizeAt = $state({ right: 0, top: 0, inline: false })
+    let sizeRow: HTMLElement | undefined
+    // The slider's width beside the menu: its track, its value, and its padding and border.
+    const SIZE_WIDTH = 216
+    const placeSize = () => {
+        const list = sizeRow?.parentElement
+        const menu = list?.parentElement
+        const board = menu?.offsetParent
+        if (!sizeRow || !list || !menu || !board) return
+        const row = sizeRow.getBoundingClientRect()
+        const box = menu.getBoundingClientRect()
+        const beside = list.getBoundingClientRect()
+        sizeAt = {
+            right: box.right - beside.left + 4,
+            top: row.top + row.height / 2 - box.top,
+            inline: beside.left - 4 - SIZE_WIDTH < board.getBoundingClientRect().left + 4
+        }
+    }
+    const trackSizeRow: Attachment<HTMLElement> = (row) => {
+        sizeRow = row
+        return () => {
+            if (sizeRow === row) sizeRow = undefined
+        }
+    }
+    // The slider opened in the list scrolls into view there.
+    const reveal: Attachment<HTMLElement> = (node) => {
+        node.scrollIntoView({ block: 'nearest' })
+    }
+    let pendingSize: number | undefined
+    const previewSize = (size: number) => {
+        if (pendingSize === undefined) {
+            requestAnimationFrame(() => {
+                if (pendingSize !== undefined) coinLook.size = pendingSize
+                pendingSize = undefined
+            })
+        }
+        pendingSize = size
+    }
+    const keepSize = (size: number) => {
+        pendingSize = undefined
+        coinLook.size = size
+        coinLook.placedSize = size
+        if (size !== session.coinSize) session.setCoinSize(size)
+    }
+    $effect(() => {
+        if (!menuOpen) sizeOpen = false
+    })
+    // The slider's touches are kept from the board's pan and zoom, as the list's are.
+    const keepTouches: Attachment<HTMLElement> = (node) => {
+        const keep = (event: Event) => event.stopPropagation()
+        const kinds = ['touchstart', 'touchmove', 'touchend', 'wheel'] as const
+        for (const kind of kinds) node.addEventListener(kind, keep, { passive: true })
+        return () => {
+            for (const kind of kinds) node.removeEventListener(kind, keep)
+        }
+    }
 
     // Full screen is the board wrapper's modal dialog, which leaves the page behind it inert, so
     // while it is open the action panel and the hand are drawn inside it instead.
@@ -196,6 +289,7 @@
         const look = () => {
             moreAbove = list.scrollTop > 1
             moreBelow = list.scrollTop + list.clientHeight < list.scrollHeight - 1
+            if (sizeOpen) placeSize()
         }
         const fit = () => {
             const menu = list.parentElement
@@ -223,6 +317,24 @@
         }
     }
 </script>
+
+<!-- The coin size slider, its value beside it where the menu's row is not beside it. -->
+{#snippet sizeSlider(labelled: boolean)}
+    <input
+        type="range"
+        aria-label="Coin size"
+        min={COIN_SIZE_RANGE.min}
+        max={COIN_SIZE_RANGE.max}
+        step={COIN_SIZE_RANGE.step}
+        value={session.coinSize}
+        style:--fill="{((coinLook.size - COIN_SIZE_RANGE.min) /
+            (COIN_SIZE_RANGE.max - COIN_SIZE_RANGE.min)) *
+            100}%"
+        oninput={(event) => previewSize(Number(event.currentTarget.value))}
+        onchange={(event) => keepSize(Number(event.currentTarget.value))}
+    />
+    {#if labelled}<span class="value">{sizeLabel(coinLook.size)}</span>{/if}
+{/snippet}
 
 {#snippet toggleIcon(icon: ToggleIcon)}
     <svg
@@ -264,6 +376,15 @@
             <!-- A coin lying flat, its face's rim inside its edge, and no edge below. -->
             <ellipse cx="8" cy="8" rx="6" ry="3.6"></ellipse>
             <ellipse cx="8" cy="8" rx="3.4" ry="1.9"></ellipse>
+        {:else if icon === 'coinSize'}
+            <!-- A small coin and a large one. -->
+            <circle cx="4.5" cy="10" r="2.6"></circle>
+            <circle cx="10.5" cy="7.5" r="4.6"></circle>
+        {:else if icon === 'wash'}
+            <!-- A card washed in a colour, drawn as hatching. -->
+            <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>
+            <path d="M3.5 7 L8 2.5 M3.5 11.5 L12.5 2.5 M6 14.5 L12.5 8 M10.5 14.5 L12.5 12.5"
+            ></path>
         {:else if icon === 'names'}
             <!-- A card with a name banner across its foot. -->
             <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>
@@ -346,7 +467,6 @@
                                 <StarWheel interactive={session.canMoveZodiac} />
                             </div>
                         {/if}
-                        {#if import.meta.env.DEV}<CoinTrialMenu />{/if}
                         <div class="view-menu" {@attach closeOnTapOff}>
                             <button
                                 type="button"
@@ -383,17 +503,47 @@
                                             <path d="M1 5 L6 1 L11 5"></path>
                                         </svg>
                                     </div>
-                                    {#each viewToggles.filter((toggle) => !toggle.hidden?.()) as toggle (toggle.label)}
-                                        <button
-                                            type="button"
-                                            role="menuitemcheckbox"
-                                            aria-checked={toggle.pressed()}
-                                            onclick={toggle.onToggle}
-                                        >
-                                            {@render toggleIcon(toggle.icon)}
-                                            <span>{toggle.label}</span>
-                                            <span class="dot"></span>
-                                        </button>
+                                    {#each viewToggles.filter((item) => item === 'coinSize' || !item.hidden?.()) as item (item === 'coinSize' ? item : item.label)}
+                                        {#if item === 'coinSize'}
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                aria-haspopup="dialog"
+                                                aria-expanded={sizeOpen}
+                                                onclick={() => {
+                                                    sizeOpen = !sizeOpen
+                                                    if (sizeOpen) placeSize()
+                                                }}
+                                                {@attach trackSizeRow}
+                                            >
+                                                {@render toggleIcon('coinSize')}
+                                                <span>Coin size</span>
+                                                <span class="value">{sizeLabel(coinLook.size)}</span
+                                                >
+                                            </button>
+                                            {#if sizeOpen && sizeAt.inline}
+                                                <div
+                                                    class="size inline"
+                                                    role="group"
+                                                    aria-label="Coin size"
+                                                    {@attach keepTouches}
+                                                    {@attach reveal}
+                                                >
+                                                    {@render sizeSlider(false)}
+                                                </div>
+                                            {/if}
+                                        {:else}
+                                            <button
+                                                type="button"
+                                                role="menuitemcheckbox"
+                                                aria-checked={item.pressed()}
+                                                onclick={item.onToggle}
+                                            >
+                                                {@render toggleIcon(item.icon)}
+                                                <span>{item.label}</span>
+                                                <span class="dot"></span>
+                                            </button>
+                                        {/if}
                                     {/each}
                                     <div
                                         class="more below"
@@ -405,6 +555,18 @@
                                         </svg>
                                     </div>
                                 </div>
+                                {#if sizeOpen && !sizeAt.inline}
+                                    <div
+                                        class="size beside"
+                                        role="group"
+                                        aria-label="Coin size"
+                                        style:right="{sizeAt.right}px"
+                                        style:top="{sizeAt.top}px"
+                                        {@attach keepTouches}
+                                    >
+                                        {@render sizeSlider(true)}
+                                    </div>
+                                {/if}
                             {/if}
                         </div>
                     {/snippet}
@@ -575,6 +737,98 @@
 
     .view-menu .list button[aria-checked='true'] {
         color: white;
+    }
+
+    .view-menu .value {
+        margin-left: auto;
+        padding-left: 8px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .view-menu .list button[aria-expanded='true'] {
+        color: white;
+        background: rgb(255 255 255 / 0.08);
+    }
+
+    /* The coin size slider, beside the menu and level with its row, or a row of the list. */
+    .view-menu .size {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: white;
+        font-size: 13px;
+        touch-action: none;
+    }
+
+    .view-menu .size.beside {
+        position: absolute;
+        translate: 0 -50%;
+        padding: 8px 10px;
+        border: 2px solid rgb(55 65 81);
+        border-radius: 8px;
+        background: rgb(0 0 0 / 0.85);
+    }
+
+    /* Under the coin size row, its track starting under the row's name. */
+    .view-menu .size.inline {
+        flex-shrink: 0;
+        padding: 0 8px 6px 32px;
+    }
+    .view-menu .size.inline input {
+        flex: 1;
+        width: auto;
+        min-width: 100px;
+    }
+
+    /* Drawn alike in every browser (WebKit ignores accent-color, leaving a dark track on the
+       dark panel): a light track, filled in the toggles' colour up to a round thumb. */
+    .view-menu .size input {
+        width: 140px;
+        height: 24px;
+        margin: 0;
+        appearance: none;
+        -webkit-appearance: none;
+        background: transparent;
+    }
+    .view-menu .size input::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(
+            to right,
+            var(--gn-toggle-on) var(--fill),
+            rgb(255 255 255 / 0.3) var(--fill)
+        );
+    }
+    .view-menu .size input::-moz-range-track {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(
+            to right,
+            var(--gn-toggle-on) var(--fill),
+            rgb(255 255 255 / 0.3) var(--fill)
+        );
+    }
+    .view-menu .size input::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 18px;
+        height: 18px;
+        margin-top: -7px;
+        border: none;
+        border-radius: 50%;
+        background: white;
+    }
+    .view-menu .size input::-moz-range-thumb {
+        width: 18px;
+        height: 18px;
+        border: none;
+        border-radius: 50%;
+        background: white;
+    }
+
+    .view-menu .size .value {
+        min-width: 3.2em;
+        padding-left: 0;
+        text-align: right;
     }
 
     .view-menu .list button[aria-checked='true'] .dot {
