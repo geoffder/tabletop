@@ -11,6 +11,7 @@
     import cardBack from '$lib/images/card-back.webp'
     import Swords from './Swords.svelte'
     import { zodiacGlyph } from '$lib/board/zodiac.js'
+    import { fanOutline, type FanCard } from './fanOutline.js'
 
     // One card per colour in turn order: its score against the target, hand, stash and standing.
     const session = getGameSession()
@@ -49,6 +50,14 @@
         { length: HAND_LIMIT },
         (_, index) => (index - (HAND_LIMIT - 1) / 2) * 12
     )
+    // A card back in the fan, standing on the fan's foot a pixel below its top, fanned from a
+    // point 1.4 card heights below its top.
+    const BACK: FanCard = { width: 24, height: 40.6, top: 1, pivot: 1.4 }
+    // The empty places' outline for each hand size: only the edges fanned cards would show,
+    // each place lying over the one before.
+    const EMPTY = Array.from({ length: HAND_LIMIT + 1 }, (_, held) =>
+        fanOutline(BACK, FAN.slice(held))
+    )
 
     // How far above a stash slot's foot a pyramid's tip stands, in screen pixels: the look's box
     // reaches a little past the drawing (LOOK_PAD pyramid units).
@@ -79,6 +88,7 @@
         {@const score = state.scoreOf(faction.id)}
         {@const turn = state.turn?.factionId === faction.id && !state.result}
         {@const challenge = state.challenge?.factionId === faction.id ? state.challenge : undefined}
+        {@const empty = EMPTY[Math.min(faction.handCount, HAND_LIMIT)]}
         <div
             class="card"
             class:turn
@@ -103,14 +113,26 @@
                 {#if faction.eliminated}<span class="aside gone-out">Out</span>{/if}
             </div>
             <div class="holdings">
-                <span class="slot" title="Cards in hand">
-                    <span class="fan" {@attach session.cardFlights.faction(faction.id)}>
-                        {#each FAN as turn, index (index)}
-                            {@const held = index < faction.handCount}
+                <span class="slot hand" title="Cards in hand">
+                    <span
+                        class="fan"
+                        style:--back-width="{BACK.width}px"
+                        style:--back-height="{BACK.height}px"
+                        {@attach session.cardFlights.faction(faction.id)}
+                    >
+                        <svg
+                            class="empty"
+                            width={BACK.width}
+                            height={BACK.top + BACK.height}
+                            aria-hidden="true"
+                        >
+                            <path class="place" d={empty.fill}></path>
+                            <path class="edge" d={empty.stroke}></path>
+                        </svg>
+                        {#each FAN.slice(0, faction.handCount) as turn, index (index)}
                             <span
                                 class="back"
-                                class:none={!held}
-                                style:background-image={held ? `url(${cardBack})` : undefined}
+                                style:background-image="url({cardBack})"
                                 style:rotate="{turn}deg"
                             ></span>
                         {/each}
@@ -302,12 +324,12 @@
         text-transform: uppercase;
     }
 
-    /* The hand at the left, then the stash spread over the rest of the row. */
-    /* The hand and the three sizes in equal slots, each centred on its slot: a pyramid by its
-       footprint, not by its shadow cast off to the right. */
+    /* The hand close to the card's left edge, in a slot just wide enough for the fan and its
+       count, then the three sizes in equal slots over the rest, each centred on its slot: a
+       pyramid by its footprint, not by its shadow cast off to the right. */
     .holdings {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: 81px repeat(3, 1fr);
         align-items: end;
         justify-items: center;
         margin-right: 6px;
@@ -329,9 +351,13 @@
         display: inline-flex;
     }
 
-    /* The fan stands where the pyramids do, above the shadows below their feet. */
-    .fan {
-        margin-bottom: 6px;
+    /* The hand's slot holds the fan level with the large pyramid, centred on its height, with
+       its leftmost card as far from the colour ribbon as the score's denominator is from the
+       inner frame on the right. */
+    .slot.hand {
+        align-items: center;
+        justify-content: flex-start;
+        padding-left: 26px;
     }
 
     .slot.gone svg {
@@ -362,19 +388,21 @@
 
     /* By the pyramid's tip, whatever its size. */
 
-    /* Card backs fanned from a point below them, the hand's way. */
+    /* Card backs fanned from a point below them, the hand's way. The fanned cards drop at
+       the sides, so the fan is lifted to centre what shows, not its middle card. */
     .fan {
         position: relative;
         isolation: isolate;
-        width: 17px;
-        height: 30px;
+        width: var(--back-width);
+        height: calc(var(--back-height) + 1px);
+        translate: 0 -4px;
     }
 
     /* On the top right corner of the full fan's last card, wherever the hand has got to. */
     .fan .chip {
         z-index: 2;
-        left: 25px;
-        top: -1px;
+        left: 35px;
+        top: -2px;
     }
 
     /* Just right of a pyramid's tip, at the same distance whatever its size. */
@@ -387,9 +415,9 @@
         z-index: 1;
         left: 0;
         bottom: 0;
-        width: 17px;
-        height: 28.8px;
-        border-radius: 2px;
+        width: var(--back-width);
+        height: var(--back-height);
+        border-radius: 3px;
         background-size: cover;
         background-position: center;
         box-shadow:
@@ -398,13 +426,24 @@
         transform-origin: 50% 140%;
     }
 
-    /* An empty place: a faint outline under the cards. */
-    .back.none {
+    /* The empty places: a faint outline under the cards, only its edges that fanned cards
+       would show, and a faint shade over the places' joint shape. */
+    .empty {
+        position: absolute;
         z-index: 0;
-        box-sizing: border-box;
-        box-shadow: none;
-        border: 1px solid rgb(214 181 104 / 0.32);
-        background: rgb(0 0 0 / 0.12);
+        left: 0;
+        top: 0;
+        overflow: visible;
+    }
+
+    .empty .place {
+        fill: rgb(0 0 0 / 0.12);
+    }
+
+    .empty .edge {
+        fill: none;
+        stroke: rgb(214 181 104 / 0.32);
+        stroke-width: 1;
     }
 
     /* A pip for each point of the target, gold up to the score. */
