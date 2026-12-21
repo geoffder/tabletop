@@ -7,6 +7,7 @@
         SpaceKind,
         spacesInPlay
     } from '@tabletop/gnostica'
+    import type { Point } from '@tabletop/common'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { cardFootprint, planCentre, tableFacing } from '$lib/board/geometry.js'
     import { onTable } from '$lib/board/view.js'
@@ -23,7 +24,7 @@
     } from '$lib/board/placement.js'
     import type { Board as BoardState } from '@tabletop/gnostica'
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
-    import { coinRadius, coinSlots, coinSpots } from '$lib/board/coins.js'
+    import { coinEdge, coinRadius, coinSlots, coinSpots } from '$lib/board/coins.js'
     import { coinLook } from '$lib/board/coinLook.svelte.js'
     import PowerCoin from './PowerCoin.svelte'
     import { pieceMark } from '$lib/board/marks.js'
@@ -51,11 +52,11 @@
         animator.shown === undefined && !session.updatingVisibleState && !session.swapping
     )
 
-    // Trial: coins with an edge showing stand over the marks on the table, under the pyramids.
-    // While choices are marked the board draws the cards' coins over the marks, apart from their
-    // cards, which do not move meanwhile.
-    const coinsOver = $derived(coinLook.thickness > 0)
-    const coinsLifted = $derived(coinsOver && marking)
+    // The coins stand among the pyramids, drawn far ones first, so a coin shows whole over the
+    // foot of a pyramid behind it come right up to it, and a pyramid nearer covers it. The board
+    // draws them apart from their cards, except while a move plays, when a card may move and its
+    // coins go with it, drawn with the card under the pyramids.
+    const coinsLifted = $derived(animator.shown === undefined)
 
     const spaces = $derived.by(() => {
         const inPlay = spacesInPlay(shown)
@@ -77,13 +78,52 @@
     )
     const cards = $derived(shown.board.territories.toSorted((a, b) => a.y - b.y || a.x - b.x))
 
+    // The pyramids and, apart from their cards, the coins, far ones first. A coin's depth is its
+    // centre's on the table: on the upright card turned as the card lies, y down the card being
+    // towards the viewer.
+    type Coin = {
+        kind: ReturnType<typeof coinSlots>[number]
+        at: Point
+        centre: Point
+        turn: number
+    }
+    type Layer =
+        | { key: string; depth: number; piece: (typeof drawnPieces)[number]; coin?: undefined }
+        | { key: string; depth: number; coin: Coin; piece?: undefined }
+    const layers: Layer[] = $derived.by(() => {
+        const placed: Layer[] = drawnPieces.map((piece) => ({
+            key: `piece-${piece.pyramid.id}`,
+            depth: piece.depth,
+            piece
+        }))
+        if (!coinsLifted) return placed
+        const coins = cards.flatMap((territory) => {
+            const box = cardBox(layout, territory)
+            const plan = planCentre(layout, territory)
+            const spots = coinsOf(territory)
+            const angle = (box.turn * Math.PI) / 180
+            return coinSlots(territory.cardId).map((kind, index): Layer => {
+                const at = spots[index] ?? { x: 0, y: 0 }
+                const down = at.x * Math.sin(angle) + at.y * Math.cos(angle)
+                return {
+                    key: `coin-${territory.cardId}-${index}`,
+                    depth: plan.y - down,
+                    coin: { kind, at, centre: centreOf(territory), turn: box.turn }
+                }
+            })
+        })
+        return [...placed, ...coins].toSorted((a, b) => b.depth - a.depth)
+    })
+
     function centreOf(space: Space) {
         return screenCentre(layout, view, space)
     }
 
     // On the upright card, before it is turned to lie on the table.
     function coinsOf(territory: { cardId: number } & Space) {
-        return coinSpots(cardBox(layout, territory), coinSlots(territory.cardId).length)
+        const box = cardBox(layout, territory)
+        const count = coinSlots(territory.cardId).length
+        return coinSpots(box, count, coinEdge(view.tilt), box.turn !== 0)
     }
 
     // The board is fitted to its cards, to the wasteland its pyramids stand on, and to the
@@ -285,17 +325,6 @@
         }
     }
 
-    function isTargetPiece(piece: (typeof drawnPieces)[number]): boolean {
-        return marking && session.pieceTargets.has(piece.pyramid.id)
-    }
-    function isChosenPiece(piece: (typeof drawnPieces)[number]): boolean {
-        return (
-            marking &&
-            (session.selectedPiece === piece.pyramid.id ||
-                session.markedMinion === piece.pyramid.id)
-        )
-    }
-
     function isTargetSpace(space: Space): boolean {
         return marking && session.spaceTargets.has(spaceKey(space))
     }
@@ -444,22 +473,6 @@
 </script>
 
 <!-- A tap here on nothing choosable is caught by the table round the board, which lets go. -->
-{#snippet pieceMarks(piece: (typeof drawnPieces)[number], target: boolean, chosen: boolean)}
-    {#if target || chosen}
-        {@const margin = choiceMargins.get(piece.pyramid.id) ?? MARK_MARGIN}
-        {@const mark = markPoints(piece, margin)}
-        {@const outer = target && chosen ? markPoints(piece, margin + OUTER_MARK) : undefined}
-        {#if outer}
-            <polygon class="piece-mark-band" points={outer}></polygon>
-            <polygon class="piece-mark" points={outer}></polygon>
-        {/if}
-        {#if mark}
-            <polygon class="piece-mark-band" points={mark}></polygon>
-            <polygon class="piece-mark" class:chosen points={mark}></polygon>
-        {/if}
-    {/if}
-{/snippet}
-
 <div class="tap-off" {@attach animator.attach}>
     <svg
         class="board"
@@ -748,73 +761,76 @@
             </g>
         {/if}
 
-        {#if coinsLifted}
-            {#each drawnPieces as piece (piece.pyramid.id)}
+        {#each layers as layer (layer.key)}
+            {#if layer.coin}
+                {@const coin = layer.coin}
+                <g
+                    class="lifted-coin"
+                    transform="translate({coin.centre.x} {coin.centre
+                        .y}) scale(1 {view.tilt}) rotate({coin.turn})"
+                >
+                    <PowerCoin
+                        kind={coin.kind}
+                        x={coin.at.x}
+                        y={coin.at.y}
+                        r={coinRadius()}
+                        thickness={coinLook.thickness}
+                        table={{ turn: coin.turn, tilt: view.tilt }}
+                    />
+                </g>
+            {:else}
+                {@const piece = layer.piece}
+                {@const ring = baseRing(piece.pyramid)}
+                {@const target = marking && session.pieceTargets.has(piece.pyramid.id)}
+                {@const chosen =
+                    marking &&
+                    (session.selectedPiece === piece.pyramid.id ||
+                        session.markedMinion === piece.pyramid.id)}
                 <g transform="translate({piece.at.x} {piece.at.y})">
-                    {@render pieceMarks(piece, isTargetPiece(piece), isChosenPiece(piece))}
-                </g>
-            {/each}
-            <g class="lifted-coins">
-                {#each cards as territory (territory.cardId)}
-                    {@const centre = centreOf(territory)}
-                    {@const box = cardBox(layout, territory)}
-                    {@const spots = coinsOf(territory)}
-                    <g
-                        transform="translate({centre.x} {centre.y}) scale(1 {view.tilt}) rotate({box.turn})"
-                    >
-                        {#each coinSlots(territory.cardId) as kind, index (index)}
-                            {@const at = spots[index]}
-                            {#if at}
-                                <PowerCoin
-                                    {kind}
-                                    x={at.x}
-                                    y={at.y}
-                                    r={coinRadius()}
-                                    thickness={coinLook.thickness}
-                                    table={{ turn: box.turn, tilt: view.tilt }}
-                                />
-                            {/if}
-                        {/each}
+                    {#if target || chosen}
+                        {@const margin = choiceMargins.get(piece.pyramid.id) ?? MARK_MARGIN}
+                        {@const mark = markPoints(piece, margin)}
+                        {@const outer =
+                            target && chosen ? markPoints(piece, margin + OUTER_MARK) : undefined}
+                        {#if outer}
+                            <polygon class="piece-mark-band" points={outer}></polygon>
+                            <polygon class="piece-mark" points={outer}></polygon>
+                        {/if}
+                        {#if mark}
+                            <polygon class="piece-mark-band" points={mark}></polygon>
+                            <polygon class="piece-mark" class:chosen points={mark}></polygon>
+                        {/if}
+                    {/if}
+                    <g {@attach animator.piece(piece.pyramid.id)}>
+                        <g transform="scale({layout.pieceScale})">
+                            <Pyramid
+                                color={piece.color}
+                                size={pieceSize(piece.pyramid.id)}
+                                pose={animator.turning.get(piece.pyramid.id) ?? piece.pose}
+                                {view}
+                                bitmap
+                            />
+                        </g>
                     </g>
-                {/each}
-            </g>
-        {/if}
-
-        {#each drawnPieces as piece (piece.pyramid.id)}
-            {@const ring = baseRing(piece.pyramid)}
-            {@const target = isTargetPiece(piece)}
-            {@const chosen = isChosenPiece(piece)}
-            <g transform="translate({piece.at.x} {piece.at.y})">
-                {#if !coinsLifted}{@render pieceMarks(piece, target, chosen)}{/if}
-                <g {@attach animator.piece(piece.pyramid.id)}>
-                    <g transform="scale({layout.pieceScale})">
-                        <Pyramid
-                            color={piece.color}
-                            size={pieceSize(piece.pyramid.id)}
-                            pose={animator.turning.get(piece.pyramid.id) ?? piece.pose}
-                            {view}
-                            bitmap
-                        />
-                    </g>
+                    <ellipse
+                        class="piece-hit"
+                        role="button"
+                        tabindex={target ? 0 : -1}
+                        aria-disabled={!target}
+                        aria-label="Pyramid {piece.pyramid.id}"
+                        cy={-PYRAMID_HEIGHT[pieceSize(piece.pyramid.id)] *
+                            layout.pieceScale *
+                            view.rise *
+                            0.3}
+                        rx={ring.rx * 0.7}
+                        ry={ring.rx * 0.85}
+                        onclick={() => session.tapPiece(piece.pyramid.id)}
+                        onkeydown={(event) => {
+                            if (event.key === 'Enter') session.tapPiece(piece.pyramid.id)
+                        }}
+                    ></ellipse>
                 </g>
-                <ellipse
-                    class="piece-hit"
-                    role="button"
-                    tabindex={target ? 0 : -1}
-                    aria-disabled={!target}
-                    aria-label="Pyramid {piece.pyramid.id}"
-                    cy={-PYRAMID_HEIGHT[pieceSize(piece.pyramid.id)] *
-                        layout.pieceScale *
-                        view.rise *
-                        0.3}
-                    rx={ring.rx * 0.7}
-                    ry={ring.rx * 0.85}
-                    onclick={() => session.tapPiece(piece.pyramid.id)}
-                    onkeydown={(event) => {
-                        if (event.key === 'Enter') session.tapPiece(piece.pyramid.id)
-                    }}
-                ></ellipse>
-            </g>
+            {/if}
         {/each}
 
         {#each animator.leavingPieces as leaving (leaving.pyramid.id)}
@@ -892,7 +908,7 @@
 </div>
 
 <style>
-    .lifted-coins {
+    .lifted-coin {
         pointer-events: none;
     }
 
