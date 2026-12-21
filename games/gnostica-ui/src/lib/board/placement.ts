@@ -75,8 +75,8 @@ export function poseOfFacing(facing: Facing): PyramidPose {
         : { kind: 'ship', heading: headingOf(facing) }
 }
 
-// The room a pyramid takes on the table, drawn `scale` times its size: a standing one's base a
-// little more than its side, turned as it stands; a lying one's length and width.
+// The room a pyramid takes on the table, drawn `scale` times its size: the box round a standing
+// one's base, turned as it stands; a lying one's length and width.
 export function footprintOf(
     size: PyramidSize,
     pose: PyramidPose | undefined,
@@ -86,7 +86,9 @@ export function footprintOf(
         const { across, deep } = shipFootprint(size, pose.heading)
         return { across: across * scale, deep: deep * scale }
     }
-    const side = PYRAMID_BASE[size] * 1.1 * scale
+    // The square base turned as it stands reaches its side times |cos| + |sin| of its turn.
+    const yaw = pose?.kind === 'star' ? pose.yaw : 0
+    const side = PYRAMID_BASE[size] * (Math.abs(Math.cos(yaw)) + Math.abs(Math.sin(yaw))) * scale
     return { across: side, deep: side }
 }
 
