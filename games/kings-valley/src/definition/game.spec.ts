@@ -270,15 +270,35 @@ describe('Setting up', () => {
         ).toEqual(['C1', 'A1', 'B1', 'D1', 'E1', 'C5', 'A5', 'B5', 'D5', 'E5'])
     })
 
+    it('puts each king in its first row’s wide corner on King’s Valley Hex', () => {
+        const pieces = startingPieces(Layout.Hex, Setup.Standard)
+        expect(
+            names(
+                Layout.Hex,
+                pieces.map((piece) => piece.cell)
+            )
+        ).toEqual(['A1', 'B1', 'C1', 'D1', 'E1', 'E5', 'A5', 'B5', 'C5', 'D5'])
+    })
+
     it('trades the kings to retrieve them', () => {
         for (const layout of Object.values(Layout)) {
-            const pieces = startingPieces(layout, Setup.RetrieveTheKing)
-            const board = new HydratedKingsValleyBoard({ layout, pieces, pillars: [] })
-            const geometry = geometryOf(layout)
-            const middle = (geometry.size - 1) / 2
-            expect(board.kingOf(Color.White).cell).toBe(geometry.homes.black[middle])
-            expect(board.kingOf(Color.Black).cell).toBe(geometry.homes.white[middle])
+            const board = (setup: Setup) =>
+                new HydratedKingsValleyBoard({
+                    layout,
+                    pieces: startingPieces(layout, setup),
+                    pillars: []
+                })
+            const standard = board(Setup.Standard)
+            const retrieve = board(Setup.RetrieveTheKing)
+            expect(retrieve.kingOf(Color.White).cell).toBe(standard.kingOf(Color.Black).cell)
+            expect(retrieve.kingOf(Color.Black).cell).toBe(standard.kingOf(Color.White).cell)
         }
+        expect(
+            names(
+                Layout.Hex,
+                startingPieces(Layout.Hex, Setup.RetrieveTheKing).map((piece) => piece.cell)
+            )
+        ).toEqual(['E5', 'B1', 'C1', 'D1', 'E1', 'A1', 'A5', 'B5', 'C5', 'D5'])
     })
 
     it('gives the light side to the first player, as configured', () => {
@@ -355,9 +375,11 @@ describe('Sliding', () => {
     it('slides six ways on King’s Valley Hex, along one diagonal only', () => {
         const game = createGame({ board: Layout.Hex })
         const state = start(game)
+        // The king in the wide corner runs along the long line across the valley to D4, under the
+        // dark king.
         expect(stops(game, state, 'A1')).toEqual(['A4', 'D4'])
         expect(stops(game, state, 'E1')).toEqual(['E4'])
-        // The king runs up its file across the valley to C4, under the dark king.
+        // A soldier runs up its file across the valley to C4.
         expect(stops(game, state, 'C1')).toEqual(['C4', 'E3'])
         const classic = createGame()
         expect(stops(classic, start(classic), 'E1')).toEqual(['B4', 'E4'])

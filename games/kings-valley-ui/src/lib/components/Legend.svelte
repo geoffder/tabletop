@@ -70,7 +70,7 @@
         {#if retrieve}
             <section>
                 <h3>Retrieve the King</h3>
-                <p>The kings start swapped, each in the middle of the other side's first row.</p>
+                <p>The kings start swapped, each where the other side's king would.</p>
             </section>
         {/if}
         {#if layout === Layout.MoonLabyrinth}

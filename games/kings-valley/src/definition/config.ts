@@ -51,13 +51,13 @@ const SETUP_CHOICES = [
     {
         name: 'Standard',
         value: Setup.Standard,
-        description: 'Each king starts in the middle of its own first row.'
+        description:
+            "Each king starts in the middle of its own first row, or on King's Valley Hex in that row's wide corner."
     },
     {
         name: 'Retrieve the King',
         value: Setup.RetrieveTheKing,
-        description:
-            "The kings trade places: each starts in the middle of the other side's first row."
+        description: "The kings trade places: each starts where the other side's king would."
     }
 ]
 

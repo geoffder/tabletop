@@ -13,8 +13,8 @@ The Board option offers four boards; Classic is the default.
 
 ## Setup
 
-- **Each side's pieces fill its first row**, the king in the middle: light on row 1, dark on the last row.
-- **Retrieve the King** is an option at game creation, off by default: the kings trade places, each starting in the middle of the other side's first row. Logy Games gives it for Classic; it applies to every board here, as AbstractPlay applies it to both its Labyrinths.
+- **Each side's pieces fill its first row**, the king in the middle: light on row 1, dark on the last row. On Hex the king starts in its row's wide corner instead, light on A1 and dark on E5, at either end of the long line through the valley.
+- **Retrieve the King** is an option at game creation, off by default: the kings trade places, each starting where the other side's king would. Logy Games gives it for Classic; it applies to every board here, as AbstractPlay applies it to both its Labyrinths.
 - **The light side moves first.** The First player option chooses who plays it: Random (the default), the game creator, or the opponent. The creator is the seat whose user created the game; in a local game, where every seat belongs to that user, it is the first seat. If the creator does not play, the first player is drawn. Tournaments seat players in order: seat one plays light whatever the option says.
 
 ## A move

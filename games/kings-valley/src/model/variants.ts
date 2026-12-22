@@ -10,6 +10,6 @@ export enum Layout {
 
 export enum Setup {
     Standard = 'Standard',
-    // Retrieve the King: the kings trade places, each in the middle of the other side's first row.
+    // Retrieve the King: the kings trade places, each starting where the other side's king would.
     RetrieveTheKing = 'RetrieveTheKing'
 }
