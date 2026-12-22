@@ -64,24 +64,29 @@ function workOut(
     { clear, spare, dodge, rises = [], tips = [], reach = 0 }: KeepOff
 ): Point[] {
     const whole = zoneOf(card, { x: 0, y: 0 })
-    const seen = pieces.map((piece, index) => ({
-        ...piece,
-        rise: rises[index] ?? 0,
-        tip: tips[index]
-    }))
+    const seen = pieces.map((piece, index) => seenOf(piece, rises[index] ?? 0, tips[index]))
     const settled = settle(whole, seen, clear, spare)
     const [lone] = pieces
     const [from] = settled
     if (lone && from && pieces.length === 1 && dodge?.length && reach > 0) {
         const away = reach * Math.max(lone.across, lone.deep)
-        const spot = dodging(whole, lone, from, away, clear, spare, dodge, rises[0] ?? 0, tips[0])
+        const spot = dodging(whole, seen[0] ?? seenOf(lone, 0), from, away, clear, spare, dodge)
         if (spot) return [spot]
     }
     return settled
 }
 
-// A pyramid's footprint and how far it is seen to rise past it, as a share of its size.
-type Seen = Footprint & { readonly rise: number; readonly tip?: Point }
+// A pyramid's footprint and how far it is seen to rise past it, as a share of its size; `taper`,
+// how much its half-breadth as seen shrinks for each unit it rises: standing up it is drawn as a
+// triangle from its foot's near edge to its peak, lying on its side (pointing its tip along `tip`)
+// or seen from above as the rectangle it covers (taper 0).
+type Seen = Footprint & { readonly rise: number; readonly tip?: Point; readonly taper: number }
+
+function seenOf(piece: Footprint, rise: number, tip?: Point): Seen {
+    const tall = piece.deep + rise * Math.max(piece.across, piece.deep)
+    const taper = rise > 0 && tip === undefined ? piece.across / 2 / tall : 0
+    return { ...piece, rise, tip, taper }
+}
 
 function settle(
     whole: Zone,
@@ -123,7 +128,7 @@ function settle(
 }
 
 // How many of the arrangements tried, the least costly, are refined.
-const STARTS = 16
+const STARTS = 8
 // What crowding costs: a pyramid's foot over the coins most, which it hides; rising, as seen, from
 // in front of them across them less, as only its top hides them (one behind them they cover, the
 // board drawing far things first, so its foot may come right up to them), and close by them a
@@ -138,19 +143,20 @@ const STARTS = 16
 // it does not hang far off before it covers a name); and its rise past the card's far edge, over
 // the card behind, a little, as much as is seen of it there, its narrowing top.
 const OVER_CLEAR = 8
-const RISING_OVER_CLEAR = 0.6
+const RISING_OVER_CLEAR = 1.2
 const NEAR_CLEAR = 0.4
 const OVER_SPARE = 0.35
-const RISING_OVER_SPARE = 0.65
+const RISING_OVER_SPARE = 3
 const OFF_CARD = 2
 const TIP_OFF_CARD = 3
-const SEEN_OVER = 1.5
+const SEEN_OVER = 3
 const RISE_PAST = 0.2
 const GAP = 10
 const NEAR_ANOTHER = 0.2
 
 // Worked out with plain numbers rather than zones, as it is called many thousands of times a
-// board; the sums are taken in the same order as the zones' would be.
+// board. Each pyramid is seen as it is drawn (Seen): its half-breadth at height y is
+// `reach - taper·y`, from its foot's near edge to its seen far edge.
 function costOf(
     card: Zone,
     pieces: readonly Seen[],
@@ -169,20 +175,36 @@ function costOf(
         const near = at.y - piece.deep / 2
         const far = at.y + piece.deep / 2
         const seenFar = far + piece.rise * Math.max(piece.across, piece.deep)
+        const reach = piece.across / 2 + piece.taper * near
         cost += offCard(left, right, near, far, card, piece.tip)
         cost += risenPast(right - left, far, seenFar, card.far) * RISE_PAST
         if (clear) {
             cost +=
-                footAndRise(left, right, near, far, seenFar, clear, OVER_CLEAR, RISING_OVER_CLEAR) +
+                footAndSeen(
+                    left,
+                    right,
+                    near,
+                    far,
+                    seenFar,
+                    at.x,
+                    reach,
+                    piece.taper,
+                    clear,
+                    OVER_CLEAR,
+                    RISING_OVER_CLEAR
+                ) +
                 overlapOf(left - half, right + half, near - half, far + half, clear) * NEAR_CLEAR
         }
         if (spare) {
-            cost += footAndRise(
+            cost += footAndSeen(
                 left,
                 right,
                 near,
                 far,
                 seenFar,
+                at.x,
+                reach,
+                piece.taper,
                 spare,
                 OVER_SPARE,
                 RISING_OVER_SPARE
@@ -197,30 +219,35 @@ function costOf(
             const otherNear = there.y - other.deep / 2
             const otherFar = there.y + other.deep / 2
             const otherSeenFar = otherFar + other.rise * Math.max(other.across, other.deep)
+            // Apart by GAP or more, neither their feet nor their bodies meet.
+            const close = overlapOfBoth(
+                left - half,
+                right + half,
+                near - half,
+                seenFar + half,
+                otherLeft - half,
+                otherRight + half,
+                otherNear - half,
+                otherSeenFar + half
+            )
+            if (close === 0) continue
+            const otherReach = other.across / 2 + other.taper * otherNear
             cost +=
+                close * NEAR_ANOTHER +
                 overlapOfBoth(left, right, near, far, otherLeft, otherRight, otherNear, otherFar) +
-                overlapOfBoth(
-                    left,
-                    right,
+                spanOverlap(
+                    at.x,
+                    reach,
+                    piece.taper,
                     near,
                     seenFar,
-                    otherLeft,
-                    otherRight,
+                    there.x,
+                    otherReach,
+                    other.taper,
                     otherNear,
                     otherSeenFar
                 ) *
-                    SEEN_OVER +
-                overlapOfBoth(
-                    left - half,
-                    right + half,
-                    near - half,
-                    seenFar + half,
-                    otherLeft - half,
-                    otherRight + half,
-                    otherNear - half,
-                    otherSeenFar + half
-                ) *
-                    NEAR_ANOTHER
+                    SEEN_OVER
         }
     }
     return cost
@@ -257,27 +284,153 @@ function offSide(past: number, length: number, breadth: number, tipward: boolean
     return ((over * over) / (2 * length)) * breadth * TIP_OFF_CARD
 }
 
-// A pyramid's foot, `near` to `far`, over `zone`, weighed `foot`, and its body as it rises to
-// `seenFar`, weighed `rise`: the two share their breadth, worked out once.
-function footAndRise(
+// A pyramid's foot, `near` to `far`, over `zone`, weighed `foot`, and its body as it is seen
+// rising to `seenFar`, weighed `rise`: neither reaches it where the foot's breadth does not.
+function footAndSeen(
     left: number,
     right: number,
     near: number,
     far: number,
     seenFar: number,
+    x: number,
+    reach: number,
+    taper: number,
     zone: Zone,
     foot: number,
     rise: number
 ): number {
+    if (right <= zone.left || left >= zone.right || near >= zone.far) return 0
     const across = Math.min(right, zone.right) - Math.max(left, zone.left)
-    if (across <= 0) return 0
-    const from = Math.max(near, zone.near)
-    const footDeep = Math.min(far, zone.far) - from
-    const seenDeep = Math.min(seenFar, zone.far) - from
+    const footDeep = Math.min(far, zone.far) - Math.max(near, zone.near)
     return (
         (footDeep > 0 ? across * footDeep * foot : 0) +
-        (seenDeep > 0 ? across * seenDeep * rise : 0)
+        seenOverZone(x, reach, taper, near, seenFar, zone) * rise
     )
+}
+
+// How much of `zone` a pyramid seen from `near` to `seenFar` covers, its half-breadth at height y
+// `reach - taper·y` about `x`. Against a zone the breadth shared at half-breadth h is
+// min(h, right - x) + min(h, x - left), or nothing, so it is summed in closed form (sharedUpTo)
+// over the half-breadths the stretch runs through, sorting nothing.
+function seenOverZone(
+    x: number,
+    reach: number,
+    taper: number,
+    near: number,
+    seenFar: number,
+    zone: Zone
+): number {
+    const from = Math.max(near, zone.near)
+    const to = Math.min(seenFar, zone.far)
+    if (to <= from) return 0
+    const widest = reach - taper * from
+    if (x + widest <= zone.left || x - widest >= zone.right) return 0
+    if (taper === 0) {
+        return (Math.min(x + widest, zone.right) - Math.max(x - widest, zone.left)) * (to - from)
+    }
+    const a = zone.right - x
+    const b = x - zone.left
+    const least = Math.min(a, b)
+    const most = Math.max(a, b)
+    return (sharedUpTo(widest, least, most) - sharedUpTo(reach - taper * to, least, most)) / taper
+}
+
+// The breadth a span of half-breadth t shares with a zone reaching `least` and `most` either
+// side of its middle (least + most > 0), summed over t from nothing to `h`.
+function sharedUpTo(h: number, least: number, most: number): number {
+    if (h <= 0) return 0
+    if (least >= 0) {
+        if (h <= least) return h * h
+        if (h <= most) return (h * h + 2 * least * h - least * least) / 2
+        return (most * most + 2 * least * most - least * least) / 2 + (least + most) * (h - most)
+    }
+    if (h <= -least) return 0
+    if (h <= most) return ((h + least) * (h + least)) / 2
+    return ((most + least) * (most + least)) / 2 + (least + most) * (h - most)
+}
+
+// The area two shapes share, each a span about its middle `x` whose half-breadth at height y is
+// `reach - taper·y`, from `near` to `far`: a rectangle (taper 0) or a pyramid standing as seen,
+// narrowing to its peak. Their overlap's breadth changes evenly between the heights where an edge
+// of one crosses an edge of the other, so each stretch between them is summed exactly as a
+// trapezoid. Called many thousands of times a board, it allocates nothing: the heights go in
+// HEIGHTS.
+function spanOverlap(
+    ax: number,
+    aReach: number,
+    aTaper: number,
+    aNear: number,
+    aFar: number,
+    bx: number,
+    bReach: number,
+    bTaper: number,
+    bNear: number,
+    bFar: number
+): number {
+    const from = Math.max(aNear, bNear)
+    const to = Math.min(aFar, bFar)
+    if (to <= from) return 0
+    // Each is widest at the bottom of the stretch, as a taper only narrows going up.
+    const aHalf = aReach - aTaper * from
+    const bHalf = bReach - bTaper * from
+    if (ax + aHalf <= bx - bHalf || bx + bHalf <= ax - aHalf) return 0
+    if (aTaper === 0 && bTaper === 0) {
+        const across = Math.min(ax + aHalf, bx + bHalf) - Math.max(ax - aHalf, bx - bHalf)
+        return across * (to - from)
+    }
+    // Where each edge of one meets each of the other: right with right, left with left, and
+    // each right with the other's left.
+    let count = 0
+    HEIGHTS[count++] = from
+    count = crossing(count, ax + aReach - bx - bReach, bTaper - aTaper, from, to)
+    count = crossing(count, ax - aReach - bx + bReach, aTaper - bTaper, from, to)
+    count = crossing(count, ax + aReach - bx + bReach, -aTaper - bTaper, from, to)
+    count = crossing(count, ax - aReach - bx - bReach, aTaper + bTaper, from, to)
+    HEIGHTS[count++] = to
+    for (let i = 1; i < count; i++) {
+        const height = HEIGHTS[i] ?? 0
+        let j = i - 1
+        while (j >= 0 && (HEIGHTS[j] ?? 0) > height) {
+            HEIGHTS[j + 1] = HEIGHTS[j] ?? 0
+            j--
+        }
+        HEIGHTS[j + 1] = height
+    }
+    let area = 0
+    let below = from
+    let belowBreadth = breadthAt(from, ax, aReach, aTaper, bx, bReach, bTaper)
+    for (let i = 1; i < count; i++) {
+        const above = HEIGHTS[i] ?? to
+        const aboveBreadth = breadthAt(above, ax, aReach, aTaper, bx, bReach, bTaper)
+        area += ((belowBreadth + aboveBreadth) / 2) * (above - below)
+        below = above
+        belowBreadth = aboveBreadth
+    }
+    return area
+}
+const HEIGHTS = new Float64Array(6)
+
+// Adds the height between `from` and `to` where `offset + slope·y` is nothing, if there is one.
+function crossing(count: number, offset: number, slope: number, from: number, to: number): number {
+    if (slope === 0) return count
+    const y = -offset / slope
+    if (y > from && y < to) HEIGHTS[count++] = y
+    return count
+}
+
+// How broad two spans' overlap is at height y.
+function breadthAt(
+    y: number,
+    ax: number,
+    aReach: number,
+    aTaper: number,
+    bx: number,
+    bReach: number,
+    bTaper: number
+): number {
+    const aHalf = aReach - aTaper * y
+    const bHalf = bReach - bTaper * y
+    return Math.max(0, Math.min(ax + aHalf, bx + bHalf) - Math.max(ax - aHalf, bx - bHalf))
 }
 
 function overlapOf(left: number, right: number, near: number, far: number, zone: Zone): number {
@@ -358,56 +511,18 @@ function risenPast(across: number, far: number, seenFar: number, cardFar: number
     return past > 0 && rise > 0 ? ((past * past) / (2 * rise)) * across : 0
 }
 
-// A pyramid as it is seen over the card: its breadth `across` at `near`, narrowing to nothing at
-// its peak, `peak`, about `x`; or the rectangle `near` to `peak` when it does not narrow.
-type Silhouette = { x: number; across: number; near: number; peak: number; narrows: boolean }
-
-// How much of `zone` the silhouette covers. Its breadth within the zone changes evenly between
-// the heights where a side of it crosses an edge of the zone, so each stretch between them is
-// summed exactly as a trapezoid.
-function seenOver({ x, across, near, peak, narrows }: Silhouette, zone: Zone): number {
-    const from = Math.max(near, zone.near)
-    const to = Math.min(peak, zone.far)
-    if (to <= from) return 0
-    const half = across / 2
-    if (!narrows) {
-        const breadth = Math.min(x + half, zone.right) - Math.max(x - half, zone.left)
-        return breadth > 0 ? breadth * (to - from) : 0
-    }
-    const halfAt = (y: number) => (half * (peak - y)) / (peak - near)
-    const breadthAt = (y: number) => {
-        const h = halfAt(y)
-        return Math.max(0, Math.min(x + h, zone.right) - Math.max(x - h, zone.left))
-    }
-    // The heights where the silhouette is as wide, from its middle, as an edge of the zone is far.
-    const heights = [x - zone.left, zone.right - x, zone.left - x, x - zone.right]
-        .filter((h) => h > 0 && h < half)
-        .map((h) => peak - (h * (peak - near)) / half)
-        .filter((y) => y > from && y < to)
-        .toSorted((a, b) => a - b)
-    let area = 0
-    let below = from
-    for (const above of [...heights, to]) {
-        area += ((breadthAt(below) + breadthAt(above)) / 2) * (above - below)
-        below = above
-    }
-    return area
-}
-
 function dodging(
     card: Zone,
-    piece: Footprint,
+    piece: Seen,
     from: Point,
     away: number,
     clear: Zone | undefined,
     spare: Zone | undefined,
-    dodge: readonly Weighed[],
-    rise: number,
-    tip: Point | undefined
+    dodge: readonly Weighed[]
 ): Point | undefined {
     const step = 3
     const tolerance = 0.005 * piece.across * piece.deep
-    const narrows = rise > 0 && tip === undefined
+    const tall = piece.rise * Math.max(piece.across, piece.deep)
     let best: Point | undefined
     let least = Infinity
     for (let x = card.left + piece.across / 2; x <= card.right - piece.across / 2; x += step) {
@@ -417,14 +532,16 @@ function dodging(
             const dy = y - from.y
             if (dx * dx + dy * dy > away * away) continue
             if (crowdingOf(card, [piece], [at], clear) > tolerance) continue
-            const box = zoneOf(piece, at)
-            const peak = box.far + rise * Math.max(piece.across, piece.deep)
-            const seen = { x, across: piece.across, near: box.near, peak, narrows }
+            const near = y - piece.deep / 2
+            const far = y + piece.deep / 2
+            const peak = far + tall
+            const reach = piece.across / 2 + piece.taper * near
+            const over = (zone: Zone) => seenOverZone(x, reach, piece.taper, near, peak, zone)
             const score =
-                dodge.reduce((sum, zone) => sum + seenOver(seen, zone) * (zone.weight ?? 1), 0) +
-                (spare ? seenOver(seen, spare) * DODGE_SPARE : 0) +
-                risenPast(piece.across, box.far, peak, card.far) * 1.5 +
-                (clear ? seenOver(seen, clear) * 2 : 0) +
+                dodge.reduce((sum, zone) => sum + over(zone) * (zone.weight ?? 1), 0) +
+                (spare ? over(spare) * DODGE_SPARE : 0) +
+                risenPast(piece.across, far, peak, card.far) * 1.5 +
+                (clear ? over(clear) * 2 : 0) +
                 (dx * dx + dy * dy) * 0.05
             if (score < least) {
                 least = score
