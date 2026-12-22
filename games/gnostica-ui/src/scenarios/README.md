@@ -90,6 +90,14 @@ Four players on a 5×4 board of twenty territories (majors, royalty and spot car
 
 Four players on a 4×4 board of sixteen territories, mostly majors and royalty (the longest columns of coins), three pyramids on each in a mix of sizes and facings. Bob (red) to play.
 
-- Open the coin trial menu (the dashed coin button beside the view options) and pick each **Coin size**: the coins grow and the pyramids move to keep clear of them, crowding each other on the cards.
-- Pick a **Coin thickness** other than Flat: each coin shows its edge below it, towards the viewer, on cards lying across too, and the cyan marks round the pyramids Bob may choose, and round the cards, draw under the coins, the pyramids still over them.
+- Drag the view menu's **Coin size** slider: the coins grow and the pyramids move to keep clear of them, crowding each other on the cards.
+- The coins are thick: each shows its edge below it, towards the viewer, on cards lying across too, and the cyan marks round the pyramids Bob may choose, and round the cards, draw under the coins, the pyramids still over them. **Flat coins** draws them without it.
 - Toggle **Minimal faces**, **Square tiles** and **Top-down view**: the same crowding in each look.
+
+## Three larges
+
+Four players on a 4×2 board of majors: three large pyramids on each of six (the Magician, the Hierophant, the Chariot, Justice, Temperance and the High Priestess, standing and lying across, all standing up, or pointing ways mixed), and a large one alone, standing up, on the Moon and the Wheel of Fortune, both lying across, their names up their right ends. Alice (red) to play.
+
+- Pick **Minimal faces** (Light or Dark) and drag **Coin size** from ×1 to ×1.8: the coins grow and the pyramids keep clear of them. Up to ×1.45 the three larges on each card stand clear of the coins and of each other, covering a major's name where there is no other room; past ×1.5 a lying pyramid's tip reaches off the card before the pyramids hide one another (the Chariot at ×1.8: its two lying pyramids base to base, their tips over the cards either side).
+- At every size the lone pyramids on the Moon and the Wheel of Fortune leave the names clear: from about ×1.6, where the coins leave too little room beside the name, each stands behind the coins, its peak over the card behind. Toggle **Lone pyramids dodge** (dev harness): the same with it off.
+- Pick the tarot faces: the same pyramids keep off the art's name banners.

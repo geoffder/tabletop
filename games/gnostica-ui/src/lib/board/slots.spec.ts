@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FACINGS, PyramidSize } from '@tabletop/gnostica'
+import { COIN_SIZE_RANGE, Facing, FACINGS, PyramidSize } from '@tabletop/gnostica'
 import type { Point } from '@tabletop/common'
 import { cardFootprint, cardLayout } from './geometry.js'
 import { footprintOf, poseOfFacing } from './placement.js'
@@ -106,6 +106,29 @@ describe("a card's name", () => {
             }
         })
     }
+})
+
+describe("a major's name on a card lying across", () => {
+    // Its name runs up the card's right end, which the coins, at their largest, leave too little
+    // room beside for a large pyramid standing: it stands behind them, its peak over the card
+    // behind, rather than over the name.
+    it('is left clear by a large pyramid standing, the coins at their largest', () => {
+        const layout = cardLayout(false)
+        const card = cardFootprint(layout, { x: 0, y: 0 })
+        const size = COIN_SIZE_RANGE.max
+        const keepOff = { clear: coinZone(card, 3, 0, size), spare: nameZone(card), rises: [1.3] }
+        const pieces = [footprintOf(PyramidSize.Large, poseOfFacing(Facing.Up), layout.pieceScale)]
+        const offsets = slotOffsets(card, pieces, keepOff)
+        const seen = pieces.map((piece) => ({ ...piece, deep: piece.deep + 1.3 * piece.across }))
+        const shifted = offsets.map((at, index) => ({
+            x: at.x,
+            y: at.y + (1.3 * (pieces[index]?.across ?? 0)) / 2
+        }))
+        // Within half a percent of the pyramid's room.
+        const room = 0.005 * pieces[0]!.across * pieces[0]!.deep
+        expect(reach(card, seen, shifted, keepOff.spare).coins).toBeLessThan(room)
+        expect(reach(card, pieces, offsets, keepOff.clear).coins).toBeLessThan(room)
+    })
 })
 
 describe("thick coins' edges", () => {
