@@ -37,8 +37,8 @@
         y?: number
         r?: number
         tinted?: boolean
-        // Trial: the coin's edge showing below it, as a share of its radius, its milling ruled
-        // across it.
+        // The coin's edge showing below it, as a share of its radius, its milling ruled across
+        // it.
         thickness?: number
         table?: CoinTable
     } = $props()

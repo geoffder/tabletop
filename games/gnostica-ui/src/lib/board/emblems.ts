@@ -221,68 +221,14 @@ function roundCrown(cx: number, base: number, width: number, height: number): Em
     ]
 }
 
-// A crown of five plain spikes on a band.
-function spikedCrown(cx: number, base: number, width: number, height: number): Emblem {
-    const w = width / 2
-    const outline: [number, number][] = [[cx - w, base]]
-    for (let index = 0; index <= 4; index++) {
-        const x = cx - w + (index * width) / 4
-        outline.push([x, base - height * (index === 2 ? 1 : index % 2 ? 0.78 : 0.66)])
-        if (index < 4) outline.push([x + width / 8, base - height * 0.36])
-    }
-    outline.push([cx + w, base])
-    return [
-        { d: polygon(outline) },
-        cut(rect(r(cx - w), r(base - height * 0.24), width, r(height * 0.06)))
-    ]
-}
-
-// An imperial crown: a band, a dome of arches over it, an orb and cross on top.
-function archedCrown(cx: number, base: number, width: number, height: number): Emblem {
-    const w = width / 2
-    const band = base - height * 0.3
-    return [
-        {
-            d: `M${r(cx - w)} ${r(band)} H${r(cx + w)} V${r(base - height * 0.04)} Q${r(cx)} ${r(base + height * 0.08)} ${r(cx - w)} ${r(base - height * 0.04)} Z`
-        },
-        {
-            d: `M${r(cx - w)} ${r(band)} C${r(cx - w)} ${r(base - height * 0.95)} ${r(cx + w)} ${r(base - height * 0.95)} ${r(cx + w)} ${r(band)} Z`
-        },
-        {
-            d: `M${r(cx)} ${r(band)} V${r(base - height * 0.74)} M${r(cx - w * 0.5)} ${r(band)} C${r(cx - w * 0.5)} ${r(base - height * 0.62)} ${r(cx - w * 0.2)} ${r(base - height * 0.72)} ${r(cx - w * 0.05)} ${r(base - height * 0.74)} M${r(cx + w * 0.5)} ${r(band)} C${r(cx + w * 0.5)} ${r(base - height * 0.62)} ${r(cx + w * 0.2)} ${r(base - height * 0.72)} ${r(cx + w * 0.05)} ${r(base - height * 0.74)}`,
-            cut: true,
-            stroke: height * 0.06
-        },
-        { d: circle(cx, base - height * 0.84, width * 0.08) },
-        line(
-            `M${r(cx)} ${r(base - height * 0.9)} V${r(base - height * 1.12)} M${r(cx - width * 0.08)} ${r(base - height * 1.03)} H${r(cx + width * 0.08)}`,
-            height * 0.08
-        )
-    ]
-}
-
-export type CrownStyle = 'points' | 'round' | 'spikes' | 'arched'
-
-const CROWNS: Record<CrownStyle, typeof crown> = {
-    points: crown,
-    round: roundCrown,
-    spikes: spikedCrown,
-    arched: archedCrown
-}
-
-// A crown for royalty's ring: breaking it at the top, outlined clear of it, or resting on it,
-// its foot carried down into the ring where the ring curves away under its corners.
-export function ringCrown(style: CrownStyle, place: 'break' | 'rest'): Emblem {
-    const draw = CROWNS[style]
-    return place === 'break'
-        ? standingClear(draw(50, 10, 34, 22), 6)
-        : [{ d: rect(33, 3, 34, 5) }, ...draw(50, 4, 34, 22)]
-}
-
 // The same, outlined in the card's colour so that it stands clear of what it lies on.
 function standingClear(emblem: Emblem, gap: number): Emblem {
     return [...emblem.map((part) => ({ ...part, cut: true, stroke: gap })), ...emblem]
 }
+
+// Royalty's crown, resting on its ring, its foot carried down into the ring where the ring
+// curves away under its corners.
+export const RING_CROWN: Emblem = [{ d: rect(33, 3, 34, 5) }, ...crown(50, 4, 34, 22)]
 
 // A goat's head, horned and bearded, a pentagram standing on its point on its brow: the horns
 // rise out of the crown of its head and sweep up and out.
@@ -305,100 +251,10 @@ function goat(): Emblem {
     ]
 }
 
-// A lion's face cut in planes: a broad brow under small ears, the mane flaring in facets down its
-// cheeks to a broad chin; slanted eyes, a muzzle cut out round the nose and mouth.
-function lionA(notched: boolean): Emblem {
-    return [
-        {
-            d: polygon([
-                [29, 13],
-                [38, 19],
-                [62, 19],
-                [71, 13],
-                [76, 24],
-                [90, 32],
-                [84, 42],
-                [94, 52],
-                [84, 60],
-                [88, 72],
-                [72, 78],
-                [62, 90],
-                [50, 94],
-                [38, 90],
-                [28, 78],
-                [12, 72],
-                [16, 60],
-                [6, 52],
-                [16, 42],
-                [10, 32],
-                [24, 24]
-            ])
-        },
-        cut(
-            polygon([
-                [31, 19],
-                [36, 22],
-                [31.5, 25]
-            ])
-        ),
-        cut(
-            polygon([
-                [69, 19],
-                [64, 22],
-                [68.5, 25]
-            ])
-        ),
-        cut(
-            polygon([
-                [26, 41],
-                [44, 45],
-                [42, 51],
-                [29, 48]
-            ])
-        ),
-        cut(
-            polygon([
-                [74, 41],
-                [56, 45],
-                [58, 51],
-                [71, 48]
-            ])
-        ),
-        cut(
-            polygon([
-                [34, 57],
-                [66, 57],
-                [63, 73],
-                [50, 85],
-                [37, 73]
-            ])
-        ),
-        {
-            d: polygon([
-                [41, 57],
-                [59, 57],
-                [50, 67]
-            ])
-        },
-        line('M50 66 V72.5 L43 77.5 M50 72.5 L57 77.5', 2.6),
-        ...(notched
-            ? [
-                  cut(
-                      polygon([
-                          [45, 19],
-                          [55, 19],
-                          [50, 27]
-                      ])
-                  )
-              ]
-            : [])
-    ]
-}
-
-// Venus or Mars, a crown seated on the head: straight, or worn at a jaunty tilt to the right.
+// Venus or Mars, a crown seated on the head, worn at a jaunty tilt to the right.
 // Venus, its stem running as far below its ring as Mars's arrow reaches, round tip and all, the
 // cross bar a little way down it; both set a little high, to centre them crown to foot.
-function venus(tilted: boolean): Emblem {
+function venus(): Emblem {
     const head = 48
     const foot = head + 19.25
     const stem = 22 + 4.25
@@ -407,53 +263,25 @@ function venus(tilted: boolean): Emblem {
         line(circle(50, head, 15), 8.5),
         { d: rect(45.75, head + 14, 8.5, foot + stem - head - 14) },
         { d: rect(34, bar - 4, 32, 8) },
-        ...seated(head, tilted)
+        ...seated(head)
     ]
 }
 
 // Mars pointing down, the arrow a chevron.
-function mars(tilted: boolean): Emblem {
+function mars(): Emblem {
     const head = 48
     const tip = head + 19.25 + 22
     return [
         line(circle(50, head, 15), 8.5),
         { d: rect(45.75, head + 14, 8.5, tip - 1 - head - 14) },
         line(`M37 ${tip - 13} L50 ${tip} L63 ${tip - 13}`, 8.5),
-        ...seated(head, tilted)
+        ...seated(head)
     ]
 }
 
-function seated(head: number, tilted: boolean): Emblem {
+function seated(head: number): Emblem {
     const brow = head - 12
-    return tilted
-        ? turned(standingClear(roundCrown(56, brow, 34, 25), 4), `rotate(18 56 ${brow - 8})`)
-        : standingClear(roundCrown(50, brow, 36, 26), 4)
-}
-
-// The suits, drawn small enough to sit inside a ring.
-export const SUIT_EMBLEMS: Record<SuitPower, Emblem> = {
-    [PowerKind.Cup]: goblet(50, 26, 40),
-    // A staff leaning back, budding: its cut end at its head, a leaf either side of it and one
-    // lower down.
-    [PowerKind.Rod]: turned(
-        [
-            { d: rect(45, 20, 10, 62, 3) },
-            cut(ellipse(50, 21.5, 3.2, 1.6)),
-            { d: 'M55 30 C59 22 67 19 74 20 C71 27 64 32 55 35 Z' },
-            { d: 'M45 36 C41 28 33 25 26 26 C29 33 36 38 45 41 Z' },
-            { d: 'M55 56 C58 50 64 48 69 49 C67 54 62 58 55 60 Z' }
-        ],
-        'rotate(24 50 50)'
-    ),
-    // A pentacle: a five-pointed star drawn in one line, in a circle.
-    [PowerKind.Disc]: [line(circle(50, 50, 31), 4.5), line(pentagram(50, 51.5, 29), 4)],
-    // A sword upright: a long blade, a crossguard, a grip and a round pommel.
-    [PowerKind.Sword]: [
-        { d: 'M50 14 L56 24 V62 H44 V24 Z' },
-        { d: rect(33, 61, 34, 7, 3.5) },
-        { d: rect(46.5, 67, 7, 13) },
-        { d: circle(50, 84, 5) }
-    ]
+    return turned(standingClear(roundCrown(56, brow, 34, 25), 4), `rotate(18 56 ${brow - 8})`)
 }
 
 // The ring royalty's emblem sits in.
@@ -485,9 +313,9 @@ export const MAJOR_EMBLEMS: Record<Major, Emblem> = {
         { d: crescent(85, 50, 20, 93.5, 50, 18.3) }
     ],
     // Venus, as on the Empress's shield, a crown worn at a jaunty tilt to the right.
-    [Major.Empress]: venus(true),
+    [Major.Empress]: venus(),
     // Mars pointing down, a crown worn at a jaunty tilt to the right.
-    [Major.Emperor]: mars(true),
+    [Major.Emperor]: mars(),
     // The papal cross, of three bars.
     [Major.Hierophant]: [
         { d: rect(45.5, 10, 9, 81) },
@@ -652,113 +480,16 @@ export const MAJOR_EMBLEMS: Record<Major, Emblem> = {
     ]
 }
 
-// Other emblems to choose between, by name.
-export const EMBLEM_VARIANTS: Record<string, { major: Major; emblem: Emblem }> = {
-    'strength-faceted': { major: Major.Strength, emblem: lionA(true) },
-    'priestess-ankh': {
-        major: Major.HighPriestess,
-        emblem: [
-            line(ellipse(50, 29, 11.5, 15), 8.5),
-            { d: rect(24, 45, 52, 9.5, 2) },
-            { d: 'M45 54 H55 L57.5 89 H42.5 Z' }
-        ]
-    },
-    // Her crown: the full moon held between horns, on a cap.
-    'priestess-crown': {
-        major: Major.HighPriestess,
-        emblem: [
-            { d: circle(50, 34, 15) },
-            { d: crescent(50, 42, 31, 50, 30, 28) },
-            { d: 'M28 86 C28 70 38 64 50 64 C62 64 72 70 72 86 Z' },
-            cut(rect(27, 76, 46, 3))
-        ]
-    },
-    // A crown of three points, each tipped with a ball.
-    'emperor-crown': {
-        major: Major.Emperor,
-        emblem: [
-            { d: 'M18 74 V40 L35 56 L50 30 L65 56 L82 40 V74 Z' },
-            { d: rect(18, 72, 64, 10, 1.5) },
-            { d: circle(18, 37, 5) },
-            { d: circle(50, 26, 5.5) },
-            { d: circle(82, 37, 5) },
-            cut(circle(50, 64, 4)),
-            cut(circle(33, 65, 3)),
-            cut(circle(67, 65, 3))
-        ]
-    },
-    'empress-straight': { major: Major.Empress, emblem: venus(false) },
-    'emperor-mars': { major: Major.Emperor, emblem: mars(false) },
-    'emperor-mars-tilted': { major: Major.Emperor, emblem: mars(true) },
-    // Mars pointing down, crowned.
-    'emperor-mars-old': {
-        major: Major.Emperor,
-        emblem: [
-            line(circle(50, 48, 15), 8.5),
-            { d: rect(45.75, 62, 8.5, 17) },
-            { d: 'M36 75 H64 L50 94 Z' },
-            ...crown(50, 32, 42, 27)
-        ]
-    },
-    // A throne, the crown left on its seat.
-    'emperor-throne': {
-        major: Major.Emperor,
-        emblem: [
-            line('M29 60 V18 M71 60 V18 M29 21 H71 M29 29 H71', 5.5),
-            { d: circle(29, 13, 4.5) },
-            { d: circle(71, 13, 4.5) },
-            { d: rect(20, 58, 60, 8, 2) },
-            { d: rect(24, 65, 7, 26, 1) },
-            { d: rect(69, 65, 7, 26, 1) },
-            ...crown(50, 58, 38, 25)
-        ]
-    },
-    // A throne, the crown hung on a corner of its back.
-    'emperor-throne-hung': {
-        major: Major.Emperor,
-        emblem: [
-            { d: 'M28 60 V22 C28 16 36 12 50 12 C64 12 72 16 72 22 V60 Z' },
-            cut(rect(35, 22, 30, 30, 3)),
-            { d: rect(20, 58, 60, 8, 2) },
-            { d: rect(24, 65, 7, 26, 1) },
-            { d: rect(69, 65, 7, 26, 1) },
-            ...standingClear(turned(crown(70, 22, 36, 23), 'rotate(22 70 15)'), 6)
-        ]
-    },
-    // A pitchfork.
-    'devil-fork': {
-        major: Major.Devil,
-        emblem: [
-            { d: rect(46.5, 42, 7, 50) },
-            {
-                d: 'M26 30 V34 C26 45 36 49 50 49 C64 49 74 45 74 34 V30 H67 V34 C67 39 61 42 50 42 C39 42 33 39 33 34 V30 Z'
-            },
-            { d: 'M26 31 V18 L22 22 L29.5 6 L37 22 L33 18 V31 Z' },
-            { d: 'M67 31 V18 L63 22 L70.5 6 L78 22 L74 18 V31 Z' },
-            { d: 'M46.5 44 V16 L42.5 20 L50 3 L57.5 20 L53.5 16 V44 Z' }
-        ]
-    }
-}
-
-// How the minimal faces are drawn, while their look is settled: the suits as bold silhouettes or
-// as the coins' drawings; how royalty's ring stands apart from the pips'; and any
-// emblems swapped for their variants.
+// How the minimal faces are drawn, as the view menu sets them.
 export type MinimalStyle = {
-    // What takes the suit's colour: nothing, the ring, the whole emblem, the name and number, or
-    // a pale wash over the card's pale parts (the view menu's Colour wash).
-    colour: 'mono' | 'ring' | 'emblem' | 'name' | 'wash'
+    // Whether the suit's colour washes the card's pale parts (the view menu's Colour wash).
+    colour: 'mono' | 'wash'
     // How far the wash goes from the pale parts' colour to the suit's.
     wash: number
     // The card dark and its emblem, number and name pale, a negative of the print-and-play deck's
     // (the view menu's Minimal faces: Dark), with a fine pale line round its edge setting it off
     // the table; a wash then colours the pale parts.
     negative: boolean
-    suits: 'bold' | 'coin'
-    royal: 'filled' | 'double' | 'crowned'
-    // A crowned ring's crown and where it stands.
-    crown: CrownStyle
-    crownPlace: 'break' | 'rest'
-    emblems: readonly string[]
     // How far a pyramid alone on a card may stand aside from its emblem (and royalty's crown),
     // as a share of its size: none when 0.
     dodge: number
@@ -768,11 +499,6 @@ export const MINIMAL_STYLE: MinimalStyle = {
     colour: 'mono',
     wash: 0.36,
     negative: false,
-    suits: 'coin',
-    royal: 'crowned',
-    crown: 'points',
-    crownPlace: 'rest',
-    emblems: [],
     dodge: 0.45
 }
 
@@ -943,12 +669,4 @@ export const SUIT_SCALE: Record<SuitPower, number> = {
     [PowerKind.Disc]: 1.365,
     [PowerKind.Sword]: 1.379,
     [PowerKind.Rod]: 1.4489
-}
-
-export function emblemFor(major: Major, chosen: readonly string[]): Emblem {
-    for (const name of chosen) {
-        const variant = EMBLEM_VARIANTS[name]
-        if (variant?.major === major) return variant.emblem
-    }
-    return MAJOR_EMBLEMS[major]
 }

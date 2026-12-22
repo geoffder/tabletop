@@ -15,7 +15,7 @@
     import {
         type Emblem,
         type EmblemPart,
-        emblemFor,
+        MAJOR_EMBLEMS,
         MAJOR_SCALE,
         SUIT_SCALE,
         emblemPlace,
@@ -23,8 +23,7 @@
         MINIMAL_STYLE,
         type MinimalStyle,
         RING,
-        ringCrown,
-        SUIT_EMBLEMS
+        RING_CROWN
     } from '$lib/board/emblems.js'
     import {
         type IconPart,
@@ -104,7 +103,7 @@
         )
     }
     // The card's pale parts and its dark ones: the card pale and its drawing dark, or, on a
-    // negative face (trial), the other way round. A wash colours the pale parts.
+    // negative face, the other way round. A wash colours the pale parts.
     const pale = $derived(
         look.colour === 'wash' ? mixed(colors.card, tint, look.wash) : colors.card
     )
@@ -112,9 +111,6 @@
     const figure = $derived(look.negative ? pale : colors.ink)
     // A negative face's pale edge: a line this wide just inside the card's edge.
     const EDGE_LINE = 2.4
-    const emblemInk = $derived(look.colour === 'emblem' ? tint : figure)
-    const ringInk = $derived(look.colour === 'emblem' || look.colour === 'ring' ? tint : figure)
-    const textInk = $derived(look.colour === 'emblem' || look.colour === 'name' ? tint : figure)
     // A suit drawn as its coin is: the coin's drawing in its ink lines, uncoloured, drawn heavier
     // as it is drawn larger, as near royalty's ring as the others.
     const coinEmblem = (kind: SuitPower): Emblem => {
@@ -153,13 +149,8 @@
         })
     }
     const emblem: Emblem = $derived(
-        power !== undefined
-            ? look.suits === 'coin'
-                ? coinEmblem(power)
-                : SUIT_EMBLEMS[power]
-            : emblemFor(major ?? 0, look.emblems)
+        power !== undefined ? coinEmblem(power) : MAJOR_EMBLEMS[major ?? 0]
     )
-    const filled = $derived(royal && look.royal === 'filled')
     // A major's emblem grown to fill about as much of the card as the rest, its lines kept.
     const grown = $derived(major !== undefined ? (MAJOR_SCALE[major] ?? 1) : 1)
 
@@ -180,9 +171,9 @@
     // playing card's index.
     const numberFont = $derived(major !== undefined ? nameFont : layout.name.font)
 
-    function paint(part: EmblemPart, inverted: boolean, drawn: string, thin = 1) {
-        const ink = inverted ? paper : drawn
-        const card = inverted ? drawn : paper
+    function paint(part: EmblemPart, thin = 1) {
+        const ink = figure
+        const card = paper
         if (part.parts) {
             // A coin's drawing: its ink and lines kept, its colours and paper left the card's.
             const tone = (value: string | undefined) =>
@@ -220,28 +211,14 @@
 
 <g transform="translate(0 {layout.emblem.y}) scale({layout.emblem.size / 100}) translate(-50 -50)">
     {#if suit !== undefined && royal}
-        {#if filled}
-            <circle cx="50" cy="50" r={RING.radius + RING.width / 2} fill={ringInk}></circle>
-        {:else}
-            <circle
-                cx="50"
-                cy="50"
-                r={RING.radius}
-                fill="none"
-                stroke={ringInk}
-                stroke-width={RING.width}
-            ></circle>
-            {#if royal && look.royal === 'double'}
-                <circle
-                    cx="50"
-                    cy="50"
-                    r={RING.radius + RING.width + 1.5}
-                    fill="none"
-                    stroke={ringInk}
-                    stroke-width="2.4"
-                ></circle>
-            {/if}
-        {/if}
+        <circle
+            cx="50"
+            cy="50"
+            r={RING.radius}
+            fill="none"
+            stroke={figure}
+            stroke-width={RING.width}
+        ></circle>
     {/if}
     <g transform="translate(50 50) scale({grown}) translate(-50 -50)">
         {#each emblem as part, index (index)}
@@ -250,17 +227,13 @@
                 transform={part.transform}
                 stroke-linecap="round"
                 stroke-linejoin="round"
-                {...paint(part, filled, filled ? ringInk : emblemInk, grown)}
+                {...paint(part, grown)}
             ></path>
         {/each}
     </g>
-    {#if royal && look.royal === 'crowned'}
-        {#each ringCrown(look.crown, look.crownPlace) as part, index (index)}
-            <path
-                d={part.d}
-                transform={part.transform}
-                stroke-linejoin="round"
-                {...paint(part, false, ringInk)}
+    {#if royal}
+        {#each RING_CROWN as part, index (index)}
+            <path d={part.d} transform={part.transform} stroke-linejoin="round" {...paint(part)}
             ></path>
         {/each}
     {/if}
@@ -278,7 +251,7 @@
                 font-size={numberFont * 10}
                 font-family={FONT}
                 font-weight="700"
-                fill={textInk}>{mark}</text
+                fill={figure}>{mark}</text
             >
         </g>
     {/each}
@@ -290,7 +263,7 @@
             font-size={numberFont * 10}
             font-family={FONT}
             font-weight="700"
-            fill={textInk}>{mark}</text
+            fill={figure}>{mark}</text
         >
     </g>
 {/if}
@@ -304,7 +277,7 @@
             font-family={FONT}
             font-weight="700"
             letter-spacing={-nameFont * 0.02 * 10}
-            fill={textInk}>{name}</text
+            fill={figure}>{name}</text
         >
     </g>
 {/if}
