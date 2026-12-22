@@ -25,7 +25,8 @@ import {
 import { PYRAMID_BASE, shipFootprint, type PyramidColor, type PyramidPose } from './pyramid.js'
 import { coinEdge, coinSlots, coinZone, faceZone, nameZone } from './coins.js'
 import { coinLook } from './coinLook.svelte.js'
-import { emblemBoxes } from './emblems.js'
+import { faceDodgeBoxes } from './dodge.js'
+import type { DodgeCircle } from './dodgeZones.js'
 import { type Footprint, slotOffsets } from './slots.js'
 import { onTable, type BoardView } from './view.js'
 
@@ -151,9 +152,12 @@ export function placeOnBoard(
                           : {}),
                       rises,
                       tips,
-                      // A lone pyramid standing aside from a minimal face's emblem.
+                      // A lone pyramid standing aside from what tells its card's face.
                       ...(layout.dodge
-                          ? { dodge: dodgeZones(card, territory.cardId), reach: layout.dodge }
+                          ? {
+                                dodge: dodgeZones(card, territory.cardId, layout.plain ?? false),
+                                reach: layout.dodge
+                            }
                           : {})
                   }
                 : { rises, tips }
@@ -174,16 +178,20 @@ export function placeOnBoard(
     return placed.toSorted((a, b) => b.depth - a.depth || a.at.x - b.at.x)
 }
 
-// A minimal face's emblem, its number and royalty's crown, where they lie on a card, each with
-// its weight.
-function dodgeZones(card: Footprint, cardId: number) {
+// What a lone pyramid stands aside from on a card's face (board/dodge.ts), where it lies on the
+// card, each with its weight.
+export function dodgeZones(
+    card: Footprint,
+    cardId: number,
+    plain: boolean,
+    circles?: readonly DodgeCircle[]
+) {
     const upright = liesAcrossFootprint(card)
         ? { width: card.deep, height: card.across }
         : { width: card.across, height: card.deep }
-    return emblemBoxes(upright.width, upright.height, cardId).map(({ weight, ...box }) => ({
-        ...faceZone(card, box),
-        weight
-    }))
+    return faceDodgeBoxes(cardId, upright.width, upright.height, plain, circles).map(
+        ({ weight, ...box }) => ({ ...faceZone(card, box), weight })
+    )
 }
 
 function liesAcrossFootprint(card: Footprint): boolean {

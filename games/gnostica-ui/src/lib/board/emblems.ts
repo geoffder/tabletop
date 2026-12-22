@@ -835,27 +835,34 @@ function keysOf(cardId: number): readonly KeyBox[] | undefined {
     return suit === undefined ? MAJOR_KEYS[cardId as Major] : SUIT_KEYS[suitPower(suit)]
 }
 
-// The upright card's parts a lone pyramid keeps off where it can, y down, each weighed by how
-// much it tells the card: what tells the emblem apart (KeyBox) and royalty's crown most, then the
-// number (a major's over its emblem, a minor's in its corners), then the rest of the emblem's
-// middle.
-export function emblemBoxes(width: number, height: number, cardId: number): FaceBox[] {
+// What tells a card's emblem apart, as chosen by eye before the /dodge page's circles: its key
+// boxes, or the middle of an emblem without any.
+export function emblemKeyBoxes(width: number, height: number, cardId: number): FaceBox[] {
     const { y, size } = emblemPlace(width, height)
-    const middle = size * 0.36
     const key = size * 0.22
-    const inBox = ([left, top, right, bottom]: KeyBox): FaceBox => ({
+    const keys = keysOf(cardId)
+    if (!keys?.length) return [{ left: -key, right: key, top: y - key, bottom: y + key, weight: 3 }]
+    return keys.map(([left, top, right, bottom]) => ({
         left: ((left - 50) / 100) * size,
         right: ((right - 50) / 100) * size,
         top: y + ((top - 50) / 100) * size,
         bottom: y + ((bottom - 50) / 100) * size,
         weight: 3
-    })
-    const keys = keysOf(cardId)
+    }))
+}
+
+// The upright card's parts a lone pyramid keeps off where it can, y down, each weighed by how
+// much it tells the card: what tells the emblem apart (KeyBox) and royalty's crown most, then the
+// number (a major's over its emblem, a minor's in its corners), then the rest of the emblem's
+// middle.
+// `keys` false leaves out what tells the emblem apart, for the circles placed on the /dodge page
+// (board/dodge.ts) to stand in for.
+export function emblemBoxes(width: number, height: number, cardId: number, keys = true): FaceBox[] {
+    const { y, size } = emblemPlace(width, height)
+    const middle = size * 0.36
     const boxes: FaceBox[] = [
         { left: -middle, right: middle, top: y - middle, bottom: y + middle, weight: 1 },
-        ...(keys?.length
-            ? keys.map(inBox)
-            : [{ left: -key, right: key, top: y - key, bottom: y + key, weight: 3 }])
+        ...(keys ? emblemKeyBoxes(width, height, cardId) : [])
     ]
     if (!isMajor(cardId)) {
         boxes.push(

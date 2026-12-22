@@ -28,8 +28,8 @@ export type CardLayout = {
     // How large the pyramids are drawn: as large as lets three large pyramids share a card clear
     // of a major's coins, whichever ways they lie (slots.ts, coins.ts).
     readonly pieceScale: number
-    // How far a pyramid alone on a minimal face stands aside from its emblem, as a share of its
-    // size (minimalLook's dodge); none on the tarot art.
+    // How far a pyramid alone on a card stands aside from what tells its face (board/dodge.ts), as
+    // a share of its size (minimalLook's dodge).
     readonly dodge?: number
     // Whether the cards show their minimal faces, which name only the majors.
     readonly plain?: boolean
