@@ -110,6 +110,8 @@
     )
     const paper = $derived(look.negative ? colors.ink : pale)
     const figure = $derived(look.negative ? pale : colors.ink)
+    // A negative face's pale edge: a line this wide just inside the card's edge.
+    const EDGE_LINE = 2.4
     const emblemInk = $derived(look.colour === 'emblem' ? tint : figure)
     const ringInk = $derived(look.colour === 'emblem' || look.colour === 'ring' ? tint : figure)
     const textInk = $derived(look.colour === 'emblem' || look.colour === 'name' ? tint : figure)
@@ -203,6 +205,18 @@
 </script>
 
 <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner} fill={paper}></rect>
+{#if look.negative}
+    <rect
+        x={-width / 2 + EDGE_LINE / 2}
+        y={-height / 2 + EDGE_LINE / 2}
+        width={width - EDGE_LINE}
+        height={height - EDGE_LINE}
+        rx={Math.max(corner - EDGE_LINE / 2, 1)}
+        fill="none"
+        stroke={figure}
+        stroke-width={EDGE_LINE}
+    ></rect>
+{/if}
 
 <g transform="translate(0 {layout.emblem.y}) scale({layout.emblem.size / 100}) translate(-50 -50)">
     {#if suit !== undefined && royal}
