@@ -1,3 +1,4 @@
+import type { GameAction } from '@tabletop/common'
 import { describe, expect, it } from 'vitest'
 import { SpaceKind } from '../model/board.js'
 import { cardPowers } from '../model/powers.js'
@@ -12,6 +13,19 @@ import { ActionType } from './actions.js'
 import type { PowerUse } from '../model/uses.js'
 import { Repetition } from './config.js'
 import { pyramid, SPOT, Table } from './tests/position.js'
+import { actionBase, createGame, engine, startGame } from './tests/playthrough.js'
+import { isEndTurn } from '../actions/endTurn.js'
+import { isRevealBids } from '../actions/revealBids.js'
+
+// What the last End turn, or the last reveal of the bids, recorded.
+function endTurnMetadata(actions: readonly GameAction[]) {
+    const last = actions.findLast((action) => isEndTurn(action))
+    return isEndTurn(last) ? last.metadata : undefined
+}
+function revealed(actions: readonly GameAction[]) {
+    const last = actions.findLast((action) => isRevealBids(action))
+    return isRevealBids(last) ? last.metadata : undefined
+}
 
 // Pieces: colour 0 small 0–4, medium 5–9, large 10–14; colour 1 small 15–19, medium 20–24,
 // large 25–29.
@@ -681,6 +695,10 @@ describe('challenges', () => {
         table.draw([], 0).endTurn()
         expect(table.state.endReason).toBe(EndReason.Challenge)
         expect(table.state.winningPlayerIds).toEqual([table.state.factions[0]?.playerId])
+        expect(endTurnMetadata(table.actions)).toMatchObject({
+            endReason: EndReason.Challenge,
+            winningPlayerIds: [table.state.factions[0]?.playerId]
+        })
     })
 
     it('fail without it, and in a two-player game the opponent wins', () => {
@@ -690,6 +708,10 @@ describe('challenges', () => {
         table.draw([], 0).endTurn()
         expect(table.state.endReason).toBe(EndReason.LastStanding)
         expect(table.state.winningPlayerIds).toEqual([table.state.factions[1]?.playerId])
+        expect(endTurnMetadata(table.actions)).toMatchObject({
+            endReason: EndReason.LastStanding,
+            winningPlayerIds: [table.state.factions[1]?.playerId]
+        })
     })
 
     it('eliminate a failed challenger and play on with three', () => {
@@ -733,6 +755,10 @@ describe('repetition', () => {
             flip(15, Facing.Up)
         }
         expect(table.state.endReason).toBe(EndReason.Repetition)
+        expect(endTurnMetadata(table.actions)).toMatchObject({
+            endReason: EndReason.Repetition,
+            winningPlayerIds: []
+        })
     })
 
     it('offers the next colour a refresh after a repeat', () => {
@@ -794,5 +820,32 @@ describe('the Star Wheel', () => {
         table.play(CUPS())
         table.use({ kind: UseKind.CreatePyramid, minionId: 10, x: 1, y: 0, facing: Facing.Up })
         expect(table.state.machineState).toBe(MachineState.FinishingTurn)
+    })
+})
+
+describe('bidding for first place', () => {
+    it('ends the game with no winner when the bids tie and a hand is left empty', () => {
+        const { game, state } = startGame(createGame())
+        const kings = [minorCard(Suit.Cups, KING), minorCard(Suit.Rods, KING)]
+        state.factions.forEach((faction, index) => {
+            faction.hand = [kings[index] as number]
+            faction.handCount = 1
+        })
+        let after = state
+        const processed: GameAction[] = []
+        for (const faction of state.factions) {
+            const bid = {
+                ...actionBase(game, faction.playerId),
+                type: ActionType.Bid,
+                factionId: faction.id,
+                cardId: faction.hand?.[0]
+            }
+            const result = engine.executeCanonicalAction({ game, state: after, action: bid })
+            after = result.updatedState
+            processed.push(...result.processedActions)
+        }
+        expect(after.endReason).toBe(EndReason.BiddingExhausted)
+        expect(after.winningPlayerIds).toEqual([])
+        expect(revealed(processed)).toMatchObject({ tie: true, exhausted: true })
     })
 })

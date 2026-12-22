@@ -3,7 +3,7 @@ import { Compile } from 'typebox/compile'
 import { GameAction, HydratableAction } from '@tabletop/common'
 import { ActionType } from '../definition/actions.js'
 import { Pyramid } from '../model/board.js'
-import type { HydratedGnosticaGameState } from '../model/gameState.js'
+import { EndReason, type HydratedGnosticaGameState } from '../model/gameState.js'
 import { FactionId } from '../model/pyramids.js'
 import { isTurnFaction } from './acting.js'
 
@@ -19,7 +19,10 @@ export const EndTurnMetadata = Type.Object({
     // A failed challenger's pyramids, back in the stash.
     removed: Type.Optional(Type.Array(Pyramid)),
     // The turn ended in a position seen before.
-    repeated: Type.Optional(Type.Boolean())
+    repeated: Type.Optional(Type.Boolean()),
+    // The game ended with this turn: why, and who won.
+    endReason: Type.Optional(Type.Enum(EndReason)),
+    winningPlayerIds: Type.Optional(Type.Array(Type.String()))
 })
 
 export type EndTurn = Type.Static<typeof EndTurn>

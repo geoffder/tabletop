@@ -2,7 +2,6 @@
     import {
         cardName,
         cardValue,
-        EndReason,
         isCardFrame,
         MachineState,
         pieceSize,
@@ -17,6 +16,7 @@
     import { boardPrompt, type Marked, orCard, promptsFor } from '$lib/model/powerPrompts.js'
     import { describerOf, factionLabel } from '$lib/model/names.js'
     import PowerCoin from './PowerCoin.svelte'
+    import GameEnd from './GameEnd.svelte'
     import PyramidGlyph from './PyramidGlyph.svelte'
     import { pyramidColor } from '$lib/board/placement.js'
     import type { PyramidColor } from '$lib/board/pyramid.js'
@@ -73,24 +73,6 @@
             ? `${factionLabel(session, session.actingFaction.id)}: `
             : ''
     )
-
-    const winners = $derived(
-        game.winningPlayerIds.map((playerId) => session.getPlayerName(playerId)).join(' and ')
-    )
-    const endText = $derived.by(() => {
-        switch (game.endReason) {
-            case EndReason.Challenge:
-                return `${winners} won the challenge`
-            case EndReason.LastStanding:
-                return `${winners} ${game.winningPlayerIds.length > 1 ? 'are' : 'is'} the last standing`
-            case EndReason.Repetition:
-                return 'Drawn by repetition'
-            case EndReason.BiddingExhausted:
-                return 'The bids tied until nobody had a card: everyone loses'
-            default:
-                return 'The game is over'
-        }
-    })
 
     // What the board marks beside the territories `spaces`: the pyramids, and the one territory
     // among them named, each said to be at its lowest level where a sword would destroy it.
@@ -175,7 +157,7 @@
     {/if}
     <div class="live" bind:this={live} hidden={still !== undefined}>
         {#if ended}
-            <span class="ending">{endText}</span>
+            <GameEnd />
         {:else if !acting}
             <span
                 >{lastLine ??
@@ -463,11 +445,6 @@
         font-size: 0.85em;
         color: var(--gn-table-ink-quiet);
         white-space: nowrap;
-    }
-
-    .ending {
-        font-size: 19px;
-        color: var(--gn-gold);
     }
 
     .inline {
