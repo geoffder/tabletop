@@ -1,8 +1,10 @@
 import type { GameAction } from '@tabletop/common'
 import {
     cardName,
+    type EndTurn,
     type Facing,
     ChallengeOutcome,
+    EndReason,
     isActivateCard,
     isBid,
     isDrawCards,
@@ -32,6 +34,8 @@ export type Describer = {
     factionName: (factionId: number) => string
     // The same as an owner: "Alice's", or "Alice's red".
     possessive: (factionId: number) => string
+    // A player by name, for those an ending names: "Bob".
+    playerName: (playerId: string) => string
     // Whether two colours are one player's.
     samePlayer: (a: number, b: number) => boolean
     colorOf: (factionId: number) => string
@@ -61,9 +65,10 @@ function spaces(count: number): string {
     return `${count} ${count === 1 ? 'space' : 'spaces'}`
 }
 
-function andList(items: readonly string[]): string {
-    if (items.length <= 1) return items.join('')
-    return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+// "A", "A and B", or "A, B, and C".
+export function andList(items: readonly string[]): string {
+    if (items.length <= 2) return items.join(' and ')
+    return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`
 }
 
 function describeUse(
@@ -192,13 +197,28 @@ export function describeStep(action: GameAction, names: Describer): string | und
             ? 'turned over nothing: the draw pile was empty'
             : `turned over ${cardName(card)} and played it`
     }
-    if (isEndTurn(action)) {
-        const outcome = action.metadata?.challengeOutcome
-        if (outcome === ChallengeOutcome.Won) return 'won the challenge'
-        if (outcome === ChallengeOutcome.Failed) return 'failed the challenge and is out'
-        return action.challenge ? 'called a challenge' : undefined
-    }
+    if (isEndTurn(action)) return describeEndTurn(action, names)
     return undefined
+}
+
+// The end of a turn: the challenge it settled or called, and the game, if it ended it.
+function describeEndTurn(action: EndTurn, names: Describer): string | undefined {
+    const metadata = action.metadata
+    const winners = (metadata?.winningPlayerIds ?? []).map(names.playerName)
+    switch (metadata?.endReason) {
+        case EndReason.Challenge:
+            return winners.length > 1
+                ? 'won the challenge and the game for their team'
+                : 'won the challenge and the game'
+        case EndReason.LastStanding:
+            return `failed the challenge and is out, leaving ${andList(winners)} the last standing`
+        case EndReason.Repetition:
+            return `${action.challenge ? 'called a challenge, but ' : ''}ended the turn in a position seen twice before: the game is drawn`
+    }
+    if (metadata?.challengeOutcome === ChallengeOutcome.Failed) {
+        return 'failed the challenge and is out'
+    }
+    return action.challenge ? 'called a challenge' : undefined
 }
 
 // One line for an action, from its input and metadata; undefined for one history skips.
@@ -208,6 +228,7 @@ export function describeAction(action: GameAction, names: Describer): string | u
     if (isRevealBids(action)) {
         const bids = action.metadata?.bids ?? []
         const list = bids.map((bid) => `${who(bid.factionId)} ${cardName(bid.cardId)}`).join(', ')
+        if (action.metadata?.exhausted) return `Bids tied (${list}) with a hand empty: nobody wins`
         return action.metadata?.tie ? `Bids tied (${list}): bid again` : `Bids: ${list}`
     }
     if (isTakeBidCards(action)) {

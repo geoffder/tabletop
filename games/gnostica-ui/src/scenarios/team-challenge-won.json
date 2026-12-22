@@ -1,0 +1,321 @@
+{
+    "game": {
+        "id": "scenario-team-challenge-won",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "gnostica",
+        "deleted": false,
+        "name": "Team challenge won",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bob",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-3",
+                "name": "Cleo",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-4",
+                "name": "Dan",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-5",
+                "name": "Eve",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-6",
+                "name": "Finn",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {
+            "target": "9",
+            "sides": "Teams",
+            "repetition": "Standard",
+            "starWheel": false,
+            "minorStartingBoard": false
+        },
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 622303373,
+        "activePlayerIds": ["player-6"],
+        "createdAt": "2026-12-22T20:50:59.587Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2026-12-22T20:50:59.587Z",
+        "protectedInformation": true
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "V334TMnJ5KatRPRhucBVO",
+        "gameId": "scenario-team-challenge-won",
+        "seed": 622303373,
+        "prng": {
+            "seed": 622303373,
+            "invocations": 10
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "5cd2e0a5c48dec117c776eb883a9bae62e347b73dcbf2fe95a8f96bcf5554756",
+            "invocations": 77
+        },
+        "masterSeed": "5c3e1d2b4a69788796a5b4c3d2e1f001",
+        "activePlayerIds": ["player-6"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-6",
+                "color": "red"
+            },
+            {
+                "playerId": "player-5",
+                "color": "blue"
+            },
+            {
+                "playerId": "player-3",
+                "color": "yellow"
+            },
+            {
+                "playerId": "player-1",
+                "color": "green"
+            },
+            {
+                "playerId": "player-2",
+                "color": "purple"
+            },
+            {
+                "playerId": "player-4",
+                "color": "black"
+            }
+        ],
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-6",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-6", "player-5", "player-3", "player-1", "player-2", "player-4"],
+            "turnCounts": {
+                "player-6": 0,
+                "player-5": 0,
+                "player-3": 0,
+                "player-1": 0,
+                "player-2": 0,
+                "player-4": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "ChoosingOption",
+        "factions": [
+            {
+                "id": 0,
+                "playerId": "player-6",
+                "color": "red",
+                "team": 0,
+                "hand": [23, 68],
+                "handCount": 2
+            },
+            {
+                "id": 1,
+                "playerId": "player-5",
+                "color": "blue",
+                "team": 1,
+                "hand": [65],
+                "handCount": 1
+            },
+            {
+                "id": 2,
+                "playerId": "player-3",
+                "color": "yellow",
+                "team": 0,
+                "hand": [51],
+                "handCount": 1
+            },
+            {
+                "id": 3,
+                "playerId": "player-1",
+                "color": "green",
+                "team": 1,
+                "hand": [37],
+                "handCount": 1
+            },
+            {
+                "id": 4,
+                "playerId": "player-2",
+                "color": "purple",
+                "team": 0,
+                "hand": [25],
+                "handCount": 1
+            },
+            {
+                "id": 5,
+                "playerId": "player-4",
+                "color": "black",
+                "team": 1,
+                "hand": [69],
+                "handCount": 1
+            }
+        ],
+        "seats": [0, 1, 2, 3, 4, 5],
+        "board": {
+            "territories": [
+                {
+                    "x": -1,
+                    "y": -1,
+                    "cardId": 19
+                },
+                {
+                    "x": 0,
+                    "y": -1,
+                    "cardId": 67
+                },
+                {
+                    "x": 1,
+                    "y": -1,
+                    "cardId": 18
+                },
+                {
+                    "x": -1,
+                    "y": 0,
+                    "cardId": 27
+                },
+                {
+                    "x": 0,
+                    "y": 0,
+                    "cardId": 17
+                },
+                {
+                    "x": 1,
+                    "y": 0,
+                    "cardId": 58
+                },
+                {
+                    "x": -1,
+                    "y": 1,
+                    "cardId": 38
+                },
+                {
+                    "x": 0,
+                    "y": 1,
+                    "cardId": 16
+                },
+                {
+                    "x": 1,
+                    "y": 1,
+                    "cardId": 32
+                },
+                {
+                    "x": 2,
+                    "y": 0,
+                    "cardId": 9
+                }
+            ],
+            "pyramids": [
+                {
+                    "id": 10,
+                    "x": -1,
+                    "y": -1,
+                    "facing": "up"
+                },
+                {
+                    "id": 5,
+                    "x": 1,
+                    "y": -1,
+                    "facing": "east"
+                },
+                {
+                    "id": 0,
+                    "x": 0,
+                    "y": 0,
+                    "facing": "north"
+                },
+                {
+                    "id": 20,
+                    "x": 0,
+                    "y": -1,
+                    "facing": "south"
+                },
+                {
+                    "id": 35,
+                    "x": -1,
+                    "y": 0,
+                    "facing": "west"
+                },
+                {
+                    "id": 50,
+                    "x": 1,
+                    "y": 0,
+                    "facing": "up"
+                },
+                {
+                    "id": 65,
+                    "x": -1,
+                    "y": 1,
+                    "facing": "north"
+                },
+                {
+                    "id": 80,
+                    "x": 0,
+                    "y": 1,
+                    "facing": "east"
+                },
+                {
+                    "id": 15,
+                    "x": 2,
+                    "y": 0,
+                    "facing": "west"
+                }
+            ]
+        },
+        "deck": {
+            "items": [
+                0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 20, 21, 22, 24, 26, 28, 29, 30,
+                31, 33, 34, 35, 36, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 52, 53, 54, 55,
+                56, 57, 59, 60, 61, 62, 63, 64, 66, 70, 71, 72, 73, 74, 75, 76, 77
+            ],
+            "remaining": 61
+        },
+        "discard": [],
+        "bidPool": [],
+        "positions": [],
+        "target": 9,
+        "starWheel": false,
+        "turn": {
+            "factionId": 0,
+            "frames": [],
+            "minionIds": [],
+            "used": {
+                "cup": [],
+                "rod": [],
+                "disc": [],
+                "sword": []
+            }
+        },
+        "challenge": {
+            "factionId": 0,
+            "lastTurn": true
+        }
+    },
+    "actions": []
+}

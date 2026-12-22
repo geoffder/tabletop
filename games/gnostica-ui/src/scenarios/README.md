@@ -52,7 +52,31 @@ The middle game with Bob's challenge standing, Alice to play before his last tur
 The middle game on Alice's own challenge's last turn, Alice to play it.
 
 - The banner in the board's bottom left corner reads **Your last turn | 5/9**, deep red and breathing.
-- End the turn short of 9 points: Alice is out, and the banner and card band go.
+- End the turn short of 9 points (Draw, Pass, **End turn**): Alice is out, and the banner and card band go. Bob is the last standing, so the game ends: the header reads **End of game**, and the action area reads **[blue pyramid] Bob won**, over "The last standing after Alice failed the challenge" (in a hosted game Bob reads **You won**, and Alice "after you failed"). The history's last line is "Alice failed the challenge and is out, leaving Bob the last standing".
+
+## Challenge won
+
+Alice on her own challenge's last turn, holding the Sun, the Moon and the Star: 9 of 9.
+
+- Tap **Draw**, **Pass**, then **End turn**: the game ends. The action area reads **[red pyramid] Alice won**, over "Alice ended the challenge's last turn with 9 points, 9 to win" (in a hosted game Alice reads **You won** and "You ended …"). The history's last line is "Alice won the challenge and the game".
+
+## Team challenge won
+
+The challenge won in teams of three: red, Finn's colour, holds the Sun, the Moon and the Star on its challenge's last turn; Cleo (yellow) and Bob (purple) are on red's team.
+
+- Tap **Draw**, **Pass**, then **End turn**: the action area reads **Finn, Cleo, and Bob won**, each name after their colour's pyramid, and "Finn ended the challenge's last turn with 9 points, 9 to win". In a hosted game Cleo's list starts with her: **You, Finn, and Bob won**. The history's last line is "Finn won the challenge and the game for their team".
+
+## Repetition draw
+
+Two players under **Draw on the third time**; the position Alice's turn leaves, if she changes nothing, has come round twice already.
+
+- Tap **Draw**, **Pass**, then **End turn**: the game is drawn. The action area reads **Drawn**, over "The same position came round a third time", and the history's last line is "Alice ended the turn in a position seen twice before: the game is drawn".
+
+## Bids run out
+
+The bidding for turn order with one card in each hand: Alice the King of Cups, Bob the King of Rods.
+
+- Bid Alice's King, then Bob's (the harness hands the bid to Bob): the bids tie with both hands empty, so nobody can bid again. The action area reads **Nobody won**, over "The bids tied with a hand left empty", and the history reads "Bids tied (Alice King of Cups, Bob King of Rods) with a hand empty: nobody wins".
 
 ## A hand of major arcana
 
