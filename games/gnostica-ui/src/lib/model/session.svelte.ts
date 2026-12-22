@@ -217,7 +217,7 @@ export class GnosticaGameSession extends GameSession<
     view: BoardView = $derived(boardView(this.flatBoard))
     layout: CardLayout = $derived({
         ...cardLayout(this.squareCards, this.turnedBoard),
-        dodge: this.plainFaces ? minimalLook.dodge : 0,
+        dodge: minimalLook.dodge,
         plain: this.plainFaces
     })
 
