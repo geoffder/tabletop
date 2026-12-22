@@ -1,15 +1,5 @@
-/* Trial lettering for the name banner drawn on a square tile (CardDrawing), nearer the tarot
-   art's own hand-drawn capitals than Georgia. SIL Open Font License; see each font's OFL text. */
-@font-face {
-    font-family: 'Gnostica Della Respira';
-    src: url('./della-respira.woff2') format('woff2');
-    font-display: swap;
-}
-@font-face {
-    font-family: 'Gnostica Marcellus SC';
-    src: url('./marcellus-sc.woff2') format('woff2');
-    font-display: swap;
-}
+/* The lettering of the name banner drawn on a square tile (CardDrawing), nearer the tarot art's
+   own hand-drawn capitals than Georgia. SIL Open Font License; see its OFL text. */
 @font-face {
     font-family: 'Gnostica IM Fell English SC';
     src: url('./im-fell-english-sc.woff2') format('woff2');
