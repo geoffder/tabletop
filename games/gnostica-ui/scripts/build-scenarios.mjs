@@ -12,10 +12,12 @@ import {
     GnosticaGameStateValidator,
     GnosticaInfo,
     GnosticaRuntime,
+    HydratedGnosticaGameState,
     Major,
     MachineState,
     minorCard,
     newTurn,
+    positionKey,
     Suit
 } from '@tabletop/gnostica'
 
@@ -33,7 +35,8 @@ const S = (rank) => minorCard(Suit.Swords, rank)
 // A piece id from its colour (0, 1, …), size (1–3) and which of the five.
 const piece = (faction, size, index = 0) => faction * 15 + (size - 1) * 5 + index
 
-// A game of `players` set out as given, colour `turn` choosing its option.
+// A game of `players` set out as given, colour `turn` choosing its option; or, `bidding`, every
+// colour about to bid for turn order.
 function position({
     players = 2,
     config = {},
@@ -41,7 +44,8 @@ function position({
     pyramids,
     hands,
     discard = [],
-    turn = 0
+    turn = 0,
+    bidding = false
 }) {
     const game = GnosticaRuntime.initializer.initializeGame(
         {
@@ -75,15 +79,20 @@ function position({
     const deck = Array.from({ length: 78 }, (_, id) => id).filter((id) => !used.has(id))
     state.deck = { items: deck, remaining: deck.length }
     state.bidPool = []
+    if (bidding) return checked(startedGame, state)
     state.turn = newTurn(turn)
     const playerId = state.factions[turn].playerId
     state.turnManager.series = [{ type: 'turn', playerId, start: 0 }]
     state.machineState = state.starWheel ? MachineState.MovingZodiac : MachineState.ChoosingOption
     state.activePlayerIds = [playerId]
+    return checked(startedGame, state)
+}
+
+function checked(game, state) {
     if (!GnosticaGameStateValidator.Check(state)) {
         throw Error(JSON.stringify([...GnosticaGameStateValidator.Errors(state)].slice(0, 3)))
     }
-    return { game: startedGame, state }
+    return { game, state }
 }
 
 function write(slug, name, scenario) {
@@ -333,6 +342,108 @@ for (const [slug, name, challenge] of [
     scenario.state.challenge = challenge
     write(slug, name, scenario)
 }
+
+// Endings, each a turn or a bid from the game's end.
+
+// Alice's challenge on its last turn with three majors held, 9 of 9: ending the turn wins it.
+{
+    const scenario = position({
+        territories: grid([
+            Major.Sun,
+            R(4),
+            Major.Moon,
+            C(6),
+            Major.Star,
+            S(9),
+            D(3),
+            Major.Tower,
+            C(11)
+        ]),
+        pyramids: [
+            [piece(0, 3), -1, -1, Up],
+            [piece(0, 2), 1, -1, East],
+            [piece(0, 1), 0, 0, North],
+            [piece(1, 3), 0, 1, West],
+            [piece(1, 2), 1, 1, Up]
+        ],
+        hands: [
+            [C(2), R(5), S(12)],
+            [C(7), R(2), D(11)]
+        ]
+    })
+    scenario.state.challenge = { factionId: 0, lastTurn: true }
+    write('challenge-won', 'Challenge won', scenario)
+}
+
+// The same in teams of three, red (Finn) challenging: the win is red's team's, Cleo's and Bob's
+// with Finn's.
+{
+    const scenario = position({
+        players: 6,
+        config: { sides: 'Teams' },
+        territories: [
+            ...grid([
+                Major.Sun,
+                R(4),
+                Major.Moon,
+                C(6),
+                Major.Star,
+                S(9),
+                D(3),
+                Major.Tower,
+                C(11)
+            ]),
+            [2, 0, Major.Hermit]
+        ],
+        pyramids: [
+            [piece(0, 3), -1, -1, Up],
+            [piece(0, 2), 1, -1, East],
+            [piece(0, 1), 0, 0, North],
+            [piece(1, 2), 0, -1, South],
+            [piece(2, 2), -1, 0, West],
+            [piece(3, 2), 1, 0, Up],
+            [piece(4, 2), -1, 1, North],
+            [piece(5, 2), 0, 1, East],
+            [piece(1, 1), 2, 0, West]
+        ],
+        hands: [[C(2), R(5)], [R(2)], [S(2)], [D(2)], [C(4)], [R(6)]]
+    })
+    scenario.state.challenge = { factionId: 0, lastTurn: true }
+    write('team-challenge-won', 'Team challenge won', scenario)
+}
+
+// Draw on the third time, the position Alice's turn leaves (Bob to move) seen twice already.
+{
+    const scenario = position({
+        config: { repetition: 'Draw' },
+        territories: grid([C(3), R(8), S(14), D(2), Major.Empress, R(4), C(12), S(5), D(9)]),
+        pyramids: [
+            [piece(0, 2), -1, -1, East],
+            [piece(0, 1), 0, 0, Up],
+            [piece(1, 2), 1, 1, West],
+            [piece(1, 1), 1, -1, South]
+        ],
+        hands: [
+            [C(2), R(5), S(12)],
+            [C(7), R(2), D(11)]
+        ]
+    })
+    const key = positionKey(new HydratedGnosticaGameState(scenario.state), 1)
+    scenario.state.positions = [key, key]
+    write('repetition-draw', 'Repetition draw', scenario)
+}
+
+// The bidding with one card in each hand, two Kings, so the bids must tie with the hands empty.
+write(
+    'bids-run-out',
+    'Bids run out',
+    position({
+        bidding: true,
+        territories: grid([C(3), R(8), S(14), D(2), Major.Empress, R(4), C(12), S(5), D(9)]),
+        pyramids: [],
+        hands: [[C(14)], [R(14)]]
+    })
+)
 
 // A large pyramid alone on each of twenty territories, every colour's five, pointing every way
 // in turn, on majors, royalty and spot cards of every suit: how lone pyramids sit on the faces.

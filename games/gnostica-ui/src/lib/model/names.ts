@@ -22,6 +22,7 @@ export function describerOf(session: GnosticaGameSession): Describer {
             const shared = session.gameState.factionsOf(playerId).length > 1
             return shared ? `${name}'s ${color}` : `${name}'s`
         },
+        playerName: (playerId) => session.getPlayerName(playerId),
         samePlayer: (a, b) => faction(a).playerId === faction(b).playerId,
         colorOf: (factionId) => faction(factionId).color,
         tableFacing: (facing: Facing) => tableFacing(session.layout, facing)

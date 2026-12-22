@@ -60,6 +60,15 @@ export function recordStartingPosition(
 
 type TurnClose = { ended: true } | { ended: false; next: number; repeated: boolean }
 
+// A turn that ended the game, which its End turn records for the history.
+function ended(state: HydratedGnosticaGameState, action?: HydratedEndTurn): TurnClose {
+    if (action?.metadata) {
+        action.metadata.endReason = state.endReason
+        action.metadata.winningPlayerIds = [...state.winningPlayerIds]
+    }
+    return { ended: true }
+}
+
 // The end of a turn: the challenge it settles or calls, and the position it leaves.
 export function closeTurn(
     state: HydratedGnosticaGameState,
@@ -74,7 +83,7 @@ export function closeTurn(
         if (state.scoreOf(factionId) >= state.target) {
             if (action?.metadata) action.metadata.challengeOutcome = ChallengeOutcome.Won
             state.declareTeamWinner(state.teamOf(factionId), EndReason.Challenge)
-            return { ended: true }
+            return ended(state, action)
         }
         const removed = state.eliminate(factionId)
         if (action?.metadata) {
@@ -84,7 +93,7 @@ export function closeTurn(
         const team = state.lastTeamStanding()
         if (team !== undefined) {
             state.declareTeamWinner(team, EndReason.LastStanding)
-            return { ended: true }
+            return ended(state, action)
         }
     }
     if (challenge) state.challenge = { factionId, lastTurn: false }
@@ -97,7 +106,7 @@ export function closeTurn(
     if (action?.metadata && seen > 0) action.metadata.repeated = true
     if (repetition === Repetition.Draw && seen + 1 >= REPETITIONS_TO_DRAW) {
         state.declareDraw(EndReason.Repetition)
-        return { ended: true }
+        return ended(state, action)
     }
     if (repetition === Repetition.Refresh && seen > 0) state.refreshFor = next
     return { ended: false, next, repeated: seen > 0 }

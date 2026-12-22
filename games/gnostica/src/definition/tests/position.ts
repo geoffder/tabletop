@@ -1,4 +1,4 @@
-import type { GameConfig } from '@tabletop/common'
+import type { GameAction, GameConfig } from '@tabletop/common'
 import { ActionType } from '../actions.js'
 import { MachineState } from '../states.js'
 import type { Pyramid, Territory } from '../../model/board.js'
@@ -11,7 +11,7 @@ import { Facing } from '../../model/pyramids.js'
 import {
     actionBase,
     createGame,
-    execute,
+    engine,
     type GnosticaGame,
     hydrate,
     playerIdsFor,
@@ -81,6 +81,9 @@ export function pyramid(id: number, x: number, y: number, facing: Facing = Facin
 }
 
 export class Table {
+    // Every action processed so far, system actions included, with their metadata.
+    actions: GameAction[] = []
+
     constructor(
         public game: GnosticaGame,
         public state: GnosticaProjectedState
@@ -114,7 +117,9 @@ export class Table {
             factionId: this.factionId(),
             ...fields
         })
-        this.state = execute(this.game, this.state, action)
+        const result = engine.executeCanonicalAction({ game: this.game, state: this.state, action })
+        this.state = result.updatedState
+        this.actions.push(...result.processedActions)
         return this
     }
 
