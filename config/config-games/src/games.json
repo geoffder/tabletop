@@ -294,5 +294,9 @@
     {
         "gameId": "kings-valley",
         "packageId": "kings-valley"
+    },
+    {
+        "gameId": "streetcar-suburb",
+        "packageId": "streetcar-suburb"
     }
 ]
