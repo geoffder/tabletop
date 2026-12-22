@@ -8,6 +8,8 @@
     import { prefersReducedMotion } from 'svelte/motion'
     import HandCard from './HandCard.svelte'
     import { receiveCard, sendCard } from './handFlight.js'
+    import { handDrag } from './handDrag.js'
+    import { moved } from '$lib/model/handOrder.js'
     import PowerCoin from './PowerCoin.svelte'
     import { evenRows, pileGroups } from '$lib/model/pileGroups.js'
     import { MediaQuery } from 'svelte/reactivity'
@@ -101,17 +103,32 @@
     // The hand's places, in order. The card played from the hand keeps its place while it is out,
     // so it rises from where it was and the hand does not close up under it until it is spent.
     // Where each card sat is remembered, so the place stays open while its powers are used.
-    const homes = session.handHomes.places
-    const slots = $derived.by(() => {
-        if (session.handHomes.of !== faction?.id) {
-            homes.clear()
-            session.handHomes.of = faction?.id
+    // Kept for each colour, so looking at another of the viewer's hands loses no place.
+    const homes = $derived.by(() => {
+        const id = faction?.id ?? -1
+        let places = session.handHomes.get(id)
+        if (!places) {
+            places = new Map()
+            session.handHomes.set(id, places)
         }
-        hand.forEach((cardId, index) => homes.set(cardId, index))
-        const held = hand.map((cardId) => ({ cardId, out: false }))
+        return places
+    })
+    // The hand as the viewer has laid it out, and as it shows while a card is dragged along it,
+    // the others parting where it would go.
+    const laidOut = $derived(faction ? session.arrangedHand(faction.id, hand) : hand)
+    type Dragged = { cardId: number; from: number; to: number; x: number; y: number; up: boolean }
+    let dragged: Dragged | undefined = $state()
+    const order = $derived(
+        dragged && dragged.to !== dragged.from
+            ? moved(laidOut, dragged.cardId, dragged.to)
+            : laidOut
+    )
+    const slots = $derived.by(() => {
+        order.forEach((cardId, index) => homes.set(cardId, index))
+        const held = order.map((cardId) => ({ cardId, out: false }))
         const out = session.playedFromHand
         if (out === undefined || game.turn?.factionId !== faction?.id) return held
-        if (hand.includes(out)) return held
+        if (order.includes(out)) return held
         // A card played before the hand was shown, as after a page load, has no place known:
         // it takes the middle of the fan, and keeps it while it is out.
         const home = homes.get(out) ?? Math.floor(held.length / 2)
@@ -132,6 +149,85 @@
         )
     )
     const splayOf = (under: number) => -SPLAY * under
+
+    // A card of the hand dragged along it takes the place it is let go at, the others parting
+    // for it as it goes; dragged up until its middle is above the hand's top, it is let go as a
+    // tap on it, playing it where a tap would, or else going back to its place. A drag begun while
+    // the card just played is out puts that card back in the hand, as a tap on another card
+    // would, the card dragged played in its place if let go above the hand; the hand is laid out
+    // afresh only once it is back. Not while a card in play has used a power, nor in History
+    // View.
+    const playsOnDrop = (cardId: number) =>
+        !session.lookingAtOtherHand && acting && session.playableCards.has(cardId)
+    let measured:
+        { from: number; centres: number[]; scale: number; middle: number; top: number } | undefined
+    // The card just played being put back, as the drag began.
+    let puttingDown: Promise<void> | undefined
+    // One for each card, kept, so the slot keeps it while the hand is laid out afresh as the card
+    // is dragged; a new one would let go of the drag.
+    const dragAttachments = new Map<number, (slot: HTMLElement) => void>()
+    function dragAlong(cardId: number) {
+        let attachment = dragAttachments.get(cardId)
+        if (!attachment) {
+            attachment = dragCard(cardId)
+            dragAttachments.set(cardId, attachment)
+        }
+        return attachment
+    }
+    const dragCard = (cardId: number) => (slot: HTMLElement) =>
+        handDrag({
+            may: () =>
+                !session.isViewingHistory &&
+                (lifted ? acting && session.canTakeBackPlay : extras.length === 0),
+            start: () => {
+                const fan = slot.parentElement!
+                const placed = [...fan.children].filter(
+                    (node): node is HTMLElement =>
+                        node instanceof HTMLElement && node.classList.contains('slot')
+                )
+                const from = placed.indexOf(slot)
+                const box = slot.getBoundingClientRect()
+                measured = {
+                    from,
+                    // Where each place's middle is along the fan, as laid out, untouched by
+                    // the cards sliding to their places.
+                    centres: placed.map((node) => node.offsetLeft + node.offsetWidth / 2),
+                    scale: slot.offsetWidth > 0 ? box.width / slot.offsetWidth : 1,
+                    middle: box.top + box.height / 2,
+                    top: fan.getBoundingClientRect().top
+                }
+                puttingDown = lifted ? session.putDownPlay() : undefined
+                dragged = { cardId, from, to: from, x: 0, y: 0, up: false }
+            },
+            move: (dx, dy) => {
+                if (!measured) return
+                const { from, centres, scale, middle, top } = measured
+                const at = centres[from] + dx / scale
+                const up = middle + dy < top
+                let to = from
+                if (!up && !lifted) {
+                    for (const [index, centre] of centres.entries()) {
+                        if (Math.abs(centre - at) < Math.abs(centres[to] - at)) to = index
+                    }
+                }
+                dragged = { cardId, from, to, x: at - centres[to], y: dy / scale, up }
+            },
+            end: (cancelled) => {
+                const done = dragged
+                const putDown = puttingDown
+                dragged = undefined
+                measured = undefined
+                puttingDown = undefined
+                if (cancelled || !done || !faction) return
+                if (done.up) {
+                    if (!playsOnDrop(cardId)) return
+                    if (putDown) void putDown.then(() => session.tapHandCard(cardId))
+                    else session.tapHandCard(cardId)
+                } else if (done.to !== done.from) {
+                    session.arrangeHand(faction.id, moved(laidOut, cardId, done.to))
+                }
+            }
+        })(slot)
 
     // Hand cards offered for a use while the card played from the hand covers some of them, as
     // where the board leaves it no room to rise clear: it slides along the strip, over the piles
@@ -404,9 +500,6 @@
                 return undefined
         }
     })
-    const swatch = $derived(
-        faction ? (gnosticaPlayerColorPalette[faction.color]?.fill ?? faction.color) : undefined
-    )
 </script>
 
 <div class="fit" role="presentation" onclick={tapOff} bind:this={fit}>
@@ -439,9 +532,41 @@
         {#if faction}
             <div class="hand" aria-label="Your hand">
                 {#if session.myFactions.length > 1}
-                    <span class="owner" style:--swatch={swatch}>
-                        {factionLabel(session, faction.id)}
-                    </span>
+                    <!-- A tab for each of the viewer's colours, all theirs, so named by colour alone:
+                         the other's hand only to look at, marked with an eye. -->
+                    <div class="owners" role="tablist" aria-label="Your hands">
+                        {#each session.myFactions as mine (mine.id)}
+                            {@const shown = mine.id === faction.id}
+                            {@const inPlay = mine.id === session.handOfTurn?.id}
+                            <button
+                                type="button"
+                                role="tab"
+                                class="owner"
+                                class:shown
+                                aria-selected={shown}
+                                style:--swatch={gnosticaPlayerColorPalette[mine.color]?.fill ??
+                                    mine.color}
+                                aria-label={shown && !inPlay
+                                    ? `${factionLabel(session, mine.id)}, only to look at`
+                                    : factionLabel(session, mine.id)}
+                                onclick={() => session.showHand(mine.id)}
+                                >{mine.color}{#if shown && !inPlay}<svg
+                                        class="looking"
+                                        viewBox="0 0 16 16"
+                                        width="14"
+                                        height="14"
+                                        aria-hidden="true"
+                                        ><path
+                                            d="M1.5 8 C4 3.5 12 3.5 14.5 8 C12 12.5 4 12.5 1.5 8 Z"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.4"
+                                        ></path><circle cx="8" cy="8" r="2.2" fill="currentColor"
+                                        ></circle></svg
+                                    >{/if}</button
+                            >
+                        {/each}
+                    </div>
                 {/if}
                 <div class="cards fan">
                     {#each slots as { cardId, out }, index (cardId)}
@@ -456,17 +581,27 @@
                             class="slot"
                             class:out
                             class:over={drawOver && session.offeredHand.has(cardId)}
+                            class:dragged={dragged?.cardId === cardId}
                             data-offered={!out && session.offeredHand.has(cardId) ? '' : undefined}
                             style:translate={spread === 0 ? undefined : `${spread}px 0`}
                             style:--tilt="{out ? splayOf(extras.length) : offset * LEAN}deg"
                             style:--drop="{out ? 0 : arcOf(offset)}px"
-                            animate:flip={{ duration: prefersReducedMotion.current ? 0 : 220 }}
+                            animate:flip={{
+                                duration:
+                                    prefersReducedMotion.current || dragged?.cardId === cardId
+                                        ? 0
+                                        : 220
+                            }}
+                            {@attach out ? undefined : dragAlong(cardId)}
                         >
                             <div
                                 class="lift"
+                                class:held={dragged?.cardId === cardId}
                                 style:transform={lift.cardId === cardId
                                     ? `translate(${lift.x}px, ${lift.y}px) scale(${lift.scale})`
-                                    : undefined}
+                                    : dragged?.cardId === cardId
+                                      ? `translate(${dragged.x}px, ${dragged.y}px)`
+                                      : undefined}
                                 in:receiveCard={{ key: cardId, from: fromPile(cardId) }}
                                 out:sendCard={{ key: cardId, to: partnerFan }}
                                 {@attach out ? lifting(cardId) : undefined}
@@ -480,23 +615,29 @@
                                         ? offeredInPlay(cardId)
                                         : acting && session.playableCards.has(cardId)}
                                     chosen={!out &&
-                                        acting &&
-                                        (session.picks.includes(cardId) ||
-                                            session.pickedCard === cardId)}
+                                        ((acting &&
+                                            (session.picks.includes(cardId) ||
+                                                session.pickedCard === cardId)) ||
+                                            (dragged?.cardId === cardId &&
+                                                dragged.up &&
+                                                playsOnDrop(cardId)))}
                                     offered={out
                                         ? offeredInPlay(cardId)
                                         : acting && session.offeredHand.has(cardId)}
-                                    dimmed={!out &&
-                                        acting &&
-                                        session.offeredHand.size > 0 &&
-                                        !session.offeredHand.has(cardId)}
-                                    liftable={session.cardsInPlay.length === 0 ||
-                                        session.offeredHand.has(cardId)}
+                                    dimmed={session.lookingAtOtherHand ||
+                                        (!out &&
+                                            acting &&
+                                            session.offeredHand.size > 0 &&
+                                            !session.offeredHand.has(cardId))}
+                                    liftable={!dragged &&
+                                        (session.cardsInPlay.length === 0 ||
+                                            session.offeredHand.has(cardId))}
                                     letter={out || !acting ? undefined : session.cardLetter(cardId)}
-                                    onclick={() =>
-                                        out
-                                            ? session.tapDiscard(cardId)
-                                            : session.tapHandCard(cardId)}
+                                    onclick={() => {
+                                        if (session.lookingAtOtherHand) return
+                                        if (out) session.tapDiscard(cardId)
+                                        else session.tapHandCard(cardId)
+                                    }}
                                 />
                                 {#if out}
                                     {#each extras as above, index (above)}
@@ -738,6 +879,21 @@
        blurred. A parted slot rises with its lifted face. */
     .fan .slot {
         transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+        /* A press on a card may drag it, which the browser must not take to scroll, zoom or
+           select. */
+        touch-action: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    /* The card dragged, over the rest, following the pointer as it goes. */
+    .fan .slot.dragged {
+        position: relative;
+        z-index: 26;
+    }
+
+    .lift.held {
+        transition: opacity 0.25s ease;
     }
 
     .fan .slot:not(.out, .over):has(:global(.liftable.lifted)) {
@@ -813,6 +969,42 @@
         letter-spacing: 0.12em;
         text-transform: uppercase;
         color: var(--gn-table-ink-quiet);
+    }
+
+    /* Over a card lifted to be seen whole, so the viewer can always go back to the other hand. */
+    .owners {
+        position: relative;
+        z-index: 30;
+        display: flex;
+        gap: 4px;
+        justify-content: center;
+    }
+    .owners .owner {
+        padding: 2px 8px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        opacity: 0.7;
+    }
+    .owners .owner.shown {
+        border-color: rgb(255 255 255 / 0.25);
+        background: rgb(255 255 255 / 0.07);
+        color: var(--gn-table-ink, white);
+        opacity: 1;
+    }
+    @media (hover: hover) {
+        .owners .owner:not(.shown):hover {
+            opacity: 1;
+        }
+    }
+    .looking {
+        flex-shrink: 0;
+        margin-left: 6px;
+    }
+    .owners .owner {
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+        white-space: nowrap;
     }
 
     .owner::before {
