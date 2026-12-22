@@ -366,8 +366,17 @@ export const MINIMAL_MAJOR_DODGE: readonly (readonly DodgeCircle[])[] = [
     // World
     [[48.5, 51.5, 27.6, 3]]
 ]
-// The minimal faces' suits', shared by every card of the suit, pip or royal.
-export const MINIMAL_SUIT_DODGE: Readonly<
+// The minimal faces' pips', by suit, the ace to the ten alike.
+export const MINIMAL_PIP_DODGE: Readonly<
+    Record<'cup' | 'disc' | 'sword' | 'rod', readonly DodgeCircle[]>
+> = {
+    cup: [[49.1, 41.4, 31.5, 3]],
+    disc: [[50.9, 49.8, 21.3, 3]],
+    sword: [[60, 43, 21.3, 3]],
+    rod: [[43.8, 35.2, 26.8, 3]]
+}
+// The minimal faces' royalty's, by suit, the page to the king alike.
+export const MINIMAL_ROYAL_DODGE: Readonly<
     Record<'cup' | 'disc' | 'sword' | 'rod', readonly DodgeCircle[]>
 > = {
     cup: [
