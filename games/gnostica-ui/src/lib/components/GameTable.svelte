@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { MINIMAL_STYLE, type MinimalStyle } from '$lib/board/emblems.js'
+    import { MINIMAL_STYLE } from '$lib/board/emblems.js'
     import { minimalLook } from '$lib/board/minimalLook.svelte.js'
     import { COIN_THICKNESS, coinLook } from '$lib/board/coinLook.svelte.js'
     import { untrack } from 'svelte'
@@ -81,18 +81,8 @@
         // Left out of the menu while it would do nothing.
         hidden?: () => boolean
     }
-    // In the dev harness only, the minimal faces' looks still being chosen between: negative
-    // faces, and lone pyramids dodging the emblem.
-    const negativeToggle: ViewToggle = {
-        label: 'Negative faces (trial)',
-        icon: 'plain',
-        pressed: () => minimalLook.negative,
-        onToggle: () => {
-            minimalLook.negative = !minimalLook.negative
-        },
-        hidden: () => !session.plainFaces
-    }
-    // A pyramid alone on a card standing aside from its emblem, as the settled look has it, or not.
+    // In the dev harness only, a look still being chosen: a pyramid alone on a card standing aside
+    // from its emblem, as the settled look has it, or not.
     const dodgeToggle: ViewToggle = {
         label: 'Lone pyramids dodge',
         icon: 'plain',
@@ -101,9 +91,10 @@
             minimalLook.dodge = minimalLook.dodge > 0 ? 0 : MINIMAL_STYLE.dodge
         }
     }
-    const lookToggles: ViewToggle[] = import.meta.env.DEV ? [negativeToggle, dodgeToggle] : []
-    // The menu's rows: its toggles, and the coins' size, which opens a slider beside it.
-    type MenuItem = ViewToggle | 'coinSize'
+    const lookToggles: ViewToggle[] = import.meta.env.DEV ? [dodgeToggle] : []
+    // The menu's rows: its toggles; the cards' faces, the minimal faces light or dark, either
+    // picked again going back to the tarot art; and the coins' size, which opens a slider beside it.
+    type MenuItem = ViewToggle | 'faces' | 'coinSize'
     const viewToggles: MenuItem[] = [
         {
             label: 'Top-down view',
@@ -123,12 +114,7 @@
             pressed: () => session.turnedBoard,
             onToggle: () => session.toggleTurnedBoard()
         },
-        {
-            label: 'Minimal faces',
-            icon: 'plain',
-            pressed: () => session.plainFaces,
-            onToggle: () => session.togglePlainFaces()
-        },
+        'faces',
         {
             // On the minimal faces only.
             label: 'Colour wash',
@@ -169,6 +155,9 @@
     // The minimal faces washed in their suits' colours, where the player picks it.
     $effect.pre(() => {
         minimalLook.colour = session.colourWash ? 'wash' : 'mono'
+    })
+    $effect.pre(() => {
+        minimalLook.negative = session.darkFaces
     })
     // The coins on the cards thick, or flat where the player picks it, and at the player's size.
     $effect.pre(() => {
@@ -503,8 +492,71 @@
                                             <path d="M1 5 L6 1 L11 5"></path>
                                         </svg>
                                     </div>
-                                    {#each viewToggles.filter((item) => item === 'coinSize' || !item.hidden?.()) as item (item === 'coinSize' ? item : item.label)}
-                                        {#if item === 'coinSize'}
+                                    {#each viewToggles.filter((item) => typeof item === 'string' || !item.hidden?.()) as item (typeof item === 'string' ? item : item.label)}
+                                        {#if item === 'faces'}
+                                            <div
+                                                class="faces"
+                                                role="group"
+                                                aria-label="Minimal faces"
+                                            >
+                                                {@render toggleIcon('plain')}
+                                                <span>Minimal faces</span>
+                                                <span class="pick">
+                                                    {#each ['light', 'dark'] as const as faces (faces)}
+                                                        {@const light = faces === 'light'}
+                                                        <!-- A face drawn small: a pale square with a
+                                                             dark circle, or a dark one with a pale
+                                                             circle and edge, as large. -->
+                                                        <button
+                                                            type="button"
+                                                            role="menuitemradio"
+                                                            aria-checked={session.faces === faces}
+                                                            aria-label={light ? 'Light' : 'Dark'}
+                                                            title={light ? 'Light' : 'Dark'}
+                                                            onclick={() =>
+                                                                session.pickMinimalFaces(faces)}
+                                                        >
+                                                            <svg
+                                                                viewBox="0 0 16 16"
+                                                                width="16"
+                                                                height="16"
+                                                                aria-hidden="true"
+                                                            >
+                                                                {#if light}
+                                                                    <rect
+                                                                        x="1"
+                                                                        y="1"
+                                                                        width="14"
+                                                                        height="14"
+                                                                        rx="2.6"
+                                                                        fill="#f6f2e7"
+                                                                    ></rect>
+                                                                {:else}
+                                                                    <rect
+                                                                        x="1.6"
+                                                                        y="1.6"
+                                                                        width="12.8"
+                                                                        height="12.8"
+                                                                        rx="2"
+                                                                        fill="#1c1a17"
+                                                                        stroke="#f6f2e7"
+                                                                        stroke-width="1.2"
+                                                                    ></rect>
+                                                                {/if}
+                                                                <circle
+                                                                    cx="8"
+                                                                    cy="8"
+                                                                    r="3"
+                                                                    fill={light
+                                                                        ? '#1c1a17'
+                                                                        : '#f6f2e7'}
+                                                                ></circle>
+                                                            </svg>
+                                                        </button>
+                                                    {/each}
+                                                </span>
+                                            </div>
+                                        {:else if item === 'coinSize'}
                                             <button
                                                 type="button"
                                                 role="menuitem"
@@ -834,5 +886,30 @@
     .view-menu .list button[aria-checked='true'] .dot {
         background: var(--gn-toggle-on);
         box-shadow: none;
+    }
+
+    /* The minimal faces' row: Light and Dark, each a face drawn small, at most one picked and
+       ringed, where the other rows have their dots. */
+    .view-menu .faces {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+        padding: 2px 4px 2px 8px;
+    }
+    .view-menu .faces .pick {
+        display: flex;
+        gap: 2px;
+        margin-left: auto;
+        padding-left: 8px;
+    }
+    .view-menu .list .faces .pick button {
+        padding: 3px;
+        border: 1.5px solid transparent;
+        border-radius: 6px;
+    }
+    .view-menu .list .faces .pick button[aria-checked='true'] {
+        border-color: var(--gn-toggle-on);
+        background: rgb(255 255 255 / 0.08);
     }
 </style>

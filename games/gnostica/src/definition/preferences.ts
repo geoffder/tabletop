@@ -2,8 +2,9 @@ import * as Type from 'typebox'
 import type { TitlePreferenceDefinition } from '@tabletop/common'
 
 // The coins on the cards drawn larger, as a share of their settled size: the view menu's slider
-// runs from `min` to `max` in steps of `step`.
-export const COIN_SIZE_RANGE = { min: 1, max: 1.5, step: 0.05 } as const
+// runs from `min` to `max` in steps of `step`. Up to 1.8 while the sizes are tried: past 1.5 three
+// large pyramids on a card may crowd one another and reach off it.
+export const COIN_SIZE_RANGE = { min: 1, max: 1.8, step: 0.05 } as const
 
 export const GnosticaPreferences = Type.Object(
     {
@@ -15,6 +16,8 @@ export const GnosticaPreferences = Type.Object(
         turnedBoard: Type.Boolean(),
         // Plain faces with the powers' icons in place of the tarot art.
         plainFaces: Type.Boolean(),
+        // The plain faces dark, their drawing pale and a pale line round their edge.
+        darkFaces: Type.Boolean(),
         // A name banner in the style of the art's own on the pip cards, whose art has none.
         pipNames: Type.Boolean(),
         // On the plain faces, the card washed in its suit's colour (the majors' plum).
@@ -40,6 +43,7 @@ export const GnosticaPreferenceDefinition = {
             squareCards: false,
             turnedBoard: false,
             plainFaces: false,
+            darkFaces: false,
             pipNames: true,
             colourWash: false,
             flatCoins: false,
