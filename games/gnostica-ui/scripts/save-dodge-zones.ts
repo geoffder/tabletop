@@ -54,7 +54,8 @@ type Circle = [number, number, number, number]
 type Zones = {
     tarot: Circle[][]
     majors: Circle[][]
-    suits: Record<(typeof SUITS)[number], Circle[]>
+    pips: Record<(typeof SUITS)[number], Circle[]>
+    royals: Record<(typeof SUITS)[number], Circle[]>
 }
 
 const isCircle = (value: unknown): value is Circle =>
@@ -62,10 +63,14 @@ const isCircle = (value: unknown): value is Circle =>
     value.length === 4 &&
     value.every((n) => typeof n === 'number' && Number.isFinite(n))
 const isSet = (value: unknown): value is Circle[] => Array.isArray(value) && value.every(isCircle)
+const isSuits = (value: unknown): value is Record<(typeof SUITS)[number], Circle[]> =>
+    typeof value === 'object' &&
+    value !== null &&
+    SUITS.every((suit) => isSet((value as Record<string, unknown>)[suit]))
 
 function isZones(value: unknown): value is Zones {
     if (typeof value !== 'object' || value === null) return false
-    const { tarot, majors, suits } = value as Record<string, unknown>
+    const { tarot, majors, pips, royals } = value as Record<string, unknown>
     return (
         Array.isArray(tarot) &&
         tarot.length === 78 &&
@@ -73,9 +78,8 @@ function isZones(value: unknown): value is Zones {
         Array.isArray(majors) &&
         majors.length === 22 &&
         majors.every(isSet) &&
-        typeof suits === 'object' &&
-        suits !== null &&
-        SUITS.every((suit) => isSet((suits as Record<string, unknown>)[suit]))
+        isSuits(pips) &&
+        isSuits(royals)
     )
 }
 
@@ -94,7 +98,10 @@ function tarotName(cardId: number): string {
     return `${RANKS[(cardId - 22) % 14]} of ${SUIT_NAMES[suit]}`
 }
 
-function source({ tarot, majors, suits }: Zones): string {
+const suitSets = (suits: Record<(typeof SUITS)[number], Circle[]>) =>
+    SUITS.map((suit) => `    ${suit}: ${set(suits[suit], 1)}`).join(',\n')
+
+function source({ tarot, majors, pips, royals }: Zones): string {
     return `// What a pyramid alone on a card stands aside from, as circles placed by eye on the dev harness's
 // /dodge page, which writes this file. Each circle is its centre, its radius and its weight (how
 // much it tells the card).
@@ -108,11 +115,17 @@ ${tarot.map((circles, cardId) => `    // ${tarotName(cardId)}\n    ${set(circles
 export const MINIMAL_MAJOR_DODGE: readonly (readonly DodgeCircle[])[] = [
 ${majors.map((circles, cardId) => `    // ${MAJOR_NAMES[cardId]}\n    ${set(circles, 1)}`).join(',\n')}
 ]
-// The minimal faces' suits', shared by every card of the suit, pip or royal.
-export const MINIMAL_SUIT_DODGE: Readonly<
+// The minimal faces' pips', by suit, the ace to the ten alike.
+export const MINIMAL_PIP_DODGE: Readonly<
     Record<'cup' | 'disc' | 'sword' | 'rod', readonly DodgeCircle[]>
 > = {
-${SUITS.map((suit) => `    ${suit}: ${set(suits[suit], 1)}`).join(',\n')}
+${suitSets(pips)}
+}
+// The minimal faces' royalty's, by suit, the page to the king alike.
+export const MINIMAL_ROYAL_DODGE: Readonly<
+    Record<'cup' | 'disc' | 'sword' | 'rod', readonly DodgeCircle[]>
+> = {
+${suitSets(royals)}
 }
 `
 }
@@ -134,7 +147,9 @@ export function saveDodgeZones(): Plugin {
                     try {
                         const zones: unknown = JSON.parse(body)
                         if (!isZones(zones))
-                            throw Error('Expected 78 tarot sets, 22 majors and the four suits')
+                            throw Error(
+                                'Expected 78 tarot sets, 22 majors, and the four suits for pips and royalty'
+                            )
                         const options = (await prettier.resolveConfig(target)) ?? {}
                         const text = await prettier.format(source(zones), {
                             ...options,
