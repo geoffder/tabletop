@@ -59,6 +59,8 @@ import { lastTurnMarks, NO_MARKS, recentTurns, type LastTurnMarks } from '$lib/b
 import { cardLayout, type CardLayout } from '$lib/board/geometry.js'
 import { minimalLook } from '$lib/board/minimalLook.svelte.js'
 import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
+import { arranged, loadHandOrder, saveHandOrder } from './handOrder.js'
+import { SvelteMap } from 'svelte/reactivity'
 import {
     choiceKey,
     choiceLabel,
@@ -196,7 +198,30 @@ export class GnosticaGameSession extends GameSession<
     // Where each card sat in the hand of the faction it belongs to, kept here rather than by the
     // hand so a card in play keeps its place when the hand is drawn afresh, as on entering full
     // screen. Plain, not state: the hand writes it as it works out its places.
-    readonly handHomes: { of?: number; places: Map<number, number> } = { places: new Map() }
+    readonly handHomes: Map<number, Map<number, number>> = new Map()
+
+    // The order each of the viewer's hands is laid out in, as dragged along it: read from the
+    // browser's storage the first time the hand shows, and kept there as it is laid out again.
+    private handOrders = new SvelteMap<number, number[]>()
+    private storedOrders = new Map<number, number[] | undefined>()
+
+    arrangedHand(factionId: number, hand: readonly number[]): number[] {
+        let order = this.handOrders.get(factionId)
+        if (!order) {
+            if (!this.storedOrders.has(factionId)) {
+                this.storedOrders.set(factionId, loadHandOrder(this.game.id, factionId))
+            }
+            order = this.storedOrders.get(factionId)
+        }
+        return arranged(order, hand)
+    }
+
+    // Lays the hand out in the order given, the cards it holds now.
+    arrangeHand(factionId: number, order: readonly number[]) {
+        const laid = [...order]
+        this.handOrders.set(factionId, laid)
+        saveHandOrder(this.game.id, factionId, laid)
+    }
 
     flatBoard: boolean = $derived(this.preferences.values.flatBoard)
     squareCards: boolean = $derived(this.preferences.values.squareCards)
@@ -297,12 +322,36 @@ export class GnosticaGameSession extends GameSession<
     })
 
     // The hand along the bottom of the table: the acting colour's, or the viewer's next.
-    shownHandFaction: HydratedFaction | undefined = $derived.by(() => {
+    handOfTurn: HydratedFaction | undefined = $derived.by(() => {
         if (this.actingFaction) return this.actingFaction
         const turn = this.turnFaction
         if (turn && this.myFactions.some((faction) => faction.id === turn.id)) return turn
         return this.myFactions.find((faction) => faction.isActive()) ?? this.myFactions[0]
     })
+    // Or another of the viewer's own colours, its hand looked at from the tabs over the hand
+    // where the viewer plays more than one (two colours each): only to look at, until the
+    // viewer goes back to it, the turn moves on, or the state shown changes.
+    private lookedAt: { factionId: number; at: string } | undefined = $state()
+    private get lookedAtKey(): string {
+        return `${this.turnFaction?.id}:${this.gameState.machineState}:${this.isViewingHistory}`
+    }
+    shownHandFaction: HydratedFaction | undefined = $derived.by(() => {
+        const looked = this.lookedAt
+        if (looked && looked.at === this.lookedAtKey) {
+            const faction = this.myFactions.find((mine) => mine.id === looked.factionId)
+            if (faction && faction.id !== this.handOfTurn?.id) return faction
+        }
+        return this.handOfTurn
+    })
+    // Whether the hand shown is one only looked at, not the one in play.
+    lookingAtOtherHand: boolean = $derived(
+        this.shownHandFaction !== undefined && this.shownHandFaction.id !== this.handOfTurn?.id
+    )
+
+    showHand(factionId: number) {
+        this.lookedAt =
+            factionId === this.handOfTurn?.id ? undefined : { factionId, at: this.lookedAtKey }
+    }
 
     private canAct(type: ActionType): boolean {
         return (
@@ -1594,6 +1643,14 @@ export class GnosticaGameSession extends GameSession<
         }
     }
 
+    // Puts the card just played back in the hand, as a drag of another card of the hand begins
+    // while it is out, before any of its powers is used, as a tap on that card would.
+    async putDownPlay() {
+        if (this.quiet || !this.canTakeBackPlay) return
+        this.selectPlay({})
+        await this.undoCommittedAction()
+    }
+
     // Whether a card in play is being swapped for another from the hand.
     swapping = $state(false)
 
@@ -1649,7 +1706,8 @@ export class GnosticaGameSession extends GameSession<
         this.gameState.discard.filter((cardId) => !this.cardsInPlay.includes(cardId))
     )
 
-    private canTakeBackPlay: boolean = $derived.by(() => {
+    // Whether the card just played may be put back, before any of its powers is used.
+    canTakeBackPlay: boolean = $derived.by(() => {
         const played = this.undoableAction
         if (!isPlayCard(played) || !this.cardsInPlay.includes(played.cardId)) return false
         const frame = this.gameState.turn?.frames.at(-1)
