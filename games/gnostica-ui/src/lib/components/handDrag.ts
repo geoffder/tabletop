@@ -38,6 +38,30 @@ function swallowClick() {
     window.addEventListener('keydown', stop, true)
 }
 
+// A press anywhere on the hand, on a card or between them, draggable or not, selects no text as
+// the mouse sweeps on over the page, until it is let go: the hand itself is unselectable, but a
+// browser starts a selection from the text the pointer reaches.
+export const noTextSelection: Attachment<HTMLElement> = (element) => {
+    const down = (event: PointerEvent) => {
+        if (event.button === 0 && event.isPrimary) holdSelection()
+    }
+    element.addEventListener('pointerdown', down)
+    return () => element.removeEventListener('pointerdown', down)
+}
+function noSelecting(event: Event) {
+    event.preventDefault()
+}
+function holdSelection() {
+    const done = () => {
+        window.removeEventListener('selectstart', noSelecting, true)
+        window.removeEventListener('pointerup', done, true)
+        window.removeEventListener('pointercancel', done, true)
+    }
+    window.addEventListener('selectstart', noSelecting, true)
+    window.addEventListener('pointerup', done, true)
+    window.addEventListener('pointercancel', done, true)
+}
+
 // Drags a card of the hand with the pointer. A press that never travels past the threshold stays
 // a tap, its click untouched; after a drag the click that follows is swallowed, so the card is
 // not also tapped. The pointer is followed over the whole window from the press, as a mouse soon

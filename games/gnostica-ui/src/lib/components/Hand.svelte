@@ -8,7 +8,7 @@
     import { prefersReducedMotion } from 'svelte/motion'
     import HandCard from './HandCard.svelte'
     import { receiveCard, sendCard } from './handFlight.js'
-    import { handDrag } from './handDrag.js'
+    import { handDrag, noTextSelection } from './handDrag.js'
     import { moved } from '$lib/model/handOrder.js'
     import PowerCoin from './PowerCoin.svelte'
     import { evenRows, pileGroups } from '$lib/model/pileGroups.js'
@@ -502,7 +502,7 @@
     })
 </script>
 
-<div class="fit" role="presentation" onclick={tapOff} bind:this={fit}>
+<div class="fit" role="presentation" onclick={tapOff} bind:this={fit} {@attach noTextSelection}>
     <div
         class="in-play"
         aria-label="Cards in play"
@@ -810,6 +810,9 @@
     .fit {
         container-type: inline-size;
         position: relative;
+        /* Nothing in the hand is text to select: a press there is a tap or a drag. */
+        user-select: none;
+        -webkit-user-select: none;
     }
 
     .strip {
