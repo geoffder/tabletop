@@ -1,8 +1,9 @@
 <script lang="ts">
     // Placing the circles a pyramid alone on a card stands aside from (board/dodge.ts), on the
     // tarot art or on the minimal faces: tap a card to add a circle, drag one to move it, tap one
-    // to pick it and set its size and weight above, double-click one to take it off. The minimal
-    // faces' suits share one set, shown on a pip and on royalty. The dashed boxes are what every
+    // to pick it and set its size and weight above, double-click one to take it off. On the
+    // minimal faces each suit's pips share one set, shown on its two, and its royalty another,
+    // shown on its king. The dashed boxes are what every
     // minimal face keeps off as well, and, orange, the key boxes a minimal face without circles
     // still uses. A lone large pyramid shows where it would stand, and, dotted, how far it may
     // move from where it would stand without dodging, set with the Dodge slider (the game's own
@@ -15,6 +16,7 @@
         COIN_SIZE_RANGE,
         Facing,
         isMajor,
+        isRoyalty,
         minorCard,
         PyramidSize,
         Suit,
@@ -28,7 +30,8 @@
     import {
         type DodgeCircle,
         MINIMAL_MAJOR_DODGE,
-        MINIMAL_SUIT_DODGE,
+        MINIMAL_PIP_DODGE,
+        MINIMAL_ROYAL_DODGE,
         TAROT_DODGE
     } from '$lib/board/dodgeZones.js'
     import { emblemBoxes, emblemKeyBoxes, MINIMAL_STYLE } from '$lib/board/emblems.js'
@@ -46,20 +49,23 @@
 
     type Circle = [x: number, y: number, r: number, weight: number]
     type SuitKey = 'cup' | 'disc' | 'sword' | 'rod'
-    type Zones = { tarot: Circle[][]; majors: Circle[][]; suits: Record<SuitKey, Circle[]> }
+    type Suits = Record<SuitKey, Circle[]>
+    type Zones = { tarot: Circle[][]; majors: Circle[][]; pips: Suits; royals: Suits }
 
     const copy = (sets: readonly (readonly DodgeCircle[])[]): Circle[][] =>
         sets.map((set) => set.map((circle) => [...circle] as Circle))
+    const copySuits = (suits: Readonly<Record<SuitKey, readonly DodgeCircle[]>>): Suits => ({
+        cup: copy([suits.cup])[0] ?? [],
+        disc: copy([suits.disc])[0] ?? [],
+        sword: copy([suits.sword])[0] ?? [],
+        rod: copy([suits.rod])[0] ?? []
+    })
     // The circles as saved in board/dodgeZones.ts.
     const savedZones = (): Zones => ({
         tarot: copy(TAROT_DODGE),
         majors: copy(MINIMAL_MAJOR_DODGE),
-        suits: {
-            cup: copy([MINIMAL_SUIT_DODGE.cup])[0] ?? [],
-            disc: copy([MINIMAL_SUIT_DODGE.disc])[0] ?? [],
-            sword: copy([MINIMAL_SUIT_DODGE.sword])[0] ?? [],
-            rod: copy([MINIMAL_SUIT_DODGE.rod])[0] ?? []
-        }
+        pips: copySuits(MINIMAL_PIP_DODGE),
+        royals: copySuits(MINIMAL_ROYAL_DODGE)
     })
     let zones: Zones = $state(savedZones())
     let saved = $state(JSON.stringify(savedZones()))
@@ -83,8 +89,8 @@
             : { width: CARD_SHORT, height: CARD_LONG }
     )
     const SUITS = [Suit.Cups, Suit.Discs, Suit.Swords, Suit.Rods]
-    // Every card on the tarot art; on the minimal faces the majors, then each suit's set on a pip
-    // and on its king.
+    // Every card on the tarot art; on the minimal faces the majors, then each suit's pips' set on
+    // its two and its royalty's on its king.
     const cards = $derived(
         plain
             ? [
@@ -99,14 +105,16 @@
         if (!plain) return (zones.tarot[cardId] ??= [])
         if (isMajor(cardId)) return (zones.majors[cardId] ??= [])
         const suit = suitOf(cardId)
-        return zones.suits[suit === undefined ? 'cup' : (suitPower(suit) as SuitKey)]
+        const sets = isRoyalty(cardId) ? zones.royals : zones.pips
+        return sets[suit === undefined ? 'cup' : (suitPower(suit) as SuitKey)]
     }
-    // A set's name, so the suit's pip and king pick its circles together.
+    // A set's name, so a circle picked is the set's, not the card's.
     function setKey(cardId: number): string {
         if (!plain) return `tarot ${cardId}`
         if (isMajor(cardId)) return `major ${cardId}`
         const suit = suitOf(cardId)
-        return `suit ${suit === undefined ? '' : suitPower(suit)}`
+        const kind = isRoyalty(cardId) ? 'royal' : 'pip'
+        return `${kind} ${suit === undefined ? '' : suitPower(suit)}`
     }
 
     let selected: { key: string; cardId: number; index: number } | undefined = $state()
@@ -376,8 +384,8 @@
         weight above (Delete removes it); double-click one to take it off.
         {#if plain}
             Dashed: the emblem's middle, the number and royalty's crown, kept off on every minimal
-            face; orange: the key boxes a face without circles still uses. A suit's pip and king
-            share its circles.
+            face; orange: the key boxes a face without circles still uses. A suit's two stands for
+            all its pips, its king for all its royalty.
         {:else}
             Circles are placed on the art, so they follow it onto a square tile's cut.
         {/if}
