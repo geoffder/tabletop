@@ -74,7 +74,7 @@ function workOut(
     const [from] = settled
     if (lone && from && pieces.length === 1 && dodge?.length && reach > 0) {
         const away = reach * Math.max(lone.across, lone.deep)
-        const spot = dodging(whole, lone, from, away, clear, spare, dodge, rises[0] ?? 0)
+        const spot = dodging(whole, lone, from, away, clear, spare, dodge, rises[0] ?? 0, tips[0])
         if (spot) return [spot]
     }
     return settled
@@ -343,10 +343,12 @@ function refine(
 
 // Where a pyramid alone, within `away` of `from`, covers least of what it dodges, and of `spare`,
 // as it is seen, clear of the card's edge and `clear`, and rises least across `clear` or off the
-// card onto what lies behind, staying as near the middle as that allows. The name weighs as much
-// as what tells the emblem apart: standing aside from the emblem onto it shows no more of the
-// card.
-const DODGE_SPARE = 3
+// card onto what lies behind, staying as near the middle as that allows. The name weighs more
+// than what tells the emblem apart: standing aside from the emblem onto it shows no more of the
+// card, and a name half hidden reads worse than an emblem. One standing up is seen as it is drawn rising, a triangle from its foot's near edge to its
+// peak, so it may stand below what it dodges with only its narrow top beside it; one lying on its
+// side, or seen from above, as the rectangle it covers.
+const DODGE_SPARE = 8
 
 // How much of a pyramid `across` wide is seen past the card's far edge `cardFar` as it rises from
 // its foot's far edge `far` to `seenFar`: its top, narrowing from the foot's breadth to nothing.
@@ -354,6 +356,42 @@ function risenPast(across: number, far: number, seenFar: number, cardFar: number
     const rise = seenFar - far
     const past = seenFar - Math.max(far, cardFar)
     return past > 0 && rise > 0 ? ((past * past) / (2 * rise)) * across : 0
+}
+
+// A pyramid as it is seen over the card: its breadth `across` at `near`, narrowing to nothing at
+// its peak, `peak`, about `x`; or the rectangle `near` to `peak` when it does not narrow.
+type Silhouette = { x: number; across: number; near: number; peak: number; narrows: boolean }
+
+// How much of `zone` the silhouette covers. Its breadth within the zone changes evenly between
+// the heights where a side of it crosses an edge of the zone, so each stretch between them is
+// summed exactly as a trapezoid.
+function seenOver({ x, across, near, peak, narrows }: Silhouette, zone: Zone): number {
+    const from = Math.max(near, zone.near)
+    const to = Math.min(peak, zone.far)
+    if (to <= from) return 0
+    const half = across / 2
+    if (!narrows) {
+        const breadth = Math.min(x + half, zone.right) - Math.max(x - half, zone.left)
+        return breadth > 0 ? breadth * (to - from) : 0
+    }
+    const halfAt = (y: number) => (half * (peak - y)) / (peak - near)
+    const breadthAt = (y: number) => {
+        const h = halfAt(y)
+        return Math.max(0, Math.min(x + h, zone.right) - Math.max(x - h, zone.left))
+    }
+    // The heights where the silhouette is as wide, from its middle, as an edge of the zone is far.
+    const heights = [x - zone.left, zone.right - x, zone.left - x, x - zone.right]
+        .filter((h) => h > 0 && h < half)
+        .map((h) => peak - (h * (peak - near)) / half)
+        .filter((y) => y > from && y < to)
+        .toSorted((a, b) => a - b)
+    let area = 0
+    let below = from
+    for (const above of [...heights, to]) {
+        area += ((breadthAt(below) + breadthAt(above)) / 2) * (above - below)
+        below = above
+    }
+    return area
 }
 
 function dodging(
@@ -364,10 +402,12 @@ function dodging(
     clear: Zone | undefined,
     spare: Zone | undefined,
     dodge: readonly Weighed[],
-    rise: number
+    rise: number,
+    tip: Point | undefined
 ): Point | undefined {
     const step = 3
     const tolerance = 0.005 * piece.across * piece.deep
+    const narrows = rise > 0 && tip === undefined
     let best: Point | undefined
     let least = Infinity
     for (let x = card.left + piece.across / 2; x <= card.right - piece.across / 2; x += step) {
@@ -378,12 +418,13 @@ function dodging(
             if (dx * dx + dy * dy > away * away) continue
             if (crowdingOf(card, [piece], [at], clear) > tolerance) continue
             const box = zoneOf(piece, at)
-            const seen = { ...box, far: box.far + rise * Math.max(piece.across, piece.deep) }
+            const peak = box.far + rise * Math.max(piece.across, piece.deep)
+            const seen = { x, across: piece.across, near: box.near, peak, narrows }
             const score =
-                dodge.reduce((sum, zone) => sum + overlap(seen, zone) * (zone.weight ?? 1), 0) +
-                (spare ? overlap(seen, spare) * DODGE_SPARE : 0) +
-                risenPast(piece.across, box.far, seen.far, card.far) * 1.5 +
-                (clear ? overlap(seen, clear) * 2 : 0) +
+                dodge.reduce((sum, zone) => sum + seenOver(seen, zone) * (zone.weight ?? 1), 0) +
+                (spare ? seenOver(seen, spare) * DODGE_SPARE : 0) +
+                risenPast(piece.across, box.far, peak, card.far) * 1.5 +
+                (clear ? seenOver(seen, clear) * 2 : 0) +
                 (dx * dx + dy * dy) * 0.05
             if (score < least) {
                 least = score

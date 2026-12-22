@@ -773,7 +773,7 @@ export const MINIMAL_STYLE: MinimalStyle = {
     crown: 'points',
     crownPlace: 'rest',
     emblems: [],
-    dodge: 0.35
+    dodge: 0.45
 }
 
 // Where a minimal face's emblem stands on the upright card, centred on 0,0, y down: its centre's

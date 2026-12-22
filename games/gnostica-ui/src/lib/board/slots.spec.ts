@@ -144,3 +144,28 @@ describe("thick coins' edges", () => {
         expect(coinZone(card, 3, edge)).toEqual(coinZone(card, 3))
     })
 })
+
+describe('a pyramid alone standing aside', () => {
+    // Straight above where the pyramid would stand: a rectangle as wide as its foot, rising as
+    // high as it is seen to, covers as much of it a short way to either side, but its narrowing
+    // top passes beside it.
+    const card = { across: 140, deep: 240 }
+    const piece = { across: 72, deep: 72 }
+    const zone = { left: -10, right: 10, near: 35, far: 55 }
+    const rise = 1.3
+
+    it('steps aside so that its narrowing top passes beside what it dodges', () => {
+        const [at = { x: 0, y: 0 }] = slotOffsets(card, [piece], {
+            rises: [rise],
+            tips: [undefined],
+            dodge: [zone],
+            reach: 0.35
+        })
+        const near = at.y - piece.deep / 2
+        const peak = at.y + piece.deep / 2 + rise * piece.across
+        // How far the pyramid as it is seen reaches either way from its middle where it passes
+        // the zone's foot; within the search's step.
+        const half = (piece.across / 2) * ((peak - zone.near) / (peak - near))
+        expect(Math.max(zone.left - (at.x + half), at.x - half - zone.right)).toBeGreaterThan(-1)
+    })
+})

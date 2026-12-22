@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { MINIMAL_STYLE } from '$lib/board/emblems.js'
     import { minimalLook } from '$lib/board/minimalLook.svelte.js'
     import { COIN_THICKNESS, coinLook } from '$lib/board/coinLook.svelte.js'
     import { untrack } from 'svelte'
@@ -81,17 +80,6 @@
         // Left out of the menu while it would do nothing.
         hidden?: () => boolean
     }
-    // In the dev harness only, a look still being chosen: a pyramid alone on a card standing aside
-    // from its emblem, as the settled look has it, or not.
-    const dodgeToggle: ViewToggle = {
-        label: 'Lone pyramids dodge',
-        icon: 'plain',
-        pressed: () => minimalLook.dodge > 0,
-        onToggle: () => {
-            minimalLook.dodge = minimalLook.dodge > 0 ? 0 : MINIMAL_STYLE.dodge
-        }
-    }
-    const lookToggles: ViewToggle[] = import.meta.env.DEV ? [dodgeToggle] : []
     // The menu's rows: its toggles; the cards' faces, the minimal faces light or dark, either
     // picked again going back to the tarot art; and the coins' size, which opens a slider beside it.
     type MenuItem = ViewToggle | 'faces' | 'coinSize'
@@ -149,8 +137,7 @@
             icon: 'auto',
             pressed: () => session.autoMinions,
             onToggle: () => session.toggleAutoMinions()
-        },
-        ...lookToggles
+        }
     ]
     // The minimal faces washed in their suits' colours, where the player picks it.
     $effect.pre(() => {
