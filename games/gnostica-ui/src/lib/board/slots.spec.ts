@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { COIN_SIZE_RANGE, Facing, FACINGS, PyramidSize } from '@tabletop/gnostica'
 import type { Point } from '@tabletop/common'
 import { cardFootprint, cardLayout } from './geometry.js'
-import { footprintOf, poseOfFacing } from './placement.js'
-import { coinZone, nameZone } from './coins.js'
-import { type Footprint, slotOffsets, type Zone } from './slots.js'
+import { footprintOf, LayoutMemory, poseOfFacing } from './placement.js'
+import { coinEdge, coinZone, nameZone } from './coins.js'
+import { type Footprint, type KeepOff, slotOffsets, slotOffsetsNear, type Zone } from './slots.js'
+import { TILTED_VIEW } from './view.js'
 
 function reach(card: Footprint, pieces: Footprint[], offsets: Point[], clear?: Zone) {
     const boxes = pieces.map((piece, index) => {
@@ -167,5 +168,97 @@ describe('a pyramid alone standing aside', () => {
         // the zone's foot; within the search's step.
         const half = (piece.across / 2) * ((peak - zone.near) / (peak - near))
         expect(Math.max(zone.left - (at.x + half), at.x - half - zone.right)).toBeGreaterThan(-1)
+    })
+})
+
+describe('a pyramid grown on a crowded card', () => {
+    // The Sun lying across, holding Alice's small pointing away, her medium standing and Bob's
+    // large pointing towards the viewer: laid out afresh once the medium is large, the small and
+    // the large swap ends of the card.
+    const layout = cardLayout(false)
+    const card = cardFootprint(layout, { x: 0, y: 0 })
+    const facings = [Facing.North, Facing.Up, Facing.South]
+    const poses = facings.map((facing) => poseOfFacing(facing))
+    const keepOff: KeepOff = {
+        clear: coinZone(card, 3, coinEdge(TILTED_VIEW.tilt, 1), 1),
+        spare: nameZone(card),
+        rises: poses.map((pose) => (pose.kind === 'star' ? 1.3 : 0.45)),
+        tips: poses.map((pose) =>
+            pose.kind === 'ship'
+                ? { x: Math.sin(pose.heading), y: Math.cos(pose.heading) }
+                : undefined
+        )
+    }
+    const feet = (sizes: PyramidSize[]) =>
+        sizes.map((size, index) => footprintOf(size, poses[index], layout.pieceScale))
+    const before = feet([PyramidSize.Small, PyramidSize.Medium, PyramidSize.Large])
+    const after = feet([PyramidSize.Small, PyramidSize.Large, PyramidSize.Large])
+    const moved = (from: Point[], to: Point[]) =>
+        Math.max(
+            ...[0, 2].map((index) =>
+                Math.hypot(
+                    (to[index]?.x ?? 0) - (from[index]?.x ?? 0),
+                    (to[index]?.y ?? 0) - (from[index]?.y ?? 0)
+                )
+            )
+        )
+
+    it('leaves the others about where they stood', () => {
+        const stood = slotOffsets(card, before, keepOff)
+        expect(moved(stood, slotOffsets(card, after, keepOff))).toBeGreaterThan(100)
+        expect(moved(stood, slotOffsetsNear(card, after, keepOff, stood))).toBeLessThan(30)
+    })
+
+    it('is laid out again as it was when shown again, as by Undo', () => {
+        const memory = new LayoutMemory()
+        const lay = (pieces: Footprint[], ids: number[], learn = true) =>
+            memory.offsets('0,0', ids, card, pieces, keepOff, learn)
+        const first = lay(before, [0, 5, 25])
+        const grown = lay(after, [0, 10, 25])
+        expect(moved(first, grown)).toBeLessThan(30)
+        expect(lay(before, [0, 5, 25])).toEqual(first)
+        expect(lay(after, [0, 10, 25])).toEqual(grown)
+    })
+
+    it('is not changed by a board only looked at', () => {
+        const memory = new LayoutMemory()
+        const first = memory.offsets('0,0', [0, 5, 25], card, before, keepOff, true)
+        const fresh = slotOffsets(card, after, keepOff)
+        // A board only looked at, its medium gone: what is kept still follows the board shown.
+        memory.offsets('0,0', [0, 25], card, [before[0]!, before[2]!], keepOff, false)
+        const grown = memory.offsets('0,0', [0, 10, 25], card, after, keepOff, true)
+        expect(moved(first, grown)).toBeLessThan(30)
+        expect(moved(first, fresh)).toBeGreaterThan(100)
+    })
+
+    it('is laid out as it was after a reload, from what the browser kept', () => {
+        vi.useFakeTimers()
+        try {
+            let stored: string | undefined
+            const kept = { load: () => stored, save: (text: string) => (stored = text) }
+            const memory = new LayoutMemory(kept)
+            memory.offsets('0,0', [0, 5, 25], card, before, keepOff, true)
+            const grown = memory.offsets('0,0', [0, 10, 25], card, after, keepOff, true)
+            vi.runAllTimers()
+            const reloaded = new LayoutMemory(kept)
+            const again = reloaded.offsets('0,0', [0, 10, 25], card, after, keepOff, true)
+            expect(moved(grown, again)).toBeLessThan(0.01)
+            // Seen another way since, with the coins larger: about where it stood.
+            const larger = {
+                ...keepOff,
+                clear: coinZone(card, 3, coinEdge(TILTED_VIEW.tilt, 1.3), 1.3)
+            }
+            const near = new LayoutMemory(kept).offsets(
+                '0,0',
+                [0, 10, 25],
+                card,
+                after,
+                larger,
+                true
+            )
+            expect(moved(grown, near)).toBeLessThan(30)
+        } finally {
+            vi.useRealTimers()
+        }
     })
 })

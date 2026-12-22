@@ -66,7 +66,9 @@
     const wastelands = $derived(
         spaces.filter((space) => shown.board.kindOf(space) === SpaceKind.Wasteland)
     )
-    const pieces = $derived(placePieces(shown, layout, view))
+    const pieces = $derived(
+        placePieces(shown, layout, view, { memory: session.layouts, learn: true })
+    )
     // A pyramid hopping over others is drawn above them until it lands.
     const drawnPieces = $derived(
         animator.airborne.size === 0
@@ -490,7 +492,8 @@
                     ghost.board,
                     (pieceId) => pyramidColor(session.gameState, pieceId),
                     layout,
-                    view
+                    view,
+                    { memory: session.layouts, learn: false }
                 )
                 placedOn.set(ghost.board, placed)
             }

@@ -125,3 +125,10 @@ Four players on a 4×2 board of majors: three large pyramids on each of six (the
 - Pick **Minimal faces** (Light or Dark) and drag **Coin size** from ×1 to ×1.8: the coins grow and the pyramids keep clear of them. Up to ×1.45 the three larges on each card stand clear of the coins and of each other, covering a major's name where there is no other room; past ×1.5 a lying pyramid's tip reaches off the card before the pyramids hide one another (the Chariot at ×1.8: its two lying pyramids base to base, their tips over the cards either side).
 - At every size the lone pyramids on the Moon and the Wheel of Fortune leave the names clear: from about ×1.6, where the coins leave too little room beside the name, each stands behind the coins, its peak over the card behind.
 - Pick the tarot faces: the same pyramids keep off the art's name banners.
+
+## Refit worst case
+
+The Sun lying across holds Alice's small pyramid pointing away, her medium standing, and Bob's large pointing towards the viewer: laid out afresh, growing the medium would swap the small and the large end for end.
+
+- Play the King of Discs, tap the medium (the minion), tap it again (the pyramid to grow) and tap the tick: the medium swells into a large where it stands, the small and Bob's large staying at their ends, nudged a little to make room.
+- Undo: the card is laid out exactly as before.
