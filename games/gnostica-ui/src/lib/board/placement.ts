@@ -3,6 +3,7 @@ import {
     type Board,
     Facing,
     type HydratedGnosticaGameState,
+    isMajor,
     pieceFaction,
     pieceSize,
     type PyramidSize,
@@ -144,7 +145,10 @@ export function placeOnBoard(
                           coinSlots(territory.cardId).length,
                           coinEdge(view.tilt, coinLook.placedSize)
                       ),
-                      spare: nameZone(card),
+                      // A minimal face names only the majors.
+                      ...(!layout.plain || isMajor(territory.cardId)
+                          ? { spare: nameZone(card) }
+                          : {}),
                       rises,
                       tips,
                       // A lone pyramid standing aside from a minimal face's emblem.

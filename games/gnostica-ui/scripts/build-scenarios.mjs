@@ -385,6 +385,44 @@ for (const [slug, name, challenge] of [
     )
 }
 
+// Three large pyramids on each of six majors, standing and lying across, facing alike and mixed,
+// and a large one alone on the Moon and the Wheel of Fortune lying across, their names at their
+// right ends: how large pyramids fit round the coins at the larger coin sizes.
+{
+    const triples = [
+        [Major.Magician, [Up, Up, Up]],
+        [Major.Hierophant, [Up, Up, Up]],
+        [Major.Chariot, [Up, East, West]],
+        [Major.Justice, [North, South, Up]],
+        [Major.Moon, [Up]],
+        [Major.Temperance, [East, East, North]],
+        [Major.WheelOfFortune, [Up]],
+        [Major.HighPriestess, [West, Up, South]]
+    ]
+    let k = 0
+    const pyramids = triples.flatMap(([, facings], index) =>
+        facings.map((facing) => {
+            const id = piece(k % 4, 3, Math.floor(k / 4))
+            k++
+            return [id, (index % 4) - 2, Math.floor(index / 4) - 1, facing]
+        })
+    )
+    write(
+        'three-larges',
+        'Three larges',
+        position({
+            players: 4,
+            territories: triples.map(([cardId], index) => [
+                (index % 4) - 2,
+                Math.floor(index / 4) - 1,
+                cardId
+            ]),
+            pyramids,
+            hands: [[C(3), R(5)], [D(7)], [S(9)], [C(6)]]
+        })
+    )
+}
+
 // Three pyramids on each of sixteen territories, mostly majors and royalty, whose columns of
 // coins are the longest: how the coins and the pyramids crowd each other, the coins enlarged.
 {
