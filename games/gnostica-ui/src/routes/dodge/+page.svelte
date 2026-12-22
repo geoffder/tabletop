@@ -4,8 +4,10 @@
     // to pick it and set its size and weight above, double-click one to take it off. The minimal
     // faces' suits share one set, shown on a pip and on royalty. The dashed boxes are what every
     // minimal face keeps off as well, and, orange, the key boxes a minimal face without circles
-    // still uses. A lone large pyramid shows where it would stand. Save writes
-    // board/dodgeZones.ts through the dev server.
+    // still uses. A lone large pyramid shows where it would stand, and, dotted, how far it may
+    // move from where it would stand without dodging, set with the Dodge slider (the game's own
+    // reach until moved; the slider changes only this page). Save writes board/dodgeZones.ts
+    // through the dev server.
     // Not part of the game.
     import {
         ALL_CARDS,
@@ -67,6 +69,8 @@
     let plain = $state(false)
     let square = $state(false)
     let preview = $state(true)
+    // How far a lone pyramid may stand aside, as a share of its size, tried here only.
+    let reach = $state(MINIMAL_STYLE.dodge)
     // How large the cards are drawn, for tapping on a phone.
     let scale = $state(1.4)
     // A new circle's radius, in the card's units, and its weight.
@@ -219,7 +223,8 @@
     }
 
     // Where a lone large pyramid, standing up, stands on the card as it stands on the table,
-    // upright, its foot and its body rising from it, in the face's units, y down.
+    // upright, its foot and its body rising from it, in the face's units, y down; and where it
+    // would stand without dodging, and how far from there it may move.
     const layout = $derived({ ...cardLayout(square), plain })
     function lonePyramid(cardId: number, set: readonly Circle[]) {
         const card = { across: size.width, deep: size.height }
@@ -227,7 +232,7 @@
         const pose = poseOfFacing(tableFacing(layout, Facing.Up))
         const piece = footprintOf(PyramidSize.Large, pose, layout.pieceScale)
         const named = !plain || isMajor(cardId)
-        const [at] = slotOffsets(card, [piece], {
+        const keepOff = {
             clear: coinZone(
                 card,
                 coinSlots(cardId).length,
@@ -237,14 +242,23 @@
             ...(named ? { spare: nameZone(card) } : {}),
             rises: [1.3],
             tips: [undefined],
-            dodge: dodgeZones(card, cardId, plain, set),
-            reach: MINIMAL_STYLE.dodge
-        })
+            dodge: dodgeZones(card, cardId, plain, set)
+        }
+        const [at] = slotOffsets(card, [piece], { ...keepOff, reach })
+        const [from] = slotOffsets(card, [piece], { ...keepOff, reach: 0 })
         const x = at?.x ?? 0
         const y = -(at?.y ?? 0)
         const half = piece.across / 2
         const rise = 1.3 * piece.across
-        return { x, y, half, deep: piece.deep / 2, top: y - piece.deep / 2 - rise }
+        return {
+            x,
+            y,
+            half,
+            deep: piece.deep / 2,
+            top: y - piece.deep / 2 - rise,
+            from: { x: from?.x ?? 0, y: -(from?.y ?? 0) },
+            away: reach * Math.max(piece.across, piece.deep)
+        }
     }
 
     const COLOURS = ['#4fc3f7', '#ffd54f', '#ff8a65', '#e040fb']
@@ -329,6 +343,16 @@
         <button type="button" onclick={remove} disabled={!selected}>Delete circle</button>
         <label><input type="checkbox" bind:checked={preview} /> Lone pyramid</label>
         <label>
+            Dodge
+            <input type="range" min="0" max="1.5" step="0.05" bind:value={reach} />
+            {reach.toFixed(2)}
+            {#if reach !== MINIMAL_STYLE.dodge}
+                <button type="button" class="small" onclick={() => (reach = MINIMAL_STYLE.dodge)}
+                    >Game's {MINIMAL_STYLE.dodge}</button
+                >
+            {/if}
+        </label>
+        <label>
             Coins
             <input
                 type="range"
@@ -407,6 +431,18 @@
                     {/if}
                     {#if lone}
                         <g class="lone">
+                            {#if lone.away > 0}
+                                <circle
+                                    class="reach"
+                                    cx={lone.from.x}
+                                    cy={lone.from.y}
+                                    r={lone.away}
+                                ></circle>
+                                <circle class="from" cx={lone.from.x} cy={lone.from.y} r="1.6"
+                                ></circle>
+                                <line x1={lone.from.x} y1={lone.from.y} x2={lone.x} y2={lone.y}
+                                ></line>
+                            {/if}
                             <path
                                 d="M {lone.x - lone.half} {lone.y +
                                     lone.deep} L {lone.x} {lone.top} L {lone.x +
@@ -572,6 +608,19 @@
     .lone path {
         fill: rgb(220 38 38 / 0.12);
         stroke: rgb(220 38 38 / 0.8);
+        stroke-width: 0.8;
+    }
+    .lone .reach {
+        fill: none;
+        stroke: #fde047;
+        stroke-width: 1;
+        stroke-dasharray: 1.5 2;
+    }
+    .lone .from {
+        fill: #fde047;
+    }
+    .lone line {
+        stroke: #fde047;
         stroke-width: 0.8;
     }
     .lone rect {

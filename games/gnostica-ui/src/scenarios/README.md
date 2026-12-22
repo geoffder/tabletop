@@ -83,7 +83,7 @@ Alice holds the Chariot and Death. Her medium pyramid stands on the Four of Rods
 
 Four players on a 5×4 board of twenty territories (majors, royalty and spot cards of every suit), a large pyramid alone on each: every colour's five, pointing every way in turn.
 
-- Toggle **Minimal faces**: each pyramid stands aside from what tells its card's emblem apart. Toggle **Lone pyramids dodge** off: each stands on its emblem.
+- Toggle **Minimal faces**: each pyramid stands aside from what tells its card's emblem apart.
 - Toggle **Top-down view** and **Square tiles**: the same pyramids on the same faces in each look.
 
 ## Crowded cards
@@ -99,5 +99,5 @@ Four players on a 4×4 board of sixteen territories, mostly majors and royalty (
 Four players on a 4×2 board of majors: three large pyramids on each of six (the Magician, the Hierophant, the Chariot, Justice, Temperance and the High Priestess, standing and lying across, all standing up, or pointing ways mixed), and a large one alone, standing up, on the Moon and the Wheel of Fortune, both lying across, their names up their right ends. Alice (red) to play.
 
 - Pick **Minimal faces** (Light or Dark) and drag **Coin size** from ×1 to ×1.8: the coins grow and the pyramids keep clear of them. Up to ×1.45 the three larges on each card stand clear of the coins and of each other, covering a major's name where there is no other room; past ×1.5 a lying pyramid's tip reaches off the card before the pyramids hide one another (the Chariot at ×1.8: its two lying pyramids base to base, their tips over the cards either side).
-- At every size the lone pyramids on the Moon and the Wheel of Fortune leave the names clear: from about ×1.6, where the coins leave too little room beside the name, each stands behind the coins, its peak over the card behind. Toggle **Lone pyramids dodge** (dev harness): the same with it off.
+- At every size the lone pyramids on the Moon and the Wheel of Fortune leave the names clear: from about ×1.6, where the coins leave too little room beside the name, each stands behind the coins, its peak over the card behind.
 - Pick the tarot faces: the same pyramids keep off the art's name banners.
