@@ -31,6 +31,8 @@ export type CardLayout = {
     // How far a pyramid alone on a minimal face stands aside from its emblem, as a share of its
     // size (minimalLook's dodge); none on the tarot art.
     readonly dodge?: number
+    // Whether the cards show their minimal faces, which name only the majors.
+    readonly plain?: boolean
 }
 
 const TAROT = { square: false, pitch: (CARD_LONG + CARD_SHORT) / 2 + GAP, pieceScale: 1.07 }
