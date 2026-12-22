@@ -313,11 +313,31 @@
     const J_INK = 0.024
     // And the room it loses drawn smaller, given back before the letter after it.
     const J_ROOM = 0.06
-    function lettered(
-        words: string
-    ): { text: string; size?: number; dx?: number; dy?: number; ink?: number }[] {
+    // Its Q too, an O with a short tail kicked out from the foot of its bowl, where the
+    // lettering's own Q sweeps far under the next letter: the lettering's O, and over it (once
+    // the name is laid out, wherever its O has landed) the lettering's comma turned about,
+    // smaller and flatter. As shares of the name's size: how far in from the O's right edge the
+    // tail starts, how high, its width, how far it is drawn across and up, and its turn
+    // (anticlockwise, in degrees).
+    const Q_TAIL = { in: 0.38, up: 0.03, width: 0.22, across: 0.9, tall: 0.8, turn: 45 }
+    let qTails: { x: number }[] = $state([])
+    function measureTails(text: SVGTextElement) {
+        qTails = qPlaces.flatMap((index) => {
+            if (index >= (text.textContent?.length ?? 0)) return []
+            const box = text.getExtentOfChar(index)
+            return [{ x: box.x + box.width }]
+        })
+    }
+    function lettered(words: string): {
+        text: string
+        size?: number
+        dx?: number
+        dy?: number
+        ink?: number
+    }[] {
         let lifted = false
         return words
+            .replace(/Q/g, 'O')
             .split(/(J)/)
             .filter((part) => part !== '')
             .map((part) => {
@@ -335,6 +355,12 @@
         const [named, after] = cardName(cardId).toUpperCase().split(' OF ')
         const before = numeralShown && numeral === 'prefix' ? `${numeralText}. ${named}` : named
         return { before, after }
+    })
+    // Where each Q's O stands in the laid-out name, by its letter's place in it.
+    const qPlaces = $derived.by(() => {
+        const { before, after } = bannerWords
+        const laid = before + (after !== undefined ? ` of ${after}` : '')
+        return [...laid].flatMap((letter, index) => (letter === 'Q' ? [index] : []))
     })
     // The small "of" climbs as the art's does: its italic letters tipped back past upright, the
     // o dropped below the line, its f's tail reaching down towards the banner's foot as the
@@ -361,6 +387,7 @@
                 if (text.getComputedTextLength() > room) {
                     text.setAttribute('textLength', String(room))
                 }
+                measureTails(text)
             }
             fit()
             let live = true
@@ -576,6 +603,26 @@
                         dy={-banner.font * stop.rise * 10}>.</tspan
                     >{:else}{bannerStop === 'spaced' ? ' .' : '.'}{/if}</text
             >
+            <!-- Each Q's tail, over the O it is lettered as. -->
+            {#each qTails as tail, index (index)}
+                <g
+                    transform="translate({tail.x -
+                        banner.font * (Q_TAIL.in - Q_TAIL.width / 2) * 10} {-banner.font *
+                        Q_TAIL.up *
+                        10}) rotate({-Q_TAIL.turn}) scale({-Q_TAIL.across} {Q_TAIL.tall})"
+                >
+                    <text
+                        text-anchor="middle"
+                        font-size={banner.font * 10}
+                        font-family={lettering.family}
+                        font-weight={lettering.weight}
+                        stroke={lettering.ink ? '#1c1512' : undefined}
+                        stroke-width={banner.font * lettering.ink * 10}
+                        stroke-linejoin="round"
+                        fill="#1c1512">,</text
+                    >
+                </g>
+            {/each}
         </g>
     {/if}
 {/if}
