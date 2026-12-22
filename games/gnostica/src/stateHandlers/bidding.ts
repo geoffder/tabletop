@@ -45,6 +45,7 @@ export class BiddingStateHandler implements MachineStateHandler<
         if (isBid(action)) return MachineState.Bidding
         if (action.metadata?.tie) {
             if (state.factions.some((faction) => faction.handCount === 0)) {
+                action.metadata.exhausted = true
                 state.declareDraw(EndReason.BiddingExhausted)
                 return MachineState.EndOfGame
             }
