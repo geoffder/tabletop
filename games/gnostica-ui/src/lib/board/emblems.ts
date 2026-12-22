@@ -749,8 +749,9 @@ export type MinimalStyle = {
     colour: 'mono' | 'ring' | 'emblem' | 'name' | 'wash'
     // How far the wash goes from the pale parts' colour to the suit's.
     wash: number
-    // Trial: the card dark and its emblem, number and name pale, a negative of the print-and-play
-    // deck's; a wash then colours the pale emblem, number and name.
+    // The card dark and its emblem, number and name pale, a negative of the print-and-play deck's
+    // (the view menu's Minimal faces: Dark), with a fine pale line round its edge setting it off
+    // the table; a wash then colours the pale parts.
     negative: boolean
     suits: 'bold' | 'coin'
     royal: 'filled' | 'double' | 'crowned'

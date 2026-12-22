@@ -106,6 +106,9 @@ type SessionOptions = ConstructorParameters<
     typeof GameSession<GnosticaProjectedState, HydratedGnosticaGameState>
 >[0]
 
+// The cards' faces: the tarot art, or the minimal faces, light or dark.
+export type CardFaces = 'tarot' | 'light' | 'dark'
+
 // A choice offered for the target picked: a use, labelled, chosen on the board when it sends
 // something to a space, or in the hand or the discards when it takes a card from there.
 export type Choice = {
@@ -199,6 +202,9 @@ export class GnosticaGameSession extends GameSession<
     squareCards: boolean = $derived(this.preferences.values.squareCards)
     turnedBoard: boolean = $derived(this.preferences.values.turnedBoard)
     plainFaces: boolean = $derived(this.preferences.values.plainFaces)
+    darkFaces: boolean = $derived(this.preferences.values.darkFaces)
+    // The cards' faces: the tarot art, or the minimal faces, light or dark.
+    faces: CardFaces = $derived(this.plainFaces ? (this.darkFaces ? 'dark' : 'light') : 'tarot')
     pipNames: boolean = $derived(this.preferences.values.pipNames)
     colourWash: boolean = $derived(this.preferences.values.colourWash)
     flatCoins: boolean = $derived(this.preferences.values.flatCoins)
@@ -226,8 +232,10 @@ export class GnosticaGameSession extends GameSession<
         this.preferences.set({ turnedBoard: !this.turnedBoard })
     }
 
-    togglePlainFaces() {
-        this.preferences.set({ plainFaces: !this.plainFaces })
+    // The minimal faces light or dark, or the tarot art again when those already shown are picked.
+    pickMinimalFaces(faces: 'light' | 'dark') {
+        if (this.faces === faces) this.preferences.set({ plainFaces: false })
+        else this.preferences.set({ plainFaces: true, darkFaces: faces === 'dark' })
     }
 
     toggleColourWash() {
