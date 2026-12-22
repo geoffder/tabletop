@@ -157,6 +157,12 @@
     // or (tight) the numeral as drawn with a small, even margin either side of it.
     let numeralDrawn = $state(0)
     const NUMERAL_MARGIN = 8
+    // The room a name keeps clear at either end of the banner, in the art's pixels, clear of the
+    // card's dark edge besides: a long name is squeezed to keep it, as the art's never reach its
+    // banner's ends.
+    const NAME_MARGIN = 15
+    // And between a numeral and the name: a word's space, as the art sets them apart.
+    const NUMERAL_GAP = 16
     // The card's dark edge takes some of the tight column's left margin from view: it is given
     // back, so the numeral looks as far from the edge as from the rule.
     const edgeLine = $derived(Math.max(1, corner * 0.18))
@@ -172,6 +178,14 @@
                   NUMERAL_MARGIN * px
                 : 0
     )
+    // Where the name may run: from the banner's start, or just past a numeral's column (whose
+    // own margin sets it off), to its end, and its middle.
+    const nameSpan = $derived.by(() => {
+        const end = NAME_MARGIN * px + edgeLine / 2
+        const start = numeralColumn > 0 ? numeralColumn + NUMERAL_GAP * px : end
+        const room = banner.width - start - end
+        return { room, middle: banner.x + start + room / 2 }
+    })
     // Where the numeral's middle stands in its column.
     const numeralMiddle = $derived(
         numeral === 'tight'
@@ -372,9 +386,23 @@
     })
     // Tipped back about their feet, the o and f lean towards the word before: they are moved on
     // by a twelfth of the name's height, and the name after back, to sit midway between.
+    // The space before the "of", set by eye to the letter it follows: the "of" sits low and small,
+    // so what counts is the letter's lower half. A T's is only its stem, leaving the most room;
+    // an O's and a G's bowls, an N's and D's straight sides, less; an E's or L's foot reaches out
+    // to it, and an R's or K's leg further. As shares of the name's size, more space or less.
+    const OF_SPACE: Record<string, number> = {
+        T: -0.1,
+        O: -0.05,
+        G: -0.03,
+        N: -0.04,
+        D: -0.04,
+        R: 0.09,
+        K: 0.09
+    }
     const ofShift = $derived.by(() => {
         const shift = banner.font * 0.085 * 10
-        return `0 ${shift} 0 ${-shift}`
+        const clear = banner.font * (OF_SPACE[bannerWords.before.slice(-1)] ?? 0) * 10
+        return `0 ${shift + clear} 0 ${-shift}`
     })
     // The banner's name keeps its own width, sized to the banner's height, and is squeezed only
     // when it would run past `room`: measured as drawn, and again once the fonts have loaded.
@@ -547,7 +575,7 @@
             </g>
         {/if}
         <g
-            transform="translate({numeralColumn / 2} {banner.middle +
+            transform="translate({nameSpan.middle} {banner.middle +
                 banner.font * 0.35}) scale({textScale})"
             opacity={bannerShown < 1 ? bannerShown : undefined}
         >
@@ -557,10 +585,7 @@
                 text-anchor="middle"
                 font-size={banner.font * 10}
                 lengthAdjust="spacingAndGlyphs"
-                {@attach fitTo(
-                    (banner.width - numeralColumn - (numeralColumn > 0 ? 24 : 16) * px) * 10,
-                    `${bannerWords.before} ${bannerWords.after}`
-                )}
+                {@attach fitTo(nameSpan.room * 10, `${bannerWords.before} ${bannerWords.after}`)}
                 font-family={lettering.family}
                 font-weight={lettering.weight}
                 stroke={lettering.ink ? '#1c1512' : undefined}
