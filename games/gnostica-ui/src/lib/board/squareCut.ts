@@ -10,27 +10,6 @@ export const FRAME = { across: 18 / 400, down: 18 / 686 }
 // tile's width, and the tile's centre as shares of the art's width and height.
 export type SquareCut = { zoom: number; across: number; focus: number }
 
-// Trial: where a major's numeral is drawn on a square tile, its cut leaving the art's out
-// (CardDrawing).
-export const SQUARE_NUMERALS = ['none', 'banner', 'tight', 'prefix', 'corners', 'top'] as const
-export type SquareNumeral = (typeof SQUARE_NUMERALS)[number]
-// Trial: the drawn banner's lettering, ground and rule (CardDrawing).
-export type BannerFont = 'georgia' | 'della' | 'marcellus' | 'fell'
-export type BannerGround = 'flat' | 'printed'
-export type BannerRule =
-    | 'line'
-    | 'fine'
-    | 'double'
-    | 'short'
-    | 'inked'
-    | 'inked-thin'
-    | 'inked-short'
-    | 'inked-broken'
-    | 'inked-rough'
-    | 'inked-faint'
-    | 'inked-rough-short'
-    | 'none'
-
 // The art's size on a tile `side` across at `zoom`, drawn at its own 7:12.
 export function artSize(side: number, zoom: number): { width: number; height: number } {
     const width = (side * Math.max(1, zoom)) / (1 - 2 * FRAME.across)

@@ -14,7 +14,7 @@ Two players on a 3×3 board grown to eleven territories, ten pyramids of every s
 
 The middle game with Alice's hand in another order, the King of Discs at the right of the hand, in the middle or at the left, and the Chariot and the Star beside it (on both sides of it in the middle).
 
-- Play the King of Discs and tap Alice's pyramid on the Three of Rods (with **Auto-pick minions** on in the view menu, no minion is chosen first): the Chariot and the Star are offered at once to grow the Queen of Cups into, the only territory a minion targets that they fit. Where the King, rising over the hand, would cover them (a desktop window, or a short phone), they stay in view by the harness's **Offered** trial.
+- Play the King of Discs and tap Alice's pyramid on the Three of Rods (with **Auto-pick minions** on in the view menu, no minion is chosen first): the Chariot and the Star are offered at once to grow the Queen of Cups into, the only territory a minion targets that they fit. Where the King, rising over the hand, would cover them (a desktop window, or a short phone), they stay in view: the King slides along the strip and the hand parts round it, and any of them still under it are drawn over it.
 
 ## Two colours each
 
