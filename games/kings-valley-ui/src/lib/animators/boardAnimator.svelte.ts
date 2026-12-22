@@ -404,7 +404,7 @@ export class BoardAnimator implements MoveInterrupter {
                         this.moves.get(action.pieceId)
                     ),
                     headingOf(view, run.from, run.to),
-                    view.shape
+                    view.pieceSet
                 )
                 const turned = this.turn(run.key, turn, timeline, touched)
                 const passing = from.board.isKing(action.pieceId)
@@ -1448,7 +1448,7 @@ export class BoardAnimator implements MoveInterrupter {
     }
 
     private static crestOf(view: BoardView, side: Side, heading: number): Crest {
-        const looks = LOOK_SHEETS[lookSheetOf(view.shape, false)].looks
+        const looks = LOOK_SHEETS[lookSheetOf(view.pieceSet, false)].looks
         const away = looks[pieceLook(side, 0, false, 90)]
         const sideOn = looks[pieceLook(side, 0, false, 0)]
         const radians = (heading * Math.PI) / 180

@@ -96,14 +96,14 @@ test('a moon pushes a pillar a step, and the push can win', async ({ page }) => 
 
 test('the hex board slides six ways', async ({ page }) => {
     await openScenario(page, 'Hex valley')
-    await press(page, 'king C1')
+    await press(page, 'king A1')
     await expect(page.getByRole('button', { name: /^slide to / })).toHaveCount(2)
     await press(page, 'slide to C3')
     await settle(page)
     await expect(page.getByText('Alice wins')).toBeVisible()
     await expect(
         page.locator(
-            '[data-look^="king-"][data-look$="-120"], [data-look^="king-"][data-look$="-300"]'
+            '[data-look^="king-"][data-look$="-90"], [data-look^="king-"][data-look$="-270"]'
         )
     ).toHaveCount(2)
 })
@@ -118,15 +118,16 @@ async function view(page: Page, name: string) {
         .click()
 }
 
-test('the hex board stands up as a narrower diamond', async ({ page }) => {
+test('the hex board lies across, and stands up as a narrower diamond', async ({ page }) => {
     await openScenario(page, 'Hex valley')
+    await expect(page.locator('[data-look^="king-light-"][data-look$="-90"]')).toHaveCount(1)
     const board = page.locator('svg.kv-board')
     const across = Number((await board.getAttribute('width')) ?? 0)
     await view(page, 'Stand board up')
     await expect
         .poll(async () => Number((await board.getAttribute('width')) ?? 0))
         .toBeLessThan(across * 0.75)
-    await expect(page.locator('[data-look^="king-light-"][data-look$="-60"]')).toHaveCount(1)
+    await expect(page.locator('[data-look^="king-light-"][data-look$="-0"]')).toHaveCount(1)
 })
 
 test('the view menu turns and flattens the board', async ({ page }) => {

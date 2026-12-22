@@ -75,9 +75,9 @@
     const shadowUrl = $derived(LOOK_URLS[boardShadowLook(view)])
     const faceColors = $derived(FACE_COLORS[session.boardStyle])
     const pillar = $derived(pillarKind(session.boardStyle))
-    const sheet = $derived(LOOK_SHEETS[lookSheetOf(view.shape, view.flat)])
+    const sheet = $derived(LOOK_SHEETS[lookSheetOf(view.pieceSet, view.flat)])
     const tipSheet: LookSheet | undefined = $derived(
-        view.flat ? undefined : LOOK_SHEETS[tipSheetOf(view.shape)]
+        view.flat ? undefined : LOOK_SHEETS[tipSheetOf(view.pieceSet)]
     )
     // The board on show and the pieces first, then the board's shadow and the tipped kings at low
     // priority: a king knocked before they are ready only tips sideways.
