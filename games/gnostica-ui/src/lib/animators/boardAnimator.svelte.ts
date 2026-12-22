@@ -201,11 +201,14 @@ export class BoardAnimator {
         if (!animated) return
         const layout = this.session.layout
         const view = this.session.view
+        // As shown, before and after: the pyramids a change leaves on a space stay about where
+        // they stood (board/placement.ts).
+        const shown = { memory: this.session.layouts, learn: true }
         const before = new Map(
-            placePieces(from, layout, view).map((placed) => [placed.pyramid.id, placed])
+            placePieces(from, layout, view, shown).map((placed) => [placed.pyramid.id, placed])
         )
         const after = new Map(
-            placePieces(to, layout, view).map((placed) => [placed.pyramid.id, placed])
+            placePieces(to, layout, view, shown).map((placed) => [placed.pyramid.id, placed])
         )
         const cardAt = (territory: Territory) => screenCentre(layout, view, territory)
         const fromCards = new Map(from.board.territories.map((t) => [t.cardId, t]))
@@ -336,7 +339,7 @@ export class BoardAnimator {
                 const goneNode = this.leavingPieceNodes.get(gone.pyramid.id)
                 const turn = this.turning.get(pieceId)
                 if (turn) this.turn(timeline, placed, turn, TURN)
-                this.exchange(timeline, node, goneNode, gone, placed, quick)
+                this.exchange(timeline, node, goneNode, gone, placed, quick, move)
             } else {
                 this.dropIn(timeline, node, drop, quick ? 0 : move * 0.4, !quick)
             }
@@ -1105,7 +1108,8 @@ export class BoardAnimator {
             board,
             (pieceId) => pyramidColor(from, pieceId),
             this.session.layout,
-            this.session.view
+            this.session.view,
+            { memory: this.session.layouts, learn: false }
         ).find((placed) => placed.pyramid.id === use.pieceId)
     }
 
@@ -1292,14 +1296,17 @@ export class BoardAnimator {
 
     // A pyramid exchanged for another on its space: grown or shrunk, the new one swells or
     // shrinks from the old one's size and the old one fades into it; replaced by another colour
-    // of the same size, the two cross-fade with a swell.
+    // of the same size, the two cross-fade with a swell. The two slide together, over `move`, from
+    // where the old one stood to where its card now fits the new one, as the card's others move
+    // to fit it, so the change is seen in one place as it goes.
     private exchange(
         timeline: gsap.core.Timeline,
         node: SVGGElement,
         goneNode: SVGGElement | undefined,
         gone: PlacedPiece,
         placed: PlacedPiece,
-        quick: boolean
+        quick: boolean,
+        move: number
     ) {
         this.touched.push(node)
         const time = quick ? QUICK : RESIZE
@@ -1307,11 +1314,13 @@ export class BoardAnimator {
             PYRAMID_BASE[pieceSize(gone.pyramid.id)] / PYRAMID_BASE[pieceSize(placed.pyramid.id)]
         const dx = gone.at.x - placed.at.x
         const dy = gone.at.y - placed.at.y
+        const moved = dx !== 0 || dy !== 0
         const resized = ratio !== 1
         setPose(node, { x: dx, y: dy, scale: resized ? ratio : 1 })
         gsap.set(node, { opacity: 0 })
         const settle = quick ? 'power2.out' : resized ? 'back.out(2.2)' : 'power2.out'
-        timeline.to(poseOf(node), { x: 0, y: 0, duration: time, ease: 'power2.inOut' }, 0)
+        const slide = { duration: move, ease: 'power2.inOut' }
+        if (moved) timeline.to(poseOf(node), { x: 0, y: 0, ...slide }, 0)
         if (resized) {
             timeline.to(poseOf(node), { scale: 1, duration: time, ease: settle }, 0)
         } else if (!quick) {
@@ -1322,11 +1331,8 @@ export class BoardAnimator {
         if (!goneNode) return
         this.touched.push(goneNode)
         const goneTo = resized ? 1 / ratio : 1.12
-        timeline.to(
-            poseOf(goneNode),
-            { x: -dx, y: -dy, scale: goneTo, duration: time, ease: settle },
-            0
-        )
+        if (moved) timeline.to(poseOf(goneNode), { x: -dx, y: -dy, ...slide }, 0)
+        timeline.to(poseOf(goneNode), { scale: goneTo, duration: time, ease: settle }, 0)
         timeline.to(goneNode, { opacity: 0, duration: time * 0.45, ease: 'none' }, time * 0.15)
     }
 

@@ -61,6 +61,8 @@ import { minimalLook } from '$lib/board/minimalLook.svelte.js'
 import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
 import { arranged, loadHandOrder, saveHandOrder } from './handOrder.js'
 import { SvelteMap } from 'svelte/reactivity'
+import { LayoutMemory } from '$lib/board/placement.js'
+import { browserLayouts } from './layoutStore.js'
 import {
     choiceKey,
     choiceLabel,
@@ -194,6 +196,10 @@ export class GnosticaGameSession extends GameSession<
 
     // Cards flying between the hand, the piles and the board as a change plays.
     readonly cardFlights = new CardFlights()
+
+    // Where each space's pyramids were last laid out on the board shown (board/placement.ts),
+    // kept in the browser for the game.
+    readonly layouts = new LayoutMemory(browserLayouts(this.game.id))
 
     // Where each card sat in the hand of the faction it belongs to, kept here rather than by the
     // hand so a card in play keeps its place when the hand is drawn afresh, as on entering full

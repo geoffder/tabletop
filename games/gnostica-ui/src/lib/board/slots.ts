@@ -76,6 +76,56 @@ function workOut(
     return settled
 }
 
+// Where a space's pyramids stand now that it has changed, given where they stood (`previous`, by
+// pyramid, undefined for one new to the space; one new takes its place in the fresh layout). The
+// layout weighs moving each pyramid from where it stood as well as crowding: refined both from
+// there and from the space laid out afresh (slotOffsets), the less costly kept. So a change
+// re-lays a card only where that is worth its pyramids crossing it, and a pyramid grown,
+// shrunk, turned, come or gone leaves the others about where they stood.
+export function slotOffsetsNear(
+    card: Footprint,
+    pieces: readonly Footprint[],
+    keepOff: KeepOff,
+    previous: readonly (Point | undefined)[]
+): Point[] {
+    const fresh = slotOffsets(card, pieces, keepOff)
+    if (pieces.length < 2 || previous.every((at) => at === undefined)) return fresh
+    const key = JSON.stringify([
+        card.across,
+        card.deep,
+        pieces.map((piece) => [piece.across, piece.deep]),
+        keepOff,
+        previous
+    ])
+    const known = workedNear.get(key)
+    if (known) return known
+    if (workedNear.size >= MOST_WORKED) workedNear.clear()
+    const { clear, spare, rises = [], tips = [] } = keepOff
+    const whole = zoneOf(card, ORIGIN)
+    const seen = pieces.map((piece, index) => seenOf(piece, rises[index] ?? 0, tips[index]))
+    const cost = (offsets: readonly Point[]) => costOf(whole, seen, offsets, clear, spare)
+    const start = pieces.map((_, index) => previous[index] ?? fresh[index] ?? ORIGIN)
+    const moving = (offsets: readonly Point[]) =>
+        pieces.reduce((sum, piece, index) => {
+            const at = offsets[index] ?? ORIGIN
+            const from = start[index] ?? ORIGIN
+            const far = Math.max(0, Math.hypot(at.x - from.x, at.y - from.y) - FREE)
+            return sum + far * Math.max(piece.across, piece.deep)
+        }, 0)
+    const weighed = (offsets: readonly Point[]) => cost(offsets) + STAY * moving(offsets)
+    const stayed = refine(whole, { offsets: start, cost: weighed(start) }, weighed)
+    const relaid = refine(whole, { offsets: [...fresh], cost: weighed(fresh) }, weighed)
+    const offsets = (stayed.cost <= relaid.cost ? stayed : relaid).offsets
+    workedNear.set(key, offsets)
+    return offsets
+}
+const workedNear = new Map<string, Point[]>()
+// What moving a pyramid costs against crowding: its size times how far it goes past FREE, so a
+// pyramid may still be nudged to make room, but moving one across its card takes a layout that
+// much better.
+const STAY = 0.02
+const FREE = 20
+
 // A pyramid's footprint and how far it is seen to rise past it, as a share of its size; `taper`,
 // how much its half-breadth as seen shrinks for each unit it rises: standing up it is drawn as a
 // triangle from its foot's near edge to its peak, lying on its side (pointing its tip along `tip`)
