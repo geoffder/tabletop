@@ -343,6 +343,27 @@ for (const [slug, name, challenge] of [
     write(slug, name, scenario)
 }
 
+// The card whose pyramids move most when one grows: on the Sun lying across, Alice's medium
+// standing between her small pointing away and Bob's large pointing towards the viewer. Growing
+// the medium with the King of Discs re-lays the card.
+write(
+    'refit-worst-case',
+    'Refit worst case',
+    position({
+        territories: grid([C(3), R(8), S(14), D(2), Major.Sun, R(4), C(12), S(5), D(9)]),
+        pyramids: [
+            [piece(0, 1), 0, 0, North],
+            [piece(0, 2), 0, 0, Up],
+            [piece(1, 3), 0, 0, South],
+            [piece(1, 1), 1, 1, West]
+        ],
+        hands: [
+            [D(14), C(2), R(5)],
+            [C(7), R(2)]
+        ]
+    })
+)
+
 // Endings, each a turn or a bid from the game's end.
 
 // Alice's challenge on its last turn with three majors held, 9 of 9: ending the turn wins it.
