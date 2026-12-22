@@ -25,10 +25,10 @@ describe('facing', () => {
     it('starts each side facing the other across the board, from either end', () => {
         const near = boardView(Layout.Classic, false, false)
         const far = boardView(Layout.Classic, false, true)
-        expect(facingOf(near, Color.White, undefined)).toBe(90)
-        expect(facingOf(near, Color.Black, undefined)).toBe(270)
-        expect(facingOf(far, Color.White, undefined)).toBe(270)
-        expect(facingOf(far, Color.Black, undefined)).toBe(90)
+        expect(facingOf(near, Color.White, undefined, true)).toBe(90)
+        expect(facingOf(near, Color.Black, undefined, true)).toBe(270)
+        expect(facingOf(far, Color.White, undefined, true)).toBe(270)
+        expect(facingOf(far, Color.Black, undefined, true)).toBe(90)
     })
 
     it('lays the hex board across, the kings’ corners nearest and farthest', () => {
@@ -39,10 +39,24 @@ describe('facing', () => {
         const e5 = near.centre(hex.cellNamed('E5'))
         expect(a1.x).toBeCloseTo(e5.x, 6)
         expect(a1.y).toBeGreaterThan(e5.y)
-        expect(facingOf(near, Color.White, undefined)).toBe(90)
-        expect(facingOf(near, Color.Black, undefined)).toBe(270)
-        expect(facingOf(far, Color.White, undefined)).toBe(270)
-        expect(facingOf(far, Color.Black, undefined)).toBe(90)
+        expect(facingOf(near, Color.White, undefined, true)).toBe(90)
+        expect(facingOf(near, Color.Black, undefined, true)).toBe(270)
+        expect(facingOf(far, Color.White, undefined, true)).toBe(270)
+        expect(facingOf(far, Color.Black, undefined, true)).toBe(90)
+    })
+
+    it('faces the soldiers square across from their row, the kings at each other', () => {
+        const views = [
+            [boardView(Layout.Classic, false, false), 90, 90],
+            [boardView(Layout.Hex, false, false), 90, 120],
+            [boardView(Layout.Hex, false, true), 270, 300],
+            [boardView(Layout.Hex, false, false, true), 0, 30]
+        ] as const
+        for (const [view, king, soldier] of views) {
+            expect(facingOf(view, Color.White, undefined, true)).toBe(king)
+            expect(facingOf(view, Color.White, undefined, false)).toBe(soldier)
+            expect(facingOf(view, Color.Black, undefined, false)).toBe((soldier + 180) % 360)
+        }
     })
 
     it('stands the hex board up as a narrower diamond, a quarter turn from across', () => {
@@ -51,8 +65,8 @@ describe('facing', () => {
         expect(upright.turnDegrees - across.turnDegrees).toBe(-90)
         expect(upright.top.width).toBeLessThan(across.top.width * 0.7)
         expect(upright.top.height).toBeGreaterThan(across.top.height)
-        expect(facingOf(upright, Color.White, undefined)).toBe(0)
-        expect(facingOf(upright, Color.Black, undefined)).toBe(180)
+        expect(facingOf(upright, Color.White, undefined, true)).toBe(0)
+        expect(facingOf(upright, Color.Black, undefined, true)).toBe(180)
     })
 
     it('leaves square boards as they are when asked to stand up', () => {
@@ -62,7 +76,7 @@ describe('facing', () => {
     it('faces the way each piece last moved, until it moves again', () => {
         const view = boardView(Layout.Classic, false, false)
         const moves = lastMoves([move(1, 'A1', 'A4'), move(2, 'B1', 'D3'), move(1, 'A4', 'E4')])
-        const facing = (id: number) => facingOf(view, Color.White, moves.get(id))
+        const facing = (id: number) => facingOf(view, Color.White, moves.get(id), false)
         expect(facing(1)).toBe(0)
         expect(facing(2)).toBe(45)
         expect(facing(3)).toBe(90)
@@ -104,8 +118,8 @@ describe('facing', () => {
         const across = turnBetween(315, 45, 'square').through
         expect(across.map((step) => step.heading)).toEqual([0, 45])
         const hexAcross = turnBetween(90, 210, 'hex').through
-        expect(hexAcross.map((step) => step.heading)).toEqual([150, 180, 210])
+        expect(hexAcross.map((step) => step.heading)).toEqual([120, 150, 180, 210])
         const upright = turnBetween(90, 0, 'hex-upright').through
-        expect(upright.map((step) => step.heading)).toEqual([60, 0])
+        expect(upright.map((step) => step.heading)).toEqual([60, 30, 0])
     })
 })

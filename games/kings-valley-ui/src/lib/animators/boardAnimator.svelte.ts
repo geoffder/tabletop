@@ -401,7 +401,8 @@ export class BoardAnimator implements MoveInterrupter {
                     facingOf(
                         view,
                         from.board.sideOf(action.pieceId),
-                        this.moves.get(action.pieceId)
+                        this.moves.get(action.pieceId),
+                        from.board.isKing(action.pieceId)
                     ),
                     headingOf(view, run.from, run.to),
                     view.pieceSet
@@ -1106,7 +1107,7 @@ export class BoardAnimator implements MoveInterrupter {
         const standing = BoardAnimator.crestOf(
             view,
             board.sideOf(other.id),
-            facingOf(view, board.sideOf(other.id), this.moves.get(other.id))
+            facingOf(view, board.sideOf(other.id), this.moves.get(other.id), true)
         )
         const way = { x: end.x - start.x, y: end.y - start.y }
         const length = Math.hypot(way.x, way.y)

@@ -5,31 +5,39 @@ import type { LookSheet } from './sheet.js'
 
 export const sheet: LookSheet = {
     url,
-    width: 10.21,
-    height: 8.165,
+    width: 10.215,
+    height: 10.35,
     looks: {
         'king-dark-0': {
             x: -0.565,
             y: -0.95,
             width: 1.02,
             height: 1.205,
-            sheetX: 2.69,
+            sheetX: 7.54,
             sheetY: 1.92
+        },
+        'king-dark-120': {
+            x: -0.35,
+            y: -0.73,
+            width: 0.955,
+            height: 0.985,
+            sheetX: 3.13,
+            sheetY: 3.415
         },
         'king-dark-150': {
             x: -0.395,
             y: -0.82,
             width: 1.065,
             height: 1.075,
-            sheetX: 5.975,
-            sheetY: 1.92
+            sheetX: 1.16,
+            sheetY: 3.415
         },
         'king-dark-180': {
             x: -0.455,
             y: -0.95,
             width: 1.015,
             height: 1.205,
-            sheetX: 3.77,
+            sheetX: 8.62,
             sheetY: 1.92
         },
         'king-dark-210': {
@@ -37,15 +45,15 @@ export const sheet: LookSheet = {
             y: -1.12,
             width: 1.065,
             height: 1.375,
-            sheetX: 7.46,
-            sheetY: 0.03
+            sheetX: 2.625,
+            sheetY: 1.92
         },
         'king-dark-270': {
             x: -0.395,
             y: -1.11,
             width: 0.785,
             height: 1.365,
-            sheetX: 0.03,
+            sheetX: 4.88,
             sheetY: 1.92
         },
         'king-dark-30': {
@@ -53,7 +61,15 @@ export const sheet: LookSheet = {
             y: -0.82,
             width: 1.07,
             height: 1.075,
-            sheetX: 4.845,
+            sheetX: 0.03,
+            sheetY: 3.415
+        },
+        'king-dark-300': {
+            x: -0.605,
+            y: -1.175,
+            width: 0.95,
+            height: 1.43,
+            sheetX: 1.615,
             sheetY: 1.92
         },
         'king-dark-330': {
@@ -61,16 +77,16 @@ export const sheet: LookSheet = {
             y: -1.12,
             width: 1.07,
             height: 1.375,
-            sheetX: 8.585,
-            sheetY: 0.03
+            sheetX: 3.75,
+            sheetY: 1.92
         },
         'king-dark-90': {
             x: -0.395,
             y: -0.745,
             width: 0.785,
             height: 1,
-            sheetX: 7.1,
-            sheetY: 1.92
+            sheetX: 2.285,
+            sheetY: 3.415
         },
         'king-light-0': {
             x: -0.35,
@@ -79,6 +95,14 @@ export const sheet: LookSheet = {
             height: 1.83,
             sheetX: 0.03,
             sheetY: 0.03
+        },
+        'king-light-120': {
+            x: -0.705,
+            y: -1.18,
+            width: 1.525,
+            height: 1.435,
+            sheetX: 0.03,
+            sheetY: 1.92
         },
         'king-light-150': {
             x: -0.375,
@@ -109,7 +133,7 @@ export const sheet: LookSheet = {
             y: -1.255,
             width: 1.755,
             height: 1.51,
-            sheetX: 5.645,
+            sheetX: 7.225,
             sheetY: 0.03
         },
         'king-light-30': {
@@ -118,6 +142,14 @@ export const sheet: LookSheet = {
             width: 0.925,
             height: 1.69,
             sheetX: 3.67,
+            sheetY: 0.03
+        },
+        'king-light-300': {
+            x: -0.82,
+            y: -1.41,
+            width: 1.52,
+            height: 1.665,
+            sheetX: 5.645,
             sheetY: 0.03
         },
         'king-light-330': {
@@ -133,7 +165,7 @@ export const sheet: LookSheet = {
             y: -0.99,
             width: 1.755,
             height: 1.245,
-            sheetX: 0.875,
+            sheetX: 5.725,
             sheetY: 1.92
         },
         'soldier-1-dark-0': {
@@ -141,512 +173,640 @@ export const sheet: LookSheet = {
             y: -0.635,
             width: 0.855,
             height: 0.88,
-            sheetX: 0.83,
-            sheetY: 7.25
+            sheetX: 9.33,
+            sheetY: 8.495
+        },
+        'soldier-1-dark-120': {
+            x: -0.33,
+            y: -0.68,
+            width: 0.66,
+            height: 0.925,
+            sheetX: 4.38,
+            sheetY: 5.565
         },
         'soldier-1-dark-150': {
             x: -0.38,
             y: -0.65,
             width: 0.765,
             height: 0.895,
-            sheetX: 6.605,
-            sheetY: 4.38
+            sheetX: 4.96,
+            sheetY: 6.57
         },
         'soldier-1-dark-180': {
             x: -0.44,
             y: -0.635,
             width: 0.86,
             height: 0.88,
-            sheetX: 1.745,
-            sheetY: 7.25
+            sheetX: 0.03,
+            sheetY: 9.44
         },
         'soldier-1-dark-210': {
             x: -0.38,
             y: -0.665,
             width: 0.765,
             height: 0.91,
-            sheetX: 9.415,
-            sheetY: 3.345
+            sheetX: 7.26,
+            sheetY: 5.565
         },
         'soldier-1-dark-270': {
             x: -0.33,
             y: -0.73,
             width: 0.66,
             height: 0.975,
-            sheetX: 0.755,
-            sheetY: 3.345
+            sheetX: 7.045,
+            sheetY: 3.415
         },
         'soldier-1-dark-30': {
             x: -0.38,
             y: -0.65,
             width: 0.76,
             height: 0.895,
-            sheetX: 5.785,
-            sheetY: 4.38
+            sheetX: 4.14,
+            sheetY: 6.57
+        },
+        'soldier-1-dark-300': {
+            x: -0.33,
+            y: -0.71,
+            width: 0.66,
+            height: 0.955,
+            sheetX: 2.93,
+            sheetY: 4.55
         },
         'soldier-1-dark-330': {
             x: -0.38,
             y: -0.665,
             width: 0.76,
             height: 0.91,
-            sheetX: 0.03,
-            sheetY: 4.38
+            sheetX: 8.085,
+            sheetY: 5.565
         },
         'soldier-1-dark-90': {
             x: -0.33,
             y: -0.705,
             width: 0.66,
             height: 0.95,
-            sheetX: 6.535,
-            sheetY: 3.345
+            sheetX: 5.81,
+            sheetY: 4.55
         },
         'soldier-1-light-0': {
             x: -0.33,
             y: -0.64,
             width: 0.74,
             height: 0.885,
-            sheetX: 8.5,
-            sheetY: 5.35
+            sheetX: 6.855,
+            sheetY: 7.54
+        },
+        'soldier-1-light-120': {
+            x: -0.33,
+            y: -0.685,
+            width: 0.665,
+            height: 0.93,
+            sheetX: 1.48,
+            sheetY: 5.565
         },
         'soldier-1-light-150': {
             x: -0.355,
             y: -0.64,
             width: 0.69,
             height: 0.885,
-            sheetX: 0.03,
-            sheetY: 6.305
+            sheetX: 8.405,
+            sheetY: 7.54
         },
         'soldier-1-light-180': {
             x: -0.405,
             y: -0.64,
             width: 0.74,
             height: 0.885,
-            sheetX: 0.78,
-            sheetY: 6.305
+            sheetX: 9.155,
+            sheetY: 7.54
         },
         'soldier-1-light-210': {
             x: -0.355,
             y: -0.65,
             width: 0.69,
             height: 0.89,
-            sheetX: 2.5,
-            sheetY: 5.35
+            sheetX: 0.855,
+            sheetY: 7.54
         },
         'soldier-1-light-270': {
             x: -0.33,
             y: -0.735,
             width: 0.665,
             height: 0.975,
-            sheetX: 7.945,
-            sheetY: 1.92
+            sheetX: 4.145,
+            sheetY: 3.415
         },
         'soldier-1-light-30': {
             x: -0.33,
             y: -0.64,
             width: 0.69,
             height: 0.885,
-            sheetX: 9.3,
-            sheetY: 5.35
+            sheetX: 7.655,
+            sheetY: 7.54
+        },
+        'soldier-1-light-300': {
+            x: -0.33,
+            y: -0.705,
+            width: 0.665,
+            height: 0.945,
+            sheetX: 8.69,
+            sheetY: 4.55
         },
         'soldier-1-light-330': {
             x: -0.33,
             y: -0.65,
             width: 0.69,
             height: 0.89,
-            sheetX: 3.25,
-            sheetY: 5.35
+            sheetX: 1.605,
+            sheetY: 7.54
         },
         'soldier-1-light-90': {
             x: -0.33,
             y: -0.71,
             width: 0.665,
             height: 0.955,
-            sheetX: 3.635,
-            sheetY: 3.345
+            sheetX: 0.03,
+            sheetY: 4.55
         },
         'soldier-2-dark-0': {
             x: -0.415,
             y: -0.635,
             width: 0.855,
             height: 0.88,
-            sheetX: 2.665,
-            sheetY: 7.25
+            sheetX: 0.95,
+            sheetY: 9.44
+        },
+        'soldier-2-dark-120': {
+            x: -0.33,
+            y: -0.68,
+            width: 0.66,
+            height: 0.925,
+            sheetX: 5.1,
+            sheetY: 5.565
         },
         'soldier-2-dark-150': {
             x: -0.38,
             y: -0.65,
             width: 0.765,
             height: 0.895,
-            sheetX: 8.25,
-            sheetY: 4.38
+            sheetX: 6.605,
+            sheetY: 6.57
         },
         'soldier-2-dark-180': {
             x: -0.44,
             y: -0.635,
             width: 0.86,
             height: 0.88,
-            sheetX: 3.58,
-            sheetY: 7.25
+            sheetX: 1.865,
+            sheetY: 9.44
         },
         'soldier-2-dark-210': {
             x: -0.38,
             y: -0.665,
             width: 0.765,
             height: 0.91,
-            sheetX: 0.85,
-            sheetY: 4.38
+            sheetX: 8.905,
+            sheetY: 5.565
         },
         'soldier-2-dark-270': {
             x: -0.33,
             y: -0.73,
             width: 0.66,
             height: 0.975,
-            sheetX: 1.475,
-            sheetY: 3.345
+            sheetX: 7.765,
+            sheetY: 3.415
         },
         'soldier-2-dark-30': {
             x: -0.38,
             y: -0.65,
             width: 0.76,
             height: 0.895,
-            sheetX: 7.43,
-            sheetY: 4.38
+            sheetX: 5.785,
+            sheetY: 6.57
+        },
+        'soldier-2-dark-300': {
+            x: -0.33,
+            y: -0.71,
+            width: 0.66,
+            height: 0.955,
+            sheetX: 3.65,
+            sheetY: 4.55
         },
         'soldier-2-dark-330': {
             x: -0.38,
             y: -0.665,
             width: 0.76,
             height: 0.91,
-            sheetX: 1.675,
-            sheetY: 4.38
+            sheetX: 0.03,
+            sheetY: 6.57
         },
         'soldier-2-dark-90': {
             x: -0.33,
             y: -0.705,
             width: 0.66,
             height: 0.95,
-            sheetX: 7.255,
-            sheetY: 3.345
+            sheetX: 6.53,
+            sheetY: 4.55
         },
         'soldier-2-light-0': {
             x: -0.33,
             y: -0.64,
             width: 0.74,
             height: 0.885,
-            sheetX: 1.58,
-            sheetY: 6.305
+            sheetX: 0.03,
+            sheetY: 8.495
+        },
+        'soldier-2-light-120': {
+            x: -0.33,
+            y: -0.685,
+            width: 0.665,
+            height: 0.93,
+            sheetX: 2.205,
+            sheetY: 5.565
         },
         'soldier-2-light-150': {
             x: -0.355,
             y: -0.64,
             width: 0.69,
             height: 0.885,
-            sheetX: 3.13,
-            sheetY: 6.305
+            sheetX: 1.58,
+            sheetY: 8.495
         },
         'soldier-2-light-180': {
             x: -0.405,
             y: -0.64,
             width: 0.74,
             height: 0.885,
-            sheetX: 3.88,
-            sheetY: 6.305
+            sheetX: 2.33,
+            sheetY: 8.495
         },
         'soldier-2-light-210': {
             x: -0.355,
             y: -0.65,
             width: 0.69,
             height: 0.89,
-            sheetX: 4,
-            sheetY: 5.35
+            sheetX: 2.355,
+            sheetY: 7.54
         },
         'soldier-2-light-270': {
             x: -0.33,
             y: -0.735,
             width: 0.665,
             height: 0.975,
-            sheetX: 8.67,
-            sheetY: 1.92
+            sheetX: 4.87,
+            sheetY: 3.415
         },
         'soldier-2-light-30': {
             x: -0.33,
             y: -0.64,
             width: 0.69,
             height: 0.885,
-            sheetX: 2.38,
-            sheetY: 6.305
+            sheetX: 0.83,
+            sheetY: 8.495
+        },
+        'soldier-2-light-300': {
+            x: -0.33,
+            y: -0.705,
+            width: 0.665,
+            height: 0.945,
+            sheetX: 9.415,
+            sheetY: 4.55
         },
         'soldier-2-light-330': {
             x: -0.33,
             y: -0.65,
             width: 0.69,
             height: 0.89,
-            sheetX: 4.75,
-            sheetY: 5.35
+            sheetX: 3.105,
+            sheetY: 7.54
         },
         'soldier-2-light-90': {
             x: -0.33,
             y: -0.71,
             width: 0.665,
             height: 0.955,
-            sheetX: 4.36,
-            sheetY: 3.345
+            sheetX: 0.755,
+            sheetY: 4.55
         },
         'soldier-3-dark-0': {
             x: -0.415,
             y: -0.635,
             width: 0.855,
             height: 0.88,
-            sheetX: 4.5,
-            sheetY: 7.25
+            sheetX: 2.785,
+            sheetY: 9.44
+        },
+        'soldier-3-dark-120': {
+            x: -0.33,
+            y: -0.68,
+            width: 0.66,
+            height: 0.925,
+            sheetX: 5.82,
+            sheetY: 5.565
         },
         'soldier-3-dark-150': {
             x: -0.38,
             y: -0.65,
             width: 0.765,
             height: 0.895,
-            sheetX: 0.03,
-            sheetY: 5.35
+            sheetX: 8.25,
+            sheetY: 6.57
         },
         'soldier-3-dark-180': {
             x: -0.44,
             y: -0.635,
             width: 0.86,
             height: 0.88,
-            sheetX: 5.415,
-            sheetY: 7.25
+            sheetX: 3.7,
+            sheetY: 9.44
         },
         'soldier-3-dark-210': {
             x: -0.38,
             y: -0.665,
             width: 0.765,
             height: 0.91,
-            sheetX: 2.495,
-            sheetY: 4.38
+            sheetX: 0.85,
+            sheetY: 6.57
         },
         'soldier-3-dark-270': {
             x: -0.33,
             y: -0.73,
             width: 0.66,
             height: 0.975,
-            sheetX: 2.195,
-            sheetY: 3.345
+            sheetX: 8.485,
+            sheetY: 3.415
         },
         'soldier-3-dark-30': {
             x: -0.38,
             y: -0.65,
             width: 0.76,
             height: 0.895,
-            sheetX: 9.075,
-            sheetY: 4.38
+            sheetX: 7.43,
+            sheetY: 6.57
+        },
+        'soldier-3-dark-300': {
+            x: -0.33,
+            y: -0.71,
+            width: 0.66,
+            height: 0.955,
+            sheetX: 4.37,
+            sheetY: 4.55
         },
         'soldier-3-dark-330': {
             x: -0.38,
             y: -0.665,
             width: 0.76,
             height: 0.91,
-            sheetX: 3.32,
-            sheetY: 4.38
+            sheetX: 1.675,
+            sheetY: 6.57
         },
         'soldier-3-dark-90': {
             x: -0.33,
             y: -0.705,
             width: 0.66,
             height: 0.95,
-            sheetX: 7.975,
-            sheetY: 3.345
+            sheetX: 7.25,
+            sheetY: 4.55
         },
         'soldier-3-light-0': {
             x: -0.33,
             y: -0.64,
             width: 0.74,
             height: 0.885,
-            sheetX: 4.68,
-            sheetY: 6.305
+            sheetX: 3.13,
+            sheetY: 8.495
+        },
+        'soldier-3-light-120': {
+            x: -0.33,
+            y: -0.685,
+            width: 0.665,
+            height: 0.93,
+            sheetX: 2.93,
+            sheetY: 5.565
         },
         'soldier-3-light-150': {
             x: -0.355,
             y: -0.64,
             width: 0.69,
             height: 0.885,
-            sheetX: 6.23,
-            sheetY: 6.305
+            sheetX: 4.68,
+            sheetY: 8.495
         },
         'soldier-3-light-180': {
             x: -0.405,
             y: -0.64,
             width: 0.74,
             height: 0.885,
-            sheetX: 6.98,
-            sheetY: 6.305
+            sheetX: 5.43,
+            sheetY: 8.495
         },
         'soldier-3-light-210': {
             x: -0.355,
             y: -0.65,
             width: 0.69,
             height: 0.89,
-            sheetX: 5.5,
-            sheetY: 5.35
+            sheetX: 3.855,
+            sheetY: 7.54
         },
         'soldier-3-light-270': {
             x: -0.33,
             y: -0.735,
             width: 0.665,
             height: 0.975,
-            sheetX: 9.395,
-            sheetY: 1.92
+            sheetX: 5.595,
+            sheetY: 3.415
         },
         'soldier-3-light-30': {
             x: -0.33,
             y: -0.64,
             width: 0.69,
             height: 0.885,
-            sheetX: 5.48,
-            sheetY: 6.305
+            sheetX: 3.93,
+            sheetY: 8.495
+        },
+        'soldier-3-light-300': {
+            x: -0.33,
+            y: -0.705,
+            width: 0.665,
+            height: 0.945,
+            sheetX: 0.03,
+            sheetY: 5.565
         },
         'soldier-3-light-330': {
             x: -0.33,
             y: -0.65,
             width: 0.69,
             height: 0.89,
-            sheetX: 6.25,
-            sheetY: 5.35
+            sheetX: 4.605,
+            sheetY: 7.54
         },
         'soldier-3-light-90': {
             x: -0.33,
             y: -0.71,
             width: 0.665,
             height: 0.955,
-            sheetX: 5.085,
-            sheetY: 3.345
+            sheetX: 1.48,
+            sheetY: 4.55
         },
         'soldier-4-dark-0': {
             x: -0.415,
             y: -0.635,
             width: 0.855,
             height: 0.88,
-            sheetX: 6.335,
-            sheetY: 7.25
+            sheetX: 4.62,
+            sheetY: 9.44
+        },
+        'soldier-4-dark-120': {
+            x: -0.33,
+            y: -0.68,
+            width: 0.66,
+            height: 0.925,
+            sheetX: 6.54,
+            sheetY: 5.565
         },
         'soldier-4-dark-150': {
             x: -0.38,
             y: -0.65,
             width: 0.765,
             height: 0.895,
-            sheetX: 1.675,
-            sheetY: 5.35
+            sheetX: 0.03,
+            sheetY: 7.54
         },
         'soldier-4-dark-180': {
             x: -0.44,
             y: -0.635,
             width: 0.86,
             height: 0.88,
-            sheetX: 7.25,
-            sheetY: 7.25
+            sheetX: 5.535,
+            sheetY: 9.44
         },
         'soldier-4-dark-210': {
             x: -0.38,
             y: -0.665,
             width: 0.765,
             height: 0.91,
-            sheetX: 4.14,
-            sheetY: 4.38
+            sheetX: 2.495,
+            sheetY: 6.57
         },
         'soldier-4-dark-270': {
             x: -0.33,
             y: -0.73,
             width: 0.66,
             height: 0.975,
-            sheetX: 2.915,
-            sheetY: 3.345
+            sheetX: 9.205,
+            sheetY: 3.415
         },
         'soldier-4-dark-30': {
             x: -0.38,
             y: -0.65,
             width: 0.76,
             height: 0.895,
-            sheetX: 0.855,
-            sheetY: 5.35
+            sheetX: 9.075,
+            sheetY: 6.57
+        },
+        'soldier-4-dark-300': {
+            x: -0.33,
+            y: -0.71,
+            width: 0.66,
+            height: 0.955,
+            sheetX: 5.09,
+            sheetY: 4.55
         },
         'soldier-4-dark-330': {
             x: -0.38,
             y: -0.665,
             width: 0.76,
             height: 0.91,
-            sheetX: 4.965,
-            sheetY: 4.38
+            sheetX: 3.32,
+            sheetY: 6.57
         },
         'soldier-4-dark-90': {
             x: -0.33,
             y: -0.705,
             width: 0.66,
             height: 0.95,
-            sheetX: 8.695,
-            sheetY: 3.345
+            sheetX: 7.97,
+            sheetY: 4.55
         },
         'soldier-4-light-0': {
             x: -0.33,
             y: -0.64,
             width: 0.74,
             height: 0.885,
-            sheetX: 7.78,
-            sheetY: 6.305
+            sheetX: 6.23,
+            sheetY: 8.495
+        },
+        'soldier-4-light-120': {
+            x: -0.33,
+            y: -0.685,
+            width: 0.665,
+            height: 0.93,
+            sheetX: 3.655,
+            sheetY: 5.565
         },
         'soldier-4-light-150': {
             x: -0.355,
             y: -0.64,
             width: 0.69,
             height: 0.885,
-            sheetX: 9.33,
-            sheetY: 6.305
+            sheetX: 7.78,
+            sheetY: 8.495
         },
         'soldier-4-light-180': {
             x: -0.405,
             y: -0.64,
             width: 0.74,
             height: 0.885,
-            sheetX: 0.03,
-            sheetY: 7.25
+            sheetX: 8.53,
+            sheetY: 8.495
         },
         'soldier-4-light-210': {
             x: -0.355,
             y: -0.65,
             width: 0.69,
             height: 0.89,
-            sheetX: 7,
-            sheetY: 5.35
+            sheetX: 5.355,
+            sheetY: 7.54
         },
         'soldier-4-light-270': {
             x: -0.33,
             y: -0.735,
             width: 0.665,
             height: 0.975,
-            sheetX: 0.03,
-            sheetY: 3.345
+            sheetX: 6.32,
+            sheetY: 3.415
         },
         'soldier-4-light-30': {
             x: -0.33,
             y: -0.64,
             width: 0.69,
             height: 0.885,
-            sheetX: 8.58,
-            sheetY: 6.305
+            sheetX: 7.03,
+            sheetY: 8.495
+        },
+        'soldier-4-light-300': {
+            x: -0.33,
+            y: -0.705,
+            width: 0.665,
+            height: 0.945,
+            sheetX: 0.755,
+            sheetY: 5.565
         },
         'soldier-4-light-330': {
             x: -0.33,
             y: -0.65,
             width: 0.69,
             height: 0.89,
-            sheetX: 7.75,
-            sheetY: 5.35
+            sheetX: 6.105,
+            sheetY: 7.54
         },
         'soldier-4-light-90': {
             x: -0.33,
             y: -0.71,
             width: 0.665,
             height: 0.955,
-            sheetX: 5.81,
-            sheetY: 3.345
+            sheetX: 2.205,
+            sheetY: 4.55
         }
     }
 }

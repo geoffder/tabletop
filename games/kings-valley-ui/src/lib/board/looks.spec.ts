@@ -9,6 +9,7 @@ import {
     pieceLook,
     PIECE_SETS,
     tippedLook,
+    tipHeadingsOf,
     tipSheetOf
 } from './looks.js'
 import { LOOK_URLS } from './lookUrls.js'
@@ -16,11 +17,11 @@ import { LOOK_SHEETS } from './pieceLooks.js'
 import { boardView } from './view.js'
 
 describe('looks', () => {
-    it('has each king tipped every way a knock tips him, at every heading, on its sheet of tips', () => {
+    it('has each king tipped every way a knock tips him, at every heading he faces, on its sheet of tips', () => {
         for (const set of PIECE_SETS) {
             const looks = LOOK_SHEETS[tipSheetOf(set)].looks
             for (const side of [Color.White, Color.Black] as const) {
-                for (const heading of headingsOf(set)) {
+                for (const heading of tipHeadingsOf(set)) {
                     for (const tip of KNOCK_TIPS) {
                         expect(looks[tippedLook(side, heading, tip)]).toBeDefined()
                     }

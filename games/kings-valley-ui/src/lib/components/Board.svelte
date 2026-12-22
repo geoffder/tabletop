@@ -248,7 +248,12 @@
     function facingOfPiece(piece: Piece): number {
         return (
             animator.turning.get(pieceKey(piece)) ??
-            facingOf(view, board.sideOf(piece.id), animator.moves.get(piece.id))
+            facingOf(
+                view,
+                board.sideOf(piece.id),
+                animator.moves.get(piece.id),
+                board.isKing(piece.id)
+            )
         )
     }
 

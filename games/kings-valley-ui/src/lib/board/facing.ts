@@ -27,9 +27,27 @@ export function armiesLine(view: BoardView): Point {
     return view.heading(valley, valley + size + (shape === CellShape.Hex ? 1 : 0))
 }
 
-export function facingOf(view: BoardView, side: Side, move: Move | undefined): number {
+// Square across the first rows, from the light side's towards the dark side's: along the files on
+// a square board, and on the hex board straight across the diamond between its two long edges.
+function acrossLine(view: BoardView): Point {
+    const { valley } = view.geometry
+    const row = view.heading(valley, valley + 1)
+    const armies = armiesLine(view)
+    const across = { x: -row.y, y: row.x }
+    const sign = across.x * armies.x + across.y * armies.y < 0 ? -1 : 1
+    return { x: across.x * sign, y: across.y * sign }
+}
+
+// A piece faces the way it last moved. Until then the kings face each other, and the soldiers
+// face square across from their own row towards the other side's.
+export function facingOf(
+    view: BoardView,
+    side: Side,
+    move: Move | undefined,
+    king: boolean
+): number {
     if (move !== undefined) return headingOf(view, move.from, move.to)
-    const way = armiesLine(view)
+    const way = king ? armiesLine(view) : acrossLine(view)
     const up = nearestHeading((Math.atan2(-way.y, way.x) * 180) / Math.PI, view.pieceSet)
     return side === Color.White ? up : (up + 180) % 360
 }

@@ -33,6 +33,7 @@ import {
     PIECE_SETS,
     pieceLook,
     shapeOfSet,
+    tipHeadingsOf,
     tipSheetOf,
     pillarLook,
     BOULDER_COUNT,
@@ -250,7 +251,7 @@ function* sheetLooks(set: PieceSet, flat: boolean): Generator<Look> {
 
 function* tipLooks(set: PieceSet): Generator<Look> {
     for (const side of [Color.White, Color.Black] as const) {
-        for (const heading of headingsOf(set)) {
+        for (const heading of tipHeadingsOf(set)) {
             for (const tip of KNOCK_TIPS) {
                 yield {
                     name: tippedLook(side, heading, tip),

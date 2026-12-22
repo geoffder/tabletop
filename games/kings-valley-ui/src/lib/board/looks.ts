@@ -4,17 +4,23 @@ import type { BoardView } from './view.js'
 
 export type PieceKind = 'king' | 'soldier'
 
-// The headings a board's pieces are drawn at: along its lines, side on, and to and from the
-// viewer. The hex board's lines lie a twelfth of a turn apart across and stood up, so each way
-// has its own. Degrees anticlockwise from facing right; 270 faces the viewer.
+// The headings a board's pieces are drawn at: along its lines, side on, and to and from the viewer;
+// and on the hex board square across its first rows too, where the soldiers face before they
+// move. The hex board's lines lie a twelfth of a turn apart across and stood up, so each way has
+// its own. Degrees anticlockwise from facing right; 270 faces the viewer.
 export type PieceSet = 'square' | 'hex' | 'hex-upright'
 
-const SET_HEADINGS: Record<PieceSet, readonly number[]> = {
+const LINE_HEADINGS: Record<PieceSet, readonly number[]> = {
     square: [0, 45, 90, 135, 180, 225, 270, 315],
     hex: [0, 30, 90, 150, 180, 210, 270, 330],
     'hex-upright': [0, 60, 90, 120, 180, 240, 270, 300]
 }
-export const PIECE_SETS = Object.keys(SET_HEADINGS) as PieceSet[]
+const ACROSS_HEADINGS: Record<PieceSet, readonly number[]> = {
+    square: [],
+    hex: [120, 300],
+    'hex-upright': [30, 210]
+}
+export const PIECE_SETS = Object.keys(LINE_HEADINGS) as PieceSet[]
 export const FACING_VIEWER = 270
 
 export function pieceSetOf(shape: CellShape, upright: boolean): PieceSet {
@@ -27,7 +33,13 @@ export function shapeOfSet(set: PieceSet): CellShape {
 }
 
 export function headingsOf(set: PieceSet): readonly number[] {
-    return SET_HEADINGS[set]
+    return [...LINE_HEADINGS[set], ...ACROSS_HEADINGS[set]].toSorted((a, b) => a - b)
+}
+
+// A king faces along a line or side on, never square across the first rows, so only those
+// headings are drawn tipped by a knock.
+export function tipHeadingsOf(set: PieceSet): readonly number[] {
+    return LINE_HEADINGS[set]
 }
 
 export function nearestHeading(degrees: number, set: PieceSet): number {
