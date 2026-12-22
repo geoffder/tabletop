@@ -1098,3 +1098,50 @@ describe('a cup on an enemy pyramid', () => {
         ])
     })
 })
+
+describe("the viewer's other hand", () => {
+    it('is shown only to look at, and goes back to the hand in play', async () => {
+        const session = await sessionFor(scenario('two-colours'))
+        const [first, second] = session.myFactions
+        expect(first && second).toBeTruthy()
+        const inPlay = session.handOfTurn?.id
+        const other = [first, second].find((faction) => faction?.id !== inPlay)
+        session.showHand(other?.id ?? -1)
+        flushSync()
+        expect(session.shownHandFaction?.id).toBe(other?.id)
+        expect(session.lookingAtOtherHand).toBe(true)
+        session.showHand(inPlay ?? -1)
+        flushSync()
+        expect(session.shownHandFaction?.id).toBe(inPlay)
+        expect(session.lookingAtOtherHand).toBe(false)
+    })
+
+    it('stays shown while the turn and its step stay the same', async () => {
+        const session = await sessionFor(scenario('two-colours'))
+        const inPlay = session.handOfTurn?.id
+        const other = session.myFactions.find((faction) => faction.id !== inPlay)
+        session.showHand(other?.id ?? -1)
+        flushSync()
+        expect(session.lookingAtOtherHand).toBe(true)
+        session.openDraw()
+        flushSync()
+        expect(session.shownHandFaction?.id).toBe(other?.id)
+    })
+})
+
+describe('a hand laid out by the viewer', () => {
+    it("keeps the viewer's order for that colour alone", async () => {
+        const session = await sessionFor(scenario('two-colours'))
+        const [first, second] = session.myFactions
+        if (!first || !second) throw new Error('The scenario gives the viewer two colours')
+        const hand = [...(first.hand ?? [])]
+        const reversed = hand.toReversed()
+        session.arrangeHand(first.id, reversed)
+        flushSync()
+        expect(session.arrangedHand(first.id, hand)).toEqual(reversed)
+        const other = second.hand ?? []
+        expect(session.arrangedHand(second.id, other)).toEqual(other)
+        // A card drawn since joins at the right.
+        expect(session.arrangedHand(first.id, [999, ...hand])).toEqual([...reversed, 999])
+    })
+})
