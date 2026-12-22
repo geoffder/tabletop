@@ -3,8 +3,17 @@
     import type { Point } from '@tabletop/common'
     import { cardName, isMajor, rankOf } from '@tabletop/gnostica'
     import { CARD_URLS } from '$lib/images/cardUrls.generated.js'
+    import bannerGroundUrl from '$lib/images/banner-ground.webp'
+    import '$lib/fonts/fonts.css'
     import { coinRadius, coinSlots } from '$lib/board/coins.js'
-    import { type SquareCut, cardArt } from '$lib/board/squareCut.js'
+    import {
+        type BannerFont,
+        type BannerGround,
+        type BannerRule,
+        type SquareCut,
+        type SquareNumeral,
+        cardArt
+    } from '$lib/board/squareCut.js'
     import { squareness } from '$lib/board/geometry.js'
     import type { MinimalStyle } from '$lib/board/emblems.js'
     import { minimalLook } from '$lib/board/minimalLook.svelte.js'
@@ -26,7 +35,13 @@
         coins,
         table,
         drawCoins = true,
-        crop
+        crop,
+        numeral = 'tight',
+        numeralSize = 0.8,
+        bannerFont = 'fell',
+        bannerGround = 'printed',
+        bannerRule = 'none',
+        bannerStop = 'raised'
     }: {
         cardId: number
         width: number
@@ -45,6 +60,22 @@
         // A square tile's cut of its art in place of the settled one (board/squareFocus.ts), as
         // the dev harness's /crop page sets it.
         crop?: SquareCut
+        // Trial: where a major's numeral, which a square tile's cut of its art leaves out, is
+        // drawn on the tile: in the name banner, at its left, ruled off in a column as wide as
+        // the longest numeral's share or just wide enough for its own, or before the name; or on
+        // the art itself, haloed, in the top right corner and upside down in the bottom left
+        // above the banner, as a minimal face numbers its minors, or in the middle of the top.
+        numeral?: SquareNumeral
+        // Trial: the banner's numeral's size, as a share of its name's.
+        numeralSize?: number
+        // Trial: the drawn banner's lettering, its ground (flat, or printed as the art's is, from
+        // a tile of it), and the rule between a numeral and the name.
+        bannerFont?: BannerFont
+        bannerGround?: BannerGround
+        bannerRule?: BannerRule
+        // Trial: the name's full stop close up to it, or a space before it, as the art sets it
+        // on most of its names ("DEATH .").
+        bannerStop?: 'tight' | 'spaced' | 'raised'
     } = $props()
 
     const uid = $props.id()
@@ -101,8 +132,208 @@
             line: 3 * px
         }
     })
+    // The drawn banner's lettering: its face, weight, and the ink a lighter face is thickened by,
+    // as a share of its size, to the art's heavy hand-drawn capitals.
+    const LETTERING: Record<BannerFont, { family: string; weight: number; ink: number }> = {
+        georgia: { family: "Georgia, 'Times New Roman', serif", weight: 700, ink: 0 },
+        della: { family: "'Gnostica Della Respira', Georgia, serif", weight: 400, ink: 0.045 },
+        marcellus: { family: "'Gnostica Marcellus SC', Georgia, serif", weight: 400, ink: 0.055 },
+        fell: { family: "'Gnostica IM Fell English SC', Georgia, serif", weight: 400, ink: 0.03 }
+    }
+    const lettering = $derived(LETTERING[bannerFont])
+    // The printed ground's tile, cut from the art's banner at the art's own scale.
+    const groundTile = $derived({ width: 112 * (art.width / 400), height: 64 * (art.width / 400) })
+    // A major's numeral, on a square tile, as the trial places it.
+    const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX']
+    const roman = (value: number) =>
+        value === 0 ? '0' : ['', 'X', 'XX'][Math.floor(value / 10)] + (ROMAN[value % 10] ?? '')
+    const numeralShown = $derived(numeral !== 'none' && isMajor(cardId) && shape > 0)
+    const numeralText = $derived(roman(cardId))
+    // The Fool's 0 as the art letters it: an upright oval as tall as the capitals, heavy at its
+    // sides, lettered as a capital O narrowed, as an old-style figure would sit low and small.
+    const numeralGlyph = $derived(cardId === 0 ? 'O' : numeralText)
+    const numeralSqueeze = $derived(cardId === 0 ? 0.8 : 1)
+    // At the banner's left, a column ruled off from the name: as wide as its letters' share,
+    // or (tight) the numeral as drawn with a small, even margin either side of it.
+    let numeralDrawn = $state(0)
+    const NUMERAL_MARGIN = 8
+    // The card's dark edge takes some of the tight column's left margin from view: it is given
+    // back, so the numeral looks as far from the edge as from the rule.
+    const edgeLine = $derived(Math.max(1, corner * 0.18))
+    const numeralLeft = $derived(numeral === 'tight' ? NUMERAL_MARGIN * px + edgeLine : 0)
+    const numeralColumn = $derived(
+        !numeralShown
+            ? 0
+            : numeral === 'banner'
+              ? banner.font * numeralSize * 0.72 * numeralText.length + 24 * px
+              : numeral === 'tight'
+                ? (numeralDrawn || banner.font * numeralSize * 0.72 * numeralText.length) +
+                  numeralLeft +
+                  NUMERAL_MARGIN * px
+                : 0
+    )
+    // Where the numeral's middle stands in its column.
+    const numeralMiddle = $derived(
+        numeral === 'tight'
+            ? numeralLeft + (numeralColumn - numeralLeft - NUMERAL_MARGIN * px) / 2
+            : numeralColumn / 2
+    )
+    // The numeral's width as drawn, measured once the fonts have loaded.
+    function measureNumeral(text: SVGTextElement) {
+        const measure = () =>
+            (numeralDrawn = text.getComputedTextLength() * textScale * numeralSqueeze)
+        measure()
+        let live = true
+        document.fonts?.ready.then(() => {
+            if (live) measure()
+        })
+        return () => {
+            live = false
+        }
+    }
+    // Lettered on the art, haloed in the banner's paper: where its middle stands, and which way
+    // up, in each place.
+    const numeralMarks = $derived.by(() => {
+        const font = 36 * px
+        const top = -height / 2 + 10 * px + font / 2
+        const inset = width / 2 - 14 * px
+        if (numeral === 'top') return { font, marks: [{ x: 0, y: top, turn: 0, anchor: 'middle' }] }
+        return {
+            font,
+            marks: [
+                { x: inset, y: top, turn: 0, anchor: 'end' },
+                { x: -inset, y: banner.y - (top + height / 2), turn: 180, anchor: 'end' }
+            ]
+        }
+    })
+    // The rule between a numeral and the name: a line from the banner's top to its foot, finer,
+    // two fine lines, a little short of both, an inked stroke swelling in its middle and fining
+    // to its ends (inkedRule), or none, the numeral set apart by its margin alone.
+    const ruleLines = $derived.by(() => {
+        const x = banner.x + numeralColumn
+        const top = banner.y
+        const foot = banner.y + banner.height
+        const line = (at: number, width: number, gap = 0) => ({
+            x: at,
+            top: top + gap,
+            foot: foot - gap,
+            width
+        })
+        switch (bannerRule) {
+            case 'fine':
+                return [line(x, banner.line * 0.55)]
+            case 'double':
+                return [
+                    line(x - banner.line * 1.1, banner.line * 0.6),
+                    line(x + banner.line * 1.1, banner.line * 0.6)
+                ]
+            case 'short':
+                return [line(x, banner.line, banner.height * 0.1)]
+            case 'line':
+                return [line(x, banner.line)]
+            default:
+                return []
+        }
+    })
+    // An inked rule: one stroke or more, each swelling from fine ends to its middle, as a pen
+    // draws it; thinner, shorter, broken where the pen lifted, its edges wavering a little
+    // differently on each card, or in thinner ink.
+    const inkedRule = $derived.by(() => {
+        if (!bannerRule.startsWith('inked')) return undefined
+        const way = bannerRule
+        const x = banner.x + numeralColumn
+        const top = banner.y + banner.line * 0.5
+        const foot = banner.y + banner.height
+        const line = banner.line
+        // The same wavering for a card each time it is drawn.
+        let seed = (cardId + 1) * 2654435761
+        const wobble = () => {
+            seed = (seed ^ (seed >>> 15)) * 2246822507
+            seed = (seed ^ (seed >>> 13)) * 3266489909
+            return (((seed ^ (seed >>> 16)) >>> 0) / 4294967296) * 2 - 1
+        }
+        const rough = way === 'inked-rough' || way === 'inked-rough-short'
+        const swell = (way === 'inked' ? 0.85 : way === 'inked-faint' ? 0.5 : 0.6) * line
+        const pieces: [number, number][] =
+            way === 'inked-short'
+                ? [[0.16, 0.84]]
+                : way === 'inked-rough-short'
+                  ? [[0.12, 0.8]]
+                  : way === 'inked-broken'
+                    ? [
+                          [0.04, 0.44],
+                          [0.56, 0.97]
+                      ]
+                    : [[0, 1]]
+        const lean = rough ? wobble() * line * 0.6 : 0
+        return pieces
+            .map(([from, to]) => {
+                const steps = 8
+                const left: string[] = []
+                const right: string[] = []
+                for (let step = 0; step <= steps; step++) {
+                    const t = step / steps
+                    const y = top + (foot - top) * (from + (to - from) * t)
+                    const middle = x + lean * ((y - top) / (foot - top) - 0.5)
+                    const half = Math.max(0.05 * line, swell * Math.sin(Math.PI * t) ** 0.7)
+                    const waver = rough ? wobble() * line * 0.18 : 0
+                    left.push(`${middle - half + waver} ${y}`)
+                    right.unshift(`${middle + half + waver} ${y}`)
+                }
+                return `M ${left.join(' L ')} L ${right.join(' L ')} Z`
+            })
+            .join(' ')
+    })
+    const inkedFaint = $derived(bannerRule === 'inked-faint')
+    // The art's full stop: an inked dot a little wider than the letters' stems, raised a little
+    // off the line, a space after the name, never quite the same twice: the lettering's own stop,
+    // drawn larger, its size, the space added and the lift (as shares of the name's size)
+    // varying a little from card to card, the same each time a card is drawn.
+    const stop = $derived.by(() => {
+        let seed = (cardId + 7) * 2654435761
+        const vary = () => {
+            seed = (seed ^ (seed >>> 15)) * 2246822507
+            seed = (seed ^ (seed >>> 13)) * 3266489909
+            return (((seed ^ (seed >>> 16)) >>> 0) / 4294967296) * 2 - 1
+        }
+        return {
+            size: 1.35 + vary() * 0.11,
+            gap: -0.02 + vary() * 0.05,
+            rise: 0.012 + vary() * 0.012
+        }
+    })
+    // The name's letters, its J drawn as the art draws it, sitting on the line as tall as the
+    // capitals: the lettering's J, whose tail drops below the line (off a square tile's foot),
+    // drawn smaller and lifted by its tail's depth, the letters after it set back down. As
+    // shares of the name's size.
+    const J_SIZE = 0.76
+    const J_LIFT = 0.17
+    // The weight its strokes lose drawn smaller, given back as ink round them: a capital's stem
+    // is about a tenth of the lettering's size, and loses a quarter of it.
+    const J_INK = 0.024
+    // And the room it loses drawn smaller, given back before the letter after it.
+    const J_ROOM = 0.06
+    function lettered(
+        words: string
+    ): { text: string; size?: number; dx?: number; dy?: number; ink?: number }[] {
+        let lifted = false
+        return words
+            .split(/(J)/)
+            .filter((part) => part !== '')
+            .map((part) => {
+                if (part === 'J') {
+                    const back = lifted ? J_LIFT : 0
+                    lifted = true
+                    return { text: part, size: J_SIZE, dy: back - J_LIFT, ink: J_INK }
+                }
+                const after = lifted
+                lifted = false
+                return after ? { text: part, dx: J_ROOM, dy: J_LIFT } : { text: part }
+            })
+    }
     const bannerWords = $derived.by(() => {
-        const [before, after] = cardName(cardId).toUpperCase().split(' OF ')
+        const [named, after] = cardName(cardId).toUpperCase().split(' OF ')
+        const before = numeralShown && numeral === 'prefix' ? `${numeralText}. ${named}` : named
         return { before, after }
     })
     // The small "of" climbs as the art's does: its italic letters tipped back past upright, the
@@ -148,6 +379,23 @@
 </script>
 
 <defs>
+    {#if bannerGround === 'printed'}
+        <pattern
+            id="{uid}-ground"
+            patternUnits="userSpaceOnUse"
+            x={banner.x}
+            y={banner.y}
+            width={groundTile.width}
+            height={groundTile.height}
+        >
+            <image
+                href={bannerGroundUrl}
+                width={groundTile.width}
+                height={groundTile.height}
+                preserveAspectRatio="none"
+            ></image>
+        </pattern>
+    {/if}
     <clipPath id="{uid}-clip">
         <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner}></rect>
     </clipPath>
@@ -168,6 +416,27 @@
         preserveAspectRatio="xMidYMid slice"
         clip-path="url(#{uid}-clip)"
     ></image>
+    {#if coins && numeralShown && (numeral === 'corners' || numeral === 'top')}
+        <g opacity={shape < 1 ? shape : undefined}>
+            {#each numeralMarks.marks as mark, index (index)}
+                <g transform="translate({mark.x} {mark.y}) rotate({mark.turn}) scale({textScale})">
+                    <text
+                        text-anchor={mark.anchor}
+                        dy={numeralMarks.font * 0.35 * 10}
+                        font-size={numeralMarks.font * 10}
+                        font-family="Georgia, 'Times New Roman', serif"
+                        font-weight="700"
+                        letter-spacing={numeralMarks.font * 0.04 * 10}
+                        fill="#1c1512"
+                        stroke="#f3ecd9"
+                        stroke-width={numeralMarks.font * 0.22 * 10}
+                        stroke-linejoin="round"
+                        paint-order="stroke">{numeralGlyph}</text
+                    >
+                </g>
+            {/each}
+        </g>
+    {/if}
     {#if drawCoins}
         {#each slots as kind, index (index)}
             {@const at = coins?.[index] ?? {
@@ -193,7 +462,7 @@
                 y={banner.y}
                 width={banner.width}
                 height={banner.height}
-                fill="#d3cac7"
+                fill={bannerGround === 'printed' ? `url(#${uid}-ground)` : '#d3cac7'}
                 stroke={shape < 1 ? '#1c1512' : 'none'}
                 stroke-opacity={shape > 0 ? 1 - shape : undefined}
                 stroke-width={banner.line}
@@ -210,25 +479,81 @@
                 ></line>
             {/if}
         </g>
+        {#if numeralColumn > 0}
+            <g opacity={shape < 1 ? shape : undefined}>
+                {#each ruleLines as rule, index (index)}
+                    <line
+                        x1={rule.x}
+                        x2={rule.x}
+                        y1={rule.top}
+                        y2={rule.foot}
+                        stroke="#1c1512"
+                        stroke-width={rule.width}
+                    ></line>
+                {/each}
+                {#if inkedRule}
+                    <path
+                        d={inkedRule}
+                        fill="#1c1512"
+                        fill-opacity={inkedFaint ? 0.6 : undefined}
+                        stroke-linejoin="round"
+                    ></path>
+                {/if}
+                <g
+                    transform="translate({banner.x +
+                        numeralMiddle} {banner.middle}) scale({textScale *
+                        numeralSqueeze} {textScale})"
+                >
+                    <text
+                        text-anchor="middle"
+                        {@attach measureNumeral}
+                        dy={banner.font * numeralSize * 0.35 * 10}
+                        font-size={banner.font * numeralSize * 10}
+                        font-family={lettering.family}
+                        font-weight={lettering.weight}
+                        stroke={lettering.ink ? '#1c1512' : undefined}
+                        stroke-width={banner.font * numeralSize * lettering.ink * 10}
+                        stroke-linejoin="round"
+                        fill="#1c1512">{numeralGlyph}</text
+                    >
+                </g>
+            </g>
+        {/if}
         <g
-            transform="translate(0 {banner.middle}) scale({textScale})"
+            transform="translate({numeralColumn / 2} {banner.middle +
+                banner.font * 0.35}) scale({textScale})"
             opacity={bannerShown < 1 ? bannerShown : undefined}
         >
+            <!-- Its baseline set by the group, as the letters' own shifts (a lifted J) would
+                 otherwise stand in for a shift on the text. -->
             <text
                 text-anchor="middle"
-                dy={banner.font * 0.35 * 10}
                 font-size={banner.font * 10}
                 lengthAdjust="spacingAndGlyphs"
                 {@attach fitTo(
-                    (banner.width - 16 * px) * 10,
+                    (banner.width - numeralColumn - (numeralColumn > 0 ? 24 : 16) * px) * 10,
                     `${bannerWords.before} ${bannerWords.after}`
                 )}
-                font-family="Georgia, 'Times New Roman', serif"
-                font-weight="700"
+                font-family={lettering.family}
+                font-weight={lettering.weight}
+                stroke={lettering.ink ? '#1c1512' : undefined}
+                stroke-width={banner.font * lettering.ink * 10}
+                stroke-linejoin="round"
                 letter-spacing={banner.font * 0.06 * 10}
                 fill="#1c1512"
-                >{bannerWords.before}{#if bannerWords.after !== undefined}<tspan
+                >{#each lettered(bannerWords.before) as part, index (index)}<tspan
+                        font-size={part.size ? banner.font * part.size * 10 : undefined}
+                        stroke={part.ink ? '#1c1512' : undefined}
+                        stroke-width={part.ink
+                            ? banner.font * (lettering.ink + part.ink) * 10
+                            : undefined}
+                        stroke-linejoin={part.ink ? 'round' : undefined}
+                        dx={part.dx ? banner.font * part.dx * 10 : undefined}
+                        dy={part.dy ? banner.font * part.dy * 10 : undefined}>{part.text}</tspan
+                    >{/each}{#if bannerWords.after !== undefined}<tspan
                         font-size={banner.font * 0.52 * 10}
+                        font-family="Georgia, 'Times New Roman', serif"
+                        font-weight="700"
                         font-style="italic"
                         stroke="#1c1512"
                         stroke-width={banner.font * 0.035 * 10}
@@ -236,7 +561,20 @@
                         rotate="0 -30 -30 0"
                         dx={ofShift}
                         dy={ofSteps}>{' of '}</tspan
-                    >{bannerWords.after}{/if}.</text
+                    >{#each lettered(bannerWords.after) as part, index (index)}<tspan
+                            font-size={part.size ? banner.font * part.size * 10 : undefined}
+                            stroke={part.ink ? '#1c1512' : undefined}
+                            stroke-width={part.ink
+                                ? banner.font * (lettering.ink + part.ink) * 10
+                                : undefined}
+                            stroke-linejoin={part.ink ? 'round' : undefined}
+                            dx={part.dx ? banner.font * part.dx * 10 : undefined}
+                            dy={part.dy ? banner.font * part.dy * 10 : undefined}>{part.text}</tspan
+                        >{/each}{/if}{#if bannerStop === 'raised'}{' '}<tspan
+                        font-size={banner.font * stop.size * 10}
+                        dx={banner.font * stop.gap * 10}
+                        dy={-banner.font * stop.rise * 10}>.</tspan
+                    >{:else}{bannerStop === 'spaced' ? ' .' : '.'}{/if}</text
             >
         </g>
     {/if}
@@ -249,5 +587,5 @@
     rx={corner}
     fill="none"
     stroke="rgb(30 20 10 / 0.55)"
-    stroke-width={Math.max(1, corner * 0.18)}
+    stroke-width={edgeLine}
 ></rect>
