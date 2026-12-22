@@ -127,19 +127,24 @@ const STARTS = 16
 // What crowding costs: a pyramid's foot over the coins most, which it hides; rising, as seen, from
 // in front of them across them less, as only its top hides them (one behind them they cover, the
 // board drawing far things first, so its foot may come right up to them), and close by them a
-// little, so it stands off them where there is room; its foot over another's
-// its share; rising, as seen, over another, half that, and within GAP of one a little, so they
-// stand apart where there is room; over the name less, which shows round it; its foot past the
-// card's edge more than over another, where it would stand over the card beside, its coins and
-// pyramids unseen here, though its narrow tip, lying, less; and its rise past the card's far
-// edge, over the card behind, a little.
+// little, so it stands off them where there is room; its foot over another's its share, and
+// rising, as seen, over another more, as a pyramid hidden behind another's body is as lost as one
+// under its foot, and within GAP of one a little, so they stand apart where there is room; over
+// the name, its foot and as it rises, less than over another, so a crowded card covers its name
+// before its pyramids each other, but more than rising off the card, so a pyramid alone moves off
+// it where there is room on the card, if only behind the coins; its foot past the card's edge more
+// than over another, where it would stand over the card beside, its coins and pyramids unseen
+// here, a lying pyramid's narrowing tip by as much of it as is over (more for each part of it, so
+// it does not hang far off before it covers a name); and its rise past the card's far edge, over
+// the card behind, a little, as much as is seen of it there, its narrowing top.
 const OVER_CLEAR = 8
 const RISING_OVER_CLEAR = 0.6
 const NEAR_CLEAR = 0.4
 const OVER_SPARE = 0.35
+const RISING_OVER_SPARE = 0.65
 const OFF_CARD = 2
-const TIP_OFF_CARD = 0.6
-const SEEN_OVER = 0.35
+const TIP_OFF_CARD = 3
+const SEEN_OVER = 1.5
 const RISE_PAST = 0.2
 const GAP = 10
 const NEAR_ANOTHER = 0.2
@@ -165,14 +170,24 @@ function costOf(
         const far = at.y + piece.deep / 2
         const seenFar = far + piece.rise * Math.max(piece.across, piece.deep)
         cost += offCard(left, right, near, far, card, piece.tip)
-        cost += Math.max(0, seenFar - Math.max(far, card.far)) * (right - left) * RISE_PAST
+        cost += risenPast(right - left, far, seenFar, card.far) * RISE_PAST
         if (clear) {
             cost +=
-                overlapOf(left, right, near, far, clear) * OVER_CLEAR +
-                overlapOf(left, right, near, seenFar, clear) * RISING_OVER_CLEAR +
+                footAndRise(left, right, near, far, seenFar, clear, OVER_CLEAR, RISING_OVER_CLEAR) +
                 overlapOf(left - half, right + half, near - half, far + half, clear) * NEAR_CLEAR
         }
-        if (spare) cost += overlapOf(left, right, near, far, spare) * OVER_SPARE
+        if (spare) {
+            cost += footAndRise(
+                left,
+                right,
+                near,
+                far,
+                seenFar,
+                spare,
+                OVER_SPARE,
+                RISING_OVER_SPARE
+            )
+        }
         for (let past = index + 1; past < pieces.length; past++) {
             const other = pieces[past]
             if (!other) continue
@@ -212,8 +227,7 @@ function costOf(
 }
 const ORIGIN: Point = { x: 0, y: 0 }
 
-// What reaching past the card's edges costs, each side by how far past it: the side a lying
-// pyramid's tip points to costs less, its tip being narrow.
+// What reaching past the card's edges costs, each side by how far past it.
 function offCard(
     left: number,
     right: number,
@@ -224,16 +238,46 @@ function offCard(
 ): number {
     const across = right - left
     const deep = far - near
-    let sum = 0
-    const pastLeft = card.left - left
-    if (pastLeft > 0) sum += pastLeft * deep * (tip && -tip.x > 0.7 ? TIP_OFF_CARD : OFF_CARD)
-    const pastRight = right - card.right
-    if (pastRight > 0) sum += pastRight * deep * (tip && tip.x > 0.7 ? TIP_OFF_CARD : OFF_CARD)
-    const pastNear = card.near - near
-    if (pastNear > 0) sum += pastNear * across * (tip && -tip.y > 0.7 ? TIP_OFF_CARD : OFF_CARD)
-    const pastFar = far - card.far
-    if (pastFar > 0) sum += pastFar * across * (tip && tip.y > 0.7 ? TIP_OFF_CARD : OFF_CARD)
-    return sum
+    return (
+        offSide(card.left - left, across, deep, tip !== undefined && -tip.x > 0.7) +
+        offSide(right - card.right, across, deep, tip !== undefined && tip.x > 0.7) +
+        offSide(card.near - near, deep, across, tip !== undefined && -tip.y > 0.7) +
+        offSide(far - card.far, deep, across, tip !== undefined && tip.y > 0.7)
+    )
+}
+
+// What reaching `past` one edge costs, for a pyramid `length` long towards it and `breadth`
+// along it. Past the side a lying pyramid's tip points to, it narrows to nothing: only the
+// triangle past the edge is over the card beside, so a tip just over costs little and a pyramid
+// far over nearly as much as its whole breadth.
+function offSide(past: number, length: number, breadth: number, tipward: boolean): number {
+    if (past <= 0) return 0
+    if (!tipward) return past * breadth * OFF_CARD
+    const over = Math.min(past, length)
+    return ((over * over) / (2 * length)) * breadth * TIP_OFF_CARD
+}
+
+// A pyramid's foot, `near` to `far`, over `zone`, weighed `foot`, and its body as it rises to
+// `seenFar`, weighed `rise`: the two share their breadth, worked out once.
+function footAndRise(
+    left: number,
+    right: number,
+    near: number,
+    far: number,
+    seenFar: number,
+    zone: Zone,
+    foot: number,
+    rise: number
+): number {
+    const across = Math.min(right, zone.right) - Math.max(left, zone.left)
+    if (across <= 0) return 0
+    const from = Math.max(near, zone.near)
+    const footDeep = Math.min(far, zone.far) - from
+    const seenDeep = Math.min(seenFar, zone.far) - from
+    return (
+        (footDeep > 0 ? across * footDeep * foot : 0) +
+        (seenDeep > 0 ? across * seenDeep * rise : 0)
+    )
 }
 
 function overlapOf(left: number, right: number, near: number, far: number, zone: Zone): number {
@@ -297,10 +341,21 @@ function refine(
     return { offsets, cost: least }
 }
 
-// Where a pyramid alone, within `away` of `from`, covers least of what it dodges as it is seen,
-// clear of the card's edge and `clear`, then least of `spare`, and rises least across `clear` or
-// off the card onto what
-// lies behind, staying as near the middle as that allows.
+// Where a pyramid alone, within `away` of `from`, covers least of what it dodges, and of `spare`,
+// as it is seen, clear of the card's edge and `clear`, and rises least across `clear` or off the
+// card onto what lies behind, staying as near the middle as that allows. The name weighs as much
+// as what tells the emblem apart: standing aside from the emblem onto it shows no more of the
+// card.
+const DODGE_SPARE = 3
+
+// How much of a pyramid `across` wide is seen past the card's far edge `cardFar` as it rises from
+// its foot's far edge `far` to `seenFar`: its top, narrowing from the foot's breadth to nothing.
+function risenPast(across: number, far: number, seenFar: number, cardFar: number): number {
+    const rise = seenFar - far
+    const past = seenFar - Math.max(far, cardFar)
+    return past > 0 && rise > 0 ? ((past * past) / (2 * rise)) * across : 0
+}
+
 function dodging(
     card: Zone,
     piece: Footprint,
@@ -326,8 +381,8 @@ function dodging(
             const seen = { ...box, far: box.far + rise * Math.max(piece.across, piece.deep) }
             const score =
                 dodge.reduce((sum, zone) => sum + overlap(seen, zone) * (zone.weight ?? 1), 0) +
-                (spare ? overlap(box, spare) * 0.5 : 0) +
-                (areaOf(seen) - overlap(seen, card)) * 1.5 +
+                (spare ? overlap(seen, spare) * DODGE_SPARE : 0) +
+                risenPast(piece.across, box.far, seen.far, card.far) * 1.5 +
                 (clear ? overlap(seen, clear) * 2 : 0) +
                 (dx * dx + dy * dy) * 0.05
             if (score < least) {
