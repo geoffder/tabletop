@@ -65,8 +65,8 @@
         return () => observer.disconnect()
     }
 
-    // Zoom stops a little past the fitted limit: at 2.6 the board, 695.5 units wide, is drawn
-    // about 5,400 device pixels wide on a 3x phone, short of the width that crashes iPhones.
+    // Zoom stops a little past the fitted limit: at 2.6 the board, 581.2 units wide with its
+    // labels, is drawn about 4,500 device pixels wide on a 3x phone, short of what crashes iPhones.
     const MAX_ZOOM = 2.6
 
     // Where the view toggles stand: in a row in the bottom-right corner, or, where they would
