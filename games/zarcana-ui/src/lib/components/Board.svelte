@@ -15,6 +15,7 @@
     import { isFaceDown, STOCK, type Territory } from '@tabletop/zarcana'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { pieceKey, spaceKey } from '$lib/model/useChoices.js'
+    import { cardSummary } from '$lib/model/names.js'
     import ZarcanaCard from './ZarcanaCard.svelte'
 
     const session = getGameSession()
@@ -149,6 +150,8 @@
                 height={box.height}
                 rx="10"
             ></rect>
+            {#if top.cardId !== undefined && !top.faceDown}<title>{cardSummary(top.cardId)}</title
+                >{/if}
             <ZarcanaCard
                 cardId={top.cardId}
                 faceDown={top.faceDown}

@@ -1,5 +1,12 @@
-import { PyramidSize, sizeName, type Space } from '@tabletop/card-territory'
-import { cardName, Power, STOCK } from '@tabletop/zarcana'
+import { isRoyalty, PyramidSize, sizeName, type Space } from '@tabletop/card-territory'
+import {
+    cardName,
+    cardPower,
+    Power,
+    type Restrictions,
+    restrictionsOf,
+    STOCK
+} from '@tabletop/zarcana'
 
 // A card named in a sentence: "the Queen of Cups", or a major's own name, "The Chariot".
 export function cardInSentence(cardId: number): string {
@@ -52,4 +59,23 @@ const POWER_NAMES: Record<Power, string> = {
 
 export function powerName(power: Power): string {
     return POWER_NAMES[power]
+}
+
+const RESTRICTION_NAMES: readonly (readonly [keyof Restrictions, string])[] = [
+    ['upright', 'upright pyramids only'],
+    ['lying', 'pyramids lying down only'],
+    ['onCard', 'not from the wasteland'],
+    ['population', 'three to a space'],
+    ['handLimit', 'six cards in hand'],
+    ['standUp', 'the pyramid stands up after']
+]
+
+// What a card does, and its restrictions, for its tooltip: as on the board, and, for royalty,
+// wild from the hand.
+export function cardSummary(cardId: number): string {
+    const power = cardPower(cardId)
+    const limits = restrictionsOf(power)
+    const rules = RESTRICTION_NAMES.filter(([key]) => limits[key]).map(([, name]) => name)
+    const wild = isRoyalty(cardId) ? ' (wild when played from the hand)' : ''
+    return `${cardName(cardId)} — ${powerName(power)}${wild}${rules.length ? `; ${rules.join(', ')}` : ''}`
 }
