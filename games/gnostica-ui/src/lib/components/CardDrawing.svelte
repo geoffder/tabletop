@@ -13,7 +13,12 @@
     import MinimalFace from './MinimalFace.svelte'
     import PowerCoin, { type CoinTable } from './PowerCoin.svelte'
     import { coinLook } from '$lib/board/coinLook.svelte.js'
-    import { indexLook, indexMark } from '$lib/board/indexLook.svelte.js'
+    import {
+        INDEX_INKS,
+        indexLook,
+        indexMark,
+        OUTLINE_WIDTHS
+    } from '$lib/board/indexLook.svelte.js'
 
     // A card's face inside an SVG, centred on 0,0 and upright: the tarot art with the powers'
     // coins in its upper left corner, as the stickers go, or a minimal face (MinimalFace). A
@@ -307,22 +312,22 @@
     const textScale = 0.1
 
     // A pip's number in its top right corner, as a playing card's index, and again in its bottom
-    // left, where a card in the fan, the next covering its right half, still shows it; lifted above
-    // a name banner at its foot. Lettered as the banners are, bare on the art.
+    // left, where a card in the fan, the next covering its right half, still shows it; not there
+    // when a name banner at its foot names the card. As large and placed as the minimal faces'
+    // numbers (MinimalFace), lettered as the banners are.
     const indexText = $derived(indices ? indexMark(cardId) : undefined)
     const index = $derived.by(() => {
-        const unit = Math.min(width, height) / 140
-        const font = 24 * unit
-        const inset = 10 * unit
-        return {
-            font,
-            // The number's outer edge, across from the card's side, and its baseline.
-            right: width / 2 - inset,
-            top: -height / 2 + inset + font * 0.66,
-            bottom: height / 2 - inset - (drawnBanner ? height / 2 - banner.y : 0)
-        }
+        const between = (upright: number, onSquare: number) =>
+            upright + (onSquare - upright) * shape
+        const font = between(19.5, 17)
+        const inset = between(10, 9)
+        // The numbers' middles, across from the card's sides and down from its top.
+        const middle = -height / 2 + between(17, 15)
+        return { font, right: width / 2 - inset, middle }
     })
-    const indexCorners = $derived(indexLook.foot === 'none' ? ['head'] : ['head', indexLook.foot])
+    const indexCorners = $derived(
+        indexLook.foot === 'none' || drawnBanner ? ['head'] : ['head', indexLook.foot]
+    )
     // SVGImageElement takes `decoding` as HTML images do, though Svelte's types leave it out.
     const ASYNC_DECODING: Record<string, string> = { decoding: 'async' }
 </script>
@@ -380,33 +385,33 @@
         {/each}
     {/if}
     {#if indexText}
+        {@const ink = INDEX_INKS[indexLook.fill]}
+        {@const edge = INDEX_INKS[indexLook.fill === 'black' ? 'white' : 'black']}
+        {@const outline = OUTLINE_WIDTHS[indexLook.outline]}
         {#each indexCorners as corner (corner)}
             {@const { font } = index}
             {@const at =
                 corner === 'head'
-                    ? { x: index.right, y: index.top, anchor: 'end', turn: 0 }
+                    ? { x: index.right, y: index.middle, anchor: 'end', turn: 0 }
                     : corner === 'upright'
-                      ? { x: -index.right, y: index.bottom, anchor: 'start', turn: 0 }
-                      : {
-                            x: -index.right,
-                            y: index.bottom - font * 0.66,
-                            anchor: 'end',
-                            turn: 180
-                        }}
+                      ? { x: -index.right, y: -index.middle, anchor: 'start', turn: 0 }
+                      : { x: -index.right, y: -index.middle, anchor: 'end', turn: 180 }}
             <g
                 class="index"
                 transform="translate({at.x} {at.y}) rotate({at.turn}) scale({textScale})"
             >
-                {#each indexLook.style === 'halo' ? ['halo', 'ink'] : ['ink'] as layer (layer)}
+                {#each outline > 0 ? ['outline', 'ink'] : ['ink'] as layer (layer)}
                     <text
                         text-anchor={at.anchor}
+                        dy={font * 0.36 * 10}
                         font-size={font * 10}
                         font-family={lettering.family}
                         font-weight={lettering.weight}
-                        fill={layer === 'halo' ? 'none' : '#1c1512'}
-                        stroke={layer === 'halo' ? '#efe6cf' : '#1c1512'}
-                        stroke-opacity={layer === 'halo' ? 0.9 : undefined}
-                        stroke-width={font * (layer === 'halo' ? 0.16 : lettering.ink) * 10}
+                        fill={layer === 'outline' ? edge : ink}
+                        stroke={layer === 'outline' ? edge : ink}
+                        stroke-width={font *
+                            (layer === 'outline' ? lettering.ink + outline * 2 : lettering.ink) *
+                            10}
                         stroke-linejoin="round">{indexText}</text
                     >
                 {/each}

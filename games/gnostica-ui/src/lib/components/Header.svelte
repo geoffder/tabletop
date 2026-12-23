@@ -5,7 +5,12 @@
     import { PlayerName } from '@tabletop/frontend-components'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import PowerGuide from './PowerGuide.svelte'
-    import { INDEX_FEET, INDEX_STYLES, indexLook } from '$lib/board/indexLook.svelte.js'
+    import {
+        INDEX_FEET,
+        INDEX_FILLS,
+        INDEX_OUTLINES,
+        indexLook
+    } from '$lib/board/indexLook.svelte.js'
 
     const session = getGameSession()
     // Full screen draws a second header in its dialog; each anchors its own guide.
@@ -47,8 +52,13 @@
         {#if session.isDeveloperHarness && session.cornerIndices && !session.plainFaces}
             <!-- The dev harness's trial of the corner numbers' looks (board/indexLook). -->
             <div class="index-trial">
-                <select aria-label="Corner number look" bind:value={indexLook.style}>
-                    {#each INDEX_STYLES as option (option.value)}
+                <select aria-label="Corner number colour" bind:value={indexLook.fill}>
+                    {#each INDEX_FILLS as option (option.value)}
+                        <option value={option.value}>{option.label}</option>
+                    {/each}
+                </select>
+                <select aria-label="Corner number outline" bind:value={indexLook.outline}>
+                    {#each INDEX_OUTLINES as option (option.value)}
                         <option value={option.value}>{option.label}</option>
                     {/each}
                 </select>
