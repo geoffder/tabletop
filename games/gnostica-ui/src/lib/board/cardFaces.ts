@@ -45,16 +45,6 @@ export function gnosticaCoinFaces(cardId: number): (CoinFace | undefined)[] {
 }
 
 // Tells the shared card drawing which coins Gnostica's cards show.
-// The light backs in the emblem's golds, as its swords are: the lighter and the darker slashed
-// across the card, the emblem's ring in the two the other way round, an ink line round the ring
-// and a heavier one round the card.
-const BACK_DESIGN: BackDesign = {
-    fill: ['#f8c808', '#f8a000'],
-    ring: { colors: ['#f8a000', '#f8c808'], inner: 0.73 },
-    ringLine: true,
-    edgeLine: 5
-}
-
 export function useGnosticaCards() {
-    setCardRules({ coinFaces: gnosticaCoinFaces, backEmblem, backDesign: BACK_DESIGN })
+    setCardRules({ coinFaces: gnosticaCoinFaces, backEmblem, backDesign: SLASHED_GOLD_BACK })
 }
