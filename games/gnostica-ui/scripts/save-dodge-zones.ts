@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as prettier from 'prettier'
 import type { Plugin } from 'vite'
+import { isRecord } from './isRecord.js'
 
 const target = fileURLToPath(new URL('../src/lib/board/dodgeZones.ts', import.meta.url))
 const SUITS = ['cup', 'disc', 'sword', 'rod'] as const
@@ -64,13 +65,11 @@ const isCircle = (value: unknown): value is Circle =>
     value.every((n) => typeof n === 'number' && Number.isFinite(n))
 const isSet = (value: unknown): value is Circle[] => Array.isArray(value) && value.every(isCircle)
 const isSuits = (value: unknown): value is Record<(typeof SUITS)[number], Circle[]> =>
-    typeof value === 'object' &&
-    value !== null &&
-    SUITS.every((suit) => isSet((value as Record<string, unknown>)[suit]))
+    isRecord(value) && SUITS.every((suit) => isSet(value[suit]))
 
 function isZones(value: unknown): value is Zones {
-    if (typeof value !== 'object' || value === null) return false
-    const { tarot, majors, pips, royals } = value as Record<string, unknown>
+    if (!isRecord(value)) return false
+    const { tarot, majors, pips, royals } = value
     return (
         Array.isArray(tarot) &&
         tarot.length === 78 &&

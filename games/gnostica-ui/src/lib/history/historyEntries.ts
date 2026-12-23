@@ -11,6 +11,7 @@ import {
     isUsePower,
     UseKind
 } from '@tabletop/gnostica'
+import { actionFaction } from '$lib/model/actionFaction.js'
 
 // A colour's turn: every action from its first to its End turn, which grows as it is played.
 export type TurnEntry = {
@@ -31,11 +32,6 @@ export type NoteEntry = { kind: 'note'; id: string; index: number; action: GameA
 export type RoundEntry = { kind: 'round'; id: string; round: number }
 
 export type HistoryEntry = TurnEntry | NoteEntry | RoundEntry
-
-function factionOf(action: GameAction): number | undefined {
-    const factionId = (action as { factionId?: unknown }).factionId
-    return typeof factionId === 'number' ? factionId : undefined
-}
 
 // The actions a turn is made of; the rest stand alone.
 function isTurnAction(action: GameAction): boolean {
@@ -61,7 +57,7 @@ export function historyEntries(actions: readonly GameAction[]): HistoryEntry[] {
     let round = 0
     let playedThisRound = new Set<number>()
     actions.forEach((action, index) => {
-        const factionId = factionOf(action)
+        const factionId = actionFaction(action)
         if (factionId === undefined || !isTurnAction(action)) {
             entries.push({ kind: 'note', id: action.id, index, action })
             return

@@ -53,7 +53,7 @@
     type Zones = { tarot: Circle[][]; majors: Circle[][]; pips: Suits; royals: Suits }
 
     const copy = (sets: readonly (readonly DodgeCircle[])[]): Circle[][] =>
-        sets.map((set) => set.map((circle) => [...circle] as Circle))
+        sets.map((set) => set.map(([x, y, r, weight]): Circle => [x, y, r, weight]))
     const copySuits = (suits: Readonly<Record<SuitKey, readonly DodgeCircle[]>>): Suits => ({
         cup: copy([suits.cup])[0] ?? [],
         disc: copy([suits.disc])[0] ?? [],
@@ -68,8 +68,8 @@
         royals: copySuits(MINIMAL_ROYAL_DODGE)
     })
     let zones: Zones = $state(savedZones())
-    let saved = $state(JSON.stringify(savedZones()))
-    const anyChanged = $derived(JSON.stringify(zones) !== saved)
+    let saved: Zones = $state.raw(savedZones())
+    const anyChanged = $derived(JSON.stringify(zones) !== JSON.stringify(saved))
     let status = $state('')
 
     let plain = $state(false)
@@ -106,7 +106,7 @@
         if (isMajor(cardId)) return (zones.majors[cardId] ??= [])
         const suit = suitOf(cardId)
         const sets = isRoyalty(cardId) ? zones.royals : zones.pips
-        return sets[suit === undefined ? 'cup' : (suitPower(suit) as SuitKey)]
+        return sets[suit === undefined ? 'cup' : suitPower(suit)]
     }
     // A set's name, so a circle picked is the set's, not the card's.
     function setKey(cardId: number): string {
@@ -168,10 +168,11 @@
     // adds one.
     let press:
         { cardId: number; index?: number; from: Point; grab: Point; moved: boolean } | undefined
-    function down(event: PointerEvent, cardId: number) {
-        const svg = event.currentTarget as SVGSVGElement
+    type SvgPointerEvent = PointerEvent & { currentTarget: SVGSVGElement }
+    function down(event: SvgPointerEvent, cardId: number) {
+        const svg = event.currentTarget
         const at = svgPoint(svg, event)
-        const hit = (event.target as Element).closest('[data-index]')
+        const hit = event.target instanceof Element ? event.target.closest('[data-index]') : null
         if (hit) {
             const index = Number(hit.getAttribute('data-index'))
             selected = { key: setKey(cardId), cardId, index }
@@ -193,14 +194,14 @@
         }
         press = { cardId, from: { x: event.clientX, y: event.clientY }, grab: at, moved: false }
     }
-    function move(event: PointerEvent) {
+    function move(event: SvgPointerEvent) {
         if (!press) return
         const far = Math.hypot(event.clientX - press.from.x, event.clientY - press.from.y)
         if (far > 6) press.moved = true
         if (press.index === undefined) return
         const circle = setOf(press.cardId)[press.index]
         if (!circle) return
-        const at = svgPoint(event.currentTarget as SVGSVGElement, event)
+        const at = svgPoint(event.currentTarget, event)
         const spot = faceToSet(
             press.cardId,
             size.width,
@@ -274,21 +275,22 @@
 
     async function save() {
         status = 'Saving…'
-        const body = JSON.stringify(zones)
+        const sent = $state.snapshot(zones)
+        const body = JSON.stringify(sent)
         const response = await fetch('/__dodge-zones', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body
         })
         if (response.ok) {
-            saved = body
+            saved = sent
             status = 'Saved to board/dodgeZones.ts'
         } else {
             status = `Not saved: ${await response.text()}`
         }
     }
     function revert() {
-        zones = JSON.parse(saved) as Zones
+        zones = structuredClone(saved)
         selected = undefined
         status = ''
     }
