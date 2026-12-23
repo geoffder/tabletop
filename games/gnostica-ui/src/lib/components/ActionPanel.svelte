@@ -6,6 +6,7 @@
         MachineState,
         pieceSize,
         PowerKind,
+        PYRAMID_SIZES,
         PyramidSize,
         UseKind
     } from '@tabletop/gnostica'
@@ -21,23 +22,22 @@
     import { pyramidColor } from '$lib/board/placement.js'
     import type { PyramidColor } from '$lib/board/pyramid.js'
     import { createdColor, createdWords } from '$lib/model/useChoices.js'
-    import { untrack } from 'svelte'
+    import type { Attachment } from 'svelte/attachments'
     import type { Choice } from '$lib/model/session.svelte.js'
 
     const session = getGameSession()
 
     // While a card in play is swapped for another from the hand, the panel holds a still copy of
     // what it showed (session.svelte.ts swapPlay), so the turn's opening prompt in between does not
-    // flash up before the new card's.
+    // flash up before the new card's. The copy is made as the swap begins, before the card is
+    // taken back: the panel's own nodes, cloned, never its markup parsed again.
     let live: HTMLElement | undefined = $state()
-    let still: string | undefined = $state()
-    $effect(() => {
-        if (!session.swapping) {
-            still = undefined
-        } else if (untrack(() => still) === undefined) {
-            still = untrack(() => live?.innerHTML)
-        }
-    })
+    const holdStill: Attachment<HTMLElement> = (node) => {
+        if (!live) return
+        const copies = [...live.childNodes].map((child) => child.cloneNode(true))
+        node.replaceChildren(...copies)
+        for (const named of node.querySelectorAll('[id]')) named.removeAttribute('id')
+    }
 
     const game = $derived(session.gameState)
     const machineState = $derived(game.machineState)
@@ -83,6 +83,13 @@
         return choice.label.replace(named, 'it')
     }
 
+    // A pyramid's size from how many heights it has left.
+    function sizeOf(heights: number): PyramidSize {
+        const size = PYRAMID_SIZES.find((each) => each === heights)
+        if (size === undefined) throw Error(`No pyramid is ${heights} high`)
+        return size
+    }
+
     // The pyramid a choice leaves, pictured on a phone in place of its words: what a sword leaves
     // of the pyramid it attacks, or the one a cup adds, in the colour it adds.
     function pictureOf(
@@ -94,7 +101,7 @@
             const left = size - use.damage
             return {
                 color: pyramidColor(game, use.pieceId),
-                size: (left > 0 ? left : size) as PyramidSize,
+                size: left > 0 ? sizeOf(left) : size,
                 destroyed: left <= 0
             }
         }
@@ -150,12 +157,11 @@
 {/snippet}
 
 <div class="panel" {@attach holdTallest}>
-    {#if still !== undefined}
-        <!-- The panel's own markup, copied from itself a moment before. -->
-        <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-        <div class="still" inert>{@html still}</div>
+    {#if session.swapping}
+        <!-- The panel as it showed as the swap began, copied from itself. -->
+        <div class="still" inert {@attach holdStill}></div>
     {/if}
-    <div class="live" bind:this={live} hidden={still !== undefined}>
+    <div class="live" bind:this={live} hidden={session.swapping}>
         {#if ended}
             <GameEnd />
         {:else if !acting}
