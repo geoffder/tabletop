@@ -10,7 +10,15 @@
         type Square
     } from '@tabletop/fendo'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { boardView, CELL, LABEL_SIZE, pathOf, round, type BoardView } from '$lib/board/view.js'
+    import {
+        boardView,
+        CELL,
+        LABEL_SIZE,
+        NARROW_LABEL_SIZE,
+        pathOf,
+        round,
+        type BoardView
+    } from '$lib/board/view.js'
     import { groovesPath, spotsPath, tileSidesOf, tilesPath } from '$lib/board/marks.js'
     import { BOARD_IMAGES } from '$lib/board/boardImages.js'
     import { LOOK_SHEET } from '$lib/board/pieceLooks.js'
@@ -278,12 +286,15 @@
 
             {#if session.showCoordinates}
                 {#each view.labels as label (label.key)}
+                    <!-- Two figures take a smaller size to stay inside the frame. -->
+                    {@const narrow = label.text.length > 1}
                     <text
                         transform="translate({round(label.at.x)} {round(
                             label.at.y
                         )}) scale(1 {view.tilt})"
-                        dy={LABEL_SIZE * 0.35}
-                        class="coordinate-label">{label.text}</text
+                        dy={(narrow ? NARROW_LABEL_SIZE : LABEL_SIZE) * 0.35}
+                        class="coordinate-label"
+                        class:narrow>{label.text}</text
                     >
                 {/each}
             {/if}
@@ -437,6 +448,11 @@
         font-weight: 700;
         letter-spacing: 0.5px;
         text-anchor: middle;
+    }
+
+    .coordinate-label.narrow {
+        font-size: 11px;
+        letter-spacing: 0;
     }
 
     .target-area {

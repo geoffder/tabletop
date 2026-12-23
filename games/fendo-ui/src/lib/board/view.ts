@@ -11,6 +11,7 @@ export const FLAT = 1
 
 // Coordinate labels lie on the frame, this tall in board units.
 export const LABEL_SIZE = 13
+export const NARROW_LABEL_SIZE = 11
 // Room round everything, and below for the zoom controls and toggles in the bottom corners.
 const MARGIN = 8
 const CONTROLS_ROOM = 30

@@ -44,36 +44,34 @@
 
 {#snippet prompt()}
     {#if session.builder}
-        <span>Build a fence beside <b>{name(session.builder.square)}</b></span>
+        <span>Fence beside <b>{name(session.builder.square)}</b></span>
     {:else if session.chosen}
-        <span>Move the pawn on <b>{name(session.chosen.square)}</b>, or fence beside it</span>
+        <span>Move <b>{name(session.chosen.square)}</b>, or fence beside it</span>
     {:else if session.placing && session.choosable.length > 0}
         <span
-            >Place a pawn on a marked square, or <button
+            >Place on a ring, or <button
                 type="button"
                 class="inline"
                 onclick={() => session.togglePlacing()}>Move</button
             ></span
         >
     {:else if session.placing}
-        <span>Place a pawn on a marked square</span>
+        <span>Place on a ring</span>
     {:else if session.choosable.length > 0 && session.reservePawn !== undefined}
         <span
-            >Choose a pawn to move, or <button
+            >Choose a pawn, or <button
                 type="button"
                 class="inline"
                 onclick={() => session.togglePlacing()}>Place</button
-            > a new one</span
+            > one</span
         >
     {:else if session.choosable.length > 0}
-        <span>Choose a pawn to move or fence beside</span>
+        <span>Choose a pawn</span>
     {:else}
         <span
-            >No pawn can fence: <button
-                type="button"
-                class="inline"
-                onclick={() => session.togglePlacing()}>Place</button
-            > a new one</span
+            ><button type="button" class="inline" onclick={() => session.togglePlacing()}
+                >Place</button
+            > a pawn</span
         >
     {/if}
 {/snippet}
@@ -132,8 +130,13 @@
 
     @media (max-width: 639px) {
         .panel {
-            font-size: 15px;
-            padding: 4px 8px;
+            font-size: 14px;
+            letter-spacing: 0.01em;
+            padding: 4px 6px;
+        }
+
+        .inline {
+            padding: 0 6px;
         }
     }
 </style>

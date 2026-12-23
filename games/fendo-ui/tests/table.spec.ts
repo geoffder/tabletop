@@ -60,7 +60,7 @@ test('a tap off the choices lets go of the chosen pawn', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'move to D5' })).toHaveCount(1)
     await page.locator('svg.fendo-board').click({ position: { x: 5, y: 5 } })
     await expect(page.getByRole('button', { name: 'move to D5' })).toHaveCount(0)
-    await expect(page.getByText('Choose a pawn to move, or')).toHaveCount(1)
+    await expect(page.getByText('Choose a pawn, or')).toHaveCount(1)
 })
 
 test("a tap on a square's centre or a groove reaches it, among pieces on every side", async ({
