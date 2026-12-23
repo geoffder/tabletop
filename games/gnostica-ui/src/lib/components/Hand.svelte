@@ -12,7 +12,7 @@
     import { inPlayOf, shownDiscardOf } from '$lib/model/inPlay.js'
     import { handDrag, noTextSelection } from '@tabletop/card-territory-ui'
     import { moved } from '@tabletop/card-territory-ui'
-    import PowerCoin from './PowerCoin.svelte'
+    import { PowerCoin } from '@tabletop/card-territory-ui'
     import { evenRows, pileGroups } from '$lib/model/pileGroups.js'
     import { MediaQuery } from 'svelte/reactivity'
     import { visualClientRect } from '@tabletop/frontend-components'

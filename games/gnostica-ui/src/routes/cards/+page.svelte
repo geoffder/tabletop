@@ -3,12 +3,15 @@
     import { ALL_CARDS } from '@tabletop/gnostica'
     import { afterNavigate } from '$app/navigation'
     import { page } from '$app/state'
-    import { coinSlots, coinSpots } from '$lib/board/coins.js'
-    import { MINIMAL_STYLE, type MinimalStyle } from '$lib/board/emblems.js'
+    import { coinSlots, coinSpots } from '@tabletop/card-territory-ui'
+    import { MINIMAL_STYLE, type MinimalStyle } from '@tabletop/card-territory-ui'
     import { SQUARE_SIDE } from '@tabletop/card-territory-ui'
-    import CardDrawing from '$lib/components/CardDrawing.svelte'
-    import { COIN_THICKNESS, coinLook } from '$lib/board/coinLook.svelte.js'
+    import { CardDrawing } from '@tabletop/card-territory-ui'
+    import { COIN_THICKNESS, coinLook } from '@tabletop/card-territory-ui'
     import { indexMark } from '@tabletop/card-territory-ui'
+    import { useGnosticaCards } from '$lib/board/cardFaces.js'
+
+    useGnosticaCards()
 
     const params = $derived(page.url.searchParams)
     const square = $derived(params.get('square') === '1')

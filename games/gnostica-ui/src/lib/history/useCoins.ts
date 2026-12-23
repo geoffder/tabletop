@@ -1,6 +1,7 @@
 import type { GameAction } from '@tabletop/common'
 import { isUsePower } from '@tabletop/gnostica'
-import { coinFace, type CoinFace } from '$lib/board/icons.js'
+import type { CoinFace } from '@tabletop/card-territory-ui'
+import { coinFace } from '$lib/board/cardFaces.js'
 
 // The coins of the card's powers that made a use, as the action panel showed them: the
 // source's, whoever the use was on (the Devil's turn of a target, though its minion turned

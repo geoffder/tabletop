@@ -13,8 +13,8 @@
     import { gnosticaPlayerColorPalette } from '$lib/definitions/runtime.js'
     import { ms } from '@tabletop/card-territory-ui'
     import { actionCoins } from '$lib/history/useCoins.js'
-    import type { CoinFace } from '$lib/board/icons.js'
-    import PowerCoin from './PowerCoin.svelte'
+    import type { CoinFace } from '@tabletop/card-territory-ui'
+    import { PowerCoin } from '@tabletop/card-territory-ui'
 
     const session = getGameSession()
     const names = $derived(describerOf(session))

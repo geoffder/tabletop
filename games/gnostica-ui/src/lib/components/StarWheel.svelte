@@ -18,7 +18,8 @@
     import type { HydratedGnosticaGameState } from '@tabletop/gnostica'
     import { ANIMATED_KINDS } from '$lib/animators/boardAnimator.svelte.js'
     import { TEMPO } from '@tabletop/card-territory-ui'
-    import { INK, POWER_TINTS } from '$lib/board/icons.js'
+    import { INK } from '@tabletop/card-territory-ui'
+    import { powerTint } from '$lib/board/cardFaces.js'
     import { zodiacGlyph } from '$lib/board/zodiac.js'
     import { asPyramidColor, poseOfFacing } from '$lib/board/placement.js'
     import { lookBox, lookFor } from '@tabletop/card-territory-ui'
@@ -46,7 +47,7 @@
     const DIE_R = 16.5
 
     function tintOf(segment: number): string {
-        return POWER_TINTS[segmentPower(segment)] ?? INK
+        return powerTint(segmentPower(segment)) ?? INK
     }
 
     // The wheel's own segments a little deeper than the coins' pencil, to sit on the table.

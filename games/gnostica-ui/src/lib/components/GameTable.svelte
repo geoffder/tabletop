@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { minimalLook } from '$lib/board/minimalLook.svelte.js'
-    import { coinLook } from '$lib/board/coinLook.svelte.js'
+    import { minimalLook } from '@tabletop/card-territory-ui'
+    import { coinLook } from '@tabletop/card-territory-ui'
     import { untrack } from 'svelte'
     import type { Attachment } from 'svelte/attachments'
     import {
@@ -30,6 +30,9 @@
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { fetchAllLooks } from '@tabletop/card-territory-ui'
     import { asPyramidColor } from '$lib/board/placement.js'
+    import { useGnosticaCards } from '$lib/board/cardFaces.js'
+
+    useGnosticaCards()
 
     let {
         gameSession

@@ -9,8 +9,9 @@
         signName,
         type PowerStep
     } from '@tabletop/gnostica'
-    import PowerCoin from './PowerCoin.svelte'
-    import { coinFace, POWER_TINTS } from '$lib/board/icons.js'
+    import { PowerCoin } from '@tabletop/card-territory-ui'
+    import { POWER_TINTS } from '@tabletop/card-territory-ui'
+    import { coinFace, powerTint } from '$lib/board/cardFaces.js'
     import { zodiacGlyph } from '$lib/board/zodiac.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
 
@@ -127,7 +128,7 @@
                             viewBox="-11 -11 22 22"
                             role="img"
                             aria-label={signName(segment)}
-                            ><path d={zodiacGlyph(segment)} stroke={POWER_TINTS[kind]}></path></svg
+                            ><path d={zodiacGlyph(segment)} stroke={powerTint(kind)}></path></svg
                         >
                     {/each}
                 </div>

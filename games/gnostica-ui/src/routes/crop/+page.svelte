@@ -5,12 +5,15 @@
     // the dev server.
     // Not part of the game.
     import { ALL_CARDS, cardName, COIN_SIZE_RANGE } from '@tabletop/gnostica'
-    import { coinSlots, coinSpots } from '$lib/board/coins.js'
-    import { coinLook } from '$lib/board/coinLook.svelte.js'
+    import { coinSlots, coinSpots } from '@tabletop/card-territory-ui'
+    import { coinLook } from '@tabletop/card-territory-ui'
     import { SQUARE_SIDE } from '@tabletop/card-territory-ui'
     import { SQUARE_ACROSS, SQUARE_FOCUS, SQUARE_ZOOM } from '@tabletop/card-territory-ui'
     import { artSize, insideFrame } from '@tabletop/card-territory-ui'
-    import CardDrawing from '$lib/components/CardDrawing.svelte'
+    import { CardDrawing } from '@tabletop/card-territory-ui'
+    import { useGnosticaCards } from '$lib/board/cardFaces.js'
+
+    useGnosticaCards()
 
     const side = SQUARE_SIDE
     const size = { width: side, height: side }

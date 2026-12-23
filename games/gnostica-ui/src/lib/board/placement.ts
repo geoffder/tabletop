@@ -19,9 +19,9 @@ import {
     type PyramidColor,
     type Remembered
 } from '@tabletop/card-territory-ui'
-import { coinEdge, coinSlots, coinZone } from './coins.js'
-import { coinLook } from './coinLook.svelte.js'
-import { faceDodgeBoxes } from './dodge.js'
+import { coinEdge, coinSlots, coinZone } from '@tabletop/card-territory-ui'
+import { coinLook } from '@tabletop/card-territory-ui'
+import { faceDodgeBoxes } from '@tabletop/card-territory-ui'
 
 export {
     asPyramidColor,

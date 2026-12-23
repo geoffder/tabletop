@@ -3,7 +3,7 @@ import { COIN_SIZE_RANGE, Facing, FACINGS, PyramidSize } from '@tabletop/gnostic
 import type { Point } from '@tabletop/common'
 import { cardFootprint, cardLayout } from '@tabletop/card-territory-ui'
 import { footprintOf, LayoutMemory, poseOfFacing } from './placement.js'
-import { coinEdge, coinZone } from './coins.js'
+import { coinEdge, coinZone } from '@tabletop/card-territory-ui'
 import { nameZone } from '@tabletop/card-territory-ui'
 import {
     type Footprint,

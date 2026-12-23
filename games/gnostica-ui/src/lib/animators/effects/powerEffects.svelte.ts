@@ -1,8 +1,8 @@
 import type { Attachment } from 'svelte/attachments'
 import type { Point } from '@tabletop/common'
 import { gsap } from 'gsap'
-import { PowerKind, type PyramidSize } from '@tabletop/gnostica'
-import { POWER_TINTS } from '$lib/board/icons.js'
+import { type PyramidSize } from '@tabletop/gnostica'
+import { POWER_TINTS } from '@tabletop/card-territory-ui'
 import {
     drawPyramid,
     plasticColor,
@@ -62,10 +62,10 @@ const GLOW = 0.6 * TEMPO
 const GLINT = 0.7 * TEMPO
 
 const WHITE = '#fffaf0'
-const SWORD = POWER_TINTS[PowerKind.Sword] ?? '#cc3a2c'
-const ROD = POWER_TINTS[PowerKind.Rod] ?? '#2e9a4a'
-const CUP = POWER_TINTS[PowerKind.Cup] ?? '#2f6fd0'
-const DISC = POWER_TINTS[PowerKind.Disc] ?? '#d6a514'
+const SWORD = POWER_TINTS.sword ?? '#cc3a2c'
+const ROD = POWER_TINTS.rod ?? '#2e9a4a'
+const CUP = POWER_TINTS.cup ?? '#2f6fd0'
+const DISC = POWER_TINTS.disc ?? '#d6a514'
 const FLARE = '#ffb347'
 const LEAVES = ['#2e9a4a', '#4cb85c', '#7cc96a', '#1f7a3a']
 const WATER = '#8cc4ff'

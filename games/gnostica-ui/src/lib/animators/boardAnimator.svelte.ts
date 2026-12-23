@@ -35,7 +35,8 @@ import { destinationOf } from '$lib/model/useChoices.js'
 import { type SpotOf, TAROT_SHAPE } from './cardFlights.svelte.js'
 import type { PyramidPose } from '@tabletop/card-territory-ui'
 import { plasticColor, PYRAMID_BASE, PYRAMID_HEIGHT } from '@tabletop/card-territory-ui'
-import { POWER_TINTS } from '$lib/board/icons.js'
+import { POWER_TINTS } from '@tabletop/card-territory-ui'
+import { powerTint } from '$lib/board/cardFaces.js'
 import {
     type Charge,
     leadOf,
@@ -756,7 +757,7 @@ export class BoardAnimator {
         const chargesIn = (kind: PowerKind | keyof typeof MAJOR_TINTS) =>
             minions.flatMap((id) => {
                 const placed = before.get(id)
-                const color = isMajorTint(kind) ? MAJOR_TINTS[kind] : (POWER_TINTS[kind] ?? '#fff')
+                const color = isMajorTint(kind) ? MAJOR_TINTS[kind] : (powerTint(kind) ?? '#fff')
                 return placed ? [{ at: placed.at, outline: round(placed), color }] : []
             })
         // A pyramid's tip on screen, where Judgement's call rises from.
@@ -835,7 +836,7 @@ export class BoardAnimator {
                                       {
                                           at: placed.at,
                                           outline: round(placed),
-                                          color: POWER_TINTS[PowerKind.Rod] ?? '#fff'
+                                          color: POWER_TINTS.rod ?? '#fff'
                                       }
                                   ]
                                 : []
@@ -843,7 +844,7 @@ export class BoardAnimator {
                         {
                             at: start.at,
                             outline: round(start),
-                            color: POWER_TINTS[PowerKind.Rod] ?? '#fff'
+                            color: POWER_TINTS.rod ?? '#fff'
                         }
                     ]
                 }

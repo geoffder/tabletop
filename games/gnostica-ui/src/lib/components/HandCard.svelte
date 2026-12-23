@@ -1,7 +1,7 @@
 <script lang="ts">
     import { cardName } from '@tabletop/gnostica'
-    import { coinSlots, coinSpots } from '$lib/board/coins.js'
-    import CardDrawing from './CardDrawing.svelte'
+    import { coinSlots, coinSpots } from '@tabletop/card-territory-ui'
+    import { CardDrawing } from '@tabletop/card-territory-ui'
     import SpaceLetter from './SpaceLetter.svelte'
 
     // A card held or shown in a strip: a tarot card upright, raised when chosen. Its coins run

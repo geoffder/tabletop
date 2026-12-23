@@ -1,8 +1,8 @@
 <script lang="ts">
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { FLYER_WIDTH } from '$lib/animators/cardFlights.svelte.js'
-    import { coinEdge, coinSlots, coinSpots } from '$lib/board/coins.js'
-    import CardDrawing from './CardDrawing.svelte'
+    import { coinEdge, coinSlots, coinSpots } from '@tabletop/card-territory-ui'
+    import { CardDrawing } from '@tabletop/card-territory-ui'
 
     // Cards on their way between the hand, the piles and the board, over everything on the table:
     // each drawn at the shape it has come to (animators/cardFlights), from a tarot card's to a

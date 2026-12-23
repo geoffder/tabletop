@@ -56,7 +56,7 @@ import {
 import { boardView, type BoardView } from '@tabletop/card-territory-ui'
 import { lastTurnMarks, NO_MARKS, recentTurns, type LastTurnMarks } from '$lib/board/lastTurns.js'
 import { cardLayout, type CardLayout } from '@tabletop/card-territory-ui'
-import { minimalLook } from '$lib/board/minimalLook.svelte.js'
+import { minimalLook } from '@tabletop/card-territory-ui'
 import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
 import { arranged, loadHandOrder, saveHandOrder } from '@tabletop/card-territory-ui'
 import { SvelteMap } from 'svelte/reactivity'
