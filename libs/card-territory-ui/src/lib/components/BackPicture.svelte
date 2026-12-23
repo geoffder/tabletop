@@ -4,26 +4,41 @@
     import CardBack from './CardBack.svelte'
 
     // A card's back filling a box drawn in HTML, as the draw pile and the players' hands are: the
-    // minimal backs drawn as on the board (CardBack).
+    // minimal backs drawn as on the board (CardBack), the design's ink edge drawn as a border in
+    // its place, which stays crisp as the box is turned, as a fanned hand's cards are; drawn in
+    // the picture, the browser turns the line as an image, and steps its slant.
     let { look }: { look: BackLook } = $props()
     const long = cardRules.tallLong
+    const edge = $derived(look === 'light' ? (cardRules.backDesign?.edgeLine ?? 0) : 0)
 </script>
 
-<svg
-    class="back-picture"
-    viewBox="-70 {-long / 2} 140 {long}"
-    preserveAspectRatio="none"
-    aria-hidden="true"
->
-    <CardBack width={140} height={long} {look} />
-</svg>
+<span class="back-picture" style:--edge-share={edge / 140}>
+    <svg viewBox="-70 {-long / 2} 140 {long}" preserveAspectRatio="none" aria-hidden="true">
+        <CardBack width={140} height={long} {look} edged={false} />
+    </svg>
+    {#if edge > 0}<span class="edge"></span>{/if}
+</span>
 
 <style>
     .back-picture {
         position: absolute;
         inset: 0;
+        container-type: size;
+        pointer-events: none;
+    }
+
+    svg {
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
-        pointer-events: none;
+    }
+
+    /* The ink edge, as wide across the card as the design's line is across a tarot card. */
+    .edge {
+        position: absolute;
+        inset: 0;
+        border: calc(100cqw * var(--edge-share)) solid #2a1f14;
+        border-radius: calc(100cqw * 0.06);
     }
 </style>

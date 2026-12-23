@@ -10,8 +10,15 @@
     let {
         width,
         height,
-        look = 'tarot'
-    }: { width: number; height: number; look?: BackLook } = $props()
+        look = 'tarot',
+        edged = true
+    }: {
+        width: number
+        height: number
+        look?: BackLook
+        // Whether the design's ink edge is drawn here, or by the HTML round it (BackPicture).
+        edged?: boolean
+    } = $props()
     const emblem = $derived(look === 'tarot' ? undefined : cardRules.backEmblem)
     const design = $derived(look === 'light' ? cardRules.backDesign : undefined)
     const size = $derived(Math.min(width, height) * EMBLEM_SHARE)
@@ -82,7 +89,7 @@
             ></circle>
         {/if}
     {/if}
-    {#if design.edgeLine}
+    {#if design.edgeLine && edged}
         {@const line = unit * design.edgeLine}
         <rect
             x={left + line / 2}
