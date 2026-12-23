@@ -1,4 +1,5 @@
 import { tick } from 'svelte'
+import { visualClientRect } from '@tabletop/frontend-components'
 import { SvelteMap, SvelteSet } from 'svelte/reactivity'
 import type { Attachment } from 'svelte/attachments'
 import { prefersReducedMotion } from 'svelte/motion'
@@ -47,6 +48,7 @@ import { MAJOR_TINTS } from './effects/majorEffects.js'
 import { paintPyramid } from './paintPyramid.js'
 import { poseOf, setPose } from './svgPose.js'
 import { TEMPO } from './tempo.js'
+import { BoardFit } from '$lib/board/boardFit.js'
 
 type Step = TransitionStep<HydratedGnosticaGameState, AnimationContext>
 
@@ -132,8 +134,8 @@ export class BoardAnimator {
     // Pyramids hopping over others, drawn above every other pyramid until they land.
     readonly airborne = new SvelteSet<number>()
 
-    // How long the board takes to ease to the fit of the state shown next.
-    fitTime = 0
+    // The board's fit, eased on this animator's timeline as a move grows or shrinks the board.
+    readonly fit = new BoardFit()
 
     // The flavour of the power a step used, played over the board as it moves.
     readonly effects = new PowerEffects()
@@ -202,7 +204,6 @@ export class BoardAnimator {
         const quick = action === undefined
         const animated =
             from !== undefined && ANIMATED_KINDS.has(kind) && !prefersReducedMotion.current
-        this.fitTime = animated ? (quick ? QUICK : MOVE) : 0
         if (!animated) return
         const layout = this.session.layout
         const view = this.session.view
@@ -219,6 +220,8 @@ export class BoardAnimator {
         const fromCards = new Map(from.board.territories.map((t) => [t.cardId, t]))
         const toCards = new Map(to.board.territories.map((t) => [t.cardId, t]))
 
+        // The board's new fit, if it brings one, eases on this move's timeline.
+        this.fit.expect(to)
         this.shown = to
         this.leavingPieces = [...before.values()].filter((placed) => !after.has(placed.pyramid.id))
         // A pyramid grown, shrunk or replaced is exchanged for another on the same space: the
@@ -387,6 +390,7 @@ export class BoardAnimator {
         // before the pyramid is replaced; every other power's flavour plays as its piece or card
         // moves.
         const whole = gsap.timeline()
+        this.fit.play(whole, 0, move)
         whole.add(timeline, leadOf(power?.effect))
         if (power) {
             const effect = power.effect
@@ -681,7 +685,7 @@ export class BoardAnimator {
         const svg = this.container?.querySelector<SVGSVGElement>('svg.board')
         const viewBox = svg?.viewBox.baseVal
         if (!svg || !viewBox || viewBox.width === 0) return undefined
-        const box = svg.getBoundingClientRect()
+        const box = visualClientRect(svg)
         return {
             left: box.left,
             top: box.top,
@@ -1407,6 +1411,7 @@ export class BoardAnimator {
 
     private stop() {
         this.running?.kill()
+        this.fit.finish()
         for (const face of this.hiddenFaces) face.style.visibility = ''
         this.settle()
     }
