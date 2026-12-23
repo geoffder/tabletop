@@ -1,3 +1,4 @@
+import backEmblem from '$lib/images/back-emblem.webp'
 import { cardPowers, isMajor, PowerKind, type PowerStep, rankOf } from '@tabletop/gnostica'
 import { type CoinFace, faceTint, setCardRules } from '@tabletop/card-territory-ui'
 
@@ -45,5 +46,5 @@ export function gnosticaCoinFaces(cardId: number): (CoinFace | undefined)[] {
 
 // Tells the shared card drawing which coins Gnostica's cards show.
 export function useGnosticaCards() {
-    setCardRules({ coinFaces: gnosticaCoinFaces })
+    setCardRules({ coinFaces: gnosticaCoinFaces, backEmblem })
 }
