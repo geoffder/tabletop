@@ -14,6 +14,7 @@ import {
     type InPlay,
     type PowerScene,
     type PowerShow,
+    pyramidPlayerColorPalette,
     type TableBoard
 } from '@tabletop/card-territory-ui'
 import {
@@ -55,7 +56,6 @@ import {
 } from '@tabletop/zarcana'
 import { faceDownKey } from '$lib/board/cardFaces.js'
 import { powerShowOf } from '$lib/board/powerShow.js'
-import { zarcanaPlayerColorPalette } from '$lib/definitions/palette.js'
 import { inPlayOf } from './inPlay.js'
 import { pieceKey, spaceKey, type UseChoice, useChoice } from './useChoices.js'
 import {
@@ -126,7 +126,7 @@ export class ZarcanaGameSession extends CardTableSession<
     }
 
     swatchOf(color: Color): string {
-        return zarcanaPlayerColorPalette[color]?.fill ?? color
+        return pyramidPlayerColorPalette[color]?.fill ?? color
     }
 
     turnFaction: HydratedFaction | undefined = $derived(
