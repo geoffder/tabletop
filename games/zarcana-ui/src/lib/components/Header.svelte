@@ -7,7 +7,7 @@
 </script>
 
 <div
-    class="mx-2 flex h-[44px] items-center justify-between border-b border-(--zr-panel-rule) px-4 tracking-[0.08em] text-(--zr-ink) max-sm:h-[30px] max-sm:px-1"
+    class="mx-2 flex h-[44px] items-center justify-between border-b border-(--ct-panel-rule) px-4 tracking-[0.08em] text-(--ct-ink) max-sm:h-[30px] max-sm:px-1"
 >
     <div class="text-[18px] max-sm:text-[14px]">
         {#if session.isViewingHistory}
@@ -32,7 +32,7 @@
         {#if session.hasLocalSelection || session.undoableAction}
             <button
                 type="button"
-                class="rounded-lg px-2 py-1 hover:bg-(--zr-panel-hover)"
+                class="rounded-lg px-2 py-1 hover:bg-(--ct-panel-hover)"
                 onclick={() => session.undo()}>UNDO</button
             >
         {/if}

@@ -4,13 +4,17 @@ import {
     type TitlePreferences
 } from '@tabletop/frontend-components'
 import { undoableStagedSelection } from '@tabletop/frontend-components'
-import { type Facing, type Space, spaceOf } from '@tabletop/card-territory'
+import type { Color, GameAction } from '@tabletop/common'
+import { type Facing, FACINGS, type Space, spaceOf } from '@tabletop/card-territory'
 import {
-    boardView,
-    type BoardView,
-    cardLayout,
-    type CardLayout,
-    LayoutMemory
+    CardTableSession,
+    type CardPool,
+    type DeckAction,
+    type FacingChoice,
+    type InPlay,
+    type PowerScene,
+    type PowerShow,
+    type TableBoard
 } from '@tabletop/card-territory-ui'
 import {
     ActionType,
@@ -23,6 +27,13 @@ import {
     type HydratedFaction,
     HydratedActivateTerritory,
     type HydratedZarcanaGameState,
+    isFaceDown,
+    isPayTribute,
+    isRevealBids,
+    isBid,
+    isPlayCard,
+    isScoreGame,
+    isUsePower,
     legalUses,
     MachineState,
     Pass,
@@ -36,11 +47,16 @@ import {
     Start,
     STOCK,
     TurnOverCard,
+    UseKind,
     UsePower,
     type ZarcanaPreferences,
     ZarcanaPreferenceDefinition,
     type ZarcanaProjectedState
 } from '@tabletop/zarcana'
+import { faceDownKey } from '$lib/board/cardFaces.js'
+import { powerShowOf } from '$lib/board/powerShow.js'
+import { zarcanaPlayerColorPalette } from '$lib/definitions/palette.js'
+import { inPlayOf } from './inPlay.js'
 import { pieceKey, spaceKey, type UseChoice, useChoice } from './useChoices.js'
 import {
     chosenFacings,
@@ -68,7 +84,7 @@ type SessionOptions = ConstructorParameters<
 // What the hand's cards are being picked for.
 export type PickMode = 'bid' | 'wild' | 'tribute'
 
-export class ZarcanaGameSession extends GameSession<
+export class ZarcanaGameSession extends CardTableSession<
     ZarcanaProjectedState,
     HydratedZarcanaGameState
 > {
@@ -76,25 +92,8 @@ export class ZarcanaGameSession extends GameSession<
         ZarcanaPreferenceDefinition
     )
 
-    // Where each space's pyramids were last laid out on the board shown, for this visit only.
-    readonly layouts = new LayoutMemory()
-
-    flatBoard: boolean = $derived(this.preferences.values.flatBoard)
-    squareCards: boolean = $derived(this.preferences.values.squareCards)
-    turnedBoard: boolean = $derived(this.preferences.values.turnedBoard)
-    view: BoardView = $derived(boardView(this.flatBoard))
-    layout: CardLayout = $derived(cardLayout(this.squareCards, this.turnedBoard))
-
-    toggleFlatBoard() {
-        this.preferences.set({ flatBoard: !this.flatBoard })
-    }
-
-    toggleSquareCards() {
-        this.preferences.set({ squareCards: !this.squareCards })
-    }
-
-    toggleTurnedBoard() {
-        this.preferences.set({ turnedBoard: !this.turnedBoard })
+    protected viewPreferences() {
+        return this.preferences
     }
 
     // ---- Who is acting ----
@@ -103,6 +102,32 @@ export class ZarcanaGameSession extends GameSession<
         const playerId = this.myPlayer?.id
         return this.gameState.factions.find((faction) => faction.playerId === playerId)
     })
+
+    myFactions: HydratedFaction[] = $derived(this.myFaction ? [this.myFaction] : [])
+
+    // The viewer's colour while it may act: its turn, its bid, or its tribute to pay.
+    actingFaction: HydratedFaction | undefined = $derived(
+        !this.isViewingHistory &&
+            this.myPlayer !== undefined &&
+            this.gameState.activePlayerIds.includes(this.myPlayer.id)
+            ? this.myFaction
+            : undefined
+    )
+
+    // Each player has one colour, so the hand shown is always theirs.
+    handOfTurn: HydratedFaction | undefined = $derived(this.myFaction)
+    shownHandFaction: HydratedFaction | undefined = $derived(this.myFaction)
+    readonly lookingAtOtherHand = false
+
+    showHand(_factionId: number) {}
+
+    factionLabel(factionId: number): string {
+        return this.factionName(factionId)
+    }
+
+    swatchOf(color: Color): string {
+        return zarcanaPlayerColorPalette[color]?.fill ?? color
+    }
 
     turnFaction: HydratedFaction | undefined = $derived(
         this.gameState.turn ? this.gameState.faction(this.gameState.turn.factionId) : undefined
@@ -478,8 +503,8 @@ export class ZarcanaGameSession extends GameSession<
         this.canStart ? new Set(this.gameState.board.territories.map(spaceKey)) : new Set()
     )
 
-    // The spaces and pyramids marked as choices.
-    spaceTargets: ReadonlySet<string> = $derived.by(() => {
+    // The spaces and pyramids marked as choices, the spaces by their choice keys.
+    private spaceChoices: ReadonlySet<string> = $derived.by(() => {
         if (this.canUsePower) {
             const marked = this.selectedMinion === undefined && this.minionChoices.length > 0
             return new Set([...this.targetChoices].filter((key) => key.startsWith('s') && !marked))
@@ -540,7 +565,7 @@ export class ZarcanaGameSession extends GameSession<
         const faction = this.myFaction
         if (!faction) return
         if (this.canUsePower) {
-            if (this.spaceTargets.has(key)) this.chooseTarget(key)
+            if (this.spaceChoices.has(key)) this.chooseTarget(key)
             return
         }
         if (this.startable.has(key)) {
@@ -582,4 +607,147 @@ export class ZarcanaGameSession extends GameSession<
     private sending = $state(false)
     // Whether the player is choosing: nothing of theirs on its way, and nothing playing out.
     choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
+
+    // ---- What the shared hand and piles read ----
+
+    inPlayOf(state: HydratedZarcanaGameState, actions: readonly GameAction[]): InPlay {
+        return inPlayOf(state, actions)
+    }
+
+    private inPlay: InPlay = $derived(this.inPlayOf(this.gameState, this.actions))
+
+    cardsInPlay: number[] = $derived(this.inPlay.cards)
+
+    boardCardIds(state: HydratedZarcanaGameState): number[] {
+        return this.boardOf(state).territories.map((territory) => territory.cardId)
+    }
+
+    // Justice trades hands.
+    tradeIn(action: GameAction): { factionId: number; withId: number } | undefined {
+        if (!isUsePower(action) || action.use.kind !== UseKind.Trade) return undefined
+        return { factionId: action.factionId, withId: action.use.factionId }
+    }
+
+    poolOf(_state: HydratedZarcanaGameState): CardPool | undefined {
+        return undefined
+    }
+
+    // Hand cards the player may tap now: those that may be picked, or any to play.
+    playableCards: ReadonlySet<number> = $derived.by(() => {
+        const hand = this.myFaction?.hand ?? []
+        if (!this.choosing) return new Set()
+        if (this.pickMode) return new Set(hand.filter((cardId) => this.pickable(cardId)))
+        if (this.canPlay) return new Set(hand)
+        return new Set()
+    })
+    offeredHand: ReadonlySet<number> = $derived(this.playableCards)
+    readonly offeredDiscards: ReadonlySet<number> = new Set()
+    readonly pickedCard = undefined
+    readonly recallLimit = 0
+    readonly canTakePool = false
+
+    // Whether the card just played may be put back, before any of its powers is used.
+    canTakeBackPlay: boolean = $derived.by(() => {
+        const played = this.undoableAction
+        if (!isPlayCard(played) || !this.cardsInPlay.includes(played.cardId)) return false
+        const frame = this.gameState.currentFrame()
+        return frame?.cardId === played.cardId && frame.used === 0
+    })
+
+    async putDownPlay() {
+        const played = this.undoableAction
+        if (this.canTakeBackPlay && played) await this.undoCommittedAction(played)
+    }
+
+    deckAction: DeckAction = $derived(
+        this.canTurnOver ? 'turnOver' : this.canDraw && this.drawRoom > 0 ? 'draw' : undefined
+    )
+
+    tapDeck() {
+        if (this.deckAction === 'turnOver') this.turnOver()
+        else if (this.deckAction === 'draw') this.draw(this.drawRoom)
+    }
+
+    cardLetter(_cardId: number, _fromDiscard?: boolean): string | undefined {
+        return undefined
+    }
+
+    tapDiscard(_cardId: number) {}
+
+    tapPoolCard(_cardId: number) {}
+
+    // ---- What the shared board reads ----
+
+    // The top card of each space: face up, or a face-down card by its own key.
+    boardOf(state: ZarcanaProjectedState): TableBoard {
+        return {
+            territories: state.board.territories.flatMap((territory) => {
+                const top = territory.layers.at(-1)
+                if (top === undefined) return []
+                const cardId = isFaceDown(top) ? faceDownKey(top.hiddenId) : top
+                return [{ x: territory.x, y: territory.y, cardId }]
+            }),
+            pyramids: state.board.pyramids
+        }
+    }
+
+    pieceFactionOf(pieceId: number): number {
+        return STOCK.factionOf(pieceId)
+    }
+
+    pieceSizeOf(pieceId: number) {
+        return STOCK.sizeOf(pieceId)
+    }
+
+    // A turn is the actions its colour takes: bids, the bids shown, a tribute paid to the colour
+    // whose turn it is and the scoring take none.
+    override actionFactionOf(action: GameAction): number | undefined {
+        if (isBid(action) || isRevealBids(action) || isPayTribute(action) || isScoreGame(action)) {
+            return undefined
+        }
+        return super.actionFactionOf(action)
+    }
+
+    powerShowOf(
+        action: GameAction,
+        scene: PowerScene<HydratedZarcanaGameState>
+    ): PowerShow | undefined {
+        return powerShowOf(action, scene)
+    }
+
+    spaceTargets: ReadonlySet<string> = $derived(
+        new Set([...this.spaceChoices].map((key) => key.slice(1)))
+    )
+
+    selectedSpace: string | undefined = $derived(
+        this.selectedTarget?.startsWith('s') ? this.selectedTarget.slice(1) : undefined
+    )
+
+    // Every space a choice is on, so those past the board's edge are drawn too.
+    markedSpaces: Space[] = $derived(
+        [...this.spaceChoices].map((key) => {
+            const [x = 0, y = 0] = key.slice(1).split(',').map(Number)
+            return { x, y }
+        })
+    )
+
+    markedMinion: number | undefined = $derived(
+        this.canUsePower && this.minionChoices.length > 1 ? this.selectedMinion : undefined
+    )
+
+    readonly cardSpaces: ReadonlyMap<string, string> = new Map()
+    readonly swapping = false
+
+    // The pyramid being turned, while the player turns their pyramids.
+    facingFor: FacingChoice | undefined = $derived.by(() => {
+        const pieceId = this.turnedPiece
+        const piece = pieceId === undefined ? undefined : this.gameState.board.pyramid(pieceId)
+        return piece ? { pieceId: piece.id, space: spaceOf(piece), required: false } : undefined
+    })
+    readonly facingOptional = true
+    readonly facingChoices: readonly Facing[] = FACINGS
+
+    chooseFacing(facing: Facing | undefined) {
+        this.setFacing(facing)
+    }
 }

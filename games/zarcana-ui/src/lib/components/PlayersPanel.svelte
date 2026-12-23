@@ -51,17 +51,17 @@
         display: flex;
         flex-direction: column;
         gap: 6px;
-        color: var(--zr-ink);
+        color: var(--ct-ink);
     }
     .player {
-        border: 1px solid var(--zr-panel-edge);
-        background: var(--zr-panel);
+        border: 1px solid var(--ct-panel-edge);
+        background: var(--ct-panel);
         border-radius: 10px;
         padding: 6px 10px;
     }
     .player.turn {
-        border-color: var(--zr-gold);
-        box-shadow: 0 0 0 1px var(--zr-gold);
+        border-color: var(--ct-gold);
+        box-shadow: 0 0 0 1px var(--ct-gold);
     }
     .name {
         font-weight: 600;
@@ -71,7 +71,7 @@
     }
     .tag {
         font-size: 11px;
-        color: var(--zr-gold);
+        color: var(--ct-gold);
         text-transform: uppercase;
     }
     .row {
@@ -88,10 +88,10 @@
     .score {
         margin-left: auto;
         font-size: 20px;
-        color: var(--zr-gold);
+        color: var(--ct-gold);
     }
     .note {
         font-size: 12px;
-        color: var(--zr-ink-quiet);
+        color: var(--ct-ink-quiet);
     }
 </style>
