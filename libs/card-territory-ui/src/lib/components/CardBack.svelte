@@ -5,8 +5,8 @@
     import { BACK_EDGE, BACK_PAPER, type BackLook, EMBLEM_SHARE } from '../board/cardBacks.js'
 
     // A card's back inside an SVG, centred on 0,0 and upright: the tarot's, or white or black
-    // with the title's emblem (board/cardBacks.ts), the white one in the title's design if it
-    // has one (cardRules.backDesign).
+    // with the title's emblem (board/cardBacks.ts), or in the title's design if it has one
+    // (cardRules.backDesign).
     let {
         width,
         height,
@@ -20,7 +20,7 @@
         edged?: boolean
     } = $props()
     const emblem = $derived(look === 'tarot' ? undefined : cardRules.backEmblem)
-    const design = $derived(look === 'light' ? cardRules.backDesign : undefined)
+    const design = $derived(look === 'tarot' ? undefined : cardRules.backDesign)
     const size = $derived(Math.min(width, height) * EMBLEM_SHARE)
     // One unit of line, a tarot card's width being 140.
     const unit = $derived(Math.min(width, height) / 140)

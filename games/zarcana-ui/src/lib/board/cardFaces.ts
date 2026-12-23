@@ -1,9 +1,11 @@
+import backEmblem from '$lib/images/back-emblem.webp'
 import { isRoyalty, suitOf } from '@tabletop/card-territory'
 import {
     CARD_URLS,
     type CoinFace,
     type CoinPlace,
     setCardRules,
+    SLASHED_GOLD_BACK,
     suitIcon
 } from '@tabletop/card-territory-ui'
 import { cardName, cardPower, GATEWAY, isExtraCard, Power } from '@tabletop/zarcana'
@@ -84,6 +86,8 @@ export function useZarcanaCards() {
         cardName: (cardId) => (isFaceDownKey(cardId) ? 'Face down' : cardName(cardId)),
         artUrl: (cardId) =>
             isExtraCard(cardId) ? extraArtUrl(cardId === GATEWAY) : CARD_URLS[cardId],
-        faceDown: isFaceDownKey
+        faceDown: isFaceDownKey,
+        backEmblem,
+        backDesign: SLASHED_GOLD_BACK
     })
 }
