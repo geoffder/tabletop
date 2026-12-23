@@ -46,8 +46,8 @@ export function gnosticaCoinFaces(cardId: number): (CoinFace | undefined)[] {
 
 // Tells the shared card drawing which coins Gnostica's cards show.
 // The light backs in the emblem's golds: its swords' darker gold all over, round the emblem's
-// own lighter ring, an ink line round the ring and the card.
-const BACK_DESIGN: BackDesign = { fill: '#f8a000', ringLine: true, edgeLine: true }
+// own lighter ring, an ink line round the ring and one as wide round the card.
+const BACK_DESIGN: BackDesign = { fill: '#f8a000', ringLine: true, edgeLine: 2.2 }
 
 export function useGnosticaCards() {
     setCardRules({ coinFaces: gnosticaCoinFaces, backEmblem, backDesign: BACK_DESIGN })
