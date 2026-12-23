@@ -195,15 +195,6 @@
         coinLook.placedSize = size
         if (size !== session.coinSize) session.setCoinSize(size)
     }
-    // The slider's touches are kept from the board's pan and zoom, as the list's are.
-    const keepTouches: Attachment<HTMLElement> = (node) => {
-        const keep = (event: Event) => event.stopPropagation()
-        const kinds = ['touchstart', 'touchmove', 'touchend', 'wheel'] as const
-        for (const kind of kinds) node.addEventListener(kind, keep, { passive: true })
-        return () => {
-            for (const kind of kinds) node.removeEventListener(kind, keep)
-        }
-    }
 
     // Full screen is the board wrapper's modal dialog, which leaves the page behind it inert, so
     // while it is open the action panel and the hand are drawn inside it instead.
@@ -244,10 +235,25 @@
             window.removeEventListener('keydown', escape)
         }
     }
+    // The open menu's list and the coin size slider keep their touches from the board's pan and
+    // zoom, which would otherwise take a swipe on the list and stop it scrolling. Listened for
+    // once, on the menu, as adding or removing a touch or wheel listener restyles the whole page
+    // in WebKit (docs/phone-rendering.md).
+    const keepMenuTouches: Attachment<HTMLElement> = (menu) => {
+        const keep = (event: Event) => {
+            if (event.target instanceof Element && event.target.closest('.list, .size')) {
+                event.stopPropagation()
+            }
+        }
+        const kinds = ['touchstart', 'touchmove', 'touchend', 'wheel'] as const
+        for (const kind of kinds) menu.addEventListener(kind, keep, { passive: true })
+        return () => {
+            for (const kind of kinds) menu.removeEventListener(kind, keep)
+        }
+    }
     // The open menu stands beside its opener, its foot level with the opener's, and scrolls
     // where the board is too short for it, rather than running off the board's top: a fade and
-    // a chevron at either end show there is more that way. Its touches are kept from the board's
-    // pan and zoom, which would otherwise take a swipe on it and stop it scrolling.
+    // a chevron at either end show there is more that way.
     let moreAbove = $state(false)
     let moreBelow = $state(false)
     const fitToBoard: Attachment<HTMLElement> = (list) => {
@@ -264,21 +270,12 @@
             list.style.maxHeight = `${Math.max(room - 6, 0)}px`
             look()
         }
-        const keep = (event: Event) => event.stopPropagation()
         fit()
         window.addEventListener('resize', fit)
         list.addEventListener('scroll', look, { passive: true })
-        list.addEventListener('touchstart', keep, { passive: true })
-        list.addEventListener('touchmove', keep, { passive: true })
-        list.addEventListener('touchend', keep, { passive: true })
-        list.addEventListener('wheel', keep, { passive: true })
         return () => {
             window.removeEventListener('resize', fit)
             list.removeEventListener('scroll', look)
-            list.removeEventListener('touchstart', keep)
-            list.removeEventListener('touchmove', keep)
-            list.removeEventListener('touchend', keep)
-            list.removeEventListener('wheel', keep)
         }
     }
 </script>
@@ -432,7 +429,7 @@
                                 <StarWheel interactive={session.canMoveZodiac} />
                             </div>
                         {/if}
-                        <div class="view-menu" {@attach closeOnTapOff}>
+                        <div class="view-menu" {@attach closeOnTapOff} {@attach keepMenuTouches}>
                             <button
                                 type="button"
                                 class="opener"
@@ -554,7 +551,6 @@
                                                     class="size inline"
                                                     role="group"
                                                     aria-label="Coin size"
-                                                    {@attach keepTouches}
                                                     {@attach reveal}
                                                 >
                                                     {@render sizeSlider(false)}
@@ -590,7 +586,6 @@
                                         aria-label="Coin size"
                                         style:right="{sizeAt.right}px"
                                         style:top="{sizeAt.top}px"
-                                        {@attach keepTouches}
                                     >
                                         {@render sizeSlider(true)}
                                     </div>
