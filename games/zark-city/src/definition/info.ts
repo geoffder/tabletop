@@ -1,5 +1,6 @@
 import { GameVisibility, TitleTag, type GameInfo } from '@tabletop/common'
 import { GAME_VERSION } from './version.js'
+import { ZarkCityPreferenceDefinition } from './preferences.js'
 
 export const ZarkCityInfo: GameInfo = {
     id: 'zark-city',
@@ -19,5 +20,6 @@ export const ZarkCityInfo: GameInfo = {
         tags: [TitleTag.Abstract],
         beta: true,
         visibility: GameVisibility.Alpha
-    }
+    },
+    preferences: ZarkCityPreferenceDefinition
 }
