@@ -7,6 +7,7 @@ import {
     HydratedTurnManager,
     Prng,
     shuffle,
+    type StartingPositionAssignment,
     type UninitializedGameState
 } from '@tabletop/common'
 import { ALL_CARDS, HAND_LIMIT, isMajor } from '../model/cards.js'
@@ -26,6 +27,8 @@ import {
 import { MachineState } from './states.js'
 
 // Colours by seat: in team games the teams alternate, so each team's colours share a temperature.
+// With assigned starting positions, each player keeps the colours of the seat they would have
+// had without them, so a team's colours may mix.
 export const FACTION_COLORS = [
     Color.Red,
     Color.Blue,
@@ -41,12 +44,19 @@ export class GnosticaGameInitializer
     extends BaseGameInitializer<GnosticaProjectedState, HydratedGnosticaGameState>
     implements GameInitializer<GnosticaProjectedState, HydratedGnosticaGameState>
 {
-    initializeGameState(game: Game, state: UninitializedGameState): HydratedGnosticaGameState {
-        const prng = new Prng(state.prng)
+    readonly supportsStartingPositions = true
+
+    initializeGameState(
+        game: Game,
+        state: UninitializedGameState,
+        assignment?: StartingPositionAssignment
+    ): HydratedGnosticaGameState {
         const sides = effectiveSides(game.config, game.players.length)
-        const turnManager = this.seat(game, prng)
+        // Colours and hands are dealt by the seating an unassigned game would have, drawn on a
+        // copy of the generator, so an assignment changes only the seating and the teams.
+        const playerIds = this.seat(game, new Prng(structuredClone(state.prng))).turnOrder
+        const turnManager = this.seat(game, new Prng(state.prng), assignment)
         turnManager.seriesKeeps = 'latest'
-        const playerIds = turnManager.turnOrder
         const factionCount = sides === Sides.TwoColours ? 4 : playerIds.length
 
         assertExists(state.protectedPrng, 'Shuffling the tarot needs protected randomness')
@@ -59,7 +69,7 @@ export class GnosticaGameInitializer
             const color = FACTION_COLORS[id]
             assertExists(playerId, 'Every colour has a player')
             assertExists(color, 'Every colour has a colour')
-            const seat = playerIds.indexOf(playerId)
+            const seat = turnManager.turnOrder.indexOf(playerId)
             const team = sides === Sides.FreeForAll ? id : seat % 2
             const playerSeat = Math.floor(id / playerIds.length)
             const hand = cards.splice(0, HAND_LIMIT)
@@ -95,11 +105,15 @@ export class GnosticaGameInitializer
         return new HydratedGnosticaGameState(gameState)
     }
 
-    // The clockwise seating of the players. Colours follow from it, so the turn manager reads
-    // only the player ids.
-    private seat(game: Game, prng: Prng): HydratedTurnManager {
+    // The clockwise seating of the players, position zero in seat one. Colours follow from the
+    // seating, so the turn manager is given only the player ids.
+    private seat(
+        game: Game,
+        prng: Prng,
+        assignment?: StartingPositionAssignment
+    ): HydratedTurnManager {
         const players = game.players.map((player) => ({ playerId: player.id, color: Color.Gray }))
-        return HydratedTurnManager.generate(players, prng.random)
+        return HydratedTurnManager.generate(players, prng.random, assignment)
     }
 }
 
