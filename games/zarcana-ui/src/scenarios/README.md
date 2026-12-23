@@ -1,0 +1,31 @@
+# Zarcana harness scenarios
+
+Written by `scripts/build-scenarios.mjs` (build `@tabletop/zarcana` first). Each opens on the first
+player's option.
+
+## Middle game
+
+Two players, nine cards with the Chariot, the Moon, the Lovers and the Tower among them, and the Sun
+stacked on the Eight of Rods. Alice holds the Fool, the Emperor, the Queen of Swords, the Two of Cups
+and Judgement.
+
+- Tap the Chariot (it holds Alice's medium pyramid): its two moves are offered, the minion picked
+  for you. Move to a marked space, then again, or Done.
+- Play the Fool: turn over two cards, each played if any pyramid can.
+- Play the Emperor with a pyramid lying towards Bob's: attack and demand cards; Bob chooses which.
+- Play the Queen of Swords: royalty from the hand is wild, any suit's power.
+
+## Gateway and Doppelganger
+
+The extra cards in play: the Gateway on the board, the Doppelganger in hand with the Devil last
+discarded, the Wheel of Fortune and the World on the board.
+
+- Play the Doppelganger: it is the Devil, turning pyramids nearby.
+- Use the Gateway: teleport to any other territory.
+- Use the World: copy the Wheel of Fortune, and build face down.
+
+## Ready to call the end
+
+Three players, the deck already reshuffled.
+
+- Call the end: everyone takes one more turn, the caller last; then the territories are scored.

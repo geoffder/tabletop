@@ -1,0 +1,23 @@
+import { expect, test } from '@playwright/test'
+
+test.use({ reducedMotion: 'reduce' })
+
+test('a pyramid moved onto the last card of a power block wins', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text())
+    })
+    await page.goto('/', { waitUntil: 'networkidle' })
+    const entry = page.getByText('Near a win', { exact: true })
+    await expect(async () => {
+        await page.getByRole('button', { name: 'Scenarios' }).click()
+        await expect(entry).toBeVisible({ timeout: 1000 })
+    }).toPass()
+    await entry.click()
+    await page.locator('[aria-label="Pyramid 1"]').click({ force: true })
+    await expect(page.locator('.panel')).toContainText('Tap a card beside it')
+    await page.locator('[aria-label="Card 1,1"]').click({ force: true })
+    await expect(page.locator('.panel')).toContainText('holds a power block and wins')
+    expect(errors).toEqual([])
+})
