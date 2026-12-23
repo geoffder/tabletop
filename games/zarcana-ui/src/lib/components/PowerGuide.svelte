@@ -53,7 +53,7 @@
         {
             power: Power.Emperor,
             name: 'The Emperor',
-            text: 'Attack, and demand up to three cards (their choice) from the other player.'
+            text: 'Attack as with swords. When the attack hits another player’s pyramid, you may also demand up to three cards from their hand, however much damage it does; they choose which cards.'
         },
         {
             power: Power.Hierophant,

@@ -1,0 +1,66 @@
+<script lang="ts">
+    import backUrl from '../images/card-back.webp'
+
+    // A few cards face down, fanned as a hand is, for a button that hands over or takes that
+    // many unseen: one card upright, or several turned about their feet.
+    let { count, height = 24 }: { count: number; height?: number } = $props()
+
+    const uid = $props.id()
+    const CARD = { width: 14, height: 24 }
+    const STEP = 16
+    const angles = $derived(
+        Array.from({ length: count }, (_, index) => (index - (count - 1) / 2) * STEP)
+    )
+    // Room for the outermost cards' corners as they turn.
+    const half = $derived(CARD.width / 2 + Math.max(0, count - 1) * 4.6)
+</script>
+
+<svg
+    class="fan"
+    viewBox="{-half} {-CARD.height - 1.5} {half * 2} {CARD.height + 3}"
+    style:height="{height}px"
+    aria-hidden="true"
+>
+    <defs>
+        <clipPath id="{uid}-card">
+            <rect
+                x={-CARD.width / 2}
+                y={-CARD.height}
+                width={CARD.width}
+                height={CARD.height}
+                rx="1.6"
+            ></rect>
+        </clipPath>
+    </defs>
+    {#each angles as angle, index (index)}
+        <g transform="rotate({angle} 0 2)">
+            <image
+                href={backUrl}
+                x={-CARD.width / 2}
+                y={-CARD.height}
+                width={CARD.width}
+                height={CARD.height}
+                preserveAspectRatio="xMidYMid slice"
+                clip-path="url(#{uid}-card)"
+            ></image>
+            <rect
+                x={-CARD.width / 2}
+                y={-CARD.height}
+                width={CARD.width}
+                height={CARD.height}
+                rx="1.6"
+                fill="none"
+                stroke="#f3ead6"
+                stroke-width="1.1"
+            ></rect>
+        </g>
+    {/each}
+</svg>
+
+<style>
+    .fan {
+        display: inline-block;
+        vertical-align: middle;
+        width: auto;
+    }
+</style>
