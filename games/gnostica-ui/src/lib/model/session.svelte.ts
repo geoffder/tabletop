@@ -63,7 +63,7 @@ import {
     type TableBoard,
     type TwoLegStop
 } from '@tabletop/card-territory-ui'
-import { gnosticaPlayerColorPalette } from '$lib/definitions/palette.js'
+import { pyramidPlayerColorPalette } from '@tabletop/card-territory-ui'
 import { factionLabel } from './names.js'
 import {
     choiceKey,
@@ -212,7 +212,7 @@ export class GnosticaGameSession extends CardTableSession<
     }
 
     swatchOf(color: Color): string {
-        return gnosticaPlayerColorPalette[color]?.fill ?? color
+        return pyramidPlayerColorPalette[color]?.fill ?? color
     }
 
     inPlayOf(state: HydratedGnosticaGameState, actions: readonly GameAction[]): InPlay {

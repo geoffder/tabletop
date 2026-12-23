@@ -1,9 +1,8 @@
 <script lang="ts">
     import { HAND_LIMIT, signName } from '@tabletop/gnostica'
-    import { PlayersPanel } from '@tabletop/card-territory-ui'
+    import { PlayersPanel, pyramidPlayerColorPalette } from '@tabletop/card-territory-ui'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { factionLabel } from '$lib/model/names.js'
-    import { gnosticaPlayerColorPalette } from '$lib/definitions/runtime.js'
     import Swords from './Swords.svelte'
     import { zodiacGlyph } from '$lib/board/zodiac.js'
 
@@ -24,7 +23,7 @@
     scoreOf={(factionId) => state.scoreOf(factionId)}
     stashCount={(factionId, size) => state.stash(factionId, size).length}
     labelOf={(factionId) => factionLabel(session, factionId)}
-    paletteOf={(color) => gnosticaPlayerColorPalette[color]}
+    paletteOf={(color) => pyramidPlayerColorPalette[color]}
     isTurn={(factionId) => state.turn?.factionId === factionId && !state.result}
     isOut={(factionId) => state.faction(factionId).eliminated === true}
     isAlert={(factionId) => state.challenge?.factionId === factionId}

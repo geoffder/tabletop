@@ -34,7 +34,7 @@ import {
     type GnosticaProjectedState,
     type HydratedGnosticaGameState
 } from '@tabletop/gnostica'
-import { GnosticaGameColorizer } from '$lib/definitions/colorizer.js'
+import { PyramidColorizer } from '@tabletop/card-territory-ui'
 import { UiDefinition } from '$lib/definitions/definition.js'
 import { GnosticaGameSession } from './session.svelte.js'
 
@@ -52,7 +52,7 @@ const gameUI = {
 const runtime: GameUIRuntime<GnosticaProjectedState, HydratedGnosticaGameState> = {
     ...GnosticaRuntime,
     sessionClass: GnosticaGameSession,
-    colorizer: new GnosticaGameColorizer(),
+    colorizer: new PyramidColorizer(),
     gameUI
 }
 
