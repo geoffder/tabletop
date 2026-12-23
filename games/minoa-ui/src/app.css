@@ -1,0 +1,82 @@
+@import 'tailwindcss';
+@plugin 'flowbite/plugin';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --color-primary-50: #fff5f2;
+    --color-primary-100: #fff1ee;
+    --color-primary-200: #ffe4de;
+    --color-primary-300: #ffd5cc;
+    --color-primary-400: #ffbcad;
+    --color-primary-500: #fe795d;
+    --color-primary-600: #ef562f;
+    --color-primary-700: #eb4f27;
+    --color-primary-800: #cc4522;
+    --color-primary-900: #a5371b;
+
+    --color-secondary-50: #f0f9ff;
+    --color-secondary-100: #e0f2fe;
+    --color-secondary-200: #bae6fd;
+    --color-secondary-300: #7dd3fc;
+    --color-secondary-400: #38bdf8;
+    --color-secondary-500: #0ea5e9;
+    --color-secondary-600: #0284c7;
+    --color-secondary-700: #0369a1;
+    --color-secondary-800: #075985;
+    --color-secondary-900: #0c4a6e;
+}
+
+@source "../node_modules/flowbite-svelte/dist";
+@source "../node_modules/flowbite-svelte-icons/dist";
+@source "../../../libs/frontend-components/src/**/*.{html,js,svelte,ts}";
+@source "./**/*.{html,js,svelte,ts}";
+
+@layer base {
+    /* disable chrome cancel button */
+    input[type='search']::-webkit-search-cancel-button {
+        display: none;
+    }
+}
+
+:root {
+    /* The nestorgames edition: a white mat printed with pale grey lines and black dots. The table
+       is the warm plaster of a Minoan fresco, the panels its paler lime, edged in the frescoes'
+       terracotta. */
+    --minoa-table: #ecdcbc;
+    --minoa-table-deep: #d7ba8b;
+    --minoa-mat: #fbfbf8;
+    --minoa-mat-side: #d9d6cc;
+    --minoa-shade: #4a3518;
+    --minoa-print: #e1dfe6;
+    --minoa-dot: #2b2527;
+    --minoa-label: #4a3a26;
+    --minoa-panel: #fbf6ea;
+    --minoa-panel-edge: #c9b48e;
+    --minoa-panel-shadow: 0 2px 6px rgb(70 45 15 / 0.14);
+    --minoa-panel-hover: color-mix(in srgb, var(--minoa-panel), #3a2510 7%);
+    --minoa-ink: #2c2118;
+    --minoa-ink-quiet: #6e5c47;
+    /* Text standing on the table itself rather than on a panel. */
+    --minoa-table-ink: #3a2a18;
+    --minoa-card: #fbf6ea;
+    --minoa-card-ink: #2c2118;
+    --minoa-card-quiet: #6e5c47;
+    --minoa-card-rule: #dccbab;
+    /* The frescoes' terracotta, for rims and the frieze of spirals. */
+    --minoa-terracotta: #b4532f;
+    /* A region a colour owns, tinted on the board. */
+    --minoa-tint-red: #f0503c;
+    --minoa-tint-blue: #3f8cf0;
+    --minoa-tint-yellow: #f6c51c;
+    --minoa-tint-green: #3dbb5c;
+    /* Lines a black stick may not take, as the rules' figure marks them. */
+    --minoa-forbidden: #e0402e;
+    /* Marks for choices, drawn over a dark band so they read on any colour. */
+    --minoa-mark: #5ef0ff;
+    /* The last move's halo, in the mover's colour. */
+    --minoa-recent-red: #d83a2c;
+    --minoa-recent-blue: #2e6cd1;
+    --minoa-recent-yellow: #e0a800;
+    --minoa-recent-green: #2e9e4b;
+}

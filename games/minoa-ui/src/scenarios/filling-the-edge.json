@@ -1,0 +1,164 @@
+{
+    "game": {
+        "id": "scenario-filling-the-edge",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "minoa",
+        "deleted": false,
+        "name": "Filling the edge",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bob",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {
+            "firstPlayer": "Random"
+        },
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 3367980177,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2026-12-23T06:01:57.294Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2026-12-23T06:01:57.295Z"
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "GQJL1VQvmB6cfTZGUEeUZ",
+        "gameId": "scenario-filling-the-edge",
+        "seed": 3367980177,
+        "prng": {
+            "seed": 3367980177,
+            "invocations": 1
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "033aacbe6212a2c9bee0cb5c71682e564dd13d1188be676e6f5a533a83f821c3",
+            "invocations": 0
+        },
+        "masterSeed": "0123456789abcdef0123456789abcdef",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "red",
+                "sticks": "Red"
+            },
+            {
+                "playerId": "player-2",
+                "color": "blue",
+                "sticks": "Blue"
+            }
+        ],
+        "machineState": "TakingTurn",
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-1",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2"],
+            "turnCounts": {
+                "player-1": 0,
+                "player-2": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "board": {
+            "sticks": [
+                {
+                    "id": 0,
+                    "color": "Black",
+                    "line": 136
+                },
+                {
+                    "id": 1,
+                    "color": "Black",
+                    "line": 96
+                },
+                {
+                    "id": 2,
+                    "color": "Black",
+                    "line": 48
+                },
+                {
+                    "id": 3,
+                    "color": "Black",
+                    "line": 15
+                },
+                {
+                    "id": 4,
+                    "color": "Red",
+                    "line": 140
+                },
+                {
+                    "id": 5,
+                    "color": "Red",
+                    "line": 143
+                },
+                {
+                    "id": 6,
+                    "color": "Red",
+                    "line": 146
+                },
+                {
+                    "id": 7,
+                    "color": "Red",
+                    "line": 149
+                },
+                {
+                    "id": 8,
+                    "color": "Red",
+                    "line": 147
+                },
+                {
+                    "id": 9,
+                    "color": "Red",
+                    "line": 150
+                },
+                {
+                    "id": 10,
+                    "color": "Red",
+                    "line": 153
+                },
+                {
+                    "id": 11,
+                    "color": "Red",
+                    "line": 111
+                },
+                {
+                    "id": 12,
+                    "color": "Red",
+                    "line": 114
+                },
+                {
+                    "id": 13,
+                    "color": "Red",
+                    "line": 116
+                },
+                {
+                    "id": 14,
+                    "color": "Red",
+                    "line": 118
+                }
+            ]
+        }
+    },
+    "actions": []
+}

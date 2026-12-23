@@ -1,0 +1,308 @@
+{
+    "game": {
+        "id": "scenario-partners",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "minoa",
+        "deleted": false,
+        "name": "Partners",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bob",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-3",
+                "name": "Carol",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-4",
+                "name": "Dave",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {
+            "firstPlayer": "Random"
+        },
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 3367980177,
+        "activePlayerIds": ["player-3"],
+        "createdAt": "2026-12-23T06:01:57.302Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2026-12-23T06:01:57.302Z"
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "hbiKKMLGgDbhw5Sh62AI0",
+        "gameId": "scenario-partners",
+        "seed": 3367980177,
+        "prng": {
+            "seed": 3367980177,
+            "invocations": 3
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "033aacbe6212a2c9bee0cb5c71682e564dd13d1188be676e6f5a533a83f821c3",
+            "invocations": 0
+        },
+        "masterSeed": "0123456789abcdef0123456789abcdef",
+        "activePlayerIds": ["player-3"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "red",
+                "sticks": "Red"
+            },
+            {
+                "playerId": "player-2",
+                "color": "blue",
+                "sticks": "Blue"
+            },
+            {
+                "playerId": "player-3",
+                "color": "yellow",
+                "sticks": "Yellow"
+            },
+            {
+                "playerId": "player-4",
+                "color": "green",
+                "sticks": "Green"
+            }
+        ],
+        "machineState": "TakingTurn",
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-3",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2", "player-3", "player-4"],
+            "turnCounts": {
+                "player-1": 0,
+                "player-2": 0,
+                "player-3": 0,
+                "player-4": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "board": {
+            "sticks": [
+                {
+                    "id": 0,
+                    "color": "Black",
+                    "line": 136
+                },
+                {
+                    "id": 1,
+                    "color": "Black",
+                    "line": 96
+                },
+                {
+                    "id": 2,
+                    "color": "Black",
+                    "line": 48
+                },
+                {
+                    "id": 3,
+                    "color": "Black",
+                    "line": 15
+                },
+                {
+                    "id": 4,
+                    "color": "Black",
+                    "line": 1
+                },
+                {
+                    "id": 5,
+                    "color": "Black",
+                    "line": 9
+                },
+                {
+                    "id": 6,
+                    "color": "Black",
+                    "line": 33
+                },
+                {
+                    "id": 7,
+                    "color": "Black",
+                    "line": 71
+                },
+                {
+                    "id": 8,
+                    "color": "Black",
+                    "line": 69
+                },
+                {
+                    "id": 9,
+                    "color": "Black",
+                    "line": 155
+                },
+                {
+                    "id": 10,
+                    "color": "Black",
+                    "line": 110
+                },
+                {
+                    "id": 11,
+                    "color": "Black",
+                    "line": 55
+                },
+                {
+                    "id": 12,
+                    "color": "Black",
+                    "line": 19
+                },
+                {
+                    "id": 13,
+                    "color": "Black",
+                    "line": 85
+                },
+                {
+                    "id": 14,
+                    "color": "Black",
+                    "line": 41
+                },
+                {
+                    "id": 15,
+                    "color": "Black",
+                    "line": 11
+                },
+                {
+                    "id": 16,
+                    "color": "Red",
+                    "line": 140
+                },
+                {
+                    "id": 17,
+                    "color": "Red",
+                    "line": 143
+                },
+                {
+                    "id": 18,
+                    "color": "Red",
+                    "line": 146
+                },
+                {
+                    "id": 19,
+                    "color": "Red",
+                    "line": 149
+                },
+                {
+                    "id": 20,
+                    "color": "Red",
+                    "line": 147
+                },
+                {
+                    "id": 21,
+                    "color": "Red",
+                    "line": 150
+                },
+                {
+                    "id": 22,
+                    "color": "Blue",
+                    "line": 131
+                },
+                {
+                    "id": 23,
+                    "color": "Blue",
+                    "line": 133
+                },
+                {
+                    "id": 24,
+                    "color": "Blue",
+                    "line": 135
+                },
+                {
+                    "id": 25,
+                    "color": "Blue",
+                    "line": 137
+                },
+                {
+                    "id": 26,
+                    "color": "Blue",
+                    "line": 128
+                },
+                {
+                    "id": 27,
+                    "color": "Blue",
+                    "line": 129
+                },
+                {
+                    "id": 28,
+                    "color": "Yellow",
+                    "line": 153
+                },
+                {
+                    "id": 29,
+                    "color": "Yellow",
+                    "line": 111
+                },
+                {
+                    "id": 30,
+                    "color": "Yellow",
+                    "line": 114
+                },
+                {
+                    "id": 31,
+                    "color": "Yellow",
+                    "line": 116
+                },
+                {
+                    "id": 32,
+                    "color": "Yellow",
+                    "line": 118
+                },
+                {
+                    "id": 33,
+                    "color": "Green",
+                    "line": 122
+                },
+                {
+                    "id": 34,
+                    "color": "Green",
+                    "line": 123
+                },
+                {
+                    "id": 35,
+                    "color": "Green",
+                    "line": 124
+                },
+                {
+                    "id": 36,
+                    "color": "Green",
+                    "line": 125
+                },
+                {
+                    "id": 37,
+                    "color": "Green",
+                    "line": 126
+                },
+                {
+                    "id": 38,
+                    "color": "Green",
+                    "line": 127
+                }
+            ]
+        }
+    },
+    "actions": []
+}
