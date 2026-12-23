@@ -1,4 +1,5 @@
 import { Suit } from '@tabletop/card-territory'
+import { TRACED_STICKERS } from './tracedStickers.js'
 
 // The four suit powers' drawings, by the tarot suit each belongs to.
 export type SuitIcon = 'cup' | 'rod' | 'disc' | 'sword'
@@ -60,6 +61,9 @@ export type CoinFace =
     | 'transport'
     | 'buildFromHand'
     | 'mimicDiscard'
+    | 'cupLimitless'
+    | 'rodLimitless'
+    | 'swordDemandHand'
 
 function isSuitIcon(face: CoinFace): face is SuitIcon {
     return face === 'cup' || face === 'rod' || face === 'disc' || face === 'sword'
@@ -71,13 +75,16 @@ export function faceTint(face: CoinFace): string | undefined {
         case 'cupUnlimited':
         case 'cupFortune':
         case 'cupTwice':
+        case 'cupLimitless':
             return POWER_TINTS.cup
         case 'rodUnlimited':
         case 'rodTwice':
+        case 'rodLimitless':
             return POWER_TINTS.rod
         case 'swordFromDiscard':
         case 'swordTwice':
         case 'swordDemand':
+        case 'swordDemandHand':
             return POWER_TINTS.sword
         case 'discFromDiscard':
         case 'discUnlimited':
@@ -192,6 +199,13 @@ const outlined = (d: string, fill: Paint = 'tint', width = LINE): IconPart => ({
     stroke: 'ink',
     width
 })
+
+// A sticker's drawing as traced from the rulebook (scripts/trace-stickers.py), filled in ink: the
+// stickers drawn in perspective, the table's cards lying back and the pyramids standing on them.
+function traced(name: keyof typeof TRACED_STICKERS): IconPart {
+    const { d, transform } = TRACED_STICKERS[name]
+    return { d, fill: 'ink', transform }
+}
 
 // A chalice: a deep bowl with a rim, a knotted stem and a foot flaring out to its edge.
 const CUP_BOWL = 'M6 3.8 H18 V5.8 C18 10.8 15.4 13.6 12 13.6 C8.6 13.6 6 10.8 6 5.8 Z'
@@ -463,31 +477,12 @@ function figure(value: number, x: number, y: number, size: number, ground = fals
     ]
 }
 
-// A card lying flat on the table, seen from the near side as the stickers draw the board: a
-// parallelogram, its near edge `width` wide at `y`, its far edge set back and over to the right.
-function tile(x: number, y: number, width: number, deep: number, fill: Paint = 'paper'): IconPart {
-    const lean = deep * 0.7
-    return {
-        d: `M${x} ${y} L${round(x + width)} ${y} L${round(x + width + lean)} ${round(y - deep)} L${round(x + lean)} ${round(y - deep)} Z`,
-        fill,
-        stroke: 'ink',
-        width: LINE
-    }
-}
-
-// A rod turned over along its own length, its sprig on its other side: the rod as the stickers
-// draw it beside another, their leaves turned away from each other. The stick leans at about 55
-// degrees, down to the right, through 11.4, 12.2.
-const ROD_LEAN = 55
-function alongRod(drawing: IconDrawing): IconDrawing {
-    const flip =
-        `translate(11.4 12.2) rotate(${ROD_LEAN}) scale(1 -1) rotate(${-ROD_LEAN}) ` +
-        'translate(-11.4 -12.2)'
-    return drawing.map((part) => ({
-        ...part,
-        transform: part.transform ? `${flip} ${part.transform}` : flip
-    }))
-}
+// The rod with its sprig on its other side, lower down, the leaves hanging: the first of the
+// Chariot's two rods, as the sticker draws them. The stick itself is the same.
+const ROD_LEAVES_DOWN: IconDrawing = [
+    ...turned(ROD.slice(0, ROD_SPRIG_PARTS), 180, 12.2, 12.3),
+    ...ROD.slice(ROD_SPRIG_PARTS)
+]
 
 // One of Death's two swords, turned `angle` degrees about a point near its tip, so the two cross
 // high on their blades and their hilts spread wide apart at the foot, as the sticker crosses them.
@@ -502,21 +497,6 @@ function turned(drawing: IconDrawing, angle: number, x: number, y: number): Icon
         transform: `rotate(${angle} ${x} ${y})${part.transform ? ` ${part.transform}` : ''}`
     }))
 }
-
-// Cards drawn off the draw pile, as the High Priestess's and the Star's stickers draw it: the
-// pile lying on the table, a card lifted off it, and how many.
-function drawnFromPile(count: number): IconPart[] {
-    return [
-        tile(7.4, 20.2, 10.4, 4.8),
-        tile(7.4, 19, 10.4, 4.8),
-        tile(7.4, 17.8, 10.4, 4.8),
-        { ...card(4.2, 4.6, 7.6, 10.4), transform: 'rotate(-16 8 9.8)' },
-        ...figure(count, 16.4, 8, 6, true)
-    ]
-}
-
-// A zigzag of lightning from its top down to its tip, filled.
-const BOLT = 'M12.8 3 L8.8 10 H11.6 L9.4 16.2 L15.2 8.6 H12.4 L15.6 3 Z'
 
 // Billows along part of an ellipse round `cx,cy`, from `from` to `to` degrees clockwise from
 // the right, `count` of them: each a scallop bulging out from the ellipse, as clouds are drawn.
@@ -584,32 +564,6 @@ const MUSHROOM: IconPart[] = [
         width: 0.45
     }
 ]
-
-// A burst of spikes round `x,y`, as the Lovers' sticker marks the wasteland.
-function burst(x: number, y: number, inner: number, outer: number, points = 8): IconPart {
-    const corners = Array.from({ length: points * 2 }, (_, index) =>
-        at(x, y, index % 2 === 0 ? outer : inner, (index * 180) / points + 10)
-    )
-    return {
-        d: `M${corners.map(({ x: px, y: py }) => `${px} ${py}`).join(' L')} Z`,
-        fill: 'paper',
-        stroke: 'ink',
-        width: LINE
-    }
-}
-
-// A little square of the Devil's cross, with an arrow turning within it.
-function turningSquare(x: number, y: number, size: number, from: number, to: number): IconPart[] {
-    return [
-        {
-            d: roundRect(round(x - size / 2), round(y - size / 2), size, size, 0.8),
-            fill: 'paper',
-            stroke: 'ink',
-            width: 0.7
-        },
-        ...arcArrow(x, y, size * 0.27, from, to, 1.5, 0.75)
-    ]
-}
 
 // A mirror's frame standing, with a figure's head and shoulders within it, facing `facing` (1
 // right, -1 left): the Doppelganger's two likenesses.
@@ -741,11 +695,7 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
     ],
     // Zarcana's Lovers: a pyramid of any size set down by a card, in the wasteland, marked by a
     // burst.
-    wasteland: [
-        tile(4.2, 19, 9.6, 6.8),
-        standing(10, 14.8, 8.8, true),
-        burst(16.2, 13.2, 2.1, 4.1)
-    ],
+    wasteland: [traced('lovers')],
     // Zarcana's Hanged Man: the space destroyed, a mushroom cloud.
     destroySpace: MUSHROOM,
     swordFromDiscard: [...placed(SWORD_UPRIGHT, 0.64), ...DISCARD_RING],
@@ -763,9 +713,9 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
         }))
     ],
     // The High Priestess: two cards drawn off the pile, and the turn again, round its foot.
-    drawAgain: [...drawnFromPile(2), ...arcArrow(12, 12, 9, 168, 236, 2.2)],
+    drawAgain: [traced('priestess')],
     // The Star: four cards drawn off the pile.
-    drawFour: drawnFromPile(4),
+    drawFour: [traced('star')],
     // The Emperor: a sword's attack, and cards demanded, up to three: the card under the blade.
     swordDemand: [
         { ...card(5.2, 4.4, 7.2, 10.2), transform: 'rotate(-12 8.8 9.5)' },
@@ -777,8 +727,8 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
     ],
     // The Chariot: a rod twice, side by side, their leaves turned away from each other.
     rodTwice: [
-        ...turned(placed(alongRod(ROD), 0.78, -3.4, 0.2), 18, 8.6, 12.2),
-        ...turned(placed(ROD, 0.78, 3.4, -0.2), 18, 15.4, 11.8)
+        ...turned(placed(ROD_LEAVES_DOWN, 0.74, -2.6, 0.5), 12, 9.4, 12.5),
+        ...turned(placed(ROD, 0.74, 2.6, -0.5), 12, 14.6, 11.5)
     ],
     // Strength: a cup twice.
     cupTwice: [...placed(CUP, 0.6, -4.6, 0.6), ...placed(CUP, 0.6, 4.6, 0.6)],
@@ -786,58 +736,23 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
     swordTwice: [...crossedSword(33), ...crossedSword(-33)],
     // Temperance: built where the limits would bar it: three pyramids on a card, the pentacle
     // beside them, and the card laid under another's.
-    discUnlimited: [
-        tile(3.8, 15, 8.6, 4.4),
-        standing(6, 13.4, 4.8, true),
-        standing(8.6, 13.2, 4.8, true),
-        standing(11.2, 13, 4.8, true),
-        ...placed(DISC, 0.3, 4.8, -2.6),
-        tile(9, 20, 8.4, 4.4),
-        standing(14.6, 18.6, 5.6)
-    ],
+    discUnlimited: [traced('temperance'), ...placed(DISC, 0.4, 5, -5.4)],
     // The Wheel of Fortune: a territory laid hidden, a question on it.
-    hiddenTerritory: [
-        tile(4.6, 19, 11.4, 5.6),
-        standing(12.4, 17.2, 13.4),
-        ...questionOver(12.4, 12.8)
-    ],
+    hiddenTerritory: [traced('wheel')],
     // The Devil: the pyramids of a space and the four beside it, each turned any way.
-    reorientNeighbours: [
-        ...turningSquare(12, 5.4, 5.4, 30, 300),
-        ...turningSquare(5.4, 12, 5.4, 210, 120),
-        ...turningSquare(12, 12, 5.4, 30, 300),
-        ...turningSquare(18.6, 12, 5.4, 30, 300),
-        ...turningSquare(12, 18.6, 5.4, 210, 120)
-    ],
+    reorientNeighbours: [traced('devil')],
     // The Tower: a territory struck down by lightning, whoever stands on it.
-    destroyTerritory: [
-        tile(4.6, 19.4, 11.8, 6),
-        lying(5.8, 17.4, 4.6),
-        standing(15.2, 17.2, 6.6, true),
-        { d: BOLT, fill: 'paper', stroke: 'ink', width: LINE }
-    ],
+    destroyTerritory: [traced('tower')],
     // The Moon: a territory, with its pyramids, carried off from among the others.
-    transport: [
-        tile(5.4, 19.4, 4.2, 2.5),
-        tile(10.2, 19.4, 4.2, 2.5),
-        tile(4.4, 16, 4.2, 2.5),
-        tile(9.2, 16, 4.2, 2.5),
-        tile(5.8, 12.6, 4.2, 2.5),
-        tile(11.6, 11.6, 7, 4),
-        standing(16, 9.8, 6.2),
-        {
-            d: 'M7.4 9.4 C8.4 7.6 10.2 6.8 12 7 M8.4 11.4 C9.2 10.2 10.4 9.6 11.6 9.6',
-            stroke: 'ink',
-            width: 0.7
-        }
-    ],
+    transport: [traced('moon')],
     // The Sun: a card from the hand laid as a territory.
-    buildFromHand: [
-        ...fan(7.6, 8.6, 5.6, 8, 2, 8.4),
-        tile(8.4, 19.6, 9.4, 5.4),
-        standing(14.8, 17.8, 7),
-        ...arcArrow(9, 13.6, 6, 95, 172, 2.2)
-    ],
+    buildFromHand: [traced('sun')],
+    // Zarcana's Empress: pyramids crowding a card, past the limit of three, and the cup.
+    cupLimitless: [traced('empress'), ...placed(CUP, 0.42, 4.8, -4.6)],
+    // Zarcana's Hermit: a pyramid gone anywhere beside it, the rod lying over them.
+    rodLimitless: [traced('hermit'), ...turned(placed(ROD, 0.6, 1.6, -6), -32, 13.6, 6)],
+    // The Emperor as its sticker draws it, the hand taking the card: a trial beside swordDemand.
+    swordDemandHand: [traced('emperor'), ...placed(SWORD, 0.82, 3.8, 2.4)],
     // The Doppelganger: a likeness in a mirror, the last card discarded taken on.
     mimicDiscard: [...likeness(7.8, 1), ...likeness(16.2, -1)],
     discFromDiscard: [...placed(DISC, 0.6), ...DISCARD_RING]
