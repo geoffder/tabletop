@@ -102,6 +102,7 @@ type TableMembers =
     | 'undoableAction'
     | 'updatingVisibleState'
     | 'view'
+    | 'wonSpaces'
 
 export type CardTable = Pick<
     CardTableSession<GameState, HydratedGameState & TableState>,

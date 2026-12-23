@@ -3,6 +3,7 @@ import { suitIcon } from './icons.js'
 import type { Point } from '@tabletop/common'
 import { type FaceBox, emblemBoxes, emblemPlace } from './emblems.js'
 import { cardArt } from './squareCut.js'
+import { cardRules } from './cardRules.js'
 import {
     type DodgeCircle,
     MINIMAL_MAJOR_DODGE,
@@ -24,6 +25,7 @@ export type FaceCircle = { x: number; y: number; r: number; weight: number }
 // Which circles a card's face dodges: the tarot art's its own; a minimal face's its major's, or
 // its suit's pips' or royalty's, shared by every pip or every royal card of the suit.
 export function dodgeSet(cardId: number, plain: boolean): readonly DodgeCircle[] {
+    if (cardRules.dodge) return cardRules.dodge(cardId, plain)
     if (!plain) return TAROT_DODGE[cardId] ?? []
     if (isMajor(cardId)) return MINIMAL_MAJOR_DODGE[cardId] ?? []
     const suit = suitOf(cardId)
@@ -39,6 +41,16 @@ export function faceCircles(
     plain: boolean,
     circles: readonly DodgeCircle[] = dodgeSet(cardId, plain)
 ): FaceCircle[] {
+    if (cardRules.face) {
+        // A title's own face: hundredths of the card's shorter side, about its centre.
+        const unit = Math.min(width, height)
+        return circles.map(([x, y, r, weight]) => ({
+            x: ((x - 50) / 100) * unit,
+            y: ((y - 50) / 100) * unit,
+            r: (r / 100) * unit,
+            weight
+        }))
+    }
     if (!plain) {
         const art = cardArt(cardId, width, height)
         return circles.map(([x, y, r, weight]) => ({
@@ -66,6 +78,10 @@ export function faceToSet(
     at: Point,
     r: number
 ): { x: number; y: number; r: number } {
+    if (cardRules.face) {
+        const unit = Math.min(width, height)
+        return { x: (at.x / unit) * 100 + 50, y: (at.y / unit) * 100 + 50, r: (r / unit) * 100 }
+    }
     if (!plain) {
         const art = cardArt(cardId, width, height)
         return {

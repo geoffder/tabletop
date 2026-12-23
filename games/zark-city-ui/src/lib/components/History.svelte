@@ -1,41 +1,16 @@
 <script lang="ts">
-    import { describeAction } from '$lib/history/describe.js'
+    import { History } from '@tabletop/card-territory-ui'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
+    import { describeAction, describeStep } from '$lib/history/describe.js'
+    import { zarkCityHistory } from '$lib/history/historyEntries.js'
 
     const session = getGameSession()
-    const nameOf = (factionId: number) => session.factionName(factionId)
-    const lines = $derived(
-        session.actions
-            .flatMap((action) => {
-                const text = describeAction(action, nameOf)
-                return text === undefined ? [] : [{ id: action.id, text }]
-            })
-            .toReversed()
-    )
+    const rules = $derived(zarkCityHistory(session.gameState.turn?.factionId))
 </script>
 
-<ol class="history">
-    {#each lines as line (line.id)}
-        <li>{line.text}</li>
-    {/each}
-</ol>
-
-<style>
-    .history {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        color: var(--zc-ink);
-        font-size: 13px;
-        padding: 6px 8px;
-        background: var(--zc-panel);
-        border: 1px solid var(--zc-panel-edge);
-        border-radius: 10px;
-        max-height: 70vh;
-        overflow-y: auto;
-    }
-    li {
-        border-bottom: 1px solid var(--zc-panel-rule);
-        padding-bottom: 3px;
-    }
-</style>
+<History
+    {rules}
+    describeAction={(action) => describeAction(action, (id) => session.factionLabel(id))}
+    {describeStep}
+    actionCoins={() => []}
+/>

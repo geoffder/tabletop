@@ -3,13 +3,7 @@ import { gsap } from 'gsap'
 import type { GameAction } from '@tabletop/common'
 import type { InPlay, TableState } from '../model/tableSession.svelte.js'
 import type { CardFlights } from './cardFlights.svelte.js'
-import {
-    type Flight,
-    type Spot,
-    type SpotOf,
-    spotOfFace,
-    TAROT_SHAPE
-} from './cardFlights.svelte.js'
+import { type Flight, type Spot, type SpotOf, spotOfFace, tallShape } from './cardFlights.svelte.js'
 
 // What the hand's motion reads of the table's session.
 export interface HandMotionHost<U extends TableState> {
@@ -184,7 +178,7 @@ export class HandMotion<U extends TableState = TableState> {
         this.plan = { moves, quick }
         return moves.flatMap((move) =>
             'key' in move && move.key !== undefined
-                ? [{ key: move.key, cardId: move.cardId, shape: TAROT_SHAPE }]
+                ? [{ key: move.key, cardId: move.cardId, shape: tallShape() }]
                 : []
         )
     }

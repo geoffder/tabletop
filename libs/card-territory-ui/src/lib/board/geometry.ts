@@ -1,5 +1,6 @@
 import type { Point } from '@tabletop/common'
 import { Facing, type Space } from '@tabletop/card-territory'
+import { cardRules } from './cardRules.js'
 
 // Table units are half millimetres, as the pyramids' (board/pyramid.ts): a tarot card is about
 // 70 × 120 mm.
@@ -13,7 +14,7 @@ const GAP = 10
 // its art, coins and lettering moving between where each shape has them.
 export function squareness(width: number, height: number): number {
     const long = Math.max(width, height) / Math.min(width, height)
-    const tarot = CARD_LONG / CARD_SHORT
+    const tarot = cardRules.tallLong / CARD_SHORT
     return Math.min(1, Math.max(0, (tarot - long) / (tarot - 1)))
 }
 
@@ -26,6 +27,11 @@ export const TAROT_CARD: CardShape = { short: CARD_SHORT, long: CARD_LONG }
 // A playing card's 2½ by 3½ inches, at a tarot card's width.
 export const PLAYING_CARD: CardShape = { short: CARD_SHORT, long: 196 }
 export const SQUARE_CARD: CardShape = { short: SQUARE_SIDE, long: SQUARE_SIDE }
+
+// The title's tall card: a tarot card unless its deck is another shape (cardRules.tallLong).
+export function tallCard(): CardShape {
+    return { short: CARD_SHORT, long: cardRules.tallLong }
+}
 
 // Turned, the whole table is seen from its east side, a quarter round: the board's long way may
 // then fit the screen better, as on a phone held upright.
@@ -58,7 +64,7 @@ export function cardLayoutOf(shape: CardShape, turned = false): CardLayout {
 
 // The tarot card's layout, or a square tile's.
 export function cardLayout(square: boolean, turned = false): CardLayout {
-    return cardLayoutOf(square ? SQUARE_CARD : TAROT_CARD, turned)
+    return cardLayoutOf(square ? SQUARE_CARD : tallCard(), turned)
 }
 
 // A space's centre on the table: x to the right, y away from the viewer. North is away, or to

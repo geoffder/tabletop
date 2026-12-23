@@ -40,8 +40,10 @@
         onclick?: () => void
     } = $props()
 
+    // A tarot card, 140 by 240, or the title's own tall card, as long as it is.
+    const long = cardRules.tallLong
     // Where and as large as on the table.
-    const coins = $derived(coinSpots({ width: 140, height: 240 }, coinSlots(cardId).length))
+    const coins = $derived(coinSpots({ width: 140, height: long }, coinSlots(cardId).length))
 </script>
 
 <!-- The face lifts on hover while the hit area stays where the card sits, so the pointer moves
@@ -55,15 +57,16 @@
     class:liftable
     class:lifted
     class:lettered={letter !== undefined}
+    style:--ct-place-long={long + 4}
 >
     <div class="face" aria-hidden="true">
-        <svg viewBox="-70 -120 140 240">
-            <CardDrawing {cardId} width={140} height={240} {plain} {pipNames} {indices} {coins} />
+        <svg viewBox="-70 {-long / 2} 140 {long}">
+            <CardDrawing {cardId} width={140} height={long} {plain} {pipNames} {indices} {coins} />
         </svg>
         <!-- Over the card's outline, which would otherwise draw over the part of it on the card. -->
         {#if letter}
-            <svg class="letter" viewBox="-70 -120 140 240">
-                <SpaceLetter {letter} width={140} height={240} edge="left" r={24} />
+            <svg class="letter" viewBox="-70 {-long / 2} 140 {long}">
+                <SpaceLetter {letter} width={140} height={long} edge="left" r={24} />
             </svg>
         {/if}
     </div>
@@ -82,7 +85,7 @@
     .hand-card {
         position: relative;
         width: var(--ct-card-width, 64px);
-        aspect-ratio: 144 / 244;
+        aspect-ratio: 144 / var(--ct-place-long);
     }
 
     .face,
@@ -95,7 +98,7 @@
        rounding, outline and shade follow the card's edge rather than a box round it, which left a
        strip unshaded beside the card, seen as a second edge over a pale card behind. */
     .face {
-        --ct-card-inset: calc(100% * 2 / 244) calc(100% * 2 / 144);
+        --ct-card-inset: calc(100% * 2 / var(--ct-place-long)) calc(100% * 2 / 144);
         position: relative;
         display: grid;
         place-items: center;
@@ -111,10 +114,10 @@
     .face svg {
         display: block;
         width: calc(100% * 140 / 144);
-        height: calc(100% * 240 / 244);
+        height: calc(100% * (var(--ct-place-long) - 4) / var(--ct-place-long));
         overflow: visible;
         /* The card's own corners (CardDrawing: 6% of its width). */
-        border-radius: 6% / 3.5%;
+        border-radius: 6% / calc(840% / (var(--ct-place-long) - 4));
         box-shadow: var(--ct-card-shadow, 0 3px 4px -1px rgb(0 0 0 / 0.45));
     }
 
@@ -183,7 +186,7 @@
         content: '';
         position: absolute;
         inset: var(--ct-card-inset);
-        border-radius: 6% / 3.5%;
+        border-radius: 6% / calc(840% / (var(--ct-place-long) - 4));
         background: rgb(28 20 48 / 0.5);
         pointer-events: none;
     }

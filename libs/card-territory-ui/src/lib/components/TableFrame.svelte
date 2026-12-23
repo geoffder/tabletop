@@ -12,6 +12,7 @@
     import Board from './Board.svelte'
     import Hand from './Hand.svelte'
     import CardFlights from './CardFlights.svelte'
+    import { cardRules } from '../board/cardRules.js'
     import { coinLook } from '../board/coinLook.svelte.js'
     import { fetchAllLooks } from '../board/lookImages.js'
     import { asPyramidColor } from '../board/placement.js'
@@ -65,6 +66,9 @@
     // toggles are, light or dark as last shown, or picked light or dark, either picked again going
     // back to the tarot art; and the coins' size, which opens a slider beside it.
     type MenuItem = ViewToggle | 'faces' | 'coinSize'
+    // A deck drawn by its title (cardRules.face) has neither the tarot art's names and corner
+    // numbers, the minimal faces' suit colours, nor the powers' coins.
+    const tarotOnly = cardRules.face !== undefined
     const viewToggles: MenuItem[] = $derived([
         {
             label: 'Top-down view',
@@ -91,7 +95,7 @@
             icon: 'wash',
             pressed: () => session.colourWash,
             onToggle: () => session.toggleColourWash(),
-            hidden: () => !session.plainFaces
+            hidden: () => tarotOnly || !session.plainFaces
         },
         {
             // Minimal faces name only the majors, whatever this says.
@@ -99,7 +103,7 @@
             icon: 'names',
             pressed: () => session.pipNames,
             onToggle: () => session.togglePipNames(),
-            hidden: () => session.plainFaces
+            hidden: () => tarotOnly || session.plainFaces
         },
         {
             // Minimal faces always have their numbers in the corners.
@@ -107,15 +111,16 @@
             icon: 'index',
             pressed: () => session.cornerIndices,
             onToggle: () => session.toggleCornerIndices(),
-            hidden: () => session.plainFaces
+            hidden: () => tarotOnly || session.plainFaces
         },
         {
             label: 'Flat coins',
             icon: 'coins',
             pressed: () => session.flatCoins,
-            onToggle: () => session.toggleFlatCoins()
+            onToggle: () => session.toggleFlatCoins(),
+            hidden: () => tarotOnly
         },
-        'coinSize',
+        ...(tarotOnly ? [] : ['coinSize' as const]),
         {
             label: 'Mark recent turns',
             icon: 'recent',

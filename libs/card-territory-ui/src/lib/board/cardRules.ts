@@ -1,9 +1,24 @@
+import type { Component } from 'svelte'
 import { tarotCardName } from '@tabletop/card-territory'
 import { CARD_URLS } from '../images/cardUrls.generated.js'
 import type { CoinFace } from './icons.js'
+import type { DodgeCircle } from './dodgeZones.js'
+import type { PileGroup } from '../model/pileGroups.js'
+
+// A title's own drawing of a card's face, upright and centred on 0,0, `width` by `height`: plain
+// for the minimal faces, dark for their dark kind.
+export type FaceProps = {
+    cardId: number
+    width: number
+    height: number
+    plain: boolean
+    dark: boolean
+}
 
 // What a title tells the shared card drawing about its cards: the coins each card shows, its
-// name, its art, and whether it lies face down. A title sets them once, as it loads (setCardRules); they default to the
+// name, its art, and whether it lies face down; for a deck that is not the tarot, the drawing of
+// its faces, what a pyramid on one stands aside from, how a pile of them is grouped, and how long
+// its tall cards are. A title sets them once, as it loads (setCardRules); they default to the
 // tarot's names and art, without coins.
 export type CardRules = {
     coinFaces: (cardId: number) => readonly (CoinFace | undefined)[]
@@ -11,13 +26,29 @@ export type CardRules = {
     artUrl: (cardId: number) => string | undefined
     // A card on the board laid face down, drawn by its back.
     faceDown: (cardId: number) => boolean
+    // The title's own faces, in place of the tarot art and the minimal faces.
+    face?: Component<FaceProps>
+    // Where on a face a lone pyramid would hide what matters; the tarot's, if not given. On a
+    // title's own face, each circle's centre and radius are in hundredths of the card's shorter
+    // side, its centre at 50, 50.
+    dodge?: (cardId: number, plain: boolean) => readonly DodgeCircle[]
+    // Whether a face has a name along its foot for the pyramids to keep clear of; the tarot
+    // art's, and a minimal face's on the majors, if not given.
+    named?: (cardId: number, plain: boolean) => boolean
+    // The groups a pile's cards are laid out in to read; the tarot's majors and suits, if not
+    // given.
+    pileGroups?: (cardIds: readonly number[]) => PileGroup[]
+    // A tall card's long side in table units, its short side a tarot card's 140: a tarot card's
+    // 240, or a playing card's 196.
+    tallLong: number
 }
 
 export const cardRules: CardRules = {
     coinFaces: () => [],
     cardName: tarotCardName,
     artUrl: (cardId) => CARD_URLS[cardId],
-    faceDown: () => false
+    faceDown: () => false,
+    tallLong: 240
 }
 
 export function setCardRules(rules: Partial<CardRules>) {

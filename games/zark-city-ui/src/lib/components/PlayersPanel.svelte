@@ -1,72 +1,45 @@
 <script lang="ts">
-    import { PlayerName } from '@tabletop/frontend-components'
-    import { PYRAMID_SIZES } from '@tabletop/card-territory'
-    import { asPyramidColor, PyramidGlyph } from '@tabletop/card-territory-ui'
+    import { HAND_LIMIT } from '@tabletop/zark-city'
+    import { PlayersPanel, pyramidPlayerColorPalette } from '@tabletop/card-territory-ui'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import ZarkCard from './ZarkCard.svelte'
+    import ZarkFace from './ZarkFace.svelte'
 
-    // Each player: their hand's size, their pyramids left by size, and the card they showed for
-    // first place while it is still to be laid.
+    // One card per colour in turn order: its hand and its stash, and, in the score's place (the
+    // game has none), the card it showed for first place while that is still to be laid.
     const session = getGameSession()
     const state = $derived(session.gameState)
-    const seats = $derived(state.seats.map((factionId) => state.faction(factionId)))
+    const factions = $derived(state.seats.map((factionId) => state.faction(factionId)))
+
+    function starterToLay(factionId: number): number | undefined {
+        const shown = state.faction(factionId).shown.at(-1)
+        if (shown === undefined) return undefined
+        return state.board.territories.some((territory) => territory.cardId === shown)
+            ? undefined
+            : shown
+    }
 </script>
 
-<div class="players">
-    {#each seats as faction (faction.id)}
-        {@const shown = faction.shown.at(-1)}
-        <div class="player" class:turn={state.turn?.factionId === faction.id}>
-            <div class="name"><PlayerName playerId={faction.playerId} /></div>
-            <div class="row">
-                <span title="Cards in hand">{faction.handCount} 🂠</span>
-                {#each PYRAMID_SIZES as size (size)}
-                    <span class="stash" title="In the stash">
-                        <PyramidGlyph color={asPyramidColor(faction.color)} {size} />
-                        {state.board.stash(faction.id, size).length}
-                    </span>
-                {/each}
-                {#if shown !== undefined && !state.board.territories.some((t) => t.cardId === shown)}
-                    <svg class="shown" viewBox="-30 -30 60 60" width="30" height="30">
-                        <ZarkCard cardId={shown} width={60} height={60} minimal />
-                    </svg>
-                {/if}
-            </div>
-        </div>
-    {/each}
-</div>
+<PlayersPanel
+    {factions}
+    handLimit={HAND_LIMIT}
+    stashCount={(factionId, size) => state.board.stash(factionId, size).length}
+    labelOf={(factionId) => session.factionLabel(factionId)}
+    paletteOf={(color) => pyramidPlayerColorPalette[color]}
+    isTurn={(factionId) => state.turn?.factionId === factionId && !state.result}
+>
+    {#snippet side(factionId: number)}
+        {@const starter = starterToLay(factionId)}
+        {#if starter !== undefined}
+            <svg class="starter" viewBox="-22 -22 44 44" aria-label="Starting card">
+                <ZarkFace cardId={starter} width={44} height={44} plain={true} dark={false} />
+            </svg>
+        {/if}
+    {/snippet}
+</PlayersPanel>
 
 <style>
-    .players {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        color: var(--zc-ink);
-    }
-    .player {
-        border: 1px solid var(--zc-panel-edge);
-        background: var(--zc-panel);
-        border-radius: 10px;
-        padding: 6px 10px;
-    }
-    .player.turn {
-        border-color: var(--zc-gold);
-        box-shadow: 0 0 0 1px var(--zc-gold);
-    }
-    .name {
-        font-weight: 600;
-    }
-    .row {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        font-size: 14px;
-    }
-    .stash {
-        display: inline-flex;
-        align-items: center;
-        gap: 2px;
-    }
-    .shown {
-        margin-left: auto;
+    .starter {
+        width: 36px;
+        height: 36px;
     }
 </style>

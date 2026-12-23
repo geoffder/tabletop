@@ -15,7 +15,7 @@ import type { TableState } from '../model/tableSession.svelte.js'
 import type { CardTable } from '../model/tableContext.svelte.js'
 import { cardBox, screenCentre, type PlacedPiece as PlacedOf } from '../board/placement.js'
 import { territoryOn, type TablePyramid, type TableTerritory } from '../board/tableBoard.js'
-import { type SpotOf, TAROT_SHAPE } from './cardFlights.svelte.js'
+import { type SpotOf, tallShape } from './cardFlights.svelte.js'
 import { PYRAMID_BASE, PYRAMID_HEIGHT, type PyramidPose } from '../board/pyramid.js'
 import { type Outline, leadOf, PowerEffects } from './effects/powerEffects.svelte.js'
 import { paintPyramid } from './paintPyramid.js'
@@ -242,7 +242,7 @@ export class BoardAnimator {
             ...flights.map(({ cardId }) => ({
                 key: String(cardId),
                 cardId,
-                shape: TAROT_SHAPE
+                shape: tallShape()
             })),
             ...handFlights
         ]

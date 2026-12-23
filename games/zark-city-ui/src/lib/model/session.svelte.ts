@@ -8,7 +8,9 @@ import {
     type TitlePreferences,
     undoableStagedSelection
 } from '@tabletop/frontend-components'
+import type { Color, GameAction } from '@tabletop/common'
 import {
+    type Facing,
     isConnected,
     neighbours,
     PyramidSize,
@@ -19,13 +21,15 @@ import {
     spaceOf
 } from '@tabletop/card-territory'
 import {
-    boardView,
-    type BoardView,
-    cardLayoutOf,
-    type CardLayout,
-    LayoutMemory,
-    PLAYING_CARD,
-    SQUARE_CARD
+    CardTableSession,
+    type CardPool,
+    type DeckAction,
+    type FacingChoice,
+    type InPlay,
+    type PowerScene,
+    type PowerShow,
+    pyramidPlayerColorPalette,
+    type TableBoard
 } from '@tabletop/card-territory-ui'
 import {
     ActionType,
@@ -44,7 +48,9 @@ import {
     type HydratedFaction,
     type HydratedZarkCityGameState,
     isAce,
+    isBid,
     isNumberCard,
+    isRevealBids,
     Move,
     paysFor,
     PlaceStarter,
@@ -54,6 +60,7 @@ import {
     ZarkCityPreferenceDefinition,
     type ZarkCityProjectedState
 } from '@tabletop/zark-city'
+import { powerShowOf } from '$lib/board/powerShow.js'
 
 type SessionOptions = ConstructorParameters<
     typeof GameSession<ZarkCityProjectedState, HydratedZarkCityGameState>
@@ -79,7 +86,7 @@ function parseKey(key: string): Space {
     return { x, y }
 }
 
-export class ZarkCityGameSession extends GameSession<
+export class ZarkCityGameSession extends CardTableSession<
     ZarkCityProjectedState,
     HydratedZarkCityGameState
 > {
@@ -87,37 +94,42 @@ export class ZarkCityGameSession extends GameSession<
         ZarkCityPreferenceDefinition
     )
 
-    readonly layouts = new LayoutMemory()
-
-    flatBoard: boolean = $derived(this.preferences.values.flatBoard)
-    tallCards: boolean = $derived(this.preferences.values.tallCards)
-    turnedBoard: boolean = $derived(this.preferences.values.turnedBoard)
-    minimalFaces: boolean = $derived(this.preferences.values.minimalFaces)
-    view: BoardView = $derived(boardView(this.flatBoard))
-    layout: CardLayout = $derived(
-        cardLayoutOf(this.tallCards ? PLAYING_CARD : SQUARE_CARD, this.turnedBoard)
-    )
-
-    toggleFlatBoard() {
-        this.preferences.set({ flatBoard: !this.flatBoard })
+    protected viewPreferences() {
+        return this.preferences
     }
 
-    toggleTallCards() {
-        this.preferences.set({ tallCards: !this.tallCards })
-    }
-
-    toggleTurnedBoard() {
-        this.preferences.set({ turnedBoard: !this.turnedBoard })
-    }
-
-    toggleMinimalFaces() {
-        this.preferences.set({ minimalFaces: !this.minimalFaces })
-    }
+    // ---- Who is acting ----
 
     myFaction: HydratedFaction | undefined = $derived.by(() => {
         const playerId = this.myPlayer?.id
         return this.gameState.factions.find((faction) => faction.playerId === playerId)
     })
+
+    myFactions: HydratedFaction[] = $derived(this.myFaction ? [this.myFaction] : [])
+
+    // The viewer's colour while it may act: its bid, its starting card, or its turn.
+    actingFaction: HydratedFaction | undefined = $derived(
+        !this.isViewingHistory &&
+            this.myPlayer !== undefined &&
+            this.gameState.activePlayerIds.includes(this.myPlayer.id)
+            ? this.myFaction
+            : undefined
+    )
+
+    // Each player has one colour, so the hand shown is always theirs.
+    handOfTurn: HydratedFaction | undefined = $derived(this.myFaction)
+    shownHandFaction: HydratedFaction | undefined = $derived(this.myFaction)
+    readonly lookingAtOtherHand = false
+
+    showHand(_factionId: number) {}
+
+    factionLabel(factionId: number): string {
+        return this.factionName(factionId)
+    }
+
+    swatchOf(color: Color): string {
+        return pyramidPlayerColorPalette[color]?.fill ?? color
+    }
 
     private canAct(type: ActionType): boolean {
         return (
@@ -470,10 +482,14 @@ export class ZarkCityGameSession extends GameSession<
         }
     }
 
-    // The power block that won, to mark on the board.
-    winningBlock: ReadonlySet<string> = $derived(
+    // The power block that won, marked on the board.
+    private winningBlock: ReadonlySet<string> = $derived(
         new Set((this.gameState.win?.block ?? []).map(spaceKey))
     )
+
+    override get wonSpaces(): ReadonlySet<string> {
+        return this.winningBlock
+    }
 
     factionName(factionId: number): string {
         return this.getPlayerName(this.gameState.faction(factionId).playerId)
@@ -488,4 +504,100 @@ export class ZarkCityGameSession extends GameSession<
 
     private sending = $state(false)
     choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
+
+    // ---- What the shared hand and piles read ----
+
+    // No card stays in play over the hand: a card built goes straight to the board, and cards
+    // spent go straight to the discards.
+    inPlayOf(_state: HydratedZarkCityGameState, _actions: readonly GameAction[]): InPlay {
+        return { cards: [] }
+    }
+
+    readonly cardsInPlay: number[] = []
+
+    boardCardIds(state: HydratedZarkCityGameState): number[] {
+        return state.board.territories.map((territory) => territory.cardId)
+    }
+
+    tradeIn(_action: GameAction): undefined {
+        return undefined
+    }
+
+    poolOf(_state: HydratedZarkCityGameState): CardPool | undefined {
+        return undefined
+    }
+
+    // Hand cards the player may tap now, raised.
+    playableCards: ReadonlySet<number> = $derived.by(() => {
+        const hand = this.myFaction?.hand ?? []
+        return new Set(hand.filter((cardId) => this.pickable(cardId)))
+    })
+    offeredHand: ReadonlySet<number> = $derived(this.playableCards)
+    readonly offeredDiscards: ReadonlySet<number> = new Set()
+    readonly pickedCard = undefined
+    readonly recallLimit = 0
+    readonly canTakePool = false
+    readonly canTakeBackPlay = false
+
+    async putDownPlay() {}
+
+    // The draw pile gives the card every turn starts with.
+    deckAction: DeckAction = $derived(this.canDrawCard && this.choosing ? 'draw' : undefined)
+    readonly drawRoom = 1
+
+    tapDeck() {
+        if (this.deckAction === 'draw') this.drawCard()
+    }
+
+    cardLetter(_cardId: number, _fromDiscard?: boolean): string | undefined {
+        return undefined
+    }
+
+    tapDiscard(_cardId: number) {}
+
+    tapPoolCard(_cardId: number) {}
+
+    // ---- What the shared board reads ----
+
+    boardOf(state: ZarkCityProjectedState): TableBoard {
+        return state.board
+    }
+
+    pieceFactionOf(pieceId: number): number {
+        return STOCK.factionOf(pieceId)
+    }
+
+    pieceSizeOf(pieceId: number): PyramidSize {
+        return STOCK.sizeOf(pieceId)
+    }
+
+    // A turn is the actions its colour takes; the bids and the bids shown take none.
+    override actionFactionOf(action: GameAction): number | undefined {
+        if (isBid(action) || isRevealBids(action)) return undefined
+        return super.actionFactionOf(action)
+    }
+
+    powerShowOf(
+        action: GameAction,
+        scene: PowerScene<HydratedZarkCityGameState>
+    ): PowerShow | undefined {
+        return powerShowOf(action, scene)
+    }
+
+    // The spaces to tap: where a card may be laid, and the cards to fly from or move to.
+    spaceTargets: ReadonlySet<string> = $derived(new Set([...this.openings, ...this.cardTargets]))
+
+    // Every space a card may be laid, so those past the board's edge are drawn too.
+    markedSpaces: Space[] = $derived([...this.openings].map(parseKey))
+
+    readonly markedMinion = undefined
+    readonly cardSpaces: ReadonlyMap<string, string> = new Map()
+    readonly swapping = false
+
+    // Zark City's pyramids always stand upright.
+    readonly facingFor: FacingChoice | undefined = undefined
+    readonly facingOptional = false
+    readonly facingChoices: readonly Facing[] = []
+
+    chooseFacing(_facing: Facing | undefined) {}
 }
