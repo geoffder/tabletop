@@ -1,0 +1,492 @@
+import type { Attachment } from 'svelte/attachments'
+import { gsap } from 'gsap'
+import type { GameAction } from '@tabletop/common'
+import type { InPlay, TableState } from '../model/tableSession.svelte.js'
+import type { CardFlights } from './cardFlights.svelte.js'
+import {
+    type Flight,
+    type Spot,
+    type SpotOf,
+    spotOfFace,
+    TAROT_SHAPE
+} from './cardFlights.svelte.js'
+
+// What the hand's motion reads of the table's session.
+export interface HandMotionHost<U extends TableState> {
+    readonly gameState: U
+    readonly cardFlights: CardFlights
+    inPlayOf(state: U, actions: readonly GameAction[]): InPlay
+    shownDiscardOf(state: U, inPlay: InPlay): number[]
+    boardCardIds(state: U): readonly number[]
+    tradeIn(action: GameAction): { factionId: number; withId: number } | undefined
+}
+
+// The state and actions the hand, the cards in play over it and the discard pile show while a
+// change plays: the incoming ones, from the moment it starts; any state shown takes over.
+export type HandShown<U extends TableState = TableState> = {
+    state: U
+    actions: readonly GameAction[]
+}
+
+// Where a card shows by the hand: in the fan (held, or played from it and risen over it), lying
+// on the card played from the hand, in play over the hand with none played from it, or on top
+// of the discard pile.
+export type HandPlace = 'fan' | 'above' | 'played' | 'pile'
+
+// How many cards of the discard pile show, deep enough that every card discarded at once lands
+// on it.
+export const PILE_SHOWN = 8
+
+// A card moving between places drawn apart flies; one staying in its place eases to where the
+// change leaves it. Cards passed between places go one after another, then those drawn.
+const FLY = 0.38
+const SETTLE = 0.22
+// A card played from the hand rises out of it quickly: the targets it offers show only once the
+// change has played, and a tap should bring them almost at once.
+const RISE = 0.15
+const QUICK = 0.18
+const FADE = 0.16
+const PASS_GAP = 0.07
+const DRAW_START = 0.14
+const DRAW_GAP = 0.09
+const EASE = 'power2.inOut'
+
+type Seen = { spot: Spot; element: HTMLElement; place: HandPlace }
+
+// Where a card leaving the hand's area goes, or a card arriving comes from.
+type Away = { kind: 'spot'; spot: SpotOf; fadeIn?: boolean } | { kind: 'board' } | { kind: 'fade' }
+
+type Move =
+    | { kind: 'ease'; cardId: number; was: Seen; rises: boolean }
+    | { kind: 'fly'; cardId: number; key: string; was: Seen }
+    | { kind: 'arrive'; cardId: number; key?: string; from: Away }
+    | { kind: 'leave'; cardId: number; key: string; was: Seen; to: Away }
+
+type Plan = {
+    moves: Move[]
+    quick: boolean
+}
+
+// Moves the cards by the hand from one state to the next, on the change's own timeline: the
+// hand shows the incoming state as the change starts, each card that stays in its place eases
+// there from where it was, and each that changes place, arrives or leaves flies, over the
+// whole table (CardFlights), the card it becomes hidden until it lands.
+export class HandMotion<U extends TableState = TableState> {
+    shown: HandShown<U> | undefined = $derived.by(() => {
+        void this.session.gameState
+        return undefined
+    })
+
+    // While a change shows, nothing by the hand eases by its own transitions.
+    presenting = $state(false)
+
+    // How many times the board has come to rest from a refit of its own, for what stands clear
+    // of it to be placed again.
+    settled = $state(0)
+
+    boardSettled() {
+        this.settled++
+    }
+
+    private readonly cards = new Map<number, { element: HTMLElement; place: HandPlace }>()
+    private plan: Plan | undefined
+    private touched: HTMLElement[] = []
+    private hidden: HTMLElement[] = []
+
+    constructor(private readonly session: HandMotionHost<U>) {}
+
+    // A card shown by the hand, in its place.
+    card(cardId: number, place: HandPlace): Attachment<HTMLElement> {
+        return (element) => {
+            this.cards.set(cardId, { element, place })
+            return () => {
+                if (this.cards.get(cardId)?.element === element) this.cards.delete(cardId)
+            }
+        }
+    }
+
+    // Notes where each card by the hand shows now, before a change shows.
+    look() {
+        const seen = new Map<number, Seen>()
+        for (const [cardId, { element, place }] of this.cards) {
+            const spot = spotOfFace(element)
+            if (spot) seen.set(cardId, { spot, element, place })
+        }
+        this.before = seen
+    }
+
+    // Where a card shows by the hand now, as it is seen before the change shows.
+    spotBefore(cardId: number): Spot | undefined {
+        return this.before?.get(cardId)?.spot
+    }
+    private before: Map<number, Seen> | undefined
+
+    // Plans the change from `from` to `to` for the hand of `factionId`, before it shows: the
+    // flights it needs, for the table to draw before they fly. Cards the board's own flights
+    // carry off it (`boardFlown`) are left to them.
+    prepare({
+        from,
+        fromActions,
+        to,
+        toActions,
+        action,
+        quick,
+        factionId,
+        boardFlown
+    }: {
+        from: U
+        fromActions: readonly GameAction[]
+        to: U
+        toActions: readonly GameAction[]
+        action: GameAction | undefined
+        quick: boolean
+        factionId: number | undefined
+        boardFlown: ReadonlySet<number>
+    }): Flight[] {
+        const before = this.before ?? new Map<number, Seen>()
+        const was = placesOf(this.session, from, fromActions, factionId)
+        const will = placesOf(this.session, to, toActions, factionId)
+        const partner = partnerOf(this.session, from, to, action, factionId)
+        // A card played from the hand rises out of it, or, taken back, sinks into it, quicker than
+        // the rest of the fan settles.
+        const held = (state: U) =>
+            new Set(factionId === undefined ? [] : (state.faction(factionId).hand ?? []))
+        const heldBefore = held(from)
+        const heldAfter = held(to)
+        const places = this.session.cardFlights
+        const moves: Move[] = []
+        for (const [cardId, place] of will) {
+            const seen = before.get(cardId)
+            if (seen && was.get(cardId) === place && seen.place === place) {
+                const rises = heldBefore.has(cardId) !== heldAfter.has(cardId)
+                moves.push({ kind: 'ease', cardId, was: seen, rises })
+            } else if (seen) {
+                moves.push({ kind: 'fly', cardId, key: `hand-${cardId}`, was: seen })
+            } else {
+                const origin = originOf(this.session, cardId, from, to, partner)
+                moves.push({
+                    kind: 'arrive',
+                    cardId,
+                    key: origin.kind === 'fade' ? undefined : `hand-${cardId}`,
+                    from: origin
+                })
+            }
+        }
+        for (const [cardId, seen] of before) {
+            if (will.has(cardId) || boardFlown.has(cardId)) continue
+            moves.push({
+                kind: 'leave',
+                cardId,
+                key: `hand-${cardId}`,
+                was: seen,
+                to: destinationOf(this.session, cardId, from, to, partner)
+            })
+        }
+        this.plan = { moves, quick }
+        return moves.flatMap((move) =>
+            'key' in move && move.key !== undefined
+                ? [{ key: move.key, cardId: move.cardId, shape: TAROT_SHAPE }]
+                : []
+        )
+    }
+
+    // Shows the incoming state by the hand.
+    show(shown: HandShown<U>) {
+        this.presenting = true
+        this.shown = shown
+    }
+
+    // Puts the planned change on `timeline`, once the incoming state has rendered. Cards the
+    // board's flights bring to the discard pile (`landings`, by when each lands) are hidden
+    // there until they land; a card that came off the board without one comes from its space
+    // (`boardSpot`).
+    play(
+        timeline: gsap.core.Timeline,
+        landings: ReadonlyMap<number, number>,
+        boardSpot: (cardId: number) => SpotOf | undefined
+    ) {
+        const plan = this.plan
+        this.plan = undefined
+        if (!plan) return
+        const quick = plan.quick
+        const places = this.session.cardFlights
+        let passed = 0
+        let drawn = 0
+        const passAt = () => (quick ? 0 : passed++ * PASS_GAP)
+        const drawAt = () => {
+            if (quick) return 0
+            const start = passed > 0 ? DRAW_START : 0
+            return start + drawn++ * DRAW_GAP
+        }
+        const fly = quick ? QUICK : FLY
+        for (const move of plan.moves) {
+            if (move.kind === 'ease') {
+                const entry = this.cards.get(move.cardId)
+                const time = quick ? QUICK : move.rises ? RISE : SETTLE
+                if (entry) this.ease(timeline, entry, move.was.spot, time)
+                continue
+            }
+            if (move.kind === 'leave') {
+                const from = move.was.spot
+                const spot: SpotOf = () => from
+                if (move.to.kind === 'spot') {
+                    const at = passAt()
+                    const flyer = places.fly(timeline, move.key, spot, move.to.spot, {
+                        at,
+                        time: fly
+                    })
+                    if (flyer) {
+                        timeline.to(
+                            flyer,
+                            { opacity: 0, duration: fly * 0.2, ease: 'none' },
+                            at + fly * 0.8
+                        )
+                    }
+                } else {
+                    const flyer = places.fly(timeline, move.key, spot, spot, {
+                        at: 0,
+                        time: quick ? QUICK : FADE
+                    })
+                    if (flyer) {
+                        timeline.to(
+                            flyer,
+                            { opacity: 0, duration: quick ? QUICK : FADE, ease: 'none' },
+                            0
+                        )
+                    }
+                }
+                continue
+            }
+            const entry = this.cards.get(move.cardId)
+            if (!entry) continue
+            const element = entry.element
+            const to: SpotOf = () => spotOfFace(element)
+            if (move.kind === 'fly') {
+                const from = move.was.spot
+                this.flyIn(timeline, move.key, () => from, to, element, passAt(), fly)
+                continue
+            }
+            const landing = landings.get(move.cardId)
+            if (landing !== undefined) {
+                this.hideUntil(timeline, element, landing)
+                continue
+            }
+            const fromBoard = boardSpot(move.cardId)
+            if (fromBoard && move.key) {
+                this.flyIn(timeline, move.key, fromBoard, to, element, passAt(), fly)
+            } else if (move.from.kind === 'spot' && move.key) {
+                const at = move.from.fadeIn ? drawAt() : passAt()
+                this.flyIn(
+                    timeline,
+                    move.key,
+                    move.from.spot,
+                    to,
+                    element,
+                    at,
+                    fly,
+                    move.from.fadeIn
+                )
+            } else {
+                this.touched.push(element)
+                timeline.fromTo(
+                    element,
+                    { opacity: 0 },
+                    { opacity: 1, duration: quick ? QUICK : FADE, ease: 'none' },
+                    0
+                )
+            }
+        }
+    }
+
+    // Ends the change by the hand: every card where the incoming state draws it.
+    settle() {
+        for (const element of this.touched) {
+            gsap.killTweensOf(element)
+            gsap.set(element, { clearProps: 'transform,transformOrigin,opacity' })
+        }
+        this.touched = []
+        for (const element of this.hidden) element.style.visibility = ''
+        this.hidden = []
+        this.plan = undefined
+        this.before = undefined
+        this.presenting = false
+    }
+
+    // A card staying in its place eases there from where it showed: moved, turned and sized
+    // from there, by the element that holds it in its place.
+    private ease(
+        timeline: gsap.core.Timeline,
+        { element, place }: { element: HTMLElement; place: HandPlace },
+        was: Spot,
+        time: number
+    ) {
+        const now = spotOfFace(element)
+        // A card of the fan is held in its place by its slot.
+        const mover = (place === 'fan' ? element.closest<HTMLElement>('.slot') : null) ?? element
+        if (!now) return
+        const dx = was.x - now.x
+        const dy = was.y - now.y
+        const turn = was.turn - now.turn
+        const scale = now.width > 0 ? was.width / now.width : 1
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(turn) < 0.1) {
+            if (Math.abs(scale - 1) < 0.005) return
+        }
+        const box = mover.getBoundingClientRect()
+        // Screen pixels to the mover's own, as a card in play is drawn scaled.
+        const k = mover.offsetWidth > 0 ? box.width / mover.offsetWidth : 1
+        this.touched.push(mover)
+        gsap.set(mover, {
+            transformOrigin: `${(now.x - box.left) / k}px ${(now.y - box.top) / k}px`
+        })
+        timeline.fromTo(
+            mover,
+            { x: dx / k, y: dy / k, rotation: turn, scale },
+            { x: 0, y: 0, rotation: 0, scale: 1, duration: time, ease: EASE },
+            0
+        )
+    }
+
+    // A card flies to its place from `from`, the card there hidden until it lands.
+    private flyIn(
+        timeline: gsap.core.Timeline,
+        key: string,
+        from: SpotOf,
+        to: SpotOf,
+        element: HTMLElement,
+        at: number,
+        time: number,
+        fadeIn = false
+    ) {
+        const flyer = this.session.cardFlights.fly(timeline, key, from, to, { at, time, fadeIn })
+        if (!flyer) return
+        this.hideUntil(timeline, element, at + time)
+        timeline.set(flyer, { opacity: 0 }, at + time)
+    }
+
+    private hideUntil(timeline: gsap.core.Timeline, element: HTMLElement, at: number) {
+        this.hidden.push(element)
+        element.style.visibility = 'hidden'
+        timeline.call(() => (element.style.visibility = ''), [], at)
+    }
+}
+
+// Where each card by the hand of `factionId` shows in a state.
+function placesOf<U extends TableState>(
+    session: HandMotionHost<U>,
+    state: U,
+    actions: readonly GameAction[],
+    factionId: number | undefined
+): Map<number, HandPlace> {
+    const places = new Map<number, HandPlace>()
+    const inPlay = session.inPlayOf(state, actions)
+    const hand = factionId === undefined ? [] : (state.faction(factionId).hand ?? [])
+    for (const cardId of hand) places.set(cardId, 'fan')
+    const played = inPlay.played
+    const out =
+        played !== undefined &&
+        factionId !== undefined &&
+        state.turn?.factionId === factionId &&
+        !hand.includes(played)
+            ? played
+            : undefined
+    if (out !== undefined) places.set(out, 'fan')
+    for (const cardId of inPlay.cards) {
+        if (cardId === out) continue
+        places.set(cardId, out === undefined ? 'played' : 'above')
+    }
+    for (const cardId of session.shownDiscardOf(state, inPlay).slice(-PILE_SHOWN)) {
+        if (!places.has(cardId)) places.set(cardId, 'pile')
+    }
+    return places
+}
+
+// The colour the hand shown trades with in a change: named by a trade's own metadata, or, as
+// Undo takes one back, the colour whose hand changed size the other way.
+function partnerOf<U extends TableState>(
+    session: HandMotionHost<U>,
+    from: U,
+    to: U,
+    action: GameAction | undefined,
+    factionId: number | undefined
+): number | undefined {
+    if (factionId === undefined) return undefined
+    if (action) {
+        const trade = session.tradeIn(action)
+        if (!trade) return undefined
+        if (factionId === trade.factionId) return trade.withId
+        return trade.withId === factionId ? trade.factionId : undefined
+    }
+    const mine = to.faction(factionId).handCount - from.faction(factionId).handCount
+    if (mine === 0 && sameHand(from, to, factionId)) return undefined
+    const swapped = to.factions.find(
+        (faction) =>
+            faction.id !== factionId &&
+            faction.handCount - from.faction(faction.id).handCount === -mine &&
+            !sameHand(from, to, faction.id)
+    )
+    return swapped?.id
+}
+
+function sameHand(from: TableState, to: TableState, factionId: number): boolean {
+    const was = from.faction(factionId).hand
+    const now = to.faction(factionId).hand
+    if (!was || !now) return true
+    return was.length === now.length && was.every((cardId) => now.includes(cardId))
+}
+
+// Where a card arriving by the hand comes from: the discard pile, the draw pile, the colour it
+// was traded from, or nowhere shown, when it fades in.
+function originOf<U extends TableState>(
+    session: HandMotionHost<U>,
+    cardId: number,
+    from: U,
+    to: U,
+    partner: number | undefined
+): Away {
+    const places = session.cardFlights
+    if (session.boardCardIds(from).includes(cardId)) {
+        return { kind: 'board' }
+    }
+    if (from.discard.includes(cardId)) {
+        const pile = places.discardPileSpot()
+        if (pile) return { kind: 'spot', spot: pile }
+    }
+    if (to.deck.remaining < from.deck.remaining) {
+        const deck = places.drawPileSpot()
+        if (deck) return { kind: 'spot', spot: deck, fadeIn: true }
+    }
+    if (partner !== undefined) {
+        const fan = places.factionSpot(partner)
+        if (fan) return { kind: 'spot', spot: fan }
+    }
+    return { kind: 'fade' }
+}
+
+// Where a card leaving the hand's area goes: onto the board (the board's flights carry it), the
+// discard pile, back on the draw pile, to the colour it is traded to, or nowhere shown, when it
+// fades where it was.
+function destinationOf<U extends TableState>(
+    session: HandMotionHost<U>,
+    cardId: number,
+    from: U,
+    to: U,
+    partner: number | undefined
+): Away {
+    const places = session.cardFlights
+    if (session.boardCardIds(to).includes(cardId)) {
+        return { kind: 'fade' }
+    }
+    if (to.discard.includes(cardId)) {
+        const pile = places.discardPileSpot()
+        if (pile) return { kind: 'spot', spot: pile }
+    }
+    if (to.deck.remaining > from.deck.remaining) {
+        const deck = places.drawPileSpot()
+        if (deck) return { kind: 'spot', spot: deck }
+    }
+    if (partner !== undefined) {
+        const fan = places.factionSpot(partner)
+        if (fan) return { kind: 'spot', spot: fan }
+    }
+    return { kind: 'fade' }
+}

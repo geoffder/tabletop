@@ -1,0 +1,50 @@
+import * as Type from 'typebox'
+
+// The coins on the cards drawn larger, as a share of their settled size: the view menu's slider
+// runs from `min` to `max` in steps of `step`.
+export const COIN_SIZE_RANGE = { min: 1, max: 1.8, step: 0.05 } as const
+
+// How a player likes the table drawn, the same for every card-territory title: titles spread
+// these into their own preferences, with any of their own beside them.
+export const TABLE_VIEW_PREFERENCES = {
+    // Looked at from straight above instead of from the near side of the table.
+    flatBoard: Type.Boolean(),
+    // Square tiles in place of tall cards, for a more compact board.
+    squareCards: Type.Boolean(),
+    // The table seen from a quarter round, its long way across the screen turned upright.
+    turnedBoard: Type.Boolean(),
+    // Plain faces with the powers' icons in place of the art.
+    plainFaces: Type.Boolean(),
+    // The plain faces dark, their drawing pale and a pale line round their edge.
+    darkFaces: Type.Boolean(),
+    // A name banner in the style of the art's own on the pip cards, whose art has none.
+    pipNames: Type.Boolean(),
+    // The minor cards' numbers in their corners on the art, as a playing card's index, so a
+    // card's value reads at a glance without knowing the deck.
+    cornerIndices: Type.Boolean(),
+    // On the plain faces, the card washed in its suit's colour (the majors' plum).
+    colourWash: Type.Boolean(),
+    // The coins on the cards drawn flat, without the edge that makes them thick.
+    flatCoins: Type.Boolean(),
+    // The coins on the cards drawn larger than their settled size (COIN_SIZE_RANGE).
+    coinSize: Type.Number({ minimum: COIN_SIZE_RANGE.min, maximum: COIN_SIZE_RANGE.max }),
+    // The turns since the viewer's own marked on the board in each colour.
+    recentTurns: Type.Boolean()
+}
+
+export const TableViewPreferences = Type.Object(TABLE_VIEW_PREFERENCES)
+export type TableViewValues = Type.Static<typeof TableViewPreferences>
+
+export const TABLE_VIEW_DEFAULTS: TableViewValues = {
+    flatBoard: false,
+    squareCards: false,
+    turnedBoard: false,
+    plainFaces: false,
+    darkFaces: false,
+    pipNames: true,
+    cornerIndices: false,
+    colourWash: false,
+    flatCoins: false,
+    coinSize: 1,
+    recentTurns: true
+}
