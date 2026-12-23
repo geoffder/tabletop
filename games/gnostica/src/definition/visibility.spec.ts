@@ -1,6 +1,8 @@
 import {
     assert,
+    type GameAction,
     playerUndoRestriction,
+    Prng,
     PlayerUndoRestriction,
     type Visibility
 } from '@tabletop/common'
@@ -9,9 +11,21 @@ import { GnosticaGameStateValidator, type GnosticaProjectedState } from '../mode
 import { Sides } from './config.js'
 import { GnosticaRuntime } from './runtime.js'
 import { ActionType } from './actions.js'
-import { actionBase, createGame, execute, playerIdsFor, startGame } from './tests/playthrough.js'
+import { isRollZodiac } from '../actions/rollZodiac.js'
+import { isDrawCards } from '../actions/drawCards.js'
+import {
+    actionBase,
+    chooseAction,
+    createGame,
+    engine,
+    execute,
+    type GnosticaGame,
+    MASTER_SEED,
+    playerIdsFor,
+    startGame
+} from './tests/playthrough.js'
 import { pyramid, SPOT, Table } from './tests/position.js'
-import { Major, Suit } from '../model/cards.js'
+import { ALL_CARDS, Major, Suit } from '../model/cards.js'
 import { Facing } from '../model/pyramids.js'
 import { legalUses } from '../model/candidates.js'
 import { type PowerUse, UseKind } from '../model/uses.js'
@@ -67,6 +81,129 @@ describe('what each Perspective sees', () => {
                 config: game.config
             })
             expect('cardId' in seen && seen.cardId !== undefined).toBe(own)
+        }
+    })
+})
+
+// Every card of a populated hypothetical game, wherever it lies.
+function everyCard(state: GnosticaProjectedState): number[] {
+    return [
+        ...state.board.territories.map((territory) => territory.cardId),
+        ...state.discard,
+        ...state.bidPool,
+        ...state.deck.items,
+        ...state.factions.flatMap((faction) => [
+            ...(faction.hand ?? []),
+            ...(faction.bid === undefined ? [] : [faction.bid])
+        ])
+    ]
+}
+
+// What every Perspective of `state` must hold to: its own hands and bids alone, no draw pile, no
+// seeds; a view that hydrates, and that a hypothetical game fills in to a canonical whole.
+function expectSecretsKept(game: GnosticaGame, state: GnosticaProjectedState) {
+    for (const perspective of perspectives(state)) {
+        const view = project(state, perspective, game.config)
+        for (const faction of view.factions) {
+            const own = perspective.kind === 'player' && perspective.playerId === faction.playerId
+            expect(faction.hand !== undefined).toBe(own)
+            if (!own) expect(faction.bid).toBeUndefined()
+        }
+        expect(view).not.toHaveProperty('masterSeed')
+        expect(view.protectedPrng).toEqual({ seed: 0, invocations: 0 })
+        expect(view.deck.items).toEqual([])
+        expect(view.deck.remaining).toBe(state.deck.remaining)
+        expect(() => GnosticaRuntime.hydrator.hydrateState(view)).not.toThrow()
+
+        const explored = GnosticaRuntime.exploration.createFromProjectedState({
+            game,
+            state: view,
+            actions: [],
+            perspective,
+            random: new Prng({ seed: 7, invocations: 0 }).random
+        })
+        assert(GnosticaGameStateValidator.Check(explored), 'A hypothetical game is canonical')
+        expect(explored.deck.items).toHaveLength(state.deck.remaining)
+        expect(explored.deck.remaining).toBe(state.deck.remaining)
+        expect(everyCard(explored).toSorted((a, b) => a - b)).toEqual(ALL_CARDS)
+        for (const faction of explored.factions) {
+            expect(faction.hand).toHaveLength(faction.handCount)
+        }
+    }
+}
+
+function projectAction(
+    game: GnosticaGame,
+    action: GameAction,
+    perspective: Visibility.Perspective
+) {
+    return GnosticaRuntime.visibility.actions.project(action, perspective, { config: game.config })
+}
+
+describe('secrets in each Perspective', () => {
+    it('hide the seeds and the hands, and fill in a hypothetical game mid-bid', () => {
+        const { game, state } = startGame(createGame({}, playerIdsFor(3)))
+        expectSecretsKept(game, state)
+        const first = state.factions[0]
+        const cardId = first?.hand?.[0]
+        assert(first !== undefined && cardId !== undefined, 'A colour holds cards')
+        const bid = {
+            ...actionBase(game, first.playerId),
+            type: ActionType.Bid,
+            factionId: first.id,
+            cardId
+        }
+        expectSecretsKept(game, execute(game, state, bid))
+    })
+
+    it('show only the hands each player now holds after a trade', () => {
+        const table = Table.at({
+            territories: [{ x: 0, y: 0, cardId: Major.Justice }],
+            pyramids: [pyramid(10, 0, 0, Facing.East), pyramid(20, 1, 0)],
+            hands: [[SPOT(Suit.Cups)], [SPOT(Suit.Rods), SPOT(Suit.Swords)]]
+        })
+        table.activate(0, 0).use({ kind: UseKind.Trade, minionId: 10, pieceId: 20 })
+        expect(table.state.factions[0]?.hand).toEqual([SPOT(Suit.Rods), SPOT(Suit.Swords)])
+        expectSecretsKept(table.game, table.state)
+    })
+
+    it('show the cards drawn only to the player who drew them', () => {
+        const table = Table.at({ pyramids: [pyramid(0, 0, 0)], hands: [[SPOT(Suit.Cups)]] })
+        table.draw([], 3)
+        const draw = table.actions.find((action) => isDrawCards(action))
+        assert(isDrawCards(draw) && draw.metadata !== undefined, 'The draw was recorded')
+        expect(draw.metadata.drawn).toHaveLength(3)
+        for (const perspective of perspectives(table.state)) {
+            const actor = perspective.kind === 'player' && perspective.playerId === draw.playerId
+            const seen = projectAction(table.game, draw, perspective)
+            assert(isDrawCards(seen), 'Still a draw')
+            expect(seen.metadata?.drawn).toEqual(actor ? draw.metadata.drawn : undefined)
+            expect(seen.metadata?.drawnCount).toBe(3)
+        }
+    })
+
+    it('show nobody the cards a Star Wheel roll draws', () => {
+        const created = createGame({ starWheel: true }, playerIdsFor(3))
+        const { game, state: start } = startGame(created, MASTER_SEED)
+        const random = new Prng({ seed: 3, invocations: 0 }).random
+        let state = start
+        let roll: GameAction | undefined
+        for (let step = 0; step < 4000 && roll === undefined; step++) {
+            const action = chooseAction(game, state, random)
+            assert(action !== undefined, `An action in ${state.machineState}`)
+            const result = engine.executeCanonicalAction({ game, state, action })
+            roll = result.processedActions.find(
+                (processed) => isRollZodiac(processed) && (processed.metadata?.drawnCount ?? 0) > 0
+            )
+            state = result.updatedState
+        }
+        assert(isRollZodiac(roll) && roll.metadata !== undefined, 'A roll drew cards')
+        for (const perspective of perspectives(state)) {
+            const seen = projectAction(game, roll, perspective)
+            assert(isRollZodiac(seen), 'Still a roll')
+            expect(seen.metadata?.drawn).toBeUndefined()
+            expect(seen.metadata?.drawnCount).toBe(roll.metadata.drawnCount)
+            expect(seen.metadata?.roll).toBe(roll.metadata.roll)
         }
     })
 })
