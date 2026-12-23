@@ -1,14 +1,10 @@
 import {
-    GameSession,
     getStagedSelectionValue,
-    type PresentedTransition,
     pushStagedSelectionValue,
     setStagedSelectionValue,
-    type StagedSelectionState,
-    type TitlePreferences,
-    undoableStagedSelection
+    type TitlePreferences
 } from '@tabletop/frontend-components'
-import type { Color, GameAction } from '@tabletop/common'
+import type { GameAction } from '@tabletop/common'
 import {
     type Facing,
     isConnected,
@@ -28,7 +24,6 @@ import {
     type InPlay,
     type PowerScene,
     type PowerShow,
-    pyramidPlayerColorPalette,
     type TableBoard
 } from '@tabletop/card-territory-ui'
 import {
@@ -61,15 +56,11 @@ import {
     type ZarkCityProjectedState
 } from '@tabletop/zark-city'
 import { powerShowOf } from '$lib/board/powerShow.js'
-
-type SessionOptions = ConstructorParameters<
-    typeof GameSession<ZarkCityProjectedState, HydratedZarkCityGameState>
->[0]
+import { describeAction } from '$lib/history/describe.js'
 
 // What the player is part way through choosing: cards picked from the hand, a pyramid of theirs,
 // a card to fly from, or an attack's target.
 type ChoiceValues = { cards: number[]; piece: number; from: string; victim: number }
-type ChoiceSelection = StagedSelectionState<ChoiceValues>
 const ChoiceOrder = [
     'cards',
     'piece',
@@ -100,44 +91,16 @@ export class ZarkCityGameSession extends CardTableSession<
 
     // ---- Who is acting ----
 
-    myFaction: HydratedFaction | undefined = $derived.by(() => {
-        const playerId = this.myPlayer?.id
-        return this.gameState.factions.find((faction) => faction.playerId === playerId)
-    })
+    // Each player has one colour.
+    myFaction: HydratedFaction | undefined = $derived(this.myFactions[0])
 
-    myFactions: HydratedFaction[] = $derived(this.myFaction ? [this.myFaction] : [])
-
-    // The viewer's colour while it may act: its bid, its starting card, or its turn.
-    actingFaction: HydratedFaction | undefined = $derived(
-        !this.isViewingHistory &&
-            this.myPlayer !== undefined &&
-            this.gameState.activePlayerIds.includes(this.myPlayer.id)
-            ? this.myFaction
-            : undefined
-    )
-
-    // Each player has one colour, so the hand shown is always theirs.
-    handOfTurn: HydratedFaction | undefined = $derived(this.myFaction)
-    shownHandFaction: HydratedFaction | undefined = $derived(this.myFaction)
-    readonly lookingAtOtherHand = false
-
-    showHand(_factionId: number) {}
-
-    factionLabel(factionId: number): string {
-        return this.factionName(factionId)
+    // The game waits on a colour for its bid, its starting card, or its turn.
+    protected awaits(faction: HydratedFaction): boolean {
+        return this.gameState.activePlayerIds.includes(faction.playerId)
     }
 
-    swatchOf(color: Color): string {
-        return pyramidPlayerColorPalette[color]?.fill ?? color
-    }
-
-    private canAct(type: ActionType): boolean {
-        return (
-            !this.isViewingHistory &&
-            this.myPlayer !== undefined &&
-            this.gameState.activePlayerIds.includes(this.myPlayer.id) &&
-            this.validActionTypes.includes(type)
-        )
+    protected describeAction(action: GameAction): string | undefined {
+        return describeAction(action, (factionId) => this.factionLabel(factionId))
     }
 
     canBid = $derived(this.canAct(ActionType.Bid))
@@ -151,48 +114,19 @@ export class ZarkCityGameSession extends CardTableSession<
 
     // ---- The selection ----
 
-    private selectionOwner: string | undefined = $state(undefined)
-    private selection: ChoiceSelection = $state({})
-    private own: ChoiceSelection = $derived(
-        this.selectionOwner === this.myPlayer?.id ? this.selection : {}
-    )
-
-    constructor(options: SessionOptions) {
-        super(options)
-        this.localSelections.register(
-            undoableStagedSelection(
-                ChoiceOrder,
-                () => this.own,
-                (selection) => this.select(selection)
-            )
-        )
-    }
-
-    override keepsLocalSelections(_transition: PresentedTransition): boolean {
-        return false
-    }
-
-    override beforeNewState(transition: PresentedTransition) {
-        super.beforeNewState(transition)
-        this.selection = {}
-    }
-
-    private select(selection: ChoiceSelection) {
-        this.selectionOwner = this.myPlayer?.id
-        this.selection = selection
-    }
+    private selection = this.ownSelection<ChoiceValues>(ChoiceOrder)
 
     picks: number[] = $derived(
-        getStagedSelectionValue<ChoiceValues, 'cards'>(this.own, 'cards') ?? []
+        getStagedSelectionValue<ChoiceValues, 'cards'>(this.selection.current, 'cards') ?? []
     )
     selectedPiece: number | undefined = $derived(
-        getStagedSelectionValue<ChoiceValues, 'piece'>(this.own, 'piece')
+        getStagedSelectionValue<ChoiceValues, 'piece'>(this.selection.current, 'piece')
     )
     private flyFromKey: string | undefined = $derived(
-        getStagedSelectionValue<ChoiceValues, 'from'>(this.own, 'from')
+        getStagedSelectionValue<ChoiceValues, 'from'>(this.selection.current, 'from')
     )
     victim: number | undefined = $derived(
-        getStagedSelectionValue<ChoiceValues, 'victim'>(this.own, 'victim')
+        getStagedSelectionValue<ChoiceValues, 'victim'>(this.selection.current, 'victim')
     )
 
     // What the cards picked are for: a bid, a discard, a card to build, an ace to fly, or face
@@ -229,11 +163,11 @@ export class ZarkCityGameSession extends CardTableSession<
             : this.canBid || (isNumberCard(cardId) && !this.canDiscard)
               ? [cardId]
               : [...this.picks, cardId]
-        this.select(pushStagedSelectionValue({}, ChoiceOrder, 'cards', picks))
+        this.selection.set(pushStagedSelectionValue({}, ChoiceOrder, 'cards', picks))
     }
 
     letGo() {
-        this.select({})
+        this.selection.set({})
     }
 
     // ---- Spaces and pieces marked ----
@@ -314,11 +248,19 @@ export class ZarkCityGameSession extends CardTableSession<
     tapPiece(pieceId: number) {
         if (!this.choosing) return
         if (this.pickedFor === 'attack' && this.pieceTargets.has(pieceId)) {
-            this.select(setStagedSelectionValue(this.own, ChoiceOrder, 'victim', pieceId, 'manual'))
+            this.selection.set(
+                setStagedSelectionValue(
+                    this.selection.current,
+                    ChoiceOrder,
+                    'victim',
+                    pieceId,
+                    'manual'
+                )
+            )
             return
         }
         if (this.picks.length === 0 && this.pieceTargets.has(pieceId)) {
-            this.select(setStagedSelectionValue({}, ChoiceOrder, 'piece', pieceId, 'manual'))
+            this.selection.set(setStagedSelectionValue({}, ChoiceOrder, 'piece', pieceId, 'manual'))
             return
         }
         const piece = this.gameState.board.pyramid(pieceId)
@@ -361,7 +303,15 @@ export class ZarkCityGameSession extends CardTableSession<
         }
         if (this.cardTargets.has(key)) {
             if (this.pickedFor === 'fly') {
-                this.select(setStagedSelectionValue(this.own, ChoiceOrder, 'from', key, 'manual'))
+                this.selection.set(
+                    setStagedSelectionValue(
+                        this.selection.current,
+                        ChoiceOrder,
+                        'from',
+                        key,
+                        'manual'
+                    )
+                )
             } else if (this.selectedPiece !== undefined) {
                 this.act(
                     this.createPlayerAction(Move, {
@@ -491,10 +441,6 @@ export class ZarkCityGameSession extends CardTableSession<
         return this.winningBlock
     }
 
-    factionName(factionId: number): string {
-        return this.getPlayerName(this.gameState.faction(factionId).playerId)
-    }
-
     // ---- What the shared hand and piles read ----
 
     // No card stays in play over the hand: a card built goes straight to the board, and cards
@@ -545,7 +491,7 @@ export class ZarkCityGameSession extends CardTableSession<
     }
 
     protected clearPlay() {
-        this.select({})
+        this.selection.set({})
     }
 
     protected takesCard(_action: GameAction): boolean {

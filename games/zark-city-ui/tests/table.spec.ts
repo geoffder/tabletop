@@ -18,6 +18,7 @@ test('a pyramid moved onto the last card of a power block wins', async ({ page }
     await page.locator('[aria-label="Pyramid 1"]').click({ force: true })
     await expect(page.locator('.panel')).toContainText('Tap a card beside it')
     await page.locator('[aria-label="Space 1, 1"]').click({ force: true })
-    await expect(page.locator('.panel')).toContainText('holds a power block and wins')
+    await expect(page.locator('.panel')).toContainText('Alice won')
+    await expect(page.locator('.panel')).toContainText('power block')
     expect(errors).toEqual([])
 })

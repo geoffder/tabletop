@@ -1,32 +1,21 @@
 <script lang="ts">
-    import { cardName, MachineState } from '@tabletop/zarcana'
-    import { PowerCoin, PromptPanel } from '@tabletop/card-territory-ui'
+    import { cardName } from '@tabletop/zarcana'
+    import { GameEnd, PowerCoin, PromptPanel } from '@tabletop/card-territory-ui'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { describeAction } from '$lib/history/describe.js'
     import { powerCoin } from '$lib/board/cardFaces.js'
     import { powerDoes } from '$lib/model/names.js'
 
     const session = getGameSession()
     const state = $derived(session.gameState)
     const frame = $derived(state.currentFrame())
-    const ended = $derived(state.result !== undefined && !session.isViewingHistory)
-    const acting = $derived(
-        !session.isViewingHistory && !ended && session.actingFaction !== undefined
-    )
     const drawCounts = $derived(Array.from({ length: session.drawRoom }, (_, index) => index + 1))
     const nameOf = (factionId: number) => session.factionLabel(factionId)
-    // While waiting: the last thing that happened.
-    const lastLine = $derived.by(() => {
-        for (const action of session.actions.slice(0, state.actionCount).toReversed()) {
-            const line = describeAction(action, nameOf)
-            if (line) return line
-        }
-        return undefined
-    })
-    const winners = $derived(
+    // The final scores, the winners' first.
+    const scores = $derived(
         state.factions
-            .filter((faction) => state.winningPlayerIds.includes(faction.playerId))
-            .map((faction) => nameOf(faction.id))
+            .toSorted((a, b) => state.scoreOf(b.id) - state.scoreOf(a.id))
+            .map((faction) => `${nameOf(faction.id)} ${state.scoreOf(faction.id)}`)
+            .join(', ')
     )
 </script>
 
@@ -35,17 +24,13 @@
 {/snippet}
 
 <PromptPanel>
-    {#if ended}
+    {#if session.ended}
+        <GameEnd>
+            {#snippet detail()}Final scores: {scores}{/snippet}
+        </GameEnd>
+    {:else if !session.acting}
         <span
-            >{winners.join(' and ')}
-            {winners.length > 1 ? 'share the win' : 'wins'}:
-            {state.factions
-                .map((faction) => `${nameOf(faction.id)} ${state.scoreOf(faction.id)}`)
-                .join(', ')}</span
-        >
-    {:else if !acting}
-        <span
-            >{lastLine ??
+            >{session.lastLine ??
                 (session.isViewingHistory ? 'The game begins' : 'Bidding for first place')}</span
         >
     {:else if session.canBid}
