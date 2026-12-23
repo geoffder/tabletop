@@ -169,6 +169,28 @@ write(
     )
 )
 
+// Three players and every edge line filled. Walls along row E and out from E5 to the far right
+// and near left corners make four regions: red's, blue's and yellow's, and the near right one,
+// sealed by blue and yellow gates, which stays dry and scores for no one. Black sticks from A5 to
+// E5 would split it into a blue region and a yellow one.
+write(
+    'shared-region',
+    'Shared region',
+    position(3, [
+        {
+            color: StickColor.Black,
+            lines: [
+                ...path('E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'E9'),
+                ...path('E5', 'F6', 'G7', 'H8', 'I9'),
+                ...path('E5', 'D4', 'C3', 'B2', 'A1')
+            ]
+        },
+        { color: StickColor.Red, lines: [...FAR_LEFT, ...FAR] },
+        { color: StickColor.Blue, lines: [...NEAR_LEFT, ...NEAR] },
+        { color: StickColor.Yellow, lines: [...FAR_RIGHT, ...NEAR_RIGHT] }
+    ])
+)
+
 // Three players. Carol (yellow) has placed all her sticks and Alice and Bob two each still to
 // place. Bob has one inner line left that takes a black stick; once he places it, Carol has no
 // stick she can place and the game ends.

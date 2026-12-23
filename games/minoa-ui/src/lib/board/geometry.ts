@@ -6,10 +6,19 @@ export const SPACING = 60
 // in proportion to the nestorgames mat (measured on a photo of the set).
 export const DOT_RADIUS = SPACING * 0.115
 export const PRINT_WIDTH = SPACING * 0.09
+// A black stick is square across, as the wooden sticks are.
 export const STICK = {
     length: SPACING * 0.8,
-    width: SPACING * 0.15,
-    height: SPACING * 0.13
+    width: SPACING * 0.14,
+    height: SPACING * 0.14
+}
+// A stone: a long pebble lying on its line, clear of the posts' hexagons.
+export const STONE = {
+    length: SPACING * 0.7,
+    width: SPACING * 0.2,
+    height: SPACING * 0.11,
+    // On an edge line it lies this far out from the line, where the coloured pieces lie.
+    outset: SPACING * 0.07
 }
 // The coloured pieces lie on the edge line, between its posts, tapering outward: their outer
 // side shorter, its corners cut at 60°.
@@ -20,6 +29,18 @@ export const WEDGE = {
     // Back from each post at the edge line, clear of its hexagon.
     trim: SPACING * 0.1
 }
+// The walls-and-water design. Every post is a hexagonal hub, flat towards each of its lines, and
+// every wall the same block fitting between two hubs; a gate is a wall in its player's colour.
+export const HUB = { apothem: SPACING * 0.13 }
+export const WALL = {
+    length: SPACING - HUB.apothem * 2,
+    width: SPACING * 0.15,
+    height: SPACING * 0.15
+}
+// The notch across a gate's top the water comes in by, as wide as it is round: its floor this far
+// below the top. A filled region's water stands half way up it.
+export const NOTCH = { width: SPACING * 0.13, depth: SPACING * 0.07 }
+export const WATER_LEVEL = WALL.height - NOTCH.depth / 2
 // The white board reaches this far beyond the edge line.
 const BOARD_MARGIN = SPACING * 0.36
 const FRAME_MARGIN = SPACING * 0.06

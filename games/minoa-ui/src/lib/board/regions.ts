@@ -51,8 +51,8 @@ function postPoint(post: number): PlanePoint {
     return planeOf(POSTS[post])
 }
 
-export function regionPath(region: Pick<Region, 'triangles'>, view: BoardView): string {
+export function regionPath(region: Pick<Region, 'triangles'>, view: BoardView, height = 0): string {
     return regionLoops(region)
-        .map((loop) => view.path(loop))
+        .map((loop) => view.path(loop, height))
         .join(' ')
 }

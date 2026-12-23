@@ -34,14 +34,14 @@
         "winningPlayerIds": [],
         "seed": 3367980177,
         "activePlayerIds": ["player-2"],
-        "createdAt": "2026-12-23T06:01:57.313Z",
+        "createdAt": "2026-12-23T19:20:26.108Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-23T06:01:57.313Z"
+        "startedAt": "2026-12-23T19:20:26.109Z"
     },
     "state": {
         "systemVersion": 3,
-        "id": "UBFONFFPqdZpbNB55jgch",
+        "id": "lOoiRghB8w4jthrLLobsY",
         "gameId": "scenario-no-move-left",
         "seed": 3367980177,
         "prng": {

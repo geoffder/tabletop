@@ -28,14 +28,14 @@
         "winningPlayerIds": [],
         "seed": 3367980177,
         "activePlayerIds": ["player-1"],
-        "createdAt": "2026-12-23T06:01:57.297Z",
+        "createdAt": "2026-12-23T19:20:26.088Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-23T06:01:57.297Z"
+        "startedAt": "2026-12-23T19:20:26.088Z"
     },
     "state": {
         "systemVersion": 3,
-        "id": "EFCDn8E48A_9Vzdff4Sa2",
+        "id": "yqIzzIbt4qGbgzjVGdW7A",
         "gameId": "scenario-last-region",
         "seed": 3367980177,
         "prng": {

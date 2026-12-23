@@ -70,6 +70,19 @@
     --minoa-tint-yellow: #f6c51c;
     --minoa-tint-green: #3dbb5c;
     /* Lines a black stick may not take, as the rules' figure marks them. */
+    --minoa-water-red-light: #f6b3a6;
+    --minoa-water-red-deep: #e46a56;
+    --minoa-water-red-line: #8e2416;
+    --minoa-water-blue-light: #aacdf6;
+    --minoa-water-blue-deep: #4f8fe0;
+    --minoa-water-blue-line: #12408a;
+    --minoa-water-yellow-light: #fbe49a;
+    --minoa-water-yellow-deep: #efc43c;
+    --minoa-water-yellow-line: #8a6500;
+    --minoa-water-green-light: #a9e0b5;
+    --minoa-water-green-deep: #4fb466;
+    --minoa-water-green-line: #145e26;
+
     --minoa-forbidden: #e0402e;
     /* Marks for choices, drawn over a dark band so they read on any colour. */
     --minoa-mark: #5ef0ff;
@@ -78,4 +91,38 @@
     --minoa-recent-blue: #2e6cd1;
     --minoa-recent-yellow: #e0a800;
     --minoa-recent-green: #2e9e4b;
+}
+
+/* Trial boards for the stone walls-and-water design (board/trial.ts). */
+.minoa-table[data-minoa-board='earth'] {
+    --minoa-mat: #ddd6c7;
+    --minoa-mat-side: #b5aa95;
+    --minoa-print: #cbc1ad;
+    --minoa-table: #e9dfcb;
+    --minoa-table-deep: #cfbd9b;
+}
+.minoa-table[data-minoa-board='limestone'] {
+    --minoa-mat: #eee6d5;
+    --minoa-mat-side: #c4b597;
+    --minoa-print: #d9cdb4;
+    --minoa-table: #e9dfcb;
+    --minoa-table-deep: #cfbd9b;
+}
+.minoa-table[data-minoa-board='sandstone'] {
+    --minoa-mat: #e4c79f;
+    --minoa-mat-side: #b08a5f;
+    --minoa-print: #cfae80;
+    --minoa-table: #b98563;
+    --minoa-table-deep: #8f5d3f;
+    --minoa-label: #fbf1e2;
+    --minoa-table-ink: #fbf1e2;
+}
+.minoa-table[data-minoa-board='granite'] {
+    --minoa-mat: #dcdcd7;
+    --minoa-mat-side: #9c9d98;
+    --minoa-print: #c3c3bc;
+    --minoa-table: #a9b2b5;
+    --minoa-table-deep: #7f898e;
+    --minoa-label: #1f2427;
+    --minoa-table-ink: #1f2427;
 }

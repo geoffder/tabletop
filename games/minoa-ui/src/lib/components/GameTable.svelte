@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { TRIAL } from '$lib/board/trial.js'
     import type { Attachment } from 'svelte/attachments'
     import { MediaQuery } from 'svelte/reactivity'
     import {
@@ -152,7 +153,7 @@
     </div>
 {/snippet}
 
-<div class="minoa-table">
+<div class="minoa-table" data-minoa-board={TRIAL.board}>
     <DefaultTableLayout bind:sideFolded={() => sideFolded, foldSide}>
         {#snippet mobileControlsContent()}
             <HistoryControls

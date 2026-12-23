@@ -28,14 +28,14 @@
         "winningPlayerIds": [],
         "seed": 3367980177,
         "activePlayerIds": ["player-1"],
-        "createdAt": "2026-12-23T06:01:57.284Z",
+        "createdAt": "2026-12-23T19:20:26.073Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-23T06:01:57.285Z"
+        "startedAt": "2026-12-23T19:20:26.074Z"
     },
     "state": {
         "systemVersion": 3,
-        "id": "Cn7ZuAoxxg49d9lnsORgj",
+        "id": "1j8p3izgMPc2_Quh9VZye",
         "gameId": "scenario-closing-off",
         "seed": 3367980177,
         "prng": {

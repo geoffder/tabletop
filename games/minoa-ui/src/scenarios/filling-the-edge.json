@@ -28,14 +28,14 @@
         "winningPlayerIds": [],
         "seed": 3367980177,
         "activePlayerIds": ["player-1"],
-        "createdAt": "2026-12-23T06:01:57.294Z",
+        "createdAt": "2026-12-23T19:20:26.084Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-23T06:01:57.295Z"
+        "startedAt": "2026-12-23T19:20:26.085Z"
     },
     "state": {
         "systemVersion": 3,
-        "id": "GQJL1VQvmB6cfTZGUEeUZ",
+        "id": "7bHnDNmqE9qqzRJlCfe96",
         "gameId": "scenario-filling-the-edge",
         "seed": 3367980177,
         "prng": {

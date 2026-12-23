@@ -1,5 +1,20 @@
 <script lang="ts">
     import { LINES, POSTS, StickColor, type Stick } from '@tabletop/minoa'
+    import {
+        floodedBy,
+        poolId,
+        poolLines,
+        poolSpots,
+        poolSurface,
+        type DrawnPool
+    } from '$lib/board/water.js'
+    import {
+        floodBlobs,
+        gateInlet,
+        hubSubmerged,
+        stickSubmerged,
+        type Inlet
+    } from '$lib/board/pool.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import {
         boardOutline,
@@ -11,12 +26,17 @@
         planeOf,
         PRINT_WIDTH,
         round,
-        type PlanePoint
+        type PlanePoint,
+        HUB,
+        WATER_LEVEL
     } from '$lib/board/geometry.js'
-    import { stickLook } from '$lib/board/sticks.js'
-    import { regionPath } from '$lib/board/regions.js'
+    import { LOOK_DESIGN } from '$lib/board/stickLooks.js'
+    import { TRIAL } from '$lib/board/trial.js'
+    import { hubLooks, stickLook, type HubLook, type StickLook } from '$lib/board/sticks.js'
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
+    import { loadLookSheet } from '$lib/board/lookSheet.svelte.js'
     import StickBody from './StickBody.svelte'
+    import LookImage from './LookImage.svelte'
     import LastMove from './LastMove.svelte'
 
     const session = getGameSession()
@@ -54,6 +74,8 @@
             .join('')
     )
     const edgePath = $derived(view.path(edgeCorners()))
+    // In the walls-and-water design each post is a hub instead.
+    const dotRadius = LOOK_DESIGN === 'walls' ? 0 : DOT_RADIUS
     // Every post's printed hexagon, flat at top and bottom like the board, as one path.
     const dotsPath = $derived(
         POSTS.map((coords) => {
@@ -61,8 +83,8 @@
             const corners = Array.from({ length: 6 }, (_, corner) => {
                 const angle = (Math.PI / 3) * corner
                 return {
-                    x: centre.x + DOT_RADIUS * Math.cos(angle),
-                    y: centre.y + DOT_RADIUS * Math.sin(angle)
+                    x: centre.x + dotRadius * Math.cos(angle),
+                    y: centre.y + dotRadius * Math.sin(angle)
                 }
             })
             return view.path(corners)
@@ -70,13 +92,67 @@
     )
 
     const LABEL_SIZE = 17
+    // Half the size of the cross on a line a black stick may not go on.
+    const CROSS_SIZE = 2.6
+    const STONE_TILE = 150
+    const DRY_TILE = 110
+    // The earth board's cracks are the dry ground's, at its size.
+    const stoneTile = TRIAL.board === 'earth' ? DRY_TILE : STONE_TILE
+    const WATER_COLORS = ['red', 'blue', 'yellow', 'green'] as const
 
-    // Back to front, so a nearer stick covers the one behind it.
-    const sticks = $derived(
-        animator.sticks
-            .map((stick) => ({ stick, look: stickLook(stick.line, stick.color, view) }))
-            .toSorted((a, b) => a.look.at.y - b.look.at.y)
+    // Back to front, so a nearer piece covers the one behind it: the sticks, and the posts' hubs,
+    // which are part of the board.
+    type Piece =
+        | { kind: 'stick'; key: string; stick: Stick; look: StickLook }
+        | { kind: 'hub'; key: string; look: HubLook }
+    const hubs = $derived(hubLooks(view))
+    const pieces: Piece[] = $derived(
+        [
+            ...animator.sticks.map((stick): Piece => ({
+                kind: 'stick',
+                key: `stick-${stick.id}`,
+                stick,
+                look: stickLook(stick.line, stick.color, view)
+            })),
+            ...hubs.map((look): Piece => ({ kind: 'hub', key: `hub-${look.post}`, look }))
+        ].toSorted((a, b) => a.look.at.y - b.look.at.y)
     )
+
+    // The lines that hold a stick, whose hub faces are covered.
+    const taken = $derived(new Set(animator.sticks.map((stick) => stick.line)))
+    function submergedOf(piece: Piece) {
+        return piece.kind === 'stick'
+            ? stickSubmerged(piece.stick.line, flooded, view)
+            : hubSubmerged(piece.look.post, flooded, taken, view)
+    }
+    function inletsOf(piece: Piece) {
+        return piece.kind === 'stick' && LINES[piece.stick.line].edge
+            ? gateInlet(piece.stick.line, flooded, view)
+            : []
+    }
+
+    // Each sealed triangle's pool and colour.
+    const flooded = $derived(floodedBy(animator.pools))
+    // Each pool's gates: the water in their notches and the jets over them, by pool.
+    const inlets = $derived.by(() => {
+        const byPool = new Map<string, Inlet[]>()
+        for (const stick of animator.sticks) {
+            if (!LINES[stick.line].edge) continue
+            for (const inlet of gateInlet(stick.line, flooded, view))
+                byPool.set(inlet.water.pool, [...(byPool.get(inlet.water.pool) ?? []), inlet])
+        }
+        return byPool
+    })
+    // The front that clips a pool as it fills, grown from where its jets land.
+    function blobsOf(pool: DrawnPool) {
+        return floodBlobs(
+            poolSpots(pool, view, 0),
+            (inlets.get(pool.key) ?? []).map((inlet) => inlet.landing),
+            view
+        )
+    }
+    // The water's colour runs from the far side of the board, lighter, to the near side.
+    const depth = $derived({ top: frame.y, bottom: frame.y + frame.height })
 
     // The colour a stick on `line` takes from the viewer: their own on an edge line, black inside.
     function colorFor(line: number): StickColor | undefined {
@@ -96,6 +172,35 @@
 
     function hitPath(line: number): string {
         return view.path(lineHitArea(line))
+    }
+
+    // A line a black stick may not go on, marked where play may still matter: not in a region
+    // already flooded, whose colour no stick can change.
+    const shownForbidden = $derived(
+        session.forbidden.filter(
+            (line) =>
+                !LINES[line].triangles.every((triangle) => {
+                    const color = flooded.get(triangle)?.color
+                    return color !== undefined && color !== 'dry'
+                })
+        )
+    )
+
+    // A forbidden line from hub to hub, dashed, and a small cross at its middle.
+    function forbiddenSpan(line: number): string {
+        const [a, b] = lineEndsOnPlane(line)
+        const length = Math.hypot(b.x - a.x, b.y - a.y)
+        const trim = HUB.apothem / length
+        const at = (t: number) =>
+            view.project({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+        const [p, q] = [at(trim), at(1 - trim)]
+        return `M${round(p.x)} ${round(p.y)}L${round(q.x)} ${round(q.y)}`
+    }
+    function forbiddenCross(line: number): string {
+        const [a, b] = lineEndsOnPlane(line)
+        const { x, y } = view.project({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+        const r = CROSS_SIZE
+        return `M${round(x - r)} ${round(y - r)}L${round(x + r)} ${round(y + r)}M${round(x - r)} ${round(y + r)}L${round(x + r)} ${round(y - r)}`
     }
 
     function lineSegment(line: number): string {
@@ -120,14 +225,11 @@
     function hoverable(event: PointerEvent): boolean {
         return event.pointerType !== 'touch'
     }
-
-    function key(stick: Stick): number {
-        return stick.id
-    }
 </script>
 
 <svg
     {@attach animator.attach}
+    {@attach loadLookSheet}
     class="minoa-board"
     viewBox={frame.viewBox}
     width={frame.width}
@@ -137,18 +239,98 @@
 >
     <path d={matSide} class="mat-side" fill-rule="evenodd"></path>
     <path d={face} class="mat"></path>
-
-    {#each animator.tints as tint (tint.key)}
-        <path
-            {@attach animator.tint(tint.key)}
-            d={regionPath(tint, view)}
-            class="tint tint-{tint.color.toLowerCase()}"
+    {#if LOOK_DESIGN === 'walls'}
+        <!-- The stone's own figure, laid over the mat's colour. -->
+        <pattern
+            id="minoa-stone"
+            patternUnits="userSpaceOnUse"
+            width={stoneTile}
+            height={stoneTile}
+        >
+            <image href={TRIAL.texture} width={stoneTile} height={stoneTile}></image>
+        </pattern>
+        <path d={face} fill="url(#minoa-stone)" fill-opacity={TRIAL.boardLevel} class="stone-figure"
         ></path>
-    {/each}
+    {/if}
+
+    <defs>
+        <pattern
+            id="minoa-dry-figure"
+            patternUnits="userSpaceOnUse"
+            width={DRY_TILE}
+            height={DRY_TILE}
+        >
+            <image href={TRIAL.dry} width={DRY_TILE} height={DRY_TILE}></image>
+        </pattern>
+        {#each WATER_COLORS as color (color)}
+            <linearGradient
+                id="minoa-water-{color}"
+                gradientUnits="userSpaceOnUse"
+                x1="0"
+                y1={depth.top}
+                x2="0"
+                y2={depth.bottom}
+            >
+                <stop offset="0" class="water-light water-{color}"></stop>
+                <stop offset="1" class="water-deep water-{color}"></stop>
+            </linearGradient>
+        {/each}
+        {#each animator.pools as pool (pool.key)}
+            {#if pool.color !== 'dry'}
+                <clipPath id={poolId(pool)}>
+                    {#each blobsOf(pool) as blob (blob.key)}
+                        <ellipse
+                            {@attach animator.poolPart(pool.key, 'blob')}
+                            cx={blob.x}
+                            cy={blob.y}
+                            rx={blob.rx}
+                            ry={blob.ry}
+                            data-rx={blob.rx}
+                            data-ry={blob.ry}
+                            data-start={blob.start}
+                            data-span={blob.span}
+                        ></ellipse>
+                    {/each}
+                </clipPath>
+            {/if}
+        {/each}
+    </defs>
 
     <path d={linesPath} class="printed" style:--print-width={PRINT_WIDTH}></path>
     <path d={edgePath} class="printed" style:--print-width={PRINT_WIDTH}></path>
     <path d={dotsPath} class="dot"></path>
+
+    <!-- The sealed regions' water, each region one pool, and the board's lines seen through it.
+         While a pool fills it is clipped by a growing front (`wrap`). -->
+    {#each animator.pools as pool (pool.key)}
+        {@const dry = pool.color === 'dry'}
+        {@const fill = dry ? TRIAL.dryBase : `url(#minoa-water-${pool.color.toLowerCase()})`}
+        <g {@attach animator.poolPart(pool.key, 'wrap')} data-clip={dry ? undefined : poolId(pool)}>
+            <path
+                {@attach animator.poolPart(pool.key, 'surface')}
+                d={poolSurface(pool, view, dry ? 0 : WATER_LEVEL)}
+                class="water"
+                class:dry
+                {fill}
+                stroke={fill}
+            ></path>
+            {#if dry}
+                <path
+                    {@attach animator.poolPart(pool.key, 'under')}
+                    d={poolSurface(pool, view, 0)}
+                    fill="url(#minoa-dry-figure)"
+                    fill-opacity={TRIAL.dryLevel}
+                    class="figure"
+                ></path>
+            {/if}
+            <path
+                {@attach animator.poolPart(pool.key, 'under')}
+                d={poolLines(pool, view)}
+                class="underwater water-line-{pool.color.toLowerCase()}"
+                style:--print-width={PRINT_WIDTH}
+            ></path>
+        </g>
+    {/each}
 
     {#if session.showCoordinates}
         {#each session.notation.labels as label (label.key)}
@@ -163,33 +345,102 @@
     {/if}
 
     <!-- Lines a black stick may not go on: it would close off a region with no edge line. -->
-    {#each session.forbidden as line (line)}
-        <path {@attach animator.mark} d={lineSegment(line)} class="forbidden"></path>
+    {#each shownForbidden as line (line)}
+        {#if LOOK_DESIGN === 'walls'}
+            <g {@attach animator.mark} class="forbidden-mark">
+                <path d={forbiddenSpan(line)} class="forbidden-dash"></path>
+                <path d={forbiddenCross(line)} class="forbidden-cross-under"></path>
+                <path d={forbiddenCross(line)} class="forbidden-cross"></path>
+            </g>
+        {:else}
+            <path {@attach animator.mark} d={lineSegment(line)} class="forbidden"></path>
+        {/if}
     {/each}
 
-    <LastMove />
+    {#if LOOK_DESIGN !== 'walls'}
+        <LastMove />
+    {/if}
 
-    {#each sticks as { stick, look } (key(stick))}
-        <g transform="translate({look.at.x} {look.at.y})" class="stick-shadow">
-            <g {@attach animator.part(stick.id, 'shadow')}>
-                <path d={look.foot} class="shadow wide" transform="translate(2.4 3.4)"></path>
-                <path d={look.foot} class="shadow" transform="translate(1.6 2.4)"></path>
-            </g>
+    {#each pieces as piece (piece.key)}
+        <g transform="translate({piece.look.at.x} {piece.look.at.y})" class="stick-shadow">
+            {#if piece.kind === 'stick'}
+                <g {@attach animator.part(piece.stick.id, 'shadow')}>
+                    <LookImage look={piece.look.shadow} />
+                </g>
+            {:else}
+                <LookImage look={piece.look.shadow} />
+            {/if}
         </g>
     {/each}
 
-    {#each sticks as { stick, look } (key(stick))}
-        <g
-            transform="translate({look.at.x} {look.at.y})"
-            class="stick"
-            aria-label="{stick.color.toLowerCase()} stick on {session.notation.line(stick.line)}"
-            role="img"
-        >
-            <g {@attach animator.part(stick.id, 'body')}>
-                <StickBody {look} />
+    {#each pieces as piece (piece.key)}
+        {#if piece.kind === 'stick'}
+            <g
+                transform="translate({piece.look.at.x} {piece.look.at.y})"
+                class="stick"
+                aria-label="{piece.stick.color.toLowerCase()} stick on {session.notation.line(
+                    piece.stick.line
+                )}"
+                role="img"
+            >
+                <g {@attach animator.part(piece.stick.id, 'body')}>
+                    <StickBody look={piece.look} />
+                </g>
             </g>
-        </g>
+        {:else}
+            <g transform="translate({piece.look.at.x} {piece.look.at.y})" class="stick">
+                <LookImage look={piece.look.body} />
+            </g>
+        {/if}
+        <!-- The water at this piece: over its foot where it faces the viewer across a pool, in
+             a gate's notch, and pouring over the notch as the pool fills. Drawn with the piece,
+             so nearer pieces cover it. -->
+        {#if TRIAL.water !== 'plain'}
+            {#each submergedOf(piece) as part (part.key)}
+                <path
+                    {@attach animator.poolPart(part.water.pool, 'fade')}
+                    d={part.face}
+                    fill="url(#minoa-water-{part.water.color.toLowerCase()})"
+                    class="submerged"
+                ></path>
+                <path
+                    {@attach animator.poolPart(part.water.pool, 'fade')}
+                    d={part.line}
+                    class="water-level"
+                ></path>
+            {/each}
+        {/if}
+        {#each inletsOf(piece) as inlet (inlet.key)}
+            <path
+                {@attach animator.poolPart(inlet.water.pool, 'fade')}
+                d={inlet.notch}
+                fill="url(#minoa-water-{inlet.water.color.toLowerCase()})"
+                class="notch-water"
+            ></path>
+        {/each}
     {/each}
+
+    <!-- The jets forced out through the notches as a pool fills, over the gates they leave. -->
+    {#each [...inlets] as [pool, poolInlets] (pool)}
+        {#each poolInlets as inlet (inlet.key)}
+            <path
+                {@attach animator.poolPart(pool, 'jet')}
+                d={inlet.jet}
+                fill="none"
+                stroke="url(#minoa-water-{inlet.water.color.toLowerCase()})"
+                class="jet"
+            ></path>
+            <path
+                {@attach animator.poolPart(pool, 'jet')}
+                d={inlet.jet}
+                class="jet-core jet-{inlet.water.color.toLowerCase()}"
+            ></path>
+        {/each}
+    {/each}
+
+    {#if LOOK_DESIGN === 'walls'}
+        <LastMove />
+    {/if}
 
     {#if preview}
         <g
@@ -240,26 +491,127 @@
         fill: var(--minoa-mat);
     }
 
+    .stone-figure {
+        pointer-events: none;
+    }
+
     .mat-side {
         fill: var(--minoa-mat-side);
     }
 
-    .tint {
-        fill-opacity: 0.32;
+    /* A pool's outline in its own water closes the hairline round its holes. */
+    .water {
+        stroke-width: 0.8;
+        stroke-linejoin: round;
         pointer-events: none;
     }
 
-    .tint-red {
-        fill: var(--minoa-tint-red);
+    .water-light.water-red {
+        stop-color: var(--minoa-water-red-light);
     }
-    .tint-blue {
-        fill: var(--minoa-tint-blue);
+    .water-deep.water-red {
+        stop-color: var(--minoa-water-red-deep);
     }
-    .tint-yellow {
-        fill: var(--minoa-tint-yellow);
+    .water-light.water-blue {
+        stop-color: var(--minoa-water-blue-light);
     }
-    .tint-green {
-        fill: var(--minoa-tint-green);
+    .water-deep.water-blue {
+        stop-color: var(--minoa-water-blue-deep);
+    }
+    .water-light.water-yellow {
+        stop-color: var(--minoa-water-yellow-light);
+    }
+    .water-deep.water-yellow {
+        stop-color: var(--minoa-water-yellow-deep);
+    }
+    .water-light.water-green {
+        stop-color: var(--minoa-water-green-light);
+    }
+    .water-deep.water-green {
+        stop-color: var(--minoa-water-green-deep);
+    }
+
+    .figure {
+        pointer-events: none;
+    }
+
+    /* The water in front of a piece's foot lets a little of it show through. */
+    .submerged {
+        fill-opacity: 0.7;
+        pointer-events: none;
+    }
+
+    /* Where the surface meets a piece: a bright line. */
+    .water-level {
+        fill: none;
+        stroke: #ffffff;
+        stroke-width: 0.6;
+        stroke-opacity: 0.3;
+        stroke-linecap: round;
+        pointer-events: none;
+    }
+
+    /* Water standing in a notch: the pool running on into it, the stone a little through it. */
+    .notch-water {
+        fill-opacity: 0.8;
+        pointer-events: none;
+    }
+
+    .jet-red {
+        stroke: var(--minoa-water-red-light);
+    }
+    .jet-blue {
+        stroke: var(--minoa-water-blue-light);
+    }
+    .jet-yellow {
+        stroke: var(--minoa-water-yellow-light);
+    }
+    .jet-green {
+        stroke: var(--minoa-water-green-light);
+    }
+
+    /* A jet of water, seen only while its pool fills: the water, and the light in its middle. */
+    .jet,
+    .jet-core {
+        opacity: 0;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        pointer-events: none;
+    }
+
+    /* As wide as the water running out of a notch. */
+    .jet {
+        stroke-width: 5;
+    }
+
+    .jet-core {
+        stroke-width: 1.8;
+    }
+
+    .water-line-dry {
+        stroke: #6b5d48;
+    }
+
+    .underwater {
+        fill: none;
+        stroke-width: var(--print-width);
+        stroke-linecap: round;
+        stroke-opacity: 0.16;
+        pointer-events: none;
+    }
+
+    .water-line-red {
+        stroke: var(--minoa-water-red-line);
+    }
+    .water-line-blue {
+        stroke: var(--minoa-water-blue-line);
+    }
+    .water-line-yellow {
+        stroke: var(--minoa-water-yellow-line);
+    }
+    .water-line-green {
+        stroke: var(--minoa-water-green-line);
     }
 
     .printed {
@@ -284,6 +636,31 @@
         pointer-events: none;
     }
 
+    .forbidden-mark {
+        pointer-events: none;
+    }
+
+    .forbidden-dash {
+        stroke: var(--minoa-forbidden);
+        stroke-width: 1.1;
+        stroke-dasharray: 2.4 2.8;
+        stroke-linecap: round;
+        stroke-opacity: 0.6;
+    }
+
+    .forbidden-cross-under {
+        stroke: #ffffff;
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-opacity: 0.8;
+    }
+
+    .forbidden-cross {
+        stroke: var(--minoa-forbidden);
+        stroke-width: 1.5;
+        stroke-linecap: round;
+    }
+
     .forbidden {
         stroke: var(--minoa-forbidden);
         stroke-width: 1.6;
@@ -294,19 +671,6 @@
     .stick-shadow,
     .stick {
         pointer-events: none;
-    }
-
-    .shadow {
-        fill: #1c1a16;
-        fill-opacity: 0.2;
-    }
-
-    .shadow.wide {
-        fill-opacity: 0.1;
-        stroke: #1c1a16;
-        stroke-opacity: 0.1;
-        stroke-width: 3;
-        stroke-linejoin: round;
     }
 
     .preview {

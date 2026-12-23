@@ -40,14 +40,14 @@
         "winningPlayerIds": [],
         "seed": 3367980177,
         "activePlayerIds": ["player-3"],
-        "createdAt": "2026-12-23T06:01:57.302Z",
+        "createdAt": "2026-12-23T19:20:26.093Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-23T06:01:57.302Z"
+        "startedAt": "2026-12-23T19:20:26.094Z"
     },
     "state": {
         "systemVersion": 3,
-        "id": "hbiKKMLGgDbhw5Sh62AI0",
+        "id": "IFo0TDFuMwyQ4NzvCYoSD",
         "gameId": "scenario-partners",
         "seed": 3367980177,
         "prng": {

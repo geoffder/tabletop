@@ -6,16 +6,14 @@ import type {
     TransitionKind,
     TransitionStep
 } from '@tabletop/frontend-components'
-import {
-    isPlaceStick,
-    type HydratedMinoaGameState,
-    type Stick,
-    type StickColor
-} from '@tabletop/minoa'
+import { isPlaceStick, type HydratedMinoaGameState, type Stick } from '@tabletop/minoa'
 import type { MinoaGameSession, MoveInterrupter } from '$lib/model/session.svelte.js'
 import { StickPose, type StickPart } from './stickPose.js'
-import { DROP, QUICK, TINT } from './motion.js'
+import { DROP, FLOOD, QUICK } from './motion.js'
 import { lineMiddle } from '$lib/board/geometry.js'
+import { floodedBy, poolsOf, type DrawnPool } from '$lib/board/water.js'
+import { WATER_LEVEL } from '$lib/board/geometry.js'
+import { TRIAL } from '$lib/board/trial.js'
 
 // A page load, a sync with the server or a switch of view shows the board as it is, unmoved.
 const ANIMATED_KINDS: ReadonlySet<TransitionKind> = new Set<TransitionKind>([
@@ -39,12 +37,11 @@ type Step = TransitionStep<HydratedMinoaGameState, AnimationContext>
 // stopped by a switch of view, which shows another state instead.
 type Landing = 'ended' | 'interrupted' | 'abandoned'
 
-// A region's tint as the board draws it, keyed by its owner and triangles.
-export type DrawnTint = { key: string; color: StickColor; triangles: number[] }
+export type PoolRole = 'wrap' | 'surface' | 'under' | 'fade' | 'jet' | 'blob'
 
 export class BoardAnimator implements MoveInterrupter {
     // While a move plays, the sticks it draws: those it starts from and those it adds.
-    private moving: { sticks: Stick[]; tints: DrawnTint[] } | undefined = $state.raw()
+    private moving: { sticks: Stick[]; pools: DrawnPool[] } | undefined = $state.raw()
     // The state a move landed on, shown until the state it started from is replaced. A replay
     // plays several actions before the visible state catches up, so each animated action leaves
     // the board as it ended until that state lands.
@@ -59,11 +56,11 @@ export class BoardAnimator implements MoveInterrupter {
 
     // The sticks drawn, in the order they were placed.
     sticks: Stick[] = $derived(this.moving?.sticks ?? this.shownBoard.board.sticks)
-    // The regions tinted in their owner's colour.
-    tints: DrawnTint[] = $derived(this.moving?.tints ?? tintsOf(this.shownBoard))
+    // The sealed regions, each a pool of its owner's colour.
+    pools: DrawnPool[] = $derived(this.moving?.pools ?? poolsOf(this.shownBoard))
 
     private readonly poses = new Map<number, StickPose>()
-    private readonly tintNodes = new Map<string, SVGElement>()
+    private readonly poolNodes = new Map<string, Set<SVGElement>>()
     private readonly markNodes = new Set<SVGElement>()
     private readonly listener = (step: Step) => this.onGameStateChange(step)
     // The move playing, and how to put the board as it leaves it.
@@ -104,15 +101,13 @@ export class BoardAnimator implements MoveInterrupter {
         }
     }
 
-    // A region's tint, faded in or out by its fill alone: a group the size of a region would
-    // cost a phone a layer of the board's size.
-    tint(key: string): Attachment<SVGElement> {
-        return (node) => {
-            this.tintNodes.set(key, node)
-            return () => {
-                if (this.tintNodes.get(key) === node) this.tintNodes.delete(key)
-            }
-        }
+    // A part of a pool: the group its flood is clipped by ('wrap'), its surface, which rises
+    // ('surface'), what shows under it ('under'), the water at the pieces round it, which comes
+    // in as it rises ('fade'), the jets over its notches ('jet'), and the growing front that
+    // clips it ('blob'). Each faded on its own: a group the size of a region would cost a phone a
+    // layer of the board's size.
+    poolPart(pool: string, role: PoolRole): Attachment<SVGElement> {
+        return keep(this.poolNodes, `${pool}|${role}`)
     }
 
     // Marks for the choices, which fade with the move. One that appears while a move plays, or
@@ -194,18 +189,23 @@ export class BoardAnimator implements MoveInterrupter {
         const has = (sticks: readonly Stick[], id: number) => sticks[id]?.id === id
         const appeared = after.filter((stick) => !has(before, stick.id))
         const vanished = before.filter((stick) => !has(after, stick.id))
-        const tintsBefore = tintsOf(from)
-        const tintsAfter = tintsOf(to)
-        const keysBefore = new Set(tintsBefore.map((tint) => tint.key))
-        const keysAfter = new Set(tintsAfter.map((tint) => tint.key))
-        const tintsIn = tintsAfter.filter((tint) => !keysBefore.has(tint.key))
-        const tintsOut = tintsBefore.filter((tint) => !keysAfter.has(tint.key))
-        if (appeared.length === 0 && vanished.length === 0 && tintsIn.length === 0) return
+        const poolsBefore = poolsOf(from)
+        const poolsAfter = poolsOf(to)
+        const keysBefore = new Set(poolsBefore.map((pool) => pool.key))
+        const keysAfter = new Set(poolsAfter.map((pool) => pool.key))
+        const poolsIn = poolsAfter.filter((pool) => !keysBefore.has(pool.key))
+        const poolsOut = poolsBefore.filter((pool) => !keysAfter.has(pool.key))
+        // A pool split from one already full is there at once, and the one it came from goes.
+        const wetBefore = floodedBy(poolsBefore)
+        const wetAfter = floodedBy(poolsAfter)
+        const stays = (pool: DrawnPool, wet: ReturnType<typeof floodedBy>) =>
+            pool.triangles.every((triangle) => wet.get(triangle)?.color === pool.color)
+        if (appeared.length === 0 && vanished.length === 0 && poolsIn.length === 0) return
         const touched = [...appeared, ...vanished].map((stick) => stick.id)
 
         this.moving = {
             sticks: [...before, ...appeared],
-            tints: [...tintsBefore, ...tintsIn]
+            pools: [...poolsBefore, ...poolsIn]
         }
         await tick()
         const motion = gsap.timeline()
@@ -227,11 +227,17 @@ export class BoardAnimator implements MoveInterrupter {
                 landsAt = Math.max(landsAt, this.drop(stick.id, at, motion))
             }
         }
-        const tintAt = quick ? 0 : landsAt
-        const tintFor = quick ? QUICK : TINT.fade
-        for (const tint of tintsIn)
-            this.fadeTint(tint.key, 0, TINT.opacity, tintAt, tintFor, motion)
-        for (const tint of tintsOut) this.fadeTint(tint.key, TINT.opacity, 0, 0, tintFor, motion)
+        // The water shoots in over the notches once the last stick has landed, spreads across
+        // the region, and rises.
+        for (const pool of poolsIn) {
+            if (stays(pool, wetBefore)) continue
+            if (quick) this.fadePool(pool.key, 0, 1, motion)
+            else this.flood(pool.key, landsAt, motion)
+        }
+        for (const pool of poolsOut) {
+            if (stays(pool, wetAfter)) this.hidePool(pool.key)
+            else this.fadePool(pool.key, 1, 0, motion)
+        }
         motion.to([...this.markNodes], { opacity: 0, duration: quick ? QUICK : MARK_FADE }, 0)
         const waited = (performance.now() - started) / 1000
         animationContext.actionTimeline.add(motion, Math.min(DRAW_WAIT, waited))
@@ -246,8 +252,7 @@ export class BoardAnimator implements MoveInterrupter {
                 pose?.reset()
                 if (pose?.atRest && Object.keys(pose.nodes).length === 0) this.poses.delete(id)
             }
-            for (const node of this.tintNodes.values())
-                gsap.set(node, { clearProps: 'fillOpacity' })
+            this.restPools()
             if (landing === 'ended') {
                 this.showMarks()
             } else {
@@ -329,35 +334,137 @@ export class BoardAnimator implements MoveInterrupter {
         motion.to(pose, { opacity: 0, duration: QUICK, ease: 'power2.in' }, 0)
     }
 
-    private fadeTint(
-        key: string,
-        start: number,
-        end: number,
-        at: number,
-        duration: number,
-        motion: Timeline
-    ) {
-        const node = this.tintNodes.get(key)
-        if (node === undefined) throw Error(`The tint of ${key} is drawn before it fades`)
+    private nodesOf(pool: string, role: PoolRole): SVGElement[] {
+        return [...(this.poolNodes.get(`${pool}|${role}`) ?? [])]
+    }
+
+    // A pool filling: jets arc in over its notches, the water spreads from where they land as a
+    // growing front that clips it, and once it covers the region the surface rises to its level.
+    private flood(pool: string, at: number, motion: Timeline) {
+        const seconds = TRIAL.fill ?? FLOOD.seconds
+        const time = (fraction: number) => at + seconds * fraction
+        const span = (from: number, to: number) => seconds * (to - from)
+        const immediateRender = true
+        const rise = this.session.view.height(WATER_LEVEL)
+        for (const wrap of this.nodesOf(pool, 'wrap')) {
+            const clip = wrap.dataset.clip
+            if (clip !== undefined) wrap.setAttribute('clip-path', `url(#${clip})`)
+        }
+        for (const blob of this.nodesOf(pool, 'blob')) {
+            const rx = Number(blob.dataset.rx)
+            const ry = Number(blob.dataset.ry)
+            const start = Number(blob.dataset.start)
+            const length = Number(blob.dataset.span)
+            const { from, to } = FLOOD.spread
+            motion.fromTo(
+                blob,
+                { attr: { rx: 0, ry: 0 } },
+                {
+                    attr: { rx, ry },
+                    duration: span(from, to) * length,
+                    ease: 'sine.out',
+                    immediateRender
+                },
+                time(from) + span(from, to) * start
+            )
+        }
+        for (const surface of this.nodesOf(pool, 'surface')) {
+            const level = { lift: rise }
+            const write = () => surface.setAttribute('transform', `translate(0 ${level.lift})`)
+            write()
+            motion.to(
+                level,
+                {
+                    lift: 0,
+                    duration: span(FLOOD.rise.from, FLOOD.rise.to),
+                    ease: 'power1.inOut',
+                    onUpdate: write
+                },
+                time(FLOOD.rise.from)
+            )
+        }
         motion.fromTo(
-            node,
-            { fillOpacity: start },
-            { fillOpacity: end, duration, immediateRender: true },
-            at
+            this.nodesOf(pool, 'fade'),
+            { opacity: 0 },
+            {
+                opacity: 1,
+                duration: span(FLOOD.rise.from, FLOOD.rise.to),
+                immediateRender
+            },
+            time(FLOOD.rise.from)
         )
+        for (const jet of this.nodesOf(pool, 'jet')) {
+            const length = jet instanceof SVGGeometryElement ? jet.getTotalLength() : 0
+            // Its dash a gap longer than the jet and pulled back past the round end of its cap,
+            // so none of it shows before it shoots.
+            const hidden = length + 8
+            gsap.set(jet, {
+                strokeDasharray: `${length} ${length * 2 + 16}`,
+                strokeDashoffset: hidden,
+                opacity: 1
+            })
+            motion.to(
+                jet,
+                {
+                    strokeDashoffset: 0,
+                    duration: span(FLOOD.jet.from, FLOOD.jet.to),
+                    ease: 'power1.out'
+                },
+                time(FLOOD.jet.from)
+            )
+            motion.to(
+                jet,
+                { opacity: 0, duration: span(FLOOD.jet.fadeFrom, 1) },
+                time(FLOOD.jet.fadeFrom)
+            )
+        }
+    }
+
+    // A pool coming or going by an Undo or a step through history.
+    private fadePool(pool: string, start: number, end: number, motion: Timeline) {
+        const nodes = (['surface', 'under', 'fade'] as const).flatMap((role) =>
+            this.nodesOf(pool, role)
+        )
+        motion.fromTo(
+            nodes,
+            { opacity: start },
+            { opacity: end, duration: QUICK, immediateRender: true },
+            0
+        )
+    }
+
+    // A pool replaced at once by the pools split from it.
+    private hidePool(pool: string) {
+        for (const role of ['surface', 'under', 'fade'] as const)
+            gsap.set(this.nodesOf(pool, role), { opacity: 0 })
+    }
+
+    // Every pool as it rests: unclipped, at its level, its jets gone.
+    private restPools() {
+        for (const [key, nodes] of this.poolNodes) {
+            const role = key.slice(key.lastIndexOf('|') + 1)
+            for (const node of nodes) {
+                if (role === 'wrap') node.removeAttribute('clip-path')
+                else if (role === 'surface') node.removeAttribute('transform')
+                gsap.set(node, { clearProps: 'opacity,strokeDasharray,strokeDashoffset' })
+            }
+        }
     }
 }
 
-export function tintsOf(state: HydratedMinoaGameState): DrawnTint[] {
-    return state.board.regions().flatMap((region) =>
-        region.owner === undefined
-            ? []
-            : [
-                  {
-                      key: `${region.owner}:${region.triangles.join(',')}`,
-                      color: region.owner,
-                      triangles: region.triangles
-                  }
-              ]
-    )
+// An attachment that keeps a node in `nodes` under `key` while it is drawn.
+function keep(nodes: Map<string, Set<SVGElement>>, key: string): Attachment<SVGElement> {
+    return (node) => {
+        let kept = nodes.get(key)
+        if (kept === undefined) {
+            kept = new Set()
+            nodes.set(key, kept)
+        }
+        const set = kept
+        set.add(node)
+        return () => {
+            set.delete(node)
+            if (set.size === 0 && nodes.get(key) === set) nodes.delete(key)
+        }
+    }
 }

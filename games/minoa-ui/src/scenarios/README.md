@@ -20,7 +20,8 @@ Two players, Alice (red) to move, with one coloured stick left; Bob has placed n
 
 Two players, Alice (red) to move. Red holds the far three sides, blue the near three, and a black wall from E1 dips below the middle to E9 with one gap, D4–E4.
 
-- A black stick on D4–E4 closes the wall: every region is claimed and the game ends, Alice winning 55 to 41. The larger region tints red as it scores.
+- Until then the board is one region sealed by red and blue gates, which stays dry.
+- A black stick on D4–E4 closes the wall: every region is claimed and the game ends, Alice winning 55 to 41. The dry ground gives way, and each region floods in its gates' colour, red and blue.
 - Any other black stick leaves the game going.
 
 ## Partners
@@ -29,6 +30,12 @@ Four players, partners facing each other: Alice (red) with Carol (yellow), Bob (
 
 - Carol places it on F9–E9: red and yellow win together, each card showing the side's total.
 - Placed elsewhere (a black stick), nothing yet ends.
+
+## Shared region
+
+Three players, Alice (red) to move, every edge line filled. Walls along row E and out from E5 to the far right and near left corners make four regions: red's, blue's and yellow's, and the near right one, sealed by blue and yellow gates, which stays dry and scores for no one.
+
+- Black sticks from A5 to E5 split the shared region into a blue region and a yellow one, and the game ends.
 
 ## No move left
 

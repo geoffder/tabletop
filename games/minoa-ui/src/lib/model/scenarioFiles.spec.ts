@@ -124,6 +124,30 @@ describe('the scenarios the harness offers', () => {
         expect(going.machineState).toBe(MachineState.TakingTurn)
     })
 
+    it('Shared region: the region of blue and yellow gates is sealed and scores for no one', () => {
+        const { game, state } = load('shared-region')
+        const regions = hydrate(state).board.regions()
+        expect(regions).toHaveLength(4)
+        const shared = regions.filter((region) => region.owner === undefined)
+        expect(shared).toHaveLength(1)
+        for (const edge of shared[0].edgeLines)
+            expect(hydrate(state).board.isVacant(edge)).toBe(false)
+        let split = state
+        for (const [a, b] of [
+            ['A5', 'B5'],
+            ['B5', 'C5'],
+            ['C5', 'D5'],
+            ['D5', 'E5']
+        ])
+            split = place(game, split, line(a, b))
+        expect(
+            hydrate(split)
+                .board.regions()
+                .every((region) => region.owner !== undefined)
+        ).toBe(true)
+        expect(split.machineState).toBe(MachineState.EndOfGame)
+    })
+
     it("No move left: Bob's last black stick leaves Carol stuck, ending the game", () => {
         const { game, state } = load('no-move-left')
         expect(state.activePlayerIds).toEqual(['player-2'])

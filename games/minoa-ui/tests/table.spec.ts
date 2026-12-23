@@ -52,7 +52,9 @@ test('a coloured stick goes on the edge, and the card counts it', async ({ page 
 test('lines that would close a region with no edge take no stick', async ({ page }) => {
     await openScenario(page, 'Closing off')
     await expect(page.getByRole('button', { name: 'place a black stick on C4–C5' })).toHaveCount(0)
-    await expect(page.locator('svg.minoa-board .forbidden')).not.toHaveCount(0)
+    await expect(
+        page.locator('svg.minoa-board .forbidden, svg.minoa-board .forbidden-mark')
+    ).not.toHaveCount(0)
     await placeOn(page, 'A1–B2')
     await settle(page)
     expect(await actionCount(page)).toBe(1)

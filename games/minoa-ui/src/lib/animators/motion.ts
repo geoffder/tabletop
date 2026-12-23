@@ -2,5 +2,11 @@
 export const DROP = { fall: 0.26, height: 46, wobble: [3, 1], settle: 0.06 }
 // Undo and history steps without an action take no longer than this.
 export const QUICK = 0.18
-// A region's tint, at rest, and how long a newly scored one takes to come in.
-export const TINT = { opacity: 0.32, fade: 0.3 }
+// A sealed region's water, as fractions of the flood's length: jets shoot in over the notches,
+// the water spreads from where they land until it covers the region, then rises to its level.
+export const FLOOD = {
+    seconds: 1.6,
+    jet: { from: 0, to: 0.16, fadeFrom: 0.7 },
+    spread: { from: 0.1, to: 0.72 },
+    rise: { from: 0.7, to: 1 }
+}

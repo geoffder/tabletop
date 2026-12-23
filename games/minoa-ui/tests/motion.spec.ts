@@ -93,27 +93,42 @@ test('placing, filling the edge, Undo and history move without an offset matrix(
     await expectNoOffsetMatrix(page, history('goToEnd'))
 })
 
-test('a scored region tints in as its last stick lands', async ({ page }) => {
+test('a sealed region floods from its jets once its last stick lands, then rises', async ({
+    page
+}) => {
     await openScenario(page, 'Last region', { clock: true })
-    await expect(page.locator('svg.minoa-board .tint')).toHaveCount(0)
+    const pools = () =>
+        page.evaluate(() =>
+            [...document.querySelectorAll<SVGPathElement>('svg.minoa-board .water:not(.dry)')].map(
+                (surface) => ({
+                    clipped: surface.parentElement?.hasAttribute('clip-path') ?? false,
+                    lifted: surface.getAttribute('transform') ?? '',
+                    opacity: Number(getComputedStyle(surface).opacity)
+                })
+            )
+        )
+    const fronts = () =>
+        page.evaluate(() =>
+            [
+                ...document.querySelectorAll<SVGEllipseElement>('svg.minoa-board clipPath ellipse')
+            ].map((blob) => Number(blob.getAttribute('rx')))
+        )
+    expect(await pools()).toHaveLength(0)
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500))
     await placeOn(page, 'D4–E4')
     await page.clock.runFor(100)
-    const early = await page.evaluate(() =>
-        [...document.querySelectorAll<SVGElement>('svg.minoa-board .tint')].map((tint) =>
-            Number(getComputedStyle(tint).fillOpacity)
-        )
-    )
-    expect(early.length).toBe(2)
-    for (const opacity of early) expect(opacity).toBeLessThan(0.1)
+    // Both regions, clipped by fronts still to grow and low on the board, while the stick falls.
+    const early = await pools()
+    expect(early).toHaveLength(2)
+    for (const pool of early) {
+        expect(pool.clipped).toBe(true)
+        expect(pool.lifted).not.toBe('')
+    }
+    for (const rx of await fronts()) expect(rx).toBeLessThan(1)
     await page.clock.resume()
     await settle(page)
-    const rest = await page.evaluate(() =>
-        [...document.querySelectorAll<SVGElement>('svg.minoa-board .tint')].map((tint) =>
-            Number(getComputedStyle(tint).fillOpacity)
-        )
-    )
-    for (const opacity of rest) expect(opacity).toBeCloseTo(0.32, 2)
+    for (const pool of await pools())
+        expect(pool).toEqual({ clipped: false, lifted: '', opacity: 1 })
 })
 
 test('after each step every stick stands at rest', async ({ page }) => {
