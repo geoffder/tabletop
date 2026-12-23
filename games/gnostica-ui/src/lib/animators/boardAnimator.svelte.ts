@@ -79,6 +79,11 @@ const BOUNCE = 6
 const HOP_MARGIN = 6
 const HOP_GROW = 0.22
 
+// Whether a flavour is a major arcana's own tint rather than a suit power's.
+function isMajorTint(kind: string): kind is keyof typeof MAJOR_TINTS {
+    return Object.hasOwn(MAJOR_TINTS, kind)
+}
+
 // A pyramid or card on its way off the board, drawn where it stood while it fades.
 export type LeavingPiece = PlacedPiece
 export type LeavingCard = { territory: Territory; at: Point }
@@ -747,10 +752,7 @@ export class BoardAnimator {
         const chargesIn = (kind: PowerKind | keyof typeof MAJOR_TINTS) =>
             minions.flatMap((id) => {
                 const placed = before.get(id)
-                const color =
-                    kind in MAJOR_TINTS
-                        ? MAJOR_TINTS[kind as keyof typeof MAJOR_TINTS]
-                        : (POWER_TINTS[kind as PowerKind] ?? '#fff')
+                const color = isMajorTint(kind) ? MAJOR_TINTS[kind] : (POWER_TINTS[kind] ?? '#fff')
                 return placed ? [{ at: placed.at, outline: round(placed), color }] : []
             })
         // A pyramid's tip on screen, where Judgement's call rises from.
