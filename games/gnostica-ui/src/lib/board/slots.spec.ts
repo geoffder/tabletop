@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { COIN_SIZE_RANGE, Facing, FACINGS, PyramidSize } from '@tabletop/gnostica'
 import type { Point } from '@tabletop/common'
 import { cardFootprint, cardLayout } from './geometry.js'
@@ -230,35 +230,13 @@ describe('a pyramid grown on a crowded card', () => {
         expect(moved(first, grown)).toBeLessThan(30)
         expect(moved(first, fresh)).toBeGreaterThan(100)
     })
-
-    it('is laid out as it was after a reload, from what the browser kept', () => {
-        vi.useFakeTimers()
-        try {
-            let stored: string | undefined
-            const kept = { load: () => stored, save: (text: string) => (stored = text) }
-            const memory = new LayoutMemory(kept)
-            memory.offsets('0,0', [0, 5, 25], card, before, keepOff, true)
-            const grown = memory.offsets('0,0', [0, 10, 25], card, after, keepOff, true)
-            vi.runAllTimers()
-            const reloaded = new LayoutMemory(kept)
-            const again = reloaded.offsets('0,0', [0, 10, 25], card, after, keepOff, true)
-            expect(moved(grown, again)).toBeLessThan(0.01)
-            // Seen another way since, with the coins larger: about where it stood.
-            const larger = {
-                ...keepOff,
-                clear: coinZone(card, 3, coinEdge(TILTED_VIEW.tilt, 1.3), 1.3)
-            }
-            const near = new LayoutMemory(kept).offsets(
-                '0,0',
-                [0, 10, 25],
-                card,
-                after,
-                larger,
-                true
-            )
-            expect(moved(grown, near)).toBeLessThan(30)
-        } finally {
-            vi.useRealTimers()
-        }
+    it('is laid out afresh after a reload, as nothing is kept between visits', () => {
+        const memory = new LayoutMemory()
+        memory.offsets('0,0', [0, 5, 25], card, before, keepOff, true)
+        memory.offsets('0,0', [0, 10, 25], card, after, keepOff, true)
+        const reloaded = new LayoutMemory()
+        expect(reloaded.offsets('0,0', [0, 10, 25], card, after, keepOff, true)).toEqual(
+            slotOffsets(card, after, keepOff)
+        )
     })
 })
