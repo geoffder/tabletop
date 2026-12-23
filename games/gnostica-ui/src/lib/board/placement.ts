@@ -99,25 +99,14 @@ export function footprintOf(
 // they stood (slotOffsetsNear) rather than laying it out afresh. A board shown records its
 // layouts (`learn`); one only looked at, such as one from before a turn or a move's stop, reads
 // them without changing what is kept. A position shown again, by Undo or in History View, is
-// laid out as it was. Kept by the session, and the latest layout of each crowded card in `kept`
-// (the browser's storage, for the game): each viewer's layouts follow what they have watched,
-// and a reload lays each card out as it was, or, seen another way since (another coin size or
-// face), near it.
+// laid out as it was. Kept by the session for the visit only: each viewer's layouts follow what
+// they have watched, and a reload lays crowded cards out afresh.
 export class LayoutMemory {
     // By what a space was laid out from (its setting's hash), its offsets.
     private readonly bySetting = new Map<string, Point[]>()
     // By space and the card's shape, the setting it was last laid out from and where each of its
     // pyramids stood.
     private readonly lastOn = new Map<string, { setting: string; at: Map<number, Point> }>()
-    private saving = false
-
-    constructor(private readonly kept?: LayoutStore) {
-        for (const [on, setting, at] of readLayouts(kept?.load())) {
-            const offsets = new Map(at.map(([id, x, y]) => [id, { x, y }]))
-            this.lastOn.set(on, { setting, at: offsets })
-            this.bySetting.set(setting, [...offsets.values()])
-        }
-    }
 
     offsets(
         space: string,
@@ -160,69 +149,13 @@ export class LayoutMemory {
     }
 
     private learned(on: string, setting: string, ids: readonly number[], offsets: Point[]) {
-        const was = this.lastOn.get(on)
-        if (was?.setting === setting) return
         this.lastOn.set(on, { setting, at: byPiece(ids, offsets) })
-        // Kept a moment later, once for all the spaces a change lays out.
-        if (!this.kept || this.saving) return
-        this.saving = true
-        setTimeout(() => {
-            this.saving = false
-            this.kept?.save(JSON.stringify(this.latest()))
-        }, 300)
-    }
-
-    // The latest layout of each card holding more than one pyramid, its offsets to a hundredth.
-    private latest(): StoredLayout[] {
-        const round = (value: number) => Math.round(value * 100) / 100
-        return [...this.lastOn]
-            .filter(([, { at }]) => at.size > 1)
-            .slice(-MOST_STORED)
-            .map(([on, { setting, at }]) => [
-                on,
-                setting,
-                [...at].map(([id, { x, y }]) => [id, round(x), round(y)] as const)
-            ])
     }
 }
-// Layouts kept: enough for a long game's worth of positions; and stored, more cards than a
-// board holds.
+// Layouts kept: enough for a long game's worth of positions.
 const MOST_KEPT = 4000
-const MOST_STORED = 200
 
-// Where a session keeps its latest layouts between visits.
-export type LayoutStore = { load: () => string | null | undefined; save: (text: string) => void }
-type StoredLayout = readonly [
-    on: string,
-    setting: string,
-    at: readonly (readonly [id: number, x: number, y: number])[]
-]
-
-// Browser storage can hold anything under the key; anything but stored layouts restores none.
-export function readLayouts(stored: string | null | undefined): StoredLayout[] {
-    if (!stored) return []
-    try {
-        const parsed: unknown = JSON.parse(stored)
-        if (!Array.isArray(parsed)) return []
-        return parsed.filter(
-            (entry): entry is StoredLayout =>
-                Array.isArray(entry) &&
-                typeof entry[0] === 'string' &&
-                typeof entry[1] === 'string' &&
-                Array.isArray(entry[2]) &&
-                entry[2].every(
-                    (at: unknown) =>
-                        Array.isArray(at) &&
-                        at.length === 3 &&
-                        at.every((n) => typeof n === 'number' && Number.isFinite(n))
-                )
-        )
-    } catch {
-        return []
-    }
-}
-
-// A short hash of a space's setting (53 bits, cyrb53), as stored.
+// A short hash of a space's setting (53 bits, cyrb53), as kept.
 function hashOf(text: string): string {
     let h1 = 0xdeadbeef
     let h2 = 0x41c6ce57
