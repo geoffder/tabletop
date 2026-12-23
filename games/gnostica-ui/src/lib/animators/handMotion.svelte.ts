@@ -29,6 +29,9 @@ export const PILE_SHOWN = 8
 // change leaves it. Cards passed between places go one after another, then those drawn.
 const FLY = 0.38
 const SETTLE = 0.22
+// A card played from the hand rises out of it quickly: the targets it offers show only once the
+// change has played, and a tap should bring them almost at once.
+const RISE = 0.15
 const QUICK = 0.18
 const FADE = 0.16
 const PASS_GAP = 0.07
@@ -132,8 +135,8 @@ export class HandMotion {
         const was = placesOf(from, fromActions, factionId)
         const will = placesOf(to, toActions, factionId)
         const partner = partnerOf(from, to, action, factionId)
-        // A card played from the hand rises out of it, or, taken back, sinks into it, at the pace
-        // of a card flying; the rest of the fan settles quicker.
+        // A card played from the hand rises out of it, or, taken back, sinks into it, quicker than
+        // the rest of the fan settles.
         const held = (state: HydratedGnosticaGameState) =>
             new Set(factionId === undefined ? [] : (state.faction(factionId).hand ?? []))
         const heldBefore = held(from)
@@ -207,7 +210,7 @@ export class HandMotion {
         for (const move of plan.moves) {
             if (move.kind === 'ease') {
                 const entry = this.cards.get(move.cardId)
-                const time = quick ? QUICK : move.rises ? FLY : SETTLE
+                const time = quick ? QUICK : move.rises ? RISE : SETTLE
                 if (entry) this.ease(timeline, entry, move.was.spot, time)
                 continue
             }
