@@ -28,6 +28,7 @@
                         {height}
                         plain={session.plainFaces}
                         pipNames={session.pipNames}
+                        indices={session.cornerIndices}
                         coins={coinSpots(
                             { width, height },
                             coinSlots(flight.cardId).length,

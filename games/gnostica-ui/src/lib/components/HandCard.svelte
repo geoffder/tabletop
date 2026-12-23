@@ -11,6 +11,7 @@
         cardId,
         plain,
         pipNames = true,
+        indices = false,
         choosable = false,
         chosen = false,
         offered = false,
@@ -24,6 +25,7 @@
         plain: boolean
         // Whether a pip card shows a name banner, which its tarot art lacks.
         pipNames?: boolean
+        indices?: boolean
         choosable?: boolean
         chosen?: boolean
         // Raised as one of the cards a tap may choose, while the others stay down.
@@ -56,7 +58,7 @@
 >
     <div class="face" aria-hidden="true">
         <svg viewBox="-70 -120 140 240">
-            <CardDrawing {cardId} width={140} height={240} {plain} {pipNames} {coins} />
+            <CardDrawing {cardId} width={140} height={240} {plain} {pipNames} {indices} {coins} />
         </svg>
         <!-- Over the card's outline, which would otherwise draw over the part of it on the card. -->
         {#if letter}
