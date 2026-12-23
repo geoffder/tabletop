@@ -15,6 +15,8 @@ export type StickLook = {
     // The stick's middle on screen, where it rests.
     at: { x: number; y: number }
     faces: { d: string; fill: string }[]
+    // The top's edges that face the light, caught as a bright line, and its colour.
+    glint: { d: string; color: string }
     // Its foot on the board, relative to `at`.
     foot: string
     // Its outline from above, the foot raised to its top, for the hit test of a raised stick.
@@ -120,6 +122,7 @@ export function stickLook(line: number, color: StickColor, view: BoardView): Sti
     const towards = view.towards
     const sign = view.turned ? -1 : 1
     const faces: { d: string; fill: string }[] = []
+    const glints: string[] = []
     plan.forEach((point, index) => {
         const next = plan[(index + 1) % plan.length]
         const length = Math.hypot(next.x - point.x, next.y - point.y)
@@ -128,9 +131,15 @@ export function stickLook(line: number, color: StickColor, view: BoardView): Sti
             x: (turn * (next.y - point.y)) / length,
             y: (turn * -(next.x - point.x)) / length
         }
-        if (normal.x * towards.x + normal.y * towards.y <= 0.001) return
         // The light is the viewer's, so it turns with the view.
         const lit = sign * (normal.x * LIGHT.x + normal.y * LIGHT.y)
+        if (lit > 0.2) {
+            const [from, to] = [view.project(point, height), view.project(next, height)]
+            glints.push(
+                `M${trim(from.x - at.x)} ${trim(from.y - at.y)}L${trim(to.x - at.x)} ${trim(to.y - at.y)}`
+            )
+        }
+        if (normal.x * towards.x + normal.y * towards.y <= 0.001) return
         faces.push({
             d: path([
                 { point, lift: 0 },
@@ -138,11 +147,18 @@ export function stickLook(line: number, color: StickColor, view: BoardView): Sti
                 { point: next, lift: height },
                 { point, lift: height }
             ]),
-            fill: shade(base, -0.42 + 0.3 * lit)
+            fill: shade(base, -0.34 + 0.26 * lit)
         })
     })
-    faces.push({ d: relative(plan, height), fill: shade(base, 0.04) })
-    return { at, faces, foot: relative(plan, 0), silhouette: relative(plan, height) }
+    const black = color === StickColor.Black
+    faces.push({ d: relative(plan, height), fill: shade(base, black ? 0.16 : 0.12) })
+    return {
+        at,
+        faces,
+        glint: { d: glints.join(''), color: shade(base, black ? 0.42 : 0.5) },
+        foot: relative(plan, 0),
+        silhouette: relative(plan, height)
+    }
 }
 
 function trim(value: number): number {

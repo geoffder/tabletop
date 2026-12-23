@@ -8,15 +8,15 @@ export const DOT_RADIUS = SPACING * 0.115
 export const PRINT_WIDTH = SPACING * 0.09
 export const STICK = {
     length: SPACING * 0.8,
-    width: SPACING * 0.13,
-    height: SPACING * 0.06
+    width: SPACING * 0.15,
+    height: SPACING * 0.13
 }
 // The coloured pieces lie on the edge line, between its posts, tapering outward: their outer
 // side shorter, its corners cut at 60°.
 export const WEDGE = {
     inner: -SPACING * 0.05,
     outer: SPACING * 0.19,
-    height: SPACING * 0.06,
+    height: SPACING * 0.12,
     // Back from each post at the edge line, clear of its hexagon.
     trim: SPACING * 0.1
 }
@@ -25,9 +25,8 @@ const BOARD_MARGIN = SPACING * 0.36
 const FRAME_MARGIN = SPACING * 0.06
 // A coordinate label's reach either side of where it stands.
 const LABEL_HALF = { x: 11, y: 10 }
-// The mat's near edge, and its shade on the table below that.
+// The mat's near edge.
 export const MAT_SIDE = 5
-export const SHADE_DEPTH = 18
 
 // The board seen from the near side of the table: depth shrinks to TILT of its length, and
 // heights show at the matching fraction.
@@ -87,11 +86,11 @@ export class BoardView {
         )
     }
 
-    // The board's box: the mat, its near edge and its shade on the table, and the coordinate
-    // labels when they show, each side fitted to what lies on that side.
+    // The board's box: the mat and its near edge, and the coordinate labels when they show, each
+    // side fitted to what lies on that side.
     frame(labels: readonly Point[] = []): Frame {
         const mat = boardOutline().map((point) => this.project(point))
-        const below = MAT_SIDE + SHADE_DEPTH
+        const below = MAT_SIDE
         const points = [
             ...mat.map((point) => ({ x: point.x, y: point.y + below })),
             ...mat,

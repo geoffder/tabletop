@@ -26,9 +26,9 @@
 ## 3. Visual Primitives
 
 - **Table** (`GameTable.svelte`, `app.css`): the warm plaster of a Minoan fresco (`--minoa-table` #ecdcbc to `--minoa-table-deep` #d7ba8b); panels its paler lime (`--minoa-panel`) edged in the frescoes' terracotta (`--minoa-terracotta`).
-- **Board** (`Board.svelte`, `board/geometry.ts`): the nestorgames mat seen from the near side (tilt 0.75): a white hexagon reaching 0.46 of a spacing past the edge line, its near edge 5 units thick in `--minoa-mat-side`, printed with pale lines (`--minoa-print`, 0.09 of a spacing wide) and a dark hexagon at each of the 61 posts (`--minoa-dot`), flat at top and bottom like the board. The mat shades the table past its near edges: three even bands reaching 18 units below its side, 36% dark together.
-- **Black stick** (`board/sticks.ts`, `StickBody.svelte`): a bar 0.8 of a spacing long, 0.13 wide and 0.06 high on its inner line, drawn as a prism: the sides facing the viewer, shaded by a light from the far left, then its top.
-- **Coloured stick**: a trapezoid of the player's colour lying on its edge line between the posts' hexagons, reaching 0.05 of a spacing inside the line and 0.19 outside it, its outer side shorter, cut at 60°: the nestorgames pieces. Drawn as a prism like a black stick.
+- **Board** (`Board.svelte`, `board/geometry.ts`): the nestorgames mat seen from the near side (tilt 0.75): a white hexagon reaching 0.46 of a spacing past the edge line, its near edge 5 units thick in `--minoa-mat-side`, printed with pale lines (`--minoa-print`, 0.09 of a spacing wide) and a dark hexagon at each of the 61 posts (`--minoa-dot`), flat at top and bottom like the board.
+- **Black stick** (`board/sticks.ts`, `StickBody.svelte`): a bar 0.8 of a spacing long, 0.15 wide and 0.13 high on its inner line, drawn as a prism: the sides facing the viewer, shaded by a light from the far left, then its top, lightened, and a bright line along the top's edges that face the light.
+- **Coloured stick**: a trapezoid of the player's colour lying on its edge line between the posts' hexagons, reaching 0.05 of a spacing inside the line and 0.19 outside it, its outer side shorter, cut at 60°: the nestorgames pieces. 0.12 of a spacing high, drawn as a prism like a black stick.
 - **Shadow**: under every stick, two copies of its foot offset towards the near right, at 20% and 10%, drawn under every stick so none falls across a neighbour.
 - **Region tints** (`board/regions.ts`): one path per region, its outline traced from the sides of its triangles no other of its triangles shares, so the tint fills once with no seams; red, blue, yellow or green (`--minoa-tint-*`) at `fill-opacity` 0.32. No group opacity: a tint is board-sized.
 - **Forbidden lines**: `--minoa-forbidden`, 1.6 wide.
@@ -51,7 +51,7 @@
 | `LastMove.svelte`                                     | The last move's halos                                                                          | `lastMove`, `moving`                              | Deciding what a move did    |
 | `ActionPanel.svelte`, `GameEndPanel.svelte`           | The prompt, the waiting line, the end panel                                                    | Session state, history entries                    | Board marks                 |
 
-Draw order inside the board: the table's shade, the mat's side and face, region tints, printed lines, the posts' hexagons, labels, forbidden lines, the last move's halos, every shadow, the sticks back to front (by the screen depth of their middles), the preview, the focus line, then the patches.
+Draw order inside the board: the mat's side and face, region tints, printed lines, the posts' hexagons, labels, forbidden lines, the last move's halos, every shadow, the sticks back to front (by the screen depth of their middles), the preview, the focus line, then the patches.
 
 Each stick is drawn as a group at its middle on the board, holding `body` (its height, a `translate()`); its shadow is a group of its own under all the sticks. `StickPose` writes both.
 

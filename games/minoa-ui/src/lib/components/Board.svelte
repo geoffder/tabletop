@@ -9,7 +9,6 @@
         lineHitArea,
         MAT_SIDE,
         planeOf,
-        SHADE_DEPTH,
         PRINT_WIDTH,
         round,
         type PlanePoint
@@ -33,14 +32,6 @@
     const MAT = { thickness: MAT_SIDE }
     const matSide = $derived(
         `${shifted(outline, view.height(MAT.thickness))} ${shifted(outline, 0)}`
-    )
-    // The board's shadow on the table past its near edges: three crisp, evenly spaced bands of
-    // flat tone reaching 18 units down, together darkening the table by 36%.
-    const SHADE = { depth: SHADE_DEPTH, strength: 0.36, bands: 3 }
-    const shadeOpacity = 1 - Math.pow(1 - SHADE.strength, 1 / SHADE.bands)
-    const shadeSteps = Array.from(
-        { length: SHADE.bands },
-        (_, i) => view.height(MAT.thickness) + (SHADE.depth * (i + 1)) / SHADE.bands
     )
     function shifted(points: readonly PlanePoint[], by: number): string {
         return (
@@ -144,11 +135,6 @@
     role="group"
     aria-label="Minoa board"
 >
-    <g class="shade" style:--band={shadeOpacity}>
-        {#each shadeSteps as step (step)}
-            <path d={`${shifted(outline, step)} ${shifted(outline, 0)}`} fill-rule="evenodd"></path>
-        {/each}
-    </g>
     <path d={matSide} class="mat-side" fill-rule="evenodd"></path>
     <path d={face} class="mat"></path>
 
@@ -256,11 +242,6 @@
 
     .mat-side {
         fill: var(--minoa-mat-side);
-    }
-
-    .shade path {
-        fill: var(--minoa-shade);
-        fill-opacity: var(--band);
     }
 
     .tint {
