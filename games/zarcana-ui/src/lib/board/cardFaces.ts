@@ -55,6 +55,24 @@ export function zarcanaCoinFaces(cardId: number): readonly CoinFace[] {
     return MAJOR_FACES[cardPower(cardId)] ?? []
 }
 
+// The coin of a power used: a suit's, or the first of a major's or an extra card's. A wild
+// power is recorded as the suit it took.
+const SUIT_FACES: Partial<Record<Power, CoinFace>> = {
+    [Power.Cup]: 'cup',
+    [Power.Rod]: 'rod',
+    [Power.Disc]: 'disc',
+    [Power.Sword]: 'sword'
+}
+
+export function powerCoin(power: Power): CoinFace | undefined {
+    return SUIT_FACES[power] ?? MAJOR_FACES[power]?.[0]
+}
+
+export function powerCoins(power: Power): readonly CoinFace[] {
+    const suit = SUIT_FACES[power]
+    return suit ? [suit] : (MAJOR_FACES[power] ?? [])
+}
+
 // Tells the shared card drawing about Zarcana's cards: their coins, the names and art of the
 // Gateway and the Doppelganger, and those laid face down.
 export function useZarcanaCards() {

@@ -38,7 +38,6 @@ type TableMembers =
     | 'handMotion'
     | 'handOfTurn'
     | 'hasLocalSelection'
-    | 'history'
     | 'inPlayOf'
     | 'isMyTurn'
     | 'isViewingHistory'
@@ -107,7 +106,11 @@ type TableMembers =
 export type CardTable = Pick<
     CardTableSession<GameState, HydratedGameState & TableState>,
     TableMembers
->
+> & {
+    // Of the history, only what the history list calls: the whole of it is tied to the state's
+    // type through the runtime it holds.
+    history: { replayRange(startIndex: number, endIndex?: number): Promise<void> }
+}
 
 const [getContext, setContext] = createContext<CardTable>()
 

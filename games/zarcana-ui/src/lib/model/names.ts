@@ -70,12 +70,17 @@ const RESTRICTION_NAMES: readonly (readonly [keyof Restrictions, string])[] = [
     ['standUp', 'the pyramid stands up after']
 ]
 
+// A power's restrictions, in words.
+export function restrictionWords(power: Power): string[] {
+    const limits = restrictionsOf(power)
+    return RESTRICTION_NAMES.filter(([key]) => limits[key]).map(([, name]) => name)
+}
+
 // What a card does, and its restrictions, for its tooltip: as on the board, and, for royalty,
 // wild from the hand.
 export function cardSummary(cardId: number): string {
     const power = cardPower(cardId)
-    const limits = restrictionsOf(power)
-    const rules = RESTRICTION_NAMES.filter(([key]) => limits[key]).map(([, name]) => name)
+    const rules = restrictionWords(power)
     const wild = isRoyalty(cardId) ? ' (wild when played from the hand)' : ''
     return `${cardName(cardId)} — ${powerName(power)}${wild}${rules.length ? `; ${rules.join(', ')}` : ''}`
 }

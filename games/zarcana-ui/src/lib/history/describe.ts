@@ -21,8 +21,8 @@ import {
     UseKind
 } from '@tabletop/zarcana'
 
-// What an action did, in a sentence starting from the name of who did it, read from its input
-// and its metadata alone. `nameOf` names a colour's player.
+// What an action outside any turn did, read from its input and its metadata alone: the bids,
+// the first pyramids, tribute and the final scores. `nameOf` names a colour's player.
 export function describeAction(
     action: GameAction,
     nameOf: (factionId: number) => string
@@ -31,41 +31,55 @@ export function describeAction(
         const meta = action.metadata
         if (!meta) return undefined
         const bids = meta.bids.map((bid) => `${nameOf(bid.factionId)} ${cardName(bid.cardId)}`)
-        const shown = bids.length > 0 ? `Bids shown: ${bids.join(', ')}.` : 'Everyone held back.'
+        const shown = bids.length > 0 ? `Bids: ${bids.join(', ')}` : 'Everyone held back'
         if (meta.firstId !== undefined) {
-            return `${shown} ${nameOf(meta.firstId)} goes first${meta.random ? ' (drawn at random)' : ''}.`
+            return `${shown}; ${nameOf(meta.firstId)} goes first${meta.random ? ' (drawn at random)' : ''}`
         }
-        return `${shown} They bid again.`
+        return `${shown}: bid again`
     }
     if (isScoreGame(action)) {
         const scores = action.metadata?.scores
             .map((entry) => `${nameOf(entry.factionId)} ${entry.score}`)
             .join(', ')
-        return scores ? `Final scores: ${scores}.` : undefined
+        return scores ? `Final scores: ${scores}` : undefined
     }
     if (!('factionId' in action) || typeof action.factionId !== 'number') return undefined
     const who = nameOf(action.factionId)
-    if (isBid(action)) return `${who} made a bid.`
-    if (isStart(action)) return `${who} stood a small pyramid on a card.`
-    if (isPlayCard(action)) return `${who} played ${cardName(action.cardId)}.`
+    if (isBid(action)) return `${who} bid a card`
+    if (isStart(action)) return `${who} stood a small pyramid on a card`
+    if (isPayTribute(action)) {
+        const count = action.metadata?.count ?? action.cardIds.length
+        const to = action.metadata?.toId
+        return `${who} handed ${count} card${count === 1 ? '' : 's'} to ${to === undefined ? 'the Emperor' : nameOf(to)}`
+    }
+    return describeStep(action)
+}
+
+// One line of a turn, after the name of the colour taking it; undefined for one history skips.
+export function describeStep(action: GameAction): string | undefined {
+    if (isPlayCard(action)) return `played ${cardName(action.cardId)}`
     if (isActivateTerritory(action)) {
         const cardId = action.metadata?.cardId
-        return `${who} used ${cardId === undefined ? 'a territory' : cardName(cardId)}.`
+        return `used ${cardId === undefined ? 'a territory' : cardName(cardId)}`
     }
     if (isDiscardForWild(action)) {
-        return `${who} discarded ${action.cardIds.map(cardName).join(' and ')} for a wild power.`
+        return `discarded ${action.cardIds.map(cardName).join(' and ')} for a wild power`
     }
-    if (isReorient(action)) return `${who} turned ${action.facings.length} pyramid(s).`
-    if (isDrawCards(action)) return `${who} drew ${action.metadata?.drawnCount ?? action.count}.`
-    if (isPass(action)) return `${who} passed.`
-    if (isCallEnd(action)) return `${who} called the end: one last turn each.`
-    if (isSkipPower(action)) return `${who} left the power unused.`
+    if (isReorient(action)) {
+        const count = action.facings.length
+        return `turned ${count} pyramid${count === 1 ? '' : 's'}`
+    }
+    if (isDrawCards(action)) return `drew ${action.metadata?.drawnCount ?? action.count}`
+    if (isPass(action)) return 'passed'
+    if (isCallEnd(action)) return 'called the end: one last turn each'
+    if (isSkipPower(action)) return 'left the power unused'
     if (isTurnOverCard(action)) {
         const cardId = action.metadata?.cardId
-        return `${who} turned over ${cardId === undefined ? 'nothing' : cardName(cardId)}.`
+        return cardId === undefined
+            ? 'turned over nothing: the draw pile was empty'
+            : `turned over ${cardName(cardId)} and played it`
     }
-    if (isPayTribute(action)) return `${who} handed over ${action.metadata?.count ?? 0} card(s).`
-    if (isUsePower(action)) return `${who} ${describeUse(action.use.kind, action.metadata)}.`
+    if (isUsePower(action)) return describeUse(action.use.kind, action.metadata)
     return undefined
 }
 
