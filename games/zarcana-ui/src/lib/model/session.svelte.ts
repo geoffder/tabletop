@@ -3,7 +3,7 @@ import {
     type PresentedTransition,
     type TitlePreferences
 } from '@tabletop/frontend-components'
-import { undoableStagedSelection } from '@tabletop/frontend-components'
+import { hasManualStagedSelection, undoableStagedSelection } from '@tabletop/frontend-components'
 import type { Color, GameAction } from '@tabletop/common'
 import { type Facing, FACINGS, type Space, spaceOf } from '@tabletop/card-territory'
 import {
@@ -32,6 +32,7 @@ import {
     isPayTribute,
     isRevealBids,
     isBid,
+    isActivateTerritory,
     isPlayCard,
     isScoreGame,
     isUsePower,
@@ -287,7 +288,9 @@ export class ZarcanaGameSession extends CardTableSession<
             return
         }
         const faction = this.myFaction
-        if (this.canPlay && faction) {
+        if (this.canTakeBackPlay && !this.cardsInPlay.includes(cardId)) {
+            void this.swapPlay(cardId)
+        } else if (this.canPlay && faction) {
             this.act(this.createPlayerAction(PlayCard, { factionId: faction.id, cardId }))
         }
     }
@@ -582,8 +585,44 @@ export class ZarcanaGameSession extends CardTableSession<
         }
     }
 
+    // A tap away from every choice lets go of the minion or target chosen; with nothing chosen,
+    // it puts down the card whose power is being used, as in every card-territory title.
     letGo() {
-        if (this.canUsePower) this.selectPlay({})
+        if (!this.choosing) return
+        if (hasManualStagedSelection(this.ownPlay, PlayStageOrder)) {
+            this.selectPlay({})
+            return
+        }
+        this.putDownTakenCard()
+    }
+
+    // ---- Playing from the hand: what the shared session asks ----
+
+    protected playedCardOf(action: GameAction): number | undefined {
+        return isPlayCard(action) ? action.cardId : undefined
+    }
+
+    protected playUnused(cardId: number): boolean {
+        const frame = this.gameState.currentFrame()
+        return frame?.cardId === cardId && frame.used === 0
+    }
+
+    protected playActionFor(cardId: number) {
+        const faction = this.myFaction
+        if (!faction || !this.canPlay || !faction.hand?.includes(cardId)) return undefined
+        return this.createPlayerAction(PlayCard, { factionId: faction.id, cardId })
+    }
+
+    protected clearPlay() {
+        this.selectPlay({})
+    }
+
+    protected takesCard(action: GameAction): boolean {
+        return isPlayCard(action) || isActivateTerritory(action)
+    }
+
+    protected get usingCardPowers(): boolean {
+        return this.gameState.machineState === MachineState.UsingPowers
     }
 
     // The power the turn is using now, for the panel.
@@ -596,17 +635,6 @@ export class ZarcanaGameSession extends CardTableSession<
     ownsPiece(pieceId: number): boolean {
         return this.myFaction !== undefined && STOCK.factionOf(pieceId) === this.myFaction.id
     }
-
-    private act(action: Parameters<typeof this.applyAction>[0]) {
-        this.sending = true
-        void this.applyAction(action).finally(() => {
-            this.sending = false
-        })
-    }
-
-    private sending = $state(false)
-    // Whether the player is choosing: nothing of theirs on its way, and nothing playing out.
-    choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
 
     // ---- What the shared hand and piles read ----
 
@@ -633,31 +661,21 @@ export class ZarcanaGameSession extends CardTableSession<
     }
 
     // Hand cards the player may tap now: those that may be picked, or any to play.
-    playableCards: ReadonlySet<number> = $derived.by(() => {
+    tappableHand: ReadonlySet<number> = $derived.by(() => {
         const hand = this.myFaction?.hand ?? []
         if (!this.choosing) return new Set()
         if (this.pickMode) return new Set(hand.filter((cardId) => this.pickable(cardId)))
         if (this.canPlay) return new Set(hand)
         return new Set()
     })
-    offeredHand: ReadonlySet<number> = $derived(this.playableCards)
+    // Raised above the rest: the cards that may be picked for a bid, a tribute or a wild power.
+    offeredHand: ReadonlySet<number> = $derived(
+        this.pickMode ? this.tappableHand : new Set<number>()
+    )
     readonly offeredDiscards: ReadonlySet<number> = new Set()
     readonly pickedCard = undefined
     readonly recallLimit = 0
     readonly canTakePool = false
-
-    // Whether the card just played may be put back, before any of its powers is used.
-    canTakeBackPlay: boolean = $derived.by(() => {
-        const played = this.undoableAction
-        if (!isPlayCard(played) || !this.cardsInPlay.includes(played.cardId)) return false
-        const frame = this.gameState.currentFrame()
-        return frame?.cardId === played.cardId && frame.used === 0
-    })
-
-    async putDownPlay() {
-        const played = this.undoableAction
-        if (this.canTakeBackPlay && played) await this.undoCommittedAction(played)
-    }
 
     deckAction: DeckAction = $derived(
         this.canTurnOver ? 'turnOver' : this.canDraw && this.drawRoom > 0 ? 'draw' : undefined
@@ -736,7 +754,6 @@ export class ZarcanaGameSession extends CardTableSession<
     )
 
     readonly cardSpaces: ReadonlyMap<string, string> = new Map()
-    readonly swapping = false
 
     // The pyramid being turned, while the player turns their pyramids.
     facingFor: FacingChoice | undefined = $derived.by(() => {

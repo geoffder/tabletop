@@ -61,13 +61,20 @@ export function powerName(power: Power): string {
     return POWER_NAMES[power]
 }
 
+// What a power does, without its name: "grow or clone".
+export function powerDoes(power: Power): string {
+    const name = POWER_NAMES[power]
+    return name.slice(name.indexOf(': ') + 2)
+}
+
+// The rulebook's restriction icons, as sentences.
 const RESTRICTION_NAMES: readonly (readonly [keyof Restrictions, string])[] = [
-    ['upright', 'upright pyramids only'],
-    ['lying', 'pyramids lying down only'],
-    ['onCard', 'not from the wasteland'],
-    ['population', 'three to a space'],
-    ['handLimit', 'six cards in hand'],
-    ['standUp', 'the pyramid stands up after']
+    ['upright', 'Only an upright pyramid may use it.'],
+    ['lying', 'Only a pyramid lying down may use it.'],
+    ['onCard', 'Only a pyramid on a card, not in the wasteland, may use it.'],
+    ['population', 'It must keep to the limit of three pyramids in a space.'],
+    ['handLimit', 'It cannot take your hand past six cards.'],
+    ['standUp', 'The pyramid that used it stands up when the turn ends.']
 ]
 
 // A power's restrictions, in words.
@@ -82,5 +89,5 @@ export function cardSummary(cardId: number): string {
     const power = cardPower(cardId)
     const rules = restrictionWords(power)
     const wild = isRoyalty(cardId) ? ' (wild when played from the hand)' : ''
-    return `${cardName(cardId)} — ${powerName(power)}${wild}${rules.length ? `; ${rules.join(', ')}` : ''}`
+    return [`${cardName(cardId)} — ${powerName(power)}${wild}.`, ...rules].join(' ')
 }
