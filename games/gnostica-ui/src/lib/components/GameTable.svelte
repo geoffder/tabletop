@@ -81,8 +81,9 @@
         // Left out of the menu while it would do nothing.
         hidden?: () => boolean
     }
-    // The menu's rows: its toggles; the cards' faces, the minimal faces light or dark, either
-    // picked again going back to the tarot art; and the coins' size, which opens a slider beside it.
+    // The menu's rows: its toggles; the cards' faces, the minimal faces turned on and off as the
+    // toggles are, light or dark as last shown, or picked light or dark, either picked again going
+    // back to the tarot art; and the coins' size, which opens a slider beside it.
     type MenuItem = ViewToggle | 'faces' | 'coinSize'
     const viewToggles: MenuItem[] = [
         {
@@ -485,8 +486,16 @@
                                                 role="group"
                                                 aria-label="Minimal faces"
                                             >
-                                                {@render toggleIcon('plain')}
-                                                <span>Minimal faces</span>
+                                                <button
+                                                    type="button"
+                                                    class="faces-toggle"
+                                                    role="menuitemcheckbox"
+                                                    aria-checked={session.plainFaces}
+                                                    onclick={() => session.toggleMinimalFaces()}
+                                                >
+                                                    {@render toggleIcon('plain')}
+                                                    <span>Minimal faces</span>
+                                                </button>
                                                 <span class="pick">
                                                     {#each ['light', 'dark'] as const as faces (faces)}
                                                         {@const light = faces === 'light'}
@@ -879,13 +888,15 @@
         align-items: center;
         gap: 8px;
         flex-shrink: 0;
-        padding: 2px 4px 2px 8px;
+        padding: 2px 4px 2px 0;
+    }
+    .view-menu .list .faces .faces-toggle {
+        flex: 1;
     }
     .view-menu .faces .pick {
         display: flex;
         gap: 2px;
         margin-left: auto;
-        padding-left: 8px;
     }
     .view-menu .list .faces .pick button {
         padding: 3px;
