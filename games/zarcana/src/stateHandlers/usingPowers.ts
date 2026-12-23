@@ -1,0 +1,47 @@
+import { type HydratedAction, type MachineStateHandler, MachineContext } from '@tabletop/common'
+import { HydratedSkipPower, isSkipPower } from '../actions/skipPower.js'
+import { HydratedTurnOverCard, isTurnOverCard } from '../actions/turnOverCard.js'
+import { HydratedUsePower, isUsePower } from '../actions/usePower.js'
+import { ActionType } from '../definition/actions.js'
+import { MachineState } from '../definition/states.js'
+import { HydratedZarcanaGameState } from '../model/gameState.js'
+import { Power } from '../model/powers.js'
+import { afterOption, turnHolder } from './flow.js'
+
+type PowerAction = HydratedUsePower | HydratedSkipPower | HydratedTurnOverCard
+
+// The card's power, used once or, for some majors, twice; the Fool's turn-overs one by one.
+export class UsingPowersStateHandler implements MachineStateHandler<
+    PowerAction,
+    HydratedZarcanaGameState
+> {
+    isValidAction(
+        action: HydratedAction,
+        context: MachineContext<HydratedZarcanaGameState>
+    ): action is PowerAction {
+        const fool = context.gameState.currentFrame()?.power === Power.Fool
+        if (fool) return isTurnOverCard(action)
+        return isUsePower(action) || isSkipPower(action)
+    }
+
+    validActionsForPlayer(
+        playerId: string,
+        context: MachineContext<HydratedZarcanaGameState>
+    ): ActionType[] {
+        const { gameState: state } = context
+        if (turnHolder(state) !== playerId) return []
+        if (state.currentFrame()?.power === Power.Fool) return [ActionType.TurnOverCard]
+        return [ActionType.UsePower, ActionType.SkipPower]
+    }
+
+    enter(context: MachineContext<HydratedZarcanaGameState>) {
+        context.gameState.activePlayerIds = [turnHolder(context.gameState)]
+    }
+
+    onAction(
+        _action: PowerAction,
+        context: MachineContext<HydratedZarcanaGameState>
+    ): MachineState {
+        return afterOption(context.gameState, context)
+    }
+}

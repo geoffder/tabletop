@@ -1,0 +1,51 @@
+import type { MachineContext } from '@tabletop/common'
+import { ScoreGame } from '../actions/scoreGame.js'
+import { MachineState } from '../definition/states.js'
+import type { HydratedZarcanaGameState } from '../model/gameState.js'
+import { newTurn } from '../model/turn.js'
+
+export function turnHolder(state: HydratedZarcanaGameState): string {
+    return state.turnFaction().playerId
+}
+
+export function beginTurn(state: HydratedZarcanaGameState, factionId: number): MachineState {
+    const playerId = state.faction(factionId).playerId
+    state.turn = newTurn(factionId)
+    state.turnManager.startTurn(playerId, state.actionCount)
+    state.activePlayerIds = [playerId]
+    return MachineState.ChoosingOption
+}
+
+// Once the option's powers are used: the Emperor's tribute, the next power, the High
+// Priestess's extra turn, or the next colour's turn.
+export function afterOption(
+    state: HydratedZarcanaGameState,
+    context: MachineContext<HydratedZarcanaGameState>
+): MachineState {
+    const turn = state.currentTurn()
+    if (state.tribute) return MachineState.PayingTribute
+    if (turn.frames.length > 0) return MachineState.UsingPowers
+    if (turn.extraTurns > 0) {
+        turn.extraTurns -= 1
+        turn.optionTaken = false
+        return MachineState.ChoosingOption
+    }
+    return endTurn(state, context)
+}
+
+function endTurn(
+    state: HydratedZarcanaGameState,
+    context: MachineContext<HydratedZarcanaGameState>
+): MachineState {
+    const factionId = state.currentTurn().factionId
+    state.turnManager.endTurn(state.actionCount)
+    const finalRound = state.finalRound
+    if (finalRound === undefined) return beginTurn(state, state.nextFaction(factionId))
+    if (finalRound.remaining[0] === factionId) finalRound.remaining.shift()
+    const next = finalRound.remaining[0]
+    if (next !== undefined) return beginTurn(state, next)
+    state.turn = undefined
+    state.activePlayerIds = []
+    context.addSystemAction(ScoreGame, { revealsInfo: true })
+    return MachineState.Scoring
+}

@@ -1,0 +1,51 @@
+import * as Type from 'typebox'
+import { Compile } from 'typebox/compile'
+import { GameAction, HydratableAction } from '@tabletop/common'
+import { ActionType } from '../definition/actions.js'
+import type { HydratedZarcanaGameState } from '../model/gameState.js'
+import { FactionId } from '../model/board.js'
+import { hasLegalUse } from '../model/candidates.js'
+import { Power } from '../model/powers.js'
+import { isTurnFaction } from './acting.js'
+
+// The power of the card being used left unused, or its second use. A card the Fool turned over
+// must be used if it can be, and the Fool's own turn-overs cannot be skipped.
+export type SkipPower = Type.Static<typeof SkipPower>
+export const SkipPower = Type.Evaluate(
+    Type.Intersect([
+        Type.Omit(GameAction, ['playerId']),
+        Type.Object({
+            type: Type.Literal(ActionType.SkipPower),
+            playerId: Type.String(),
+            factionId: FactionId
+        })
+    ])
+)
+
+export const SkipPowerValidator = Compile(SkipPower)
+
+export function isSkipPower(action?: GameAction): action is SkipPower {
+    return action?.type === ActionType.SkipPower
+}
+
+export class HydratedSkipPower extends HydratableAction<typeof SkipPower> implements SkipPower {
+    declare type: ActionType.SkipPower
+    declare playerId: string
+    declare factionId: number
+
+    constructor(data: SkipPower) {
+        super(data, SkipPowerValidator)
+    }
+
+    isValid(state: HydratedZarcanaGameState): boolean {
+        if (!isTurnFaction(state, this.playerId, this.factionId)) return false
+        const frame = state.currentFrame()
+        if (frame === undefined || frame.power === Power.Fool) return false
+        return frame.forced !== true || frame.used > 0 || !hasLegalUse(state)
+    }
+
+    apply(state: HydratedZarcanaGameState) {
+        if (!this.isValid(state)) throw Error('Invalid SkipPower action')
+        state.putAwayFrame()
+    }
+}

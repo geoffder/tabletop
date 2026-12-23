@@ -1,0 +1,108 @@
+import {
+    assertExists,
+    BaseGameInitializer,
+    Color,
+    type Game,
+    type GameInitializer,
+    HydratedTurnManager,
+    Prng,
+    shuffle,
+    type StartingPositionAssignment,
+    type UninitializedGameState
+} from '@tabletop/common'
+import type { Space } from '@tabletop/card-territory'
+import { deckCards } from '../model/cards.js'
+import type { Faction } from '../model/faction.js'
+import {
+    HydratedZarcanaGameState,
+    type ZarcanaGameState,
+    type ZarcanaProjectedState
+} from '../model/gameState.js'
+import { extraCardsFromConfig, setAsideCount } from './config.js'
+import { MachineState } from './states.js'
+
+export const FACTION_COLORS = [
+    Color.Red,
+    Color.Blue,
+    Color.Yellow,
+    Color.Green,
+    Color.Purple,
+    Color.Black
+] as const
+
+export const STARTING_HAND = 3
+
+// The rulebook's starting layouts: nine cards in a square, four for two players, and one more
+// on each side for five or six.
+export function startingSpaces(playerCount: number): Space[] {
+    if (playerCount === 2) {
+        return [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+            { x: 0, y: 1 },
+            { x: 1, y: 1 }
+        ]
+    }
+    const square = Array.from({ length: 9 }, (_, index) => ({
+        x: (index % 3) - 1,
+        y: Math.floor(index / 3) - 1
+    }))
+    if (playerCount < 5) return square
+    return [...square, { x: 0, y: -2 }, { x: 2, y: 0 }, { x: 0, y: 2 }, { x: -2, y: 0 }]
+}
+
+export class ZarcanaGameInitializer
+    extends BaseGameInitializer<ZarcanaProjectedState, HydratedZarcanaGameState>
+    implements GameInitializer<ZarcanaProjectedState, HydratedZarcanaGameState>
+{
+    readonly supportsStartingPositions = true
+
+    initializeGameState(
+        game: Game,
+        state: UninitializedGameState,
+        assignment?: StartingPositionAssignment
+    ): HydratedZarcanaGameState {
+        const seated = game.players.map((player) => ({ playerId: player.id, color: Color.Gray }))
+        const turnManager = HydratedTurnManager.generate(
+            seated,
+            new Prng(state.prng).random,
+            assignment
+        )
+        turnManager.seriesKeeps = 'latest'
+        const playerIds = turnManager.turnOrder
+
+        assertExists(state.protectedPrng, 'Shuffling the tarot needs protected randomness')
+        const cards = deckCards(extraCardsFromConfig(game.config))
+        shuffle(cards, new Prng(state.protectedPrng).random)
+        cards.splice(0, setAsideCount(game.config))
+        const territories = startingSpaces(playerIds.length).map((space) => {
+            const cardId = cards.shift()
+            assertExists(cardId, 'A card for every starting space')
+            return { ...space, layers: [cardId] }
+        })
+        const factions: Faction[] = playerIds.map((playerId, id) => {
+            const color = FACTION_COLORS[id]
+            assertExists(color, 'Every seat has a colour')
+            const hand = cards.splice(0, STARTING_HAND)
+            return { id, playerId, color, hand, handCount: hand.length }
+        })
+
+        const gameState: ZarcanaGameState = Object.assign(state, {
+            players: factions.map((faction) => ({
+                playerId: faction.playerId,
+                color: faction.color
+            })),
+            turnManager,
+            machineState: MachineState.Bidding,
+            factions,
+            board: { territories, pyramids: [] },
+            hiddenCards: [],
+            deck: { items: cards, remaining: cards.length },
+            discard: [],
+            bidders: factions.map((faction) => faction.id),
+            mandatoryBids: false,
+            reshuffled: false
+        })
+        return new HydratedZarcanaGameState(gameState)
+    }
+}

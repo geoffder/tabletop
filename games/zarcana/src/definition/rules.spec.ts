@@ -1,0 +1,758 @@
+import { describe, expect, it } from 'vitest'
+import { assert, type GameAction, GameResult } from '@tabletop/common'
+import { Facing, Major, minorCard, PAGE, PyramidSize, Suit } from '@tabletop/card-territory'
+import { ActionType } from './actions.js'
+import { Length } from './config.js'
+import { ZarcanaRuntime } from './runtime.js'
+import { MachineState } from './states.js'
+import { STOCK } from '../model/board.js'
+import { DOPPELGANGER, GATEWAY } from '../model/cards.js'
+import { ZarcanaGameStateValidator, type ZarcanaProjectedState } from '../model/gameState.js'
+import { Power } from '../model/powers.js'
+import { type PowerUse, UseKind } from '../model/uses.js'
+import {
+    actionBase,
+    createGame,
+    execute,
+    hydrate,
+    playerIdsFor,
+    startGame,
+    userAction,
+    type ZarcanaGame
+} from './tests/playthrough.js'
+import { position, pyramid, SPOT } from './tests/position.js'
+
+const small = (faction: number, index = 0) =>
+    STOCK.piecesOf(faction, PyramidSize.Small)[index] ?? -1
+const medium = (faction: number, index = 0) =>
+    STOCK.piecesOf(faction, PyramidSize.Medium)[index] ?? -1
+const large = (faction: number, index = 0) =>
+    STOCK.piecesOf(faction, PyramidSize.Large)[index] ?? -1
+
+const CUP = SPOT(Suit.Cups)
+const ROD = SPOT(Suit.Rods)
+const DISC = SPOT(Suit.Discs)
+const SWORD = SPOT(Suit.Swords)
+
+// Runs an action for the player whose turn it is (or the given colour's player).
+function act(
+    game: ZarcanaGame,
+    state: ZarcanaProjectedState,
+    fields: Record<string, unknown> & { type: ActionType },
+    factionId?: number
+): ZarcanaProjectedState {
+    const hydrated = hydrate(state)
+    const id = factionId ?? hydrated.currentTurn().factionId
+    const playerId = hydrated.faction(id).playerId
+    const action: GameAction = userAction({
+        ...actionBase(game, playerId),
+        factionId: id,
+        ...fields
+    })
+    return execute(game, state, action)
+}
+
+function use(
+    game: ZarcanaGame,
+    state: ZarcanaProjectedState,
+    powerUse: PowerUse,
+    revealsInfo = false
+): ZarcanaProjectedState {
+    return act(game, state, {
+        type: ActionType.UsePower,
+        use: powerUse,
+        ...(revealsInfo ? { revealsInfo: true } : {})
+    })
+}
+
+function project(state: ZarcanaProjectedState, playerId: string) {
+    assert(ZarcanaGameStateValidator.Check(state), 'The test game is canonical')
+    return ZarcanaRuntime.visibility.state.project(
+        state,
+        { kind: 'player', playerId },
+        { config: {} }
+    )
+}
+
+function fails(run: () => unknown) {
+    expect(run).toThrow()
+}
+
+const square = (cards: number[]) =>
+    cards.map((cardId, index) => ({ x: index % 3, y: Math.floor(index / 3), cards: [cardId] }))
+
+describe('setting up', () => {
+    it('lays four, nine or thirteen cards by the number of players', () => {
+        for (const [players, count] of [
+            [2, 4],
+            [3, 9],
+            [4, 9],
+            [5, 13],
+            [6, 13]
+        ] as const) {
+            const { state } = startGame(createGame({}, playerIdsFor(players)))
+            expect(state.board.territories).toHaveLength(count)
+            expect(state.factions.every((faction) => faction.handCount === 3)).toBe(true)
+        }
+    })
+
+    it('sets three cards aside, or 25 for a short game', () => {
+        const standard = startGame(createGame({}, playerIdsFor(3))).state
+        expect(standard.deck.remaining).toBe(78 - 3 - 9 - 9)
+        const short = startGame(createGame({ length: Length.Short }, playerIdsFor(3))).state
+        expect(short.deck.remaining).toBe(78 - 25 - 9 - 9)
+        const extra = startGame(createGame({ extraCards: true }, playerIdsFor(3))).state
+        expect(extra.deck.remaining).toBe(80 - 3 - 9 - 9)
+    })
+})
+
+describe('bidding for first place', () => {
+    it('lets the highest value go first and discards every card shown', () => {
+        const { game, state: start } = startGame(createGame({}, playerIdsFor(2)))
+        const [a, b] = start.factions
+        if (!a?.hand || !b?.hand) throw Error('Hands are dealt')
+        a.hand = [minorCard(Suit.Cups, 9), SWORD, ROD]
+        b.hand = [minorCard(Suit.Rods, 4), CUP, DISC]
+        let state = act(game, start, { type: ActionType.Bid, cardId: a.hand[0] }, 0)
+        expect(hydrate(state).faction(0).handCount).toBe(3)
+        state = act(game, state, { type: ActionType.Bid, cardId: b.hand[0] }, 1)
+        expect(state.machineState).toBe(MachineState.ChoosingOption)
+        expect(hydrate(state).currentTurn().factionId).toBe(0)
+        expect(state.discard).toHaveLength(2)
+        expect(state.factions.map((faction) => faction.handCount)).toEqual([2, 2])
+    })
+
+    it('makes tied bidders bid again, unable to hold back', () => {
+        const { game, state: start } = startGame(createGame({}, playerIdsFor(3)))
+        const [a, b, c] = start.factions
+        if (!a?.hand || !b?.hand || !c?.hand) throw Error('Hands are dealt')
+        a.hand = [minorCard(Suit.Cups, 9), minorCard(Suit.Cups, 3)]
+        b.hand = [minorCard(Suit.Rods, 9), minorCard(Suit.Rods, 5)]
+        c.hand = [minorCard(Suit.Discs, 2)]
+        a.handCount = 2
+        b.handCount = 2
+        c.handCount = 1
+        let state = act(game, start, { type: ActionType.Bid, cardId: a.hand[0] }, 0)
+        state = act(game, state, { type: ActionType.Bid, cardId: b.hand[0] }, 1)
+        state = act(game, state, { type: ActionType.Bid }, 2)
+        expect(state.machineState).toBe(MachineState.Bidding)
+        expect(state.bidders).toEqual([0, 1])
+        expect(state.mandatoryBids).toBe(true)
+        fails(() => act(game, state, { type: ActionType.Bid }, 0))
+        state = act(game, state, { type: ActionType.Bid, cardId: minorCard(Suit.Cups, 3) }, 0)
+        state = act(game, state, { type: ActionType.Bid, cardId: minorCard(Suit.Rods, 5) }, 1)
+        expect(hydrate(state).currentTurn().factionId).toBe(1)
+    })
+
+    it('makes everyone bid when everyone held back', () => {
+        const { game, state: start } = startGame(createGame({}, playerIdsFor(2)))
+        let state = act(game, start, { type: ActionType.Bid }, 0)
+        state = act(game, state, { type: ActionType.Bid }, 1)
+        expect(state.machineState).toBe(MachineState.Bidding)
+        expect(state.mandatoryBids).toBe(true)
+        expect(state.discard).toEqual([])
+    })
+
+    it('keeps a bid hidden from the other players until shown', () => {
+        const { game, state: start } = startGame(createGame({}, playerIdsFor(2)))
+        const cardId = start.factions[0]?.hand?.[0]
+        const state = act(game, start, { type: ActionType.Bid, cardId }, 0)
+        const projected = project(state, 'p2')
+        expect(projected.factions[0]?.bid).toBeUndefined()
+        expect(projected.factions[0]?.hand).toBeUndefined()
+        expect(projected.factions[0]?.handCount).toBe(3)
+    })
+})
+
+describe('the turn', () => {
+    it('starts with a small upright pyramid only when none is on the board', () => {
+        const { game, state } = position({ territories: square([CUP, ROD]) })
+        const after = act(game, state, { type: ActionType.Start, x: 1, y: 0 })
+        expect(after.board.pyramids).toEqual([pyramid(small(0), 1, 0)])
+        const busy = position({ territories: square([CUP]), pyramids: [pyramid(small(0), 0, 0)] })
+        fails(() => act(busy.game, busy.state, { type: ActionType.Start, x: 0, y: 0 }))
+    })
+
+    it('draws up to three, never past six in the hand', () => {
+        const { game, state } = position({
+            territories: square([CUP]),
+            hands: [[1, 2, 3, 4], []]
+        })
+        fails(() => act(game, state, { type: ActionType.DrawCards, count: 3, revealsInfo: true }))
+        const after = act(game, state, { type: ActionType.DrawCards, count: 2, revealsInfo: true })
+        expect(after.factions[0]?.handCount).toBe(6)
+        expect(hydrate(after).currentTurn().factionId).toBe(1)
+    })
+
+    it('discards two of a suit, or two trumps, for a wild power', () => {
+        const { game, state } = position({
+            territories: square([CUP, CUP + 1]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East)],
+            hands: [[SWORD, SWORD + 1, Major.Sun, GATEWAY], []],
+            config: { extraCards: true }
+        })
+        fails(() =>
+            act(game, state, { type: ActionType.DiscardForWild, cardIds: [SWORD, Major.Sun] })
+        )
+        const trumps = act(game, state, {
+            type: ActionType.DiscardForWild,
+            cardIds: [Major.Sun, GATEWAY]
+        })
+        expect(hydrate(trumps).currentFrame()?.power).toBe(Power.Wild)
+        const moved = use(game, trumps, { kind: UseKind.Move, minionId: small(0), x: 1, y: 0 })
+        expect(moved.board.pyramids).toEqual([pyramid(small(0), 1, 0)])
+    })
+
+    it('makes royalty wild from the hand and its own suit on the board', () => {
+        const page = minorCard(Suit.Swords, PAGE)
+        const { game, state } = position({
+            territories: square([page, CUP]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East)],
+            hands: [[page + 1], []]
+        })
+        const played = act(game, state, { type: ActionType.PlayCard, cardId: page + 1 })
+        const moved = use(game, played, { kind: UseKind.Move, minionId: small(0), x: 1, y: 0 })
+        expect(moved.board.pyramids[0]?.x).toBe(1)
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        fails(() => use(game, activated, { kind: UseKind.Move, minionId: small(0), x: 1, y: 0 }))
+    })
+})
+
+describe('suit powers', () => {
+    it('grows or clones with an upright pyramid on a card, up to three in a space', () => {
+        const { game, state } = position({
+            territories: square([CUP, DISC]),
+            pyramids: [pyramid(small(0), 0, 0), pyramid(medium(0), 0, 0), pyramid(small(1), 0, 0)]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        fails(() => use(game, activated, { kind: UseKind.Clone, minionId: small(0), size: 1 }))
+        const grown = use(game, activated, {
+            kind: UseKind.Grow,
+            minionId: small(0),
+            pieceId: medium(0)
+        })
+        expect(grown.board.pyramids.map((piece) => piece.id)).toContain(large(0))
+        fails(() =>
+            use(game, activated, { kind: UseKind.Grow, minionId: small(0), pieceId: small(1) })
+        )
+    })
+
+    it('clones no larger than a pyramid of yours there', () => {
+        const { game, state } = position({
+            territories: square([CUP]),
+            pyramids: [pyramid(small(0), 0, 0)]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        fails(() =>
+            use(game, activated, {
+                kind: UseKind.Clone,
+                minionId: small(0),
+                size: PyramidSize.Medium
+            })
+        )
+        const cloned = use(game, activated, {
+            kind: UseKind.Clone,
+            minionId: small(0),
+            size: PyramidSize.Small
+        })
+        expect(cloned.board.pyramids).toHaveLength(2)
+    })
+
+    it('moves a lying pyramid where it points, standing it up, never into the void', () => {
+        const { game, state } = position({
+            territories: square([ROD, CUP]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East)],
+            hands: [[ROD + 1], []]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const moved = use(game, activated, { kind: UseKind.Move, minionId: small(0), x: 1, y: 0 })
+        expect(moved.board.pyramids).toEqual([pyramid(small(0), 1, 0)])
+        const lost = position({
+            territories: square([CUP]),
+            pyramids: [pyramid(small(0), 0, -1, Facing.North)],
+            hands: [[ROD], []]
+        })
+        const out = act(lost.game, lost.state, { type: ActionType.PlayCard, cardId: ROD })
+        fails(() => use(lost.game, out, { kind: UseKind.Move, minionId: small(0), x: 0, y: -2 }))
+    })
+
+    it('does not let an upright pyramid use a rod', () => {
+        const { game, state } = position({
+            territories: square([ROD, CUP]),
+            pyramids: [pyramid(small(0), 0, 0)]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        fails(() => use(game, activated, { kind: UseKind.Move, minionId: small(0), x: 0, y: 0 }))
+    })
+
+    it('builds from the draw pile, covering a card, not under another colour', () => {
+        const { game, state } = position({
+            territories: square([DISC, CUP]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East)],
+            deck: [Major.Star]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const built = use(game, activated, { kind: UseKind.Build, minionId: small(0) }, true)
+        expect(built.board.territories.find((t) => t.x === 1)?.layers).toEqual([CUP, Major.Star])
+        const blocked = position({
+            territories: square([DISC, CUP]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East), pyramid(small(1), 1, 0)]
+        })
+        const tried = act(blocked.game, blocked.state, {
+            type: ActionType.ActivateTerritory,
+            x: 0,
+            y: 0
+        })
+        fails(() => use(blocked.game, tried, { kind: UseKind.Build, minionId: small(0) }, true))
+    })
+
+    it('shrinks a larger pyramid, destroys a smaller or equal one, never itself', () => {
+        const { game, state } = position({
+            territories: square([SWORD, CUP]),
+            pyramids: [
+                pyramid(small(0), 0, 0, Facing.East),
+                pyramid(large(1), 1, 0),
+                pyramid(small(1), 1, 0)
+            ]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const shrunk = use(game, activated, {
+            kind: UseKind.Attack,
+            minionId: small(0),
+            pieceId: large(1)
+        })
+        expect(shrunk.board.pyramids.map((piece) => piece.id)).toContain(medium(1))
+        const destroyed = use(game, activated, {
+            kind: UseKind.Attack,
+            minionId: small(0),
+            pieceId: small(1)
+        })
+        expect(destroyed.board.pyramids).toHaveLength(2)
+        fails(() =>
+            use(game, activated, { kind: UseKind.Attack, minionId: small(0), pieceId: small(0) })
+        )
+    })
+
+    it('attacks a card only when nobody stands on it, stranding the wasteland beyond', () => {
+        const { game, state } = position({
+            territories: square([SWORD, CUP]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East), pyramid(small(1), 2, 0)]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const razed = use(game, activated, { kind: UseKind.AttackCard, minionId: small(0) })
+        expect(razed.board.territories).toHaveLength(1)
+        expect(razed.discard).toEqual([CUP])
+        expect(razed.board.pyramids).toEqual([pyramid(small(0), 0, 0, Facing.East)])
+    })
+
+    it('uncovers the card beneath when the top one is destroyed', () => {
+        const { game, state } = position({
+            territories: [
+                { x: 0, y: 0, cards: [SWORD] },
+                { x: 1, y: 0, cards: [Major.Sun, CUP] }
+            ],
+            pyramids: [pyramid(small(0), 0, 0, Facing.East)]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const razed = use(game, activated, { kind: UseKind.AttackCard, minionId: small(0) })
+        expect(razed.board.territories.find((t) => t.x === 1)?.layers).toEqual([Major.Sun])
+    })
+})
+
+describe('major arcana', () => {
+    it("lets Death's two attacks destroy a pyramid that cannot shrink", () => {
+        const { game, state } = position({
+            territories: square([Major.Death, CUP]),
+            pyramids: [
+                pyramid(small(0), 0, 0, Facing.East),
+                pyramid(large(1), 1, 0),
+                ...STOCK.piecesOf(1, PyramidSize.Medium).map((id) => pyramid(id, 1, 1))
+            ]
+        })
+        const swordState = position({
+            territories: square([SWORD, CUP]),
+            pyramids: state.board.pyramids
+        })
+        const sword = act(swordState.game, swordState.state, {
+            type: ActionType.ActivateTerritory,
+            x: 0,
+            y: 0
+        })
+        fails(() =>
+            use(swordState.game, sword, {
+                kind: UseKind.Attack,
+                minionId: small(0),
+                pieceId: large(1)
+            })
+        )
+        const death = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const after = use(game, death, {
+            kind: UseKind.Attack,
+            minionId: small(0),
+            pieceId: large(1),
+            combined: true
+        })
+        expect(after.board.pyramids.map((piece) => piece.id)).not.toContain(large(1))
+        expect(after.machineState).toBe(MachineState.ChoosingOption)
+    })
+
+    it('lets the Tower destroy a card whoever stands on it', () => {
+        const { game, state } = position({
+            territories: square([Major.Tower, CUP, ROD]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East), pyramid(small(1), 1, 0)]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        fails(() => use(game, activated, { kind: UseKind.AttackCard, minionId: small(0) }))
+        const razed = use(game, activated, {
+            kind: UseKind.AttackCard,
+            minionId: small(0),
+            regardless: true
+        })
+        expect(razed.discard).toEqual([CUP])
+        expect(razed.board.pyramids.map((piece) => piece.id)).toContain(small(1))
+    })
+
+    it('converts another colour with the Hierophant, standing the minion up', () => {
+        const { game, state } = position({
+            territories: square([Major.Hierophant, CUP]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East), pyramid(large(1), 1, 0)]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const after = use(game, activated, {
+            kind: UseKind.Convert,
+            minionId: small(0),
+            pieceId: large(1),
+            size: PyramidSize.Large
+        })
+        expect(after.board.pyramids).toEqual([pyramid(small(0), 0, 0), pyramid(large(0), 1, 0)])
+    })
+
+    it("lets the Emperor's victim choose the cards it hands over", () => {
+        const { game, state } = position({
+            territories: square([Major.Emperor, CUP]),
+            pyramids: [pyramid(medium(0), 0, 0, Facing.East), pyramid(small(1), 1, 0)],
+            hands: [[1], [CUP + 1, ROD + 1, DISC + 1, SWORD + 1]]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const attacked = use(game, activated, {
+            kind: UseKind.Attack,
+            minionId: medium(0),
+            pieceId: small(1),
+            demand: 3
+        })
+        expect(attacked.machineState).toBe(MachineState.PayingTribute)
+        expect(attacked.activePlayerIds).toEqual(['p2'])
+        const paid = act(
+            game,
+            attacked,
+            {
+                type: ActionType.PayTribute,
+                cardIds: [CUP + 1, ROD + 1, DISC + 1],
+                revealsInfo: true
+            },
+            1
+        )
+        expect(paid.factions[0]?.handCount).toBe(4)
+        expect(paid.factions[1]?.hand).toEqual([SWORD + 1])
+        expect(hydrate(paid).currentTurn().factionId).toBe(1)
+    })
+
+    it('gives the High Priestess two cards and another turn, without herself', () => {
+        const { game, state } = position({
+            territories: square([Major.HighPriestess, CUP]),
+            pyramids: [pyramid(small(0), 0, 0)],
+            hands: [[], []]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const drawn = use(
+            game,
+            activated,
+            { kind: UseKind.Draw, minionId: small(0), count: 2 },
+            true
+        )
+        expect(drawn.machineState).toBe(MachineState.ChoosingOption)
+        expect(hydrate(drawn).currentTurn().factionId).toBe(0)
+        expect(drawn.factions[0]?.handCount).toBe(2)
+        fails(() => act(game, drawn, { type: ActionType.ActivateTerritory, x: 0, y: 0 }))
+    })
+
+    it('has the Fool play two cards from the draw pile, which must be used if they can', () => {
+        const { game, state } = position({
+            territories: square([CUP, ROD]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East)],
+            hands: [[Major.Fool], []],
+            deck: [CUP + 1, ROD + 1]
+        })
+        const played = act(game, state, { type: ActionType.PlayCard, cardId: Major.Fool })
+        const turned = act(game, played, { type: ActionType.TurnOverCard, revealsInfo: true })
+        expect(turned.discard).toEqual([Major.Fool, ROD + 1])
+        fails(() => act(game, turned, { type: ActionType.SkipPower }))
+        const moved = use(game, turned, { kind: UseKind.Move, minionId: small(0), x: 1, y: 0 })
+        const second = act(game, moved, { type: ActionType.TurnOverCard, revealsInfo: true })
+        expect(hydrate(second).currentFrame()?.power).toBe(Power.Cup)
+        expect(second.machineState).toBe(MachineState.UsingPowers)
+    })
+
+    it('lays the Wheel of Fortune face down, seen only by its builder', () => {
+        const { game, state } = position({
+            territories: square([Major.WheelOfFortune]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East)],
+            deck: [Major.Sun]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const built = use(game, activated, { kind: UseKind.Build, minionId: small(0) }, true)
+        expect(built.board.territories.find((t) => t.x === 1)?.layers).toEqual([{ hiddenId: 0 }])
+        const mine = project(built, 'p1')
+        const theirs = project(built, 'p2')
+        expect(mine.hiddenCards[0]?.cardId).toBe(Major.Sun)
+        expect(theirs.hiddenCards[0]?.cardId).toBeUndefined()
+    })
+
+    it('moves a card and its pyramids with the Moon, standing them up', () => {
+        const { game, state } = position({
+            territories: square([Major.Moon, CUP]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.South), pyramid(small(1), 0, 0, Facing.East)]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const moved = use(game, activated, {
+            kind: UseKind.Transport,
+            minionId: small(0),
+            x: 2,
+            y: 0
+        })
+        expect(moved.board.territories.map((t) => [t.x, t.layers])).toEqual([
+            [1, [CUP]],
+            [2, [Major.Moon]]
+        ])
+        expect(moved.board.pyramids).toEqual([pyramid(small(0), 2, 0), pyramid(small(1), 2, 0)])
+    })
+
+    it('has Judgement take back cards from the discards, not itself', () => {
+        const { game, state } = position({
+            territories: square([CUP]),
+            pyramids: [pyramid(small(0), 0, 0)],
+            hands: [[Major.Judgement], []],
+            discard: [ROD, DISC, SWORD]
+        })
+        const played = act(game, state, { type: ActionType.PlayCard, cardId: Major.Judgement })
+        const recalled = use(game, played, { kind: UseKind.Recall, minionId: small(0), count: 2 })
+        expect(recalled.factions[0]?.hand).toEqual([SWORD, DISC])
+        expect(recalled.discard).toEqual([ROD, Major.Judgement])
+    })
+
+    it('lets the World take on another major on the board', () => {
+        const { game, state } = position({
+            territories: square([Major.World, Major.Star]),
+            pyramids: [pyramid(small(0), 0, 0)],
+            hands: [[], []]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const copied = use(game, activated, { kind: UseKind.Copy, x: 1, y: 0 })
+        expect(hydrate(copied).currentFrame()?.power).toBe(Power.Star)
+        const drawn = use(game, copied, { kind: UseKind.Draw, minionId: small(0), count: 4 }, true)
+        expect(drawn.factions[0]?.handCount).toBe(4)
+    })
+
+    it('gives the Doppelganger the last discard’s power and value', () => {
+        const { game, state } = position({
+            territories: square([CUP, ROD]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East)],
+            hands: [[DOPPELGANGER], []],
+            discard: [ROD + 1],
+            config: { extraCards: true }
+        })
+        const played = act(game, state, { type: ActionType.PlayCard, cardId: DOPPELGANGER })
+        expect(hydrate(played).currentFrame()?.power).toBe(Power.Rod)
+        expect(hydrate(played).cardValue(DOPPELGANGER)).toBe(3)
+    })
+
+    it('teleports through the Gateway to any other territory', () => {
+        const { game, state } = position({
+            territories: [
+                { x: 0, y: 0, cards: [GATEWAY] },
+                { x: 0, y: 1, cards: [CUP] },
+                { x: 0, y: 2, cards: [ROD] }
+            ],
+            pyramids: [pyramid(small(0), 0, 0)],
+            config: { extraCards: true }
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const moved = use(game, activated, { kind: UseKind.Move, minionId: small(0), x: 0, y: 2 })
+        expect(moved.board.pyramids).toEqual([pyramid(small(0), 0, 2)])
+    })
+
+    it('places any size on empty wasteland with the Lovers', () => {
+        const { game, state } = position({
+            territories: square([Major.Lovers]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East)]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const placed = use(game, activated, {
+            kind: UseKind.PlaceInWasteland,
+            minionId: small(0),
+            x: 0,
+            y: 1,
+            size: PyramidSize.Large
+        })
+        expect(placed.board.pyramids).toEqual([pyramid(small(0), 0, 0), pyramid(large(0), 0, 1)])
+    })
+
+    it('turns any pyramid nearby with the Devil', () => {
+        const { game, state } = position({
+            territories: square([Major.Devil, CUP]),
+            pyramids: [pyramid(small(0), 0, 0), pyramid(small(1), 1, 0)]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const turned = use(game, activated, {
+            kind: UseKind.ReorientAround,
+            minionId: small(0),
+            facings: [{ pieceId: small(1), facing: Facing.West }]
+        })
+        expect(turned.board.pyramids[1]?.facing).toBe(Facing.West)
+    })
+
+    it('trades hands with Justice', () => {
+        const { game, state } = position({
+            territories: square([Major.Justice]),
+            pyramids: [pyramid(small(0), 0, 0)],
+            hands: [[CUP], [ROD, DISC]]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const traded = use(
+            game,
+            activated,
+            { kind: UseKind.Trade, minionId: small(0), factionId: 1 },
+            true
+        )
+        expect(traded.factions.map((faction) => faction.hand)).toEqual([[ROD, DISC], [CUP]])
+    })
+
+    it('destroys the whole space with the Hanged Man', () => {
+        const { game, state } = position({
+            territories: square([Major.HangedMan, CUP]),
+            pyramids: [pyramid(small(0), 0, 0), pyramid(small(1), 0, 0), pyramid(small(1, 1), 1, 0)]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const after = use(game, activated, { kind: UseKind.DestroySpace, minionId: small(0) })
+        expect(after.board.pyramids).toEqual([pyramid(small(1, 1), 1, 0)])
+        expect(after.discard).toEqual([Major.HangedMan])
+    })
+
+    it('lets the Hermit ignore the limit and the Chariot move twice', () => {
+        const crowd = [small(1), small(1, 1), small(1, 2)].map((id) => pyramid(id, 1, 0))
+        const { game, state } = position({
+            territories: square([Major.Hermit, CUP]),
+            pyramids: [pyramid(small(0), 0, 0), ...crowd]
+        })
+        const hermit = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const moved = use(game, hermit, { kind: UseKind.Move, minionId: small(0), x: 1, y: 0 })
+        expect(moved.board.pyramids[0]).toEqual(pyramid(small(0), 1, 0))
+        const chariot = position({
+            territories: square([Major.Chariot, CUP, ROD]),
+            pyramids: [pyramid(small(0), 0, 0)]
+        })
+        const driven = act(chariot.game, chariot.state, {
+            type: ActionType.ActivateTerritory,
+            x: 0,
+            y: 0
+        })
+        const once = use(chariot.game, driven, {
+            kind: UseKind.Move,
+            minionId: small(0),
+            x: 1,
+            y: 0
+        })
+        expect(once.machineState).toBe(MachineState.UsingPowers)
+        const twice = use(chariot.game, once, {
+            kind: UseKind.Move,
+            minionId: small(0),
+            x: 2,
+            y: 0
+        })
+        expect(twice.board.pyramids).toEqual([pyramid(small(0), 2, 0)])
+    })
+
+    it('builds with Temperance under other colours, and with the Sun from the hand', () => {
+        const { game, state } = position({
+            territories: square([Major.Temperance, CUP]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East), pyramid(small(1), 1, 0)],
+            deck: [ROD]
+        })
+        const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const built = use(game, activated, { kind: UseKind.Build, minionId: small(0) }, true)
+        expect(built.board.territories.find((t) => t.x === 1)?.layers).toEqual([CUP, ROD])
+        const sun = position({
+            territories: square([Major.Sun]),
+            pyramids: [pyramid(small(0), 0, 0, Facing.East)],
+            hands: [[Major.Star], []]
+        })
+        const shone = act(sun.game, sun.state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        const laid = use(sun.game, shone, {
+            kind: UseKind.Build,
+            minionId: small(0),
+            cardId: Major.Star
+        })
+        expect(laid.board.territories.find((t) => t.x === 1)?.layers).toEqual([Major.Star])
+    })
+})
+
+describe('the end', () => {
+    it('may be called only once the draw pile has been made again', () => {
+        const { game, state } = position({ territories: square([CUP]) })
+        fails(() => act(game, state, { type: ActionType.CallEnd }))
+        const ready = position({ territories: square([CUP]), reshuffled: true })
+        const called = act(ready.game, ready.state, { type: ActionType.CallEnd })
+        expect(called.finalRound).toEqual({ callerId: 0, remaining: [1, 0] })
+    })
+
+    it('gives everyone a last turn, the caller last, then scores', () => {
+        const { game, state } = position({
+            players: 3,
+            territories: square([minorCard(Suit.Cups, 7), Major.Sun, minorCard(Suit.Rods, 4)]),
+            pyramids: [pyramid(small(0), 0, 0), pyramid(small(1), 1, 0), pyramid(small(2), 2, 0)],
+            reshuffled: true
+        })
+        let after = act(game, state, { type: ActionType.CallEnd })
+        after = act(game, after, { type: ActionType.Pass })
+        after = act(game, after, { type: ActionType.Pass })
+        expect(after.machineState).toBe(MachineState.ChoosingOption)
+        expect(hydrate(after).currentTurn().factionId).toBe(0)
+        after = act(game, after, { type: ActionType.Pass })
+        expect(after.machineState).toBe(MachineState.EndOfGame)
+        expect(after.result).toBe(GameResult.Win)
+        expect(after.winningPlayerIds).toEqual(['p2'])
+        const final = hydrate(after)
+        expect(final.factions.map((faction) => final.scoreOf(faction.id))).toEqual([7, 19, 4])
+    })
+
+    it('shares a draw among players tied for the best score', () => {
+        const { game, state } = position({
+            territories: square([minorCard(Suit.Cups, 5), minorCard(Suit.Rods, 5)]),
+            pyramids: [pyramid(small(0), 0, 0), pyramid(small(1), 1, 0)],
+            reshuffled: true
+        })
+        let after = act(game, state, { type: ActionType.CallEnd })
+        after = act(game, after, { type: ActionType.Pass })
+        after = act(game, after, { type: ActionType.Pass })
+        expect(after.result).toBe(GameResult.Draw)
+        expect(after.winningPlayerIds).toEqual(['p1', 'p2'])
+    })
+
+    it('turns face-down cards up to score them', () => {
+        const { game, state } = position({
+            territories: square([Major.WheelOfFortune]),
+            pyramids: [pyramid(small(0), 0, 0)],
+            deck: [Major.World],
+            reshuffled: true
+        })
+        let after = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
+        after = use(game, after, { kind: UseKind.Build, minionId: small(0) }, true)
+        expect(hydrate(after).scoreOf(0)).toBe(0)
+        after = act(game, after, { type: ActionType.CallEnd })
+        after = act(game, after, { type: ActionType.Pass })
+        after = act(game, after, { type: ActionType.Pass })
+        expect(after.machineState).toBe(MachineState.EndOfGame)
+        expect(after.board.territories[0]?.layers).toEqual([Major.WheelOfFortune, Major.World])
+        expect(after.winningPlayerIds).toEqual(['p1'])
+    })
+})

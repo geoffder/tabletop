@@ -66,12 +66,6 @@ export function cornerNeighbours(space: Space): Space[] {
     ]
 }
 
-// Cards are laid in a basket weave: each card turned a quarter from those beside it, alternating
-// like a chessboard. The card at the first space stands upright.
-export function liesAcross(space: Space): boolean {
-    return (space.x + space.y) % 2 !== 0
-}
-
 // Whether the spaces form one group, joined side to side, or also corner to corner.
 export function isConnected(spaces: readonly Space[], throughCorners = false): boolean {
     const [first] = spaces

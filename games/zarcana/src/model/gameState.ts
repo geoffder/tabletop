@@ -1,0 +1,340 @@
+import {
+    assertExists,
+    DrawBag,
+    GameResult,
+    GameState,
+    HydratableGameState,
+    HydratedTurnManager,
+    PlayerState,
+    type PrngState,
+    Visibility
+} from '@tabletop/common'
+import {
+    drawWithReshuffle,
+    Facing,
+    HydratedDeck,
+    isRoyalty,
+    type Space,
+    takeCards
+} from '@tabletop/card-territory'
+import * as Type from 'typebox'
+import { Compile } from 'typebox/compile'
+import { MachineState } from '../definition/states.js'
+import {
+    Board,
+    FactionId,
+    HiddenId,
+    HydratedZarcanaBoard,
+    isFaceDown,
+    type Layer,
+    STOCK
+} from './board.js'
+import { CardId, DOPPELGANGER, HAND_LIMIT, printedValue } from './cards.js'
+import { Faction, HydratedFaction } from './faction.js'
+import { cardPower, Power, restrictionsOf, useCount } from './powers.js'
+import { FinalRound, type Frame, isFromHand, Tribute, Turn } from './turn.js'
+
+// A card the Wheel of Fortune laid face down: only the player who laid it may look.
+export type HiddenCard = Type.Static<typeof HiddenCard>
+export const HiddenCard = Type.Object({
+    id: HiddenId,
+    playerId: Type.String(),
+    cardId: Visibility.protect(CardId, { policy: Visibility.Policy.Owner })
+})
+
+export enum EndReason {
+    // Someone called the end and every colour had its last turn.
+    Called = 'Called'
+}
+
+export type ZarcanaGameState = Type.Static<typeof ZarcanaGameState>
+export const ZarcanaGameState = Type.Object({
+    ...Type.Omit(GameState, ['players', 'machineState']).properties,
+    players: Type.Array(PlayerState, { minItems: 2, maxItems: 6 }),
+    machineState: Type.Enum(MachineState),
+    factions: Type.Array(Faction, { minItems: 2, maxItems: 6 }),
+    board: Board,
+    hiddenCards: Type.Array(HiddenCard),
+    deck: DrawBag(CardId),
+    discard: Type.Array(CardId),
+    // The colours bidding for first place this round, and whether they may hold back.
+    bidders: Type.Array(FactionId),
+    mandatoryBids: Type.Boolean(),
+    turn: Type.Optional(Turn),
+    // The draw pile has run out and been made again from the discards: the end may be called.
+    reshuffled: Type.Boolean(),
+    finalRound: Type.Optional(FinalRound),
+    tribute: Type.Optional(Tribute),
+    endReason: Type.Optional(Type.Enum(EndReason))
+})
+
+export const ZarcanaGameStateValidator = Compile(ZarcanaGameState)
+export const ZarcanaProjectedState = Visibility.createProjectionSchema(ZarcanaGameState)
+export type ZarcanaProjectedState = Type.Static<typeof ZarcanaProjectedState>
+const ZarcanaProjectedStateValidator = Compile(ZarcanaProjectedState)
+
+export type ProjectedHiddenCard = ZarcanaProjectedState['hiddenCards'][number]
+
+export class HydratedZarcanaGameState
+    extends HydratableGameState<typeof ZarcanaProjectedState, PlayerState>
+    implements ZarcanaProjectedState
+{
+    declare id: string
+    declare gameId: string
+    declare prng: PrngState
+    declare activePlayerIds: string[]
+    declare actionCount: number
+    declare actionChecksum: number
+    declare players: PlayerState[]
+    declare turnManager: HydratedTurnManager
+    declare machineState: MachineState
+    declare result?: GameResult
+    declare winningPlayerIds: string[]
+    declare factions: HydratedFaction[]
+    declare board: HydratedZarcanaBoard
+    declare hiddenCards: ProjectedHiddenCard[]
+    declare deck: HydratedDeck
+    declare discard: number[]
+    declare bidders: number[]
+    declare mandatoryBids: boolean
+    declare turn?: Turn
+    declare reshuffled: boolean
+    declare finalRound?: FinalRound
+    declare tribute?: Tribute
+    declare endReason?: EndReason
+
+    constructor(data: ZarcanaProjectedState) {
+        super(data, ZarcanaProjectedStateValidator)
+        this.factions = data.factions.map((faction) => new HydratedFaction(faction))
+        this.board = new HydratedZarcanaBoard(data.board)
+        this.deck = new HydratedDeck(data.deck)
+    }
+
+    faction(factionId: number): HydratedFaction {
+        const faction = this.factions.find((candidate) => candidate.id === factionId)
+        assertExists(faction, `Colour ${factionId} is at the table`)
+        return faction
+    }
+
+    factionOf(playerId: string): HydratedFaction {
+        const faction = this.factions.find((candidate) => candidate.playerId === playerId)
+        assertExists(faction, `Player ${playerId} has a colour`)
+        return faction
+    }
+
+    // Colour ids in turn order.
+    get seats(): number[] {
+        return this.turnManager.turnOrder.map((playerId) => this.factionOf(playerId).id)
+    }
+
+    nextFaction(after: number): number {
+        const seats = this.seats
+        const index = seats.indexOf(after)
+        const next = seats[(index + 1) % seats.length]
+        assertExists(next, 'A seat')
+        return next
+    }
+
+    currentTurn(): Turn {
+        assertExists(this.turn, 'A turn is under way')
+        return this.turn
+    }
+
+    turnFaction(): HydratedFaction {
+        return this.faction(this.currentTurn().factionId)
+    }
+
+    hasPyramids(factionId: number): boolean {
+        return this.board.piecesOf(factionId).length > 0
+    }
+
+    // ---- Cards ----
+
+    drawCards(count: number): number[] {
+        const { drawn, reshuffles } = drawWithReshuffle(
+            this.deck,
+            this.discard,
+            count,
+            this.getProtectedPrng().random
+        )
+        if (reshuffles > 0) this.reshuffled = true
+        return drawn
+    }
+
+    drawableCount(): number {
+        return this.deck.count() + this.discard.length
+    }
+
+    // The end may be called once the draw pile has been made again, or when no card is left to
+    // draw at all.
+    mayCallEnd(): boolean {
+        return this.finalRound === undefined && (this.reshuffled || this.drawableCount() === 0)
+    }
+
+    takeFromDiscard(cardIds: readonly number[]) {
+        takeCards(this.discard, cardIds)
+    }
+
+    // The most recent discard, leaving out a card just played.
+    lastDiscard(except?: number): number | undefined {
+        for (let index = this.discard.length - 1; index >= 0; index--) {
+            const cardId = this.discard[index]
+            if (cardId !== except) return cardId
+        }
+        return undefined
+    }
+
+    // What a card is worth: the Doppelganger as the last discard, nothing when there is none.
+    cardValue(cardId: number): number {
+        if (cardId !== DOPPELGANGER) return printedValue(cardId)
+        const mimicked = this.lastDiscard(DOPPELGANGER)
+        return mimicked === undefined ? 0 : this.cardValue(mimicked)
+    }
+
+    hiddenCard(hiddenId: number): ProjectedHiddenCard {
+        const hidden = this.hiddenCards.find((card) => card.id === hiddenId)
+        assertExists(hidden, `Hidden card ${hiddenId}`)
+        return hidden
+    }
+
+    hideCard(cardId: number, playerId: string): Layer {
+        const id = this.hiddenCards.reduce((next, card) => Math.max(next, card.id + 1), 0)
+        this.hiddenCards.push({ id, playerId, cardId })
+        return { hiddenId: id }
+    }
+
+    // A card laid face down turned up: taken from the hidden cards.
+    revealLayer(layer: Layer): number {
+        if (!isFaceDown(layer)) return layer
+        const hidden = this.hiddenCard(layer.hiddenId)
+        assertExists(hidden.cardId, 'A face-down card is known to the host')
+        this.hiddenCards = this.hiddenCards.filter((card) => card.id !== layer.hiddenId)
+        return hidden.cardId
+    }
+
+    // Takes the top card off a space and discards it, face up.
+    discardTop(space: Space): number {
+        const cardId = this.revealLayer(this.board.liftCard(space))
+        this.discard.push(cardId)
+        return cardId
+    }
+
+    // ---- Powers ----
+
+    currentFrame(): Frame | undefined {
+        return this.turn?.frames.at(-1)
+    }
+
+    requireFrame(): Frame {
+        const frame = this.currentFrame()
+        assertExists(frame, 'A power is being used')
+        return frame
+    }
+
+    // What a card does: royalty is wild from the hand but not when the Fool turns it over; the
+    // Doppelganger takes on the last card discarded before it, and has no power without one.
+    resolvePower(cardId: number, wildRoyalty: boolean): { power: Power; copied?: number } {
+        if (cardId === DOPPELGANGER) {
+            const mimicked = this.lastDiscard(DOPPELGANGER)
+            if (mimicked === undefined) return { power: Power.Doppelganger }
+            return { power: this.resolvePower(mimicked, false).power, copied: mimicked }
+        }
+        if (wildRoyalty && isRoyalty(cardId)) return { power: Power.Wild }
+        return { power: cardPower(cardId) }
+    }
+
+    pushCard(cardId: number, from: { space?: Space; wildRoyalty: boolean; forced?: boolean }) {
+        const { power, copied } = this.resolvePower(cardId, from.wildRoyalty)
+        const frame: Frame = { cardId, power, used: 0 }
+        if (copied !== undefined) frame.copied = copied
+        if (from.space) {
+            frame.x = from.space.x
+            frame.y = from.space.y
+        }
+        if (from.forced) frame.forced = true
+        this.currentTurn().frames.push(frame)
+    }
+
+    pushWild(cardId: number) {
+        this.currentTurn().frames.push({ cardId, power: Power.Wild, used: 0 })
+    }
+
+    // The World takes on the power of a major on the board.
+    copyCard(cardId: number) {
+        const frame = this.requireFrame()
+        const resolved = this.resolvePower(cardId, false)
+        frame.power = resolved.power
+        frame.copied = resolved.copied ?? cardId
+    }
+
+    // Whether a pyramid may use the current power: any of the player's from the hand, those on
+    // the card on the board; the one that used it first for a second use.
+    isMinion(pieceId: number): boolean {
+        const frame = this.currentFrame()
+        if (frame === undefined) return false
+        const pyramid = this.board.pyramid(pieceId)
+        if (pyramid === undefined) return false
+        if (STOCK.factionOf(pieceId) !== this.currentTurn().factionId) return false
+        if (frame.minionId !== undefined) return frame.minionId === pieceId
+        if (isFromHand(frame)) return true
+        return pyramid.x === frame.x && pyramid.y === frame.y
+    }
+
+    minionIds(): number[] {
+        return this.board.pyramids
+            .map((pyramid) => pyramid.id)
+            .filter((pieceId) => this.isMinion(pieceId))
+    }
+
+    // One use of the current power done by this minion. A power used up is put away, standing
+    // its minion up where the card says to.
+    finishUse(minionId: number | undefined) {
+        const frame = this.requireFrame()
+        frame.used += 1
+        if (minionId !== undefined) frame.minionId = minionId
+        if (frame.used >= useCount(frame.power)) this.putAwayFrame()
+    }
+
+    putAwayFrame() {
+        const frame = this.currentTurn().frames.pop()
+        assertExists(frame, 'A power was being used')
+        if (frame.minionId === undefined || !restrictionsOf(frame.power).standUp) return
+        const minion = this.board.pyramid(frame.minionId)
+        if (minion) minion.facing = Facing.Up
+    }
+
+    handRoom(factionId: number): number {
+        return Math.max(0, HAND_LIMIT - this.faction(factionId).handCount)
+    }
+
+    // ---- Scoring ----
+
+    // The territories a colour alone occupies, by the face-up card on top. A face-down card is
+    // worth nothing until the end turns it up.
+    scoreOf(factionId: number): number {
+        return this.board.territories
+            .filter((territory) => this.board.controls(factionId, territory))
+            .reduce((total, territory) => {
+                const cardId = this.board.faceUpCard(territory)
+                return total + (cardId === undefined ? 0 : this.cardValue(cardId))
+            }, 0)
+    }
+
+    finish(reason: EndReason) {
+        const scores = this.factions.map((faction) => this.scoreOf(faction.id))
+        const best = Math.max(...scores)
+        const winners = this.factions.filter((_, index) => scores[index] === best)
+        this.endReason = reason
+        this.result = winners.length === 1 ? GameResult.Win : GameResult.Draw
+        this.winningPlayerIds = winners.map((faction) => faction.playerId)
+        this.turn = undefined
+        this.finalRound = undefined
+        this.tribute = undefined
+        this.activePlayerIds = []
+    }
+
+    // A copy to try a use on without touching this state.
+    trialCopy(): HydratedZarcanaGameState {
+        return new HydratedZarcanaGameState(this.dehydrate())
+    }
+}
