@@ -4,7 +4,7 @@
     import { isMajor, rankOf } from '@tabletop/card-territory'
     import { cardRules } from '../board/cardRules.js'
     import bannerGroundUrl from '../images/banner-ground.webp'
-    import '../fonts/fonts.css'
+    import { BANNER_FONT, loadBannerFont } from '../fonts/fonts.js'
     import { coinRadius, coinSlots } from '../board/coins.js'
     import { type SquareCut, cardArt } from '../board/squareCut.js'
     import { squareness } from '../board/geometry.js'
@@ -54,6 +54,7 @@
     } = $props()
 
     const uid = $props.id()
+    loadBannerFont()
     const slots = $derived(coinSlots(cardId))
     const radius = $derived(Math.min(width, height) * 0.11)
     const corner = $derived(Math.min(width, height) * 0.06)
@@ -110,7 +111,7 @@
     // The drawn banner's lettering, IM Fell English SC: its face, weight, and the ink it is
     // thickened by, as a share of its size, to the art's heavy hand-drawn capitals.
     const lettering = {
-        family: "'Gnostica IM Fell English SC', Georgia, serif",
+        family: `'${BANNER_FONT}', Georgia, serif`,
         weight: 400,
         ink: 0.03
     }
