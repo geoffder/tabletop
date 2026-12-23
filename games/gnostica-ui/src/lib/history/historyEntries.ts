@@ -11,7 +11,7 @@ import {
     isUsePower,
     UseKind
 } from '@tabletop/gnostica'
-import { actionFaction } from '$lib/model/actionFaction.js'
+import { actionFaction } from '@tabletop/card-territory-ui'
 
 // A colour's turn: every action from its first to its End turn, which grows as it is played.
 export type TurnEntry = {

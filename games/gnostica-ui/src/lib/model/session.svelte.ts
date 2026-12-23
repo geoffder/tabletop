@@ -25,6 +25,7 @@ import {
     HydratedActivateCard,
     HydratedPlacePyramid,
     isCardFrame,
+    isEndTurn,
     isLegalUse,
     isPlayCard,
     isUsePower,
@@ -52,9 +53,16 @@ import {
     wouldRepeat,
     zodiacChoices
 } from '@tabletop/gnostica'
-import { lastTurnMarks, NO_MARKS, recentTurns, type LastTurnMarks } from '$lib/board/lastTurns.js'
+import { chariotStopOf, powerShowOf } from '$lib/board/powerShow.js'
 import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
-import { CardTableSession, type CardPool } from '@tabletop/card-territory-ui'
+import {
+    CardTableSession,
+    type CardPool,
+    type PowerScene,
+    type PowerShow,
+    type TableBoard,
+    type TwoLegStop
+} from '@tabletop/card-territory-ui'
 import { gnosticaPlayerColorPalette } from '$lib/definitions/palette.js'
 import { factionLabel } from './names.js'
 import {
@@ -211,6 +219,36 @@ export class GnosticaGameSession extends CardTableSession<
         return inPlayOf(state, actions)
     }
 
+    boardOf(state: GnosticaProjectedState): TableBoard {
+        return state.board
+    }
+
+    pieceFactionOf(pieceId: number): number {
+        return pieceFaction(pieceId)
+    }
+
+    pieceSizeOf(pieceId: number) {
+        return pieceSize(pieceId)
+    }
+
+    endsTurn(action: GameAction): boolean {
+        return isEndTurn(action)
+    }
+
+    powerShowOf(
+        action: GameAction,
+        scene: PowerScene<HydratedGnosticaGameState>
+    ): PowerShow | undefined {
+        return powerShowOf(action, scene)
+    }
+
+    override twoLegStopOf(
+        action: GameAction,
+        from: HydratedGnosticaGameState
+    ): TwoLegStop | undefined {
+        return chariotStopOf(action, from)
+    }
+
     boardCardIds(state: HydratedGnosticaGameState): number[] {
         return state.board.territories.map((territory) => territory.cardId)
     }
@@ -231,19 +269,6 @@ export class GnosticaGameSession extends CardTableSession<
     myFactions: HydratedFaction[] = $derived(
         this.myPlayer ? this.gameState.factionsOf(this.myPlayer.id) : []
     )
-
-    // What the turns since your own did on the board, to mark in each colour; nothing while the
-    // marks are switched off.
-    lastTurns: LastTurnMarks = $derived.by(() => {
-        if (!this.recentTurnMarks) return NO_MARKS
-        const turns = recentTurns(
-            this.gameState.dehydrate(),
-            this.actions,
-            new Set(this.myFactions.map((faction) => faction.id)),
-            this.gameState.factions.length
-        )
-        return lastTurnMarks(turns, this.gameState.board)
-    })
 
     turnFaction: HydratedFaction | undefined = $derived(
         this.gameState.turn ? this.gameState.faction(this.gameState.turn.factionId) : undefined

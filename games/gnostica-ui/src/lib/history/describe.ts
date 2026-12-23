@@ -28,7 +28,7 @@ import {
     UseKind,
     type UseResult
 } from '@tabletop/gnostica'
-import { actionFaction } from '$lib/model/actionFaction.js'
+import { actionFaction } from '@tabletop/card-territory-ui'
 
 export type Describer = {
     // A colour by its player's name, with the colour where a player has two: "Alice (red)".

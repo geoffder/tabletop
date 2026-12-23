@@ -16,7 +16,7 @@
     import { gsap } from 'gsap'
     import type { AnimationContext, TransitionStep } from '@tabletop/frontend-components'
     import type { HydratedGnosticaGameState } from '@tabletop/gnostica'
-    import { ANIMATED_KINDS } from '$lib/animators/boardAnimator.svelte.js'
+    import { ANIMATED_KINDS } from '@tabletop/card-territory-ui'
     import { TEMPO } from '@tabletop/card-territory-ui'
     import { INK } from '@tabletop/card-territory-ui'
     import { powerTint } from '$lib/board/cardFaces.js'

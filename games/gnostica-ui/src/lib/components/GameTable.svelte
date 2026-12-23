@@ -19,7 +19,7 @@
     } from '@tabletop/gnostica'
     import History from './History.svelte'
     import PlayersPanel from './PlayersPanel.svelte'
-    import Board from './Board.svelte'
+    import { Board } from '@tabletop/card-territory-ui'
     import Header from './Header.svelte'
     import ActionPanel from './ActionPanel.svelte'
     import { Hand } from '@tabletop/card-territory-ui'
