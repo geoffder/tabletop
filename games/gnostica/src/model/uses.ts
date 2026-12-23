@@ -278,6 +278,15 @@ export function checkUse(state: HydratedGnosticaGameState, use: PowerUse): Check
     }
 }
 
+// A use that shows its player cards nobody knew: a hand traded for, or the Wheel of Fortune's
+// card from the draw pile. Its action must say it reveals information, so Undo cannot hide it.
+export function revealsCards(use: PowerUse): boolean {
+    return (
+        use.kind === UseKind.Trade ||
+        (use.kind === UseKind.CreateTerritory && use.fromDrawPile === true)
+    )
+}
+
 export function isLegalUse(state: HydratedGnosticaGameState, use: PowerUse): boolean {
     return checkUse(state, use) === undefined
 }
