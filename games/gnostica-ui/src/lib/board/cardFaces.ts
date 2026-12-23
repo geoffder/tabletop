@@ -1,6 +1,6 @@
 import backEmblem from '$lib/images/back-emblem.webp'
 import { cardPowers, isMajor, PowerKind, type PowerStep, rankOf } from '@tabletop/gnostica'
-import { type CoinFace, faceTint, setCardRules } from '@tabletop/card-territory-ui'
+import { type BackDesign, type CoinFace, faceTint, setCardRules } from '@tabletop/card-territory-ui'
 
 const POWER_FACES: Record<PowerKind, CoinFace> = {
     [PowerKind.Cup]: 'cup',
@@ -45,6 +45,10 @@ export function gnosticaCoinFaces(cardId: number): (CoinFace | undefined)[] {
 }
 
 // Tells the shared card drawing which coins Gnostica's cards show.
+// The light backs in the emblem's golds: its swords' darker gold all over, round the emblem's
+// own lighter ring, an ink line round the ring and the card.
+const BACK_DESIGN: BackDesign = { fill: '#f8a000', ringLine: true, edgeLine: true }
+
 export function useGnosticaCards() {
-    setCardRules({ coinFaces: gnosticaCoinFaces, backEmblem })
+    setCardRules({ coinFaces: gnosticaCoinFaces, backEmblem, backDesign: BACK_DESIGN })
 }
