@@ -483,7 +483,7 @@ export const MAJOR_EMBLEMS: Record<Major, Emblem> = {
 
 // How the minimal faces are drawn, as the view menu sets them.
 export type MinimalStyle = {
-    // Whether the suit's colour washes the card's pale parts (the view menu's Colour wash).
+    // Whether the suit's colour washes the card's pale parts (the view menu's Suit colours).
     colour: 'mono' | 'wash'
     // How far the wash goes from the pale parts' colour to the suit's.
     wash: number
