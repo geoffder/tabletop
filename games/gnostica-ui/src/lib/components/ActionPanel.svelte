@@ -12,32 +12,18 @@
     } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { describeAction } from '$lib/history/describe.js'
-    import { holdTallest } from '@tabletop/card-territory-ui'
     import { coinFace } from '$lib/board/cardFaces.js'
     import { boardPrompt, type Marked, orCard, promptsFor } from '$lib/model/powerPrompts.js'
     import { describerOf, factionLabel } from '$lib/model/names.js'
-    import { PowerCoin } from '@tabletop/card-territory-ui'
+    import { PowerCoin, PromptPanel } from '@tabletop/card-territory-ui'
     import GameEnd from './GameEnd.svelte'
     import { PyramidGlyph } from '@tabletop/card-territory-ui'
     import { pyramidColor } from '$lib/board/placement.js'
     import type { PyramidColor } from '@tabletop/card-territory-ui'
     import { createdColor, createdWords } from '$lib/model/useChoices.js'
-    import type { Attachment } from 'svelte/attachments'
     import type { Choice } from '$lib/model/session.svelte.js'
 
     const session = getGameSession()
-
-    // While a card in play is swapped for another from the hand, the panel holds a still copy of
-    // what it showed (session.svelte.ts swapPlay), so the turn's opening prompt in between does not
-    // flash up before the new card's. The copy is made as the swap begins, before the card is
-    // taken back: the panel's own nodes, cloned, never its markup parsed again.
-    let live: HTMLElement | undefined = $state()
-    const holdStill: Attachment<HTMLElement> = (node) => {
-        if (!live) return
-        const copies = [...live.childNodes].map((child) => child.cloneNode(true))
-        node.replaceChildren(...copies)
-        for (const named of node.querySelectorAll('[id]')) named.removeAttribute('id')
-    }
 
     const game = $derived(session.gameState)
     const machineState = $derived(game.machineState)
@@ -156,361 +142,255 @@
     <em class="note">(can't be undone)</em>
 {/snippet}
 
-<div class="panel" {@attach holdTallest}>
-    {#if session.swapping}
-        <!-- The panel as it showed as the swap began, copied from itself. -->
-        <div class="still" inert {@attach holdStill}></div>
-    {/if}
-    <div class="live" bind:this={live} hidden={session.swapping}>
-        {#if ended}
-            <GameEnd />
-        {:else if !acting}
+<PromptPanel>
+    {#if ended}
+        <GameEnd />
+    {:else if !acting}
+        <span
+            >{lastLine ??
+                (session.isViewingHistory ? 'The game begins' : 'Bidding for first place')}</span
+        >
+    {:else if machineState === MachineState.Bidding}
+        <span>{factionNote}Choose a card to bid for turn order</span>
+    {:else if machineState === MachineState.TakingBidCards}
+        {@const room = session.actingFaction?.room() ?? 0}
+        <span
+            >Take {room} bid card{room === 1 ? '' : 's'} back ({session.picks.length} chosen)
+            {#if session.picks.length === room}{@render button('Take them', () =>
+                    session.takeBidCards()
+                )}{/if}</span
+        >
+    {:else if session.drawing}
+        <span
+            >{machineState === MachineState.RefreshingFirst
+                ? 'The last turn repeated a position. '
+                : ''}{#if session.deckAction === 'draw'}Choose cards to discard, then {@render button(
+                    `Draw ${session.drawRoom}`,
+                    () => session.draw(session.drawRoom)
+                )}
+                {@render noUndo()}{:else}Choose cards to discard{/if}
+            {#if machineState === MachineState.ChoosingOption && session.picks.length === 0}{@render button(
+                    'Pass',
+                    () => session.draw(0),
+                    true
+                )}{/if}
+            {#if machineState !== MachineState.ChoosingOption}{@render button(
+                    'Skip',
+                    () => session.skipPower(),
+                    true
+                )}{/if}</span
+        >
+    {:else if machineState === MachineState.MovingZodiac}
+        <span
+            >{factionNote}{session.actingFaction?.zodiac === undefined
+                ? 'Choose your sign: place your zodiac pyramid on any sign of the Star Wheel (top left)'
+                : 'Move your zodiac pyramid one to three signs on round the Star Wheel (top left)'}</span
+        >
+    {:else if machineState === MachineState.ChoosingOption}
+        {#if session.facingFor && session.selectedPieceCard !== undefined}
             <span
-                >{lastLine ??
-                    (session.isViewingHistory
-                        ? 'The game begins'
-                        : 'Bidding for first place')}</span
+                >Turn the pyramid, or {@render button(
+                    `Activate ${cardName(session.selectedPieceCard)}`,
+                    () => session.activateUnderSelected()
+                )}</span
             >
-        {:else if machineState === MachineState.Bidding}
-            <span>{factionNote}Choose a card to bid for turn order</span>
-        {:else if machineState === MachineState.TakingBidCards}
-            {@const room = session.actingFaction?.room() ?? 0}
+        {:else if session.facingFor}
+            <span>Which way should it point?</span>
+        {:else if session.canPlace}
+            <span>{factionNote}Place a small pyramid on an empty space</span>
+        {:else}
             <span
-                >Take {room} bid card{room === 1 ? '' : 's'} back ({session.picks.length} chosen)
-                {#if session.picks.length === room}{@render button('Take them', () =>
-                        session.takeBidCards()
-                    )}{/if}</span
+                >{factionNote}Activate a card you stand on, play one from your hand, turn a pyramid,
+                or {@render button('Draw', () => session.openDraw())}</span
             >
-        {:else if session.drawing}
-            <span
-                >{machineState === MachineState.RefreshingFirst
-                    ? 'The last turn repeated a position. '
-                    : ''}{#if session.deckAction === 'draw'}Choose cards to discard, then {@render button(
-                        `Draw ${session.drawRoom}`,
-                        () => session.draw(session.drawRoom)
-                    )}
-                    {@render noUndo()}{:else}Choose cards to discard{/if}
-                {#if machineState === MachineState.ChoosingOption && session.picks.length === 0}{@render button(
-                        'Pass',
-                        () => session.draw(0),
-                        true
-                    )}{/if}
-                {#if machineState !== MachineState.ChoosingOption}{@render button(
-                        'Skip',
-                        () => session.skipPower(),
-                        true
-                    )}{/if}</span
+        {/if}
+    {:else if machineState === MachineState.UsingPowers && step}
+        {@const asks = promptsFor(step.step.kind, !session.targetFirst)}
+        <span class="step">
+            {#if stepCard !== undefined}<strong class="name">{cardName(stepCard)}</strong
+                >{:else}<strong class="name">Star Wheel</strong>{/if}
+            <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
+                ><PowerCoin kind={coinFace(step.step)} /></svg
             >
-        {:else if machineState === MachineState.MovingZodiac}
-            <span
-                >{factionNote}{session.actingFaction?.zodiac === undefined
-                    ? 'Choose your sign: place your zodiac pyramid on any sign of the Star Wheel (top left)'
-                    : 'Move your zodiac pyramid one to three signs on round the Star Wheel (top left)'}</span
-            >
-        {:else if machineState === MachineState.ChoosingOption}
-            {#if session.facingFor && session.selectedPieceCard !== undefined}
-                <span
-                    >Turn the pyramid, or {@render button(
-                        `Activate ${cardName(session.selectedPieceCard)}`,
-                        () => session.activateUnderSelected()
-                    )}</span
-                >
-            {:else if session.facingFor}
-                <span>Which way should it point?</span>
-            {:else if session.canPlace}
-                <span>{factionNote}Place a small pyramid on an empty space</span>
-            {:else}
-                <span
-                    >{factionNote}Activate a card you stand on, play one from your hand, turn a
-                    pyramid, or {@render button('Draw', () => session.openDraw())}</span
-                >
-            {/if}
-        {:else if machineState === MachineState.UsingPowers && step}
-            {@const asks = promptsFor(step.step.kind, !session.targetFirst)}
-            <span class="step">
-                {#if stepCard !== undefined}<strong>{cardName(stepCard)}</strong>{:else}<strong
-                        >Star Wheel</strong
-                    >{/if}
-                <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
-                    ><PowerCoin kind={coinFace(step.step)} /></svg
-                >
-                <!-- While a choice made is sent and plays out, and taps go unheard, only the
+            <!-- While a choice made is sent and plays out, and taps go unheard, only the
                      power's name: its prompt and choices would flash up and go again. -->
-                {#if !session.choosing}
-                    <!-- Nothing to ask. -->
-                {:else if game.currentTurn().moonSpace}
-                    thin the space the Moon filled
-                {:else if session.deckAction === 'turnOver'}
-                    turn over and play from the draw pile {@render noUndo()}
-                {:else if session.recallLimit > 0}
-                    draw from the discards
-                    {#if session.picks.length > 0}{@render button(
-                            `Take ${session.picks.length}`,
-                            () => session.recall()
-                        )}{/if}
-                {:else if session.uses.length === 0}
-                    nothing it can do here
-                {:else if session.selectedHalf}
-                    {session.selectedHalf.label}; the next power finishes it:
-                    {session.awaitingCredit
-                        ? 'which minion did the deed?'
-                        : session.selectedPartner === undefined && session.partnerChoices.length > 0
-                          ? 'which minion?'
-                          : session.facingFor
-                            ? 'which way should it point?'
-                            : session.destinationChoices.size > 0 &&
-                                session.listedChoices.length === 0
-                              ? 'where does it end?'
-                              : session.cardPrompt && session.listedChoices.length === 0
-                                ? session.cardPrompt
-                                : 'how?'}
-                {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
-                    {asks.minion}
-                {:else if session.pickedPrompt}
-                    {session.pickedPrompt}
-                {:else if session.selectedTarget === undefined && session.cardPrompt}
-                    <!-- The territory the cards act on, also marked for what else it offers, goes
+            {#if !session.choosing}
+                <!-- Nothing to ask. -->
+            {:else if game.currentTurn().moonSpace}
+                thin the space the Moon filled
+            {:else if session.deckAction === 'turnOver'}
+                turn over and play from the draw pile {@render noUndo()}
+            {:else if session.recallLimit > 0}
+                draw from the discards
+                {#if session.picks.length > 0}{@render button(`Take ${session.picks.length}`, () =>
+                        session.recall()
+                    )}{/if}
+            {:else if session.uses.length === 0}
+                nothing it can do here
+            {:else if session.selectedHalf}
+                {session.selectedHalf.label}; the next power finishes it:
+                {session.awaitingCredit
+                    ? 'which minion did the deed?'
+                    : session.selectedPartner === undefined && session.partnerChoices.length > 0
+                      ? 'which minion?'
+                      : session.facingFor
+                        ? 'which way should it point?'
+                        : session.destinationChoices.size > 0 && session.listedChoices.length === 0
+                          ? 'where does it end?'
+                          : session.cardPrompt && session.listedChoices.length === 0
+                            ? session.cardPrompt
+                            : 'how?'}
+            {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
+                {asks.minion}
+            {:else if session.pickedPrompt}
+                {session.pickedPrompt}
+            {:else if session.selectedTarget === undefined && session.cardPrompt}
+                <!-- The territory the cards act on, also marked for what else it offers, goes
                          unsaid: the card's half names it. -->
-                    {@const pyramids = session.pieceTargets.size > 0}
-                    {@const others = [...session.spaceTargets].filter(
-                        (key) => !session.cardSpaces.has(key)
-                    )}
-                    {pyramids || others.length > 0
-                        ? orCard(
-                              asks.targetOrCard ?? boardPrompt(asks, marked(others)),
-                              session.cardPrompt
-                          )
-                        : session.cardPrompt}
-                {:else if session.selectedTarget === undefined}
-                    {boardPrompt(asks, marked([...session.spaceTargets]))}
-                {:else if session.awaitingCredit}
-                    <!-- Asked only where the Star Wheel's bonus would follow the minion credited. -->
-                    which minion did the deed?
-                {:else if session.facingFor}
-                    which way should it point?
-                {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
-                    {asks.where}
-                {:else if session.cardPrompt && session.listedOnCardSpace}
-                    {session.cardPrompt}, or
-                {:else if session.cardPrompt}
-                    {creating
-                        ? `${session.cardPrompt}, or`
-                        : session.listedChoices.length > 0
-                          ? `${asks.how} Or ${session.cardPrompt}`
-                          : session.cardPrompt}
-                {:else if session.listedChoices.length !== 1 && !creating}
-                    {asks.how}
-                {/if}
-            </span>
-            <!-- The choices and the buttons to pass on share a line, after the prompt and beside it
+                {@const pyramids = session.pieceTargets.size > 0}
+                {@const others = [...session.spaceTargets].filter(
+                    (key) => !session.cardSpaces.has(key)
+                )}
+                {pyramids || others.length > 0
+                    ? orCard(
+                          asks.targetOrCard ?? boardPrompt(asks, marked(others)),
+                          session.cardPrompt
+                      )
+                    : session.cardPrompt}
+            {:else if session.selectedTarget === undefined}
+                {boardPrompt(asks, marked([...session.spaceTargets]))}
+            {:else if session.awaitingCredit}
+                <!-- Asked only where the Star Wheel's bonus would follow the minion credited. -->
+                which minion did the deed?
+            {:else if session.facingFor}
+                which way should it point?
+            {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
+                {asks.where}
+            {:else if session.cardPrompt && session.listedOnCardSpace}
+                {session.cardPrompt}, or
+            {:else if session.cardPrompt}
+                {creating
+                    ? `${session.cardPrompt}, or`
+                    : session.listedChoices.length > 0
+                      ? `${asks.how} Or ${session.cardPrompt}`
+                      : session.cardPrompt}
+            {:else if session.listedChoices.length !== 1 && !creating}
+                {asks.how}
+            {/if}
+        </span>
+        <!-- The choices and the buttons to pass on share a line, after the prompt and beside it
                  where there is room. -->
-            {@const listing =
-                session.selectedTarget !== undefined &&
-                !session.awaitingCredit &&
-                !session.facingFor &&
-                (session.listedChoices.length > 0 || session.deckAction === 'lay')}
-            {@const skipping = session.canSkip && !game.currentTurn().moonSpace}
-            {#if session.choosing && (listing || skipping)}
-                <span class="choices">
-                    {#if listing}
-                        {@const pictured = session.listedChoices.filter(
-                            (choice) => pictureOf(choice) !== undefined
-                        )}
-                        {#if pictured.length > 0}
-                            <!-- On a phone, the pyramid each leaves (what a sword leaves of it, or
+        {@const listing =
+            session.selectedTarget !== undefined &&
+            !session.awaitingCredit &&
+            !session.facingFor &&
+            (session.listedChoices.length > 0 || session.deckAction === 'lay')}
+        {@const skipping = session.canSkip && !game.currentTurn().moonSpace}
+        {#if session.choosing && (listing || skipping)}
+            <span class="choices">
+                {#if listing}
+                    {@const pictured = session.listedChoices.filter(
+                        (choice) => pictureOf(choice) !== undefined
+                    )}
+                    {#if pictured.length > 0}
+                        <!-- On a phone, the pyramid each leaves (what a sword leaves of it, or
                                  what a cup adds), so the choices and the buttons to pass on keep
                                  to one line; kept together, as one row of what could be. A cup's
                                  are one sentence, its buttons naming only the size and colour. -->
-                            <span class="pictured">
-                                {#each pictured as choice, index (choice.key)}
-                                    {@const picture = pictureOf(choice)}
-                                    {#if picture}
-                                        {#if creating}{before(index, pictured.length)}{/if}
-                                        <button
-                                            type="button"
-                                            class="inline pictured-choice"
-                                            aria-label={choice.label}
-                                            title={choice.label}
-                                            onclick={() => session.chooseChoice(choice.key)}
+                        <span class="pictured">
+                            {#each pictured as choice, index (choice.key)}
+                                {@const picture = pictureOf(choice)}
+                                {#if picture}
+                                    {#if creating}{before(index, pictured.length)}{/if}
+                                    <button
+                                        type="button"
+                                        class="inline pictured-choice"
+                                        aria-label={choice.label}
+                                        title={choice.label}
+                                        onclick={() => session.chooseChoice(choice.key)}
+                                    >
+                                        <span class="word"
+                                            >{creating ? picture.words : choice.label}</span
                                         >
-                                            <span class="word"
-                                                >{creating ? picture.words : choice.label}</span
-                                            >
-                                            <PyramidGlyph
-                                                color={picture.color}
-                                                size={picture.size}
-                                                destroyed={picture.destroyed}
-                                            />
-                                        </button>
-                                    {/if}
-                                {/each}
-                                <!-- Unsaid on a phone, where the buttons picture the pyramids. -->
-                                {#if creating}<span class="noun">pyramid</span>{/if}
-                            </span>
-                        {/if}
-                        {#each session.listedChoices.filter((choice) => !pictured.includes(choice)) as choice (choice.key)}
-                            {@render button(labelOf(choice), () =>
-                                session.chooseChoice(choice.key)
-                            )}
-                        {/each}
-                        <!-- A trade shows the other hand, so it is never taken back. -->
-                        {#if session.listedChoices.some((choice) => choice.use?.kind === UseKind.Trade)}
-                            {@render noUndo()}
-                        {/if}
-                        {#if session.deckAction === 'lay'}
-                            <span
-                                >{session.listedChoices.length > 0 ? 'or tap' : 'Tap'} the draw pile to
-                                lay its top card {@render noUndo()}</span
-                            >
-                        {/if}
+                                        <PyramidGlyph
+                                            color={picture.color}
+                                            size={picture.size}
+                                            destroyed={picture.destroyed}
+                                        />
+                                    </button>
+                                {/if}
+                            {/each}
+                            <!-- Unsaid on a phone, where the buttons picture the pyramids. -->
+                            {#if creating}<span class="noun">pyramid</span>{/if}
+                        </span>
                     {/if}
-                    {#if skipping}
-                        {@render button('Skip', () => session.skipPower(), true)}
+                    {#each session.listedChoices.filter((choice) => !pictured.includes(choice)) as choice (choice.key)}
+                        {@render button(labelOf(choice), () => session.chooseChoice(choice.key))}
+                    {/each}
+                    <!-- A trade shows the other hand, so it is never taken back. -->
+                    {#if session.listedChoices.some((choice) => choice.use?.kind === UseKind.Trade)}
+                        {@render noUndo()}
                     {/if}
-                </span>
-            {/if}
-        {:else if machineState === MachineState.FinishingTurn}
-            <span
-                >{factionNote}Score {myScore} of {target}.
-                {#if canEnd}{@render button('End turn', () => session.endTurn(false))}{/if}
-                {#if rolling && canEnd && canCallChallenge}or{/if}
-                {#if canCallChallenge}{@render button('Challenge', () =>
-                        session.endTurn(true)
-                    )}{/if}
-                <!-- The Star Wheel's die is rolled as the turn ends, which nothing takes back. -->
-                {#if rolling && (canEnd || canCallChallenge)}then roll Zodiac {@render noUndo()}{/if}
-                {#if session.repeatingEnds.plain}<em>Ending here repeats an earlier position</em
-                    >{/if}
+                    {#if session.deckAction === 'lay'}
+                        <span
+                            >{session.listedChoices.length > 0 ? 'or tap' : 'Tap'} the draw pile to lay
+                            its top card {@render noUndo()}</span
+                        >
+                    {/if}
+                {/if}
+                {#if skipping}
+                    {@render button('Skip', () => session.skipPower(), true)}
+                {/if}
             </span>
         {/if}
-    </div>
-</div>
+    {:else if machineState === MachineState.FinishingTurn}
+        <span
+            >{factionNote}Score {myScore} of {target}.
+            {#if canEnd}{@render button('End turn', () => session.endTurn(false))}{/if}
+            {#if rolling && canEnd && canCallChallenge}or{/if}
+            {#if canCallChallenge}{@render button('Challenge', () => session.endTurn(true))}{/if}
+            <!-- The Star Wheel's die is rolled as the turn ends, which nothing takes back. -->
+            {#if rolling && (canEnd || canCallChallenge)}then roll Zodiac {@render noUndo()}{/if}
+            {#if session.repeatingEnds.plain}<em>Ending here repeats an earlier position</em>{/if}
+        </span>
+    {/if}
+</PromptPanel>
 
 <style>
-    /* The prompt and its buttons as one run of text, so the buttons follow its last words on
-       their line where there is room rather than dropping to a line of their own; the still copy
-       held while a card in play is swapped lays out the same. */
-    .live,
-    .still {
-        display: block;
-    }
-
-    .live[hidden] {
-        display: none;
-    }
-
-    .panel {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: center;
-        gap: 4px 8px;
-        min-height: 40px;
-        padding: 0 16px;
-        text-align: center;
-        font-size: 17px;
-        letter-spacing: 0.02em;
-        color: var(--ct-table-ink);
-    }
-
-    .step strong {
-        font-weight: 600;
-        color: var(--ct-gold);
-    }
-
-    .coin {
-        display: inline-block;
-        width: 24px;
-        height: 24px;
-        vertical-align: -6px;
-    }
-
-    /* Inline, so each button wraps on its own after the prompt's words. */
-    .choices {
-        display: inline;
-    }
-
-    .choices > * {
-        display: inline-block;
-        margin: 3px 0;
-        vertical-align: middle;
-    }
-
     /* The pyramids the choices leave, kept on one line together. */
     .pictured {
         white-space: nowrap;
     }
 
-    .pictured > .inline {
+    .choices .pictured > :global(.inline) {
         display: inline-flex;
         vertical-align: middle;
     }
 
-    /* Always the prompt's last words, so it wraps whole rather than splitting across lines. */
-    .note {
-        font-size: 0.85em;
-        color: var(--ct-table-ink-quiet);
-        white-space: nowrap;
-    }
-
-    .inline {
-        padding: 0 8px;
-        margin-left: 2px;
-        border: 1px solid rgb(214 181 104 / 0.8);
-        border-radius: 8px;
-        font-size: inherit;
-        font-weight: 600;
-        color: inherit;
-        background: transparent;
-    }
-
-    .inline.pictured-choice {
+    .pictured .inline.pictured-choice {
         display: inline-flex;
         align-items: center;
     }
 
-    .inline.pictured-choice :global(.glyph) {
+    .pictured .inline.pictured-choice :global(.glyph) {
         display: none;
     }
 
     @media (max-width: 639px) {
-        .inline.pictured-choice {
+        .pictured .inline.pictured-choice {
             padding: 1px 9px;
         }
 
-        .inline.pictured-choice .word {
+        .pictured .inline.pictured-choice .word {
             display: none;
         }
 
-        .pictured .noun {
+        .choices .pictured .noun {
             display: none;
         }
 
-        .inline.pictured-choice :global(.glyph) {
+        .pictured .inline.pictured-choice :global(.glyph) {
             display: block;
-        }
-    }
-
-    .inline.quiet {
-        border-color: rgb(239 230 208 / 0.4);
-        font-weight: 500;
-    }
-
-    @media (hover: hover) {
-        .inline:hover {
-            background: rgb(239 230 208 / 0.1);
-        }
-    }
-
-    .inline:active {
-        background: rgb(239 230 208 / 0.1);
-    }
-
-    @media (max-width: 639px) {
-        .panel {
-            min-height: 2lh;
-            font-size: 14px;
-            padding: 0 8px;
         }
     }
 </style>

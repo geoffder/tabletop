@@ -1,4 +1,3 @@
-import { tick } from 'svelte'
 import {
     GameSession,
     hasManualStagedSelection,
@@ -1561,62 +1560,13 @@ export class GnosticaGameSession extends CardTableSession<
             this.selectPlay({})
             this.selectPicks({})
             this.selectDraw({})
-        } else if (this.cardTaken !== undefined) {
-            this.selectPlay({})
-            void this.undoCommittedAction(this.cardTaken)
+        } else {
+            this.putDownTakenCard()
         }
     }
-
-    // The action that took up the card whose powers are being used, if Undo can reach it.
-    private cardTaken: GameAction | undefined = $derived.by(() => {
-        if (this.gameState.machineState !== MachineState.UsingPowers) return undefined
-        return this.undoableTargets.find(
-            (action) =>
-                action.type === ActionType.PlayCard || action.type === ActionType.ActivateCard
-        )
-    })
 
     // Another card tapped while one just played is still out, before any of its powers is used:
     // the one out goes back to the hand and the card tapped is played instead.
-    // Takes back the card in play and plays another. Throughout (`swapping`), until the new card
-    // shows in play, the board hides its marks and the action panel holds what it showed, so the
-    // state between, with no card in play, does not flash up. A tick lets the panel copy itself
-    // before the card is taken back, and the card is played once the hand it went back to shows:
-    // the take-back plays its motion before its state is published.
-    private async swapPlay(cardId: number) {
-        this.selectPlay({})
-        this.swapping = true
-        try {
-            await tick()
-            await this.undoCommittedAction()
-            await this.waitForVisibleTransitionSettled()
-            const faction = this.actingFaction
-            if (!faction || !this.canPlay || !this.isChoosingOption || !faction.holds(cardId)) {
-                return
-            }
-            this.sending = true
-            await this.applyAction(
-                this.createPlayerAction(PlayCard, { factionId: faction.id, cardId })
-            )
-            await this.waitForVisibleTransitionSettled()
-        } finally {
-            this.sending = false
-            this.swapping = false
-        }
-    }
-
-    // Puts the card just played back in the hand, as a drag of another card of the hand begins
-    // while it is out, before any of its powers is used, as a tap on that card would; settled
-    // once the hand it went back to shows, so a card dropped up out of the hand plays from it.
-    async putDownPlay() {
-        if (this.quiet || !this.canTakeBackPlay) return
-        this.selectPlay({})
-        await this.undoCommittedAction()
-        await this.waitForVisibleTransitionSettled()
-    }
-
-    // Whether a card in play is being swapped for another from the hand.
-    swapping = $state(false)
 
     // Cards in play, shown over the hand (model/inPlay).
     private inPlay: InPlay = $derived(this.inPlayOf(this.gameState, this.actions))
@@ -1628,19 +1578,6 @@ export class GnosticaGameSession extends CardTableSession<
 
     // The discard pile as it shows, without the cards in play.
     shownDiscard: number[] = $derived(this.shownDiscardOf(this.gameState, this.inPlay))
-
-    // Whether the card just played may be put back, before any of its powers is used.
-    canTakeBackPlay: boolean = $derived.by(() => {
-        const played = this.undoableAction
-        if (!isPlayCard(played) || !this.cardsInPlay.includes(played.cardId)) return false
-        const frame = this.gameState.turn?.frames.at(-1)
-        return (
-            frame !== undefined &&
-            isCardFrame(frame) &&
-            frame.cardId === played.cardId &&
-            frame.step === 0
-        )
-    })
 
     // ---- Marks the board draws ----
 
@@ -1714,30 +1651,52 @@ export class GnosticaGameSession extends CardTableSession<
             : undefined
     )
 
-    // Hand cards the player may tap now.
-    playableCards: ReadonlySet<number> = $derived.by(() => {
+    // Hand cards the player may tap now (and, while the card just played is still unused, any to
+    // play in its place: the shared session's playableCards).
+    tappableHand: ReadonlySet<number> = $derived.by(() => {
         const hand = this.actingFaction?.hand ?? []
         if (this.drawing || this.canBid || (this.canPlay && this.isChoosingOption)) {
             return new Set(hand)
         }
-        if (this.canTakeBackPlay) return new Set(hand)
         return this.offeredHand
     })
+
+    // ---- Playing from the hand: what the shared session asks ----
+
+    protected playedCardOf(action: GameAction): number | undefined {
+        return isPlayCard(action) ? action.cardId : undefined
+    }
+
+    protected playUnused(cardId: number): boolean {
+        const frame = this.gameState.turn?.frames.at(-1)
+        return (
+            frame !== undefined && isCardFrame(frame) && frame.cardId === cardId && frame.step === 0
+        )
+    }
+
+    protected playActionFor(cardId: number) {
+        const faction = this.actingFaction
+        if (!faction || !this.canPlay || !this.isChoosingOption || !faction.holds(cardId)) {
+            return undefined
+        }
+        return this.createPlayerAction(PlayCard, { factionId: faction.id, cardId })
+    }
+
+    protected clearPlay() {
+        this.selectPlay({})
+    }
+
+    protected takesCard(action: GameAction): boolean {
+        return action.type === ActionType.PlayCard || action.type === ActionType.ActivateCard
+    }
+
+    protected get usingCardPowers(): boolean {
+        return this.gameState.machineState === MachineState.UsingPowers
+    }
 
     isOwnPiece(pieceId: number): boolean {
         return this.myFactions.some((faction) => faction.id === pieceFaction(pieceId))
     }
-
-    private act(action: Parameters<typeof this.applyAction>[0]) {
-        this.sending = true
-        void this.applyAction(action).finally(() => {
-            this.sending = false
-        })
-    }
-
-    private sending = $state(false)
-    // Whether the player is choosing: nothing of theirs on its way, and nothing playing out.
-    choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
 }
 
 function cardMap(choices: Choice[], fromDiscard: boolean): ReadonlyMap<number, Choice> {
