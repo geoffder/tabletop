@@ -2,7 +2,6 @@
     import { fade } from 'svelte/transition'
     import { ms } from '@tabletop/card-territory-ui'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { describerOf, factionLabel } from '$lib/model/names.js'
     import Swords from './Swords.svelte'
 
     // A challenge called is a big deal, so a banner on the board carries it for as long as it
@@ -20,12 +19,12 @@
             session.myFactions[0]?.id === challenge.factionId
     )
     const whose = $derived(
-        challenge ? (you ? 'Your' : describerOf(session).possessive(challenge.factionId)) : ''
+        challenge ? (you ? 'Your' : session.describer.possessive(challenge.factionId)) : ''
     )
     const score = $derived(challenge ? game.scoreOf(challenge.factionId) : 0)
     const terms = $derived.by(() => {
         if (!challenge) return ''
-        const who = you ? 'You' : factionLabel(session, challenge.factionId)
+        const who = you ? 'You' : session.factionLabel(challenge.factionId)
         const when = challenge.lastTurn ? 'the end of this turn' : 'the end of their next turn'
         return `${who} must have ${game.target} points at ${when} to win, or ${you ? "you're" : 'is'} out.`
     })

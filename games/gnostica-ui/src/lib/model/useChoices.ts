@@ -1,4 +1,4 @@
-import { pieceTargetKey, spaceTargetKey } from '@tabletop/card-territory-ui'
+import { CHOOSE, pieceTargetKey, spaceTargetKey } from '@tabletop/card-territory-ui'
 import {
     cardName,
     cardValue,
@@ -179,53 +179,57 @@ export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): st
         case UseKind.CreatePyramid:
             // Named by colour: a cup on an enemy may add a copy of theirs or one of the player's.
             return use.grown
-                ? `Add a medium ${createdColor(state, use)} pyramid (cup and disc)`
-                : `Add a small ${createdColor(state, use)} pyramid`
+                ? `${CHOOSE.addPyramid('medium', createdColor(state, use))} (cup and disc)`
+                : CHOOSE.addPyramid('small', createdColor(state, use))
         case UseKind.CreateTerritory:
             return use.fromDrawPile
-                ? 'Lay the top card of the draw pile'
-                : `Lay ${use.cardId === undefined ? 'a card' : cardName(use.cardId)}`
+                ? CHOOSE.layTopCard
+                : CHOOSE.lay(use.cardId === undefined ? undefined : cardName(use.cardId))
         case UseKind.Move:
-            return use.legs.length === 2 ? 'Move with both rods' : `Move ${use.legs[0]?.distance}`
+            return use.legs.length === 2
+                ? 'Move with both rods'
+                : CHOOSE.move(use.legs[0]?.distance ?? 0)
         case UseKind.PushTerritory: {
             const pusher = state.board.requirePyramid(use.minionId)
             const spaces = use.distance === 1 ? 'space' : 'spaces'
             return `Push ${theTerritory(state, targetSpaceOf(pusher))} ${use.distance} ${spaces}`
         }
         case UseKind.GrowPyramid:
-            return `Grow to ${sizeWord(use.pieceId, use.minionIds.length)}`
+            return CHOOSE.growTo(sizeWord(use.pieceId, use.minionIds.length))
         case UseKind.GrowTerritory:
             return `Grow into ${cardName(use.cardId)}${use.fromDiscard ? ' (discards)' : ''}`
         case UseKind.AttackPyramid: {
             // A minion may attack itself; said so, as it is easily tapped meaning to choose it.
             const self = use.minionIds.includes(use.pieceId)
             return use.damage >= pieceSize(use.pieceId)
-                ? `Destroy ${self ? 'itself' : 'it'}`
-                : `Shrink ${self ? 'itself ' : ''}to ${sizeWord(use.pieceId, -use.damage)}`
+                ? CHOOSE.destroy(self)
+                : CHOOSE.shrinkTo(sizeWord(use.pieceId, -use.damage), self)
         }
         case UseKind.AttackTerritory: {
             const territory = state.board.territoryAt(use)
             const value = territory ? cardValue(territory.cardId) - use.damage : 0
-            if (value <= 0 || use.cardId === undefined) return `Destroy ${theTerritory(state, use)}`
+            if (value <= 0 || use.cardId === undefined) {
+                return CHOOSE.destroyTerritory(theTerritory(state, use))
+            }
             return `Shrink into ${cardName(use.cardId)}${use.fromDiscard ? ' (discards)' : ''}`
         }
         case UseKind.Orient:
-            return 'Turn it'
+            return CHOOSE.turnIt
         case UseKind.Replace:
-            return 'Replace it with yours'
+            return CHOOSE.replace()
         case UseKind.RelocatePyramid:
-            return 'Send the pyramid'
+            return CHOOSE.sendPyramid
         case UseKind.RelocateTerritory: {
             const sender = state.board.requirePyramid(use.minionId)
-            return `Send ${theTerritory(state, targetSpaceOf(sender))}`
+            return CHOOSE.send(theTerritory(state, targetSpaceOf(sender)))
         }
         case UseKind.Trade:
-            return 'Trade hands'
+            return CHOOSE.tradeHands()
         case UseKind.Recall:
-            return `Take ${use.cardIds.map(cardName).join(', ')}`
+            return CHOOSE.take(use.cardIds.map(cardName))
         case UseKind.Copy: {
             const territory = state.board.territoryAt(use)
-            return territory ? `Use ${cardName(territory.cardId)}` : 'Copy'
+            return CHOOSE.use(territory ? cardName(territory.cardId) : undefined)
         }
     }
 }

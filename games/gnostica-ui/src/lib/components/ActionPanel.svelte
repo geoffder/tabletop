@@ -12,11 +12,10 @@
     } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { coinFace } from '$lib/board/cardFaces.js'
-    import { boardPrompt, type Marked, orCard, promptsFor } from '$lib/model/powerPrompts.js'
-    import { factionLabel } from '$lib/model/names.js'
-    import { PowerCoin, PromptPanel } from '@tabletop/card-territory-ui'
+    import { promptsFor } from '$lib/model/powerPrompts.js'
+    import { boardPrompt, type Marked, orCard } from '@tabletop/card-territory-ui'
+    import { ChoiceButtons, PowerCoin, PromptPanel } from '@tabletop/card-territory-ui'
     import GameEnd from './GameEnd.svelte'
-    import { PyramidGlyph } from '@tabletop/card-territory-ui'
     import { pyramidColor } from '$lib/board/placement.js'
     import type { PyramidColor } from '@tabletop/card-territory-ui'
     import { createdColor, createdWords } from '$lib/model/useChoices.js'
@@ -35,7 +34,7 @@
     const twoColours = $derived(session.myFactions.length > 1)
     const factionNote = $derived(
         twoColours && session.actingFaction
-            ? `${factionLabel(session, session.actingFaction.id)}: `
+            ? `${session.factionLabel(session.actingFaction.id)}: `
             : ''
     )
 
@@ -87,13 +86,6 @@
         session.listedChoices.length > 1 &&
             session.listedChoices.every((choice) => choice.use?.kind === UseKind.CreatePyramid)
     )
-    // The words before each of them: "a", then ", a", and before the last "or a" (", or a" after
-    // two or more).
-    function before(index: number, count: number): string {
-        if (index === 0) return 'add a'
-        if (index < count - 1) return ', a'
-        return count > 2 ? ', or a' : ' or a'
-    }
 
     const rolling = $derived(session.gameState.starWheel)
     const canEnd = $derived(!session.repeatingEnds.plain)
@@ -268,44 +260,16 @@
         {#if session.choosing && (listing || skipping)}
             <span class="choices">
                 {#if listing}
-                    {@const pictured = session.listedChoices.filter(
-                        (choice) => pictureOf(choice) !== undefined
-                    )}
-                    {#if pictured.length > 0}
-                        <!-- On a phone, the pyramid each leaves (what a sword leaves of it, or
-                                 what a cup adds), so the choices and the buttons to pass on keep
-                                 to one line; kept together, as one row of what could be. A cup's
-                                 are one sentence, its buttons naming only the size and colour. -->
-                        <span class="pictured">
-                            {#each pictured as choice, index (choice.key)}
-                                {@const picture = pictureOf(choice)}
-                                {#if picture}
-                                    {#if creating}{before(index, pictured.length)}{/if}
-                                    <button
-                                        type="button"
-                                        class="inline pictured-choice"
-                                        aria-label={choice.label}
-                                        title={choice.label}
-                                        onclick={() => session.chooseChoice(choice.key)}
-                                    >
-                                        <span class="word"
-                                            >{creating ? picture.words : choice.label}</span
-                                        >
-                                        <PyramidGlyph
-                                            color={picture.color}
-                                            size={picture.size}
-                                            destroyed={picture.destroyed}
-                                        />
-                                    </button>
-                                {/if}
-                            {/each}
-                            <!-- Unsaid on a phone, where the buttons picture the pyramids. -->
-                            {#if creating}<span class="noun">pyramid</span>{/if}
-                        </span>
-                    {/if}
-                    {#each session.listedChoices.filter((choice) => !pictured.includes(choice)) as choice (choice.key)}
-                        {@render button(labelOf(choice), () => session.chooseChoice(choice.key))}
-                    {/each}
+                    <ChoiceButtons
+                        choices={session.listedChoices.map((choice) => {
+                            const picture = pictureOf(choice)
+                            return picture
+                                ? { key: choice.key, label: choice.label, picture }
+                                : { key: choice.key, label: labelOf(choice) }
+                        })}
+                        {creating}
+                        onchoose={(key) => session.chooseChoice(key)}
+                    />
                     <!-- A trade shows the other hand, so it is never taken back. -->
                     {#if session.listedChoices.some((choice) => choice.use?.kind === UseKind.Trade)}
                         {@render noUndo()}
@@ -334,42 +298,3 @@
         </span>
     {/if}
 </PromptPanel>
-
-<style>
-    /* The pyramids the choices leave, kept on one line together. */
-    .pictured {
-        white-space: nowrap;
-    }
-
-    .choices .pictured > :global(.inline) {
-        display: inline-flex;
-        vertical-align: middle;
-    }
-
-    .pictured .inline.pictured-choice {
-        display: inline-flex;
-        align-items: center;
-    }
-
-    .pictured .inline.pictured-choice :global(.glyph) {
-        display: none;
-    }
-
-    @media (max-width: 639px) {
-        .pictured .inline.pictured-choice {
-            padding: 1px 9px;
-        }
-
-        .pictured .inline.pictured-choice .word {
-            display: none;
-        }
-
-        .choices .pictured .noun {
-            display: none;
-        }
-
-        .pictured .inline.pictured-choice :global(.glyph) {
-            display: block;
-        }
-    }
-</style>

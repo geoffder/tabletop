@@ -2,7 +2,6 @@ import type { GameAction } from '@tabletop/common'
 import {
     cardName,
     type EndTurn,
-    type Facing,
     ChallengeOutcome,
     EndReason,
     isActivateCard,
@@ -28,48 +27,23 @@ import {
     UseKind,
     type UseResult
 } from '@tabletop/gnostica'
-import { actionFaction } from '@tabletop/card-territory-ui'
+import {
+    actionFaction,
+    andList,
+    spacesWord,
+    DID,
+    type Describer,
+    facingWords,
+    pieceWords
+} from '@tabletop/card-territory-ui'
 
-export type Describer = {
-    // A colour by its player's name, with the colour where a player has two: "Alice (red)".
-    factionName: (factionId: number) => string
-    // The same as an owner: "Alice's", or "Alice's red".
-    possessive: (factionId: number) => string
-    // A player by name, for those an ending names: "Bob".
-    playerName: (playerId: string) => string
-    // Whether two colours are one player's.
-    samePlayer: (a: number, b: number) => boolean
-    colorOf: (factionId: number) => string
-    // Which way a facing points on the table as it is seen, for words like "right".
-    tableFacing: (facing: Facing) => Facing
-}
+export type { Describer }
 
-const FACING_WORDS: Record<string, string> = {
-    up: 'upright',
-    north: 'to point away',
-    east: 'to point right',
-    south: 'to point towards you',
-    west: 'to point left'
-}
+const PIECES = { factionOf: pieceFaction, sizeOf: pieceSize }
 
-// A pyramid as the colour acting would speak of it: "their small pyramid", "their red small
-// pyramid" (the player's other colour), or "Bob's small pyramid".
+// A pyramid as the colour acting would speak of it (pieceWords).
 function pieceOf(pieceId: number, actor: number, names: Describer): string {
-    const owner = pieceFaction(pieceId)
-    const size = sizeName(pieceSize(pieceId))
-    if (owner === actor) return `their ${size} pyramid`
-    if (names.samePlayer(owner, actor)) return `their ${names.colorOf(owner)} ${size} pyramid`
-    return `${names.possessive(owner)} ${size} pyramid`
-}
-
-function spaces(count: number): string {
-    return `${count} ${count === 1 ? 'space' : 'spaces'}`
-}
-
-// "A", "A and B", or "A, B, and C".
-export function andList(items: readonly string[]): string {
-    if (items.length <= 2) return items.join(' and ')
-    return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`
+    return pieceWords(pieceId, actor, names, PIECES)
 }
 
 function describeUse(
@@ -81,28 +55,32 @@ function describeUse(
     const piece = (pieceId: number) => pieceOf(pieceId, actor, names)
     // The card the use recorded: one moved, or the one under where a pyramid went, which is
     // none on wasteland.
-    const onCard = (word: string) =>
-        result?.card === undefined ? '' : `${word} ${cardName(result.card)}`
+    const card = result?.card === undefined ? undefined : cardName(result.card)
     const territory = result?.card === undefined ? 'a territory' : cardName(result.card)
     switch (use.kind) {
         case UseKind.CreatePyramid:
             return use.copyOf === undefined
-                ? `added a ${use.grown ? 'medium' : 'small'} pyramid${onCard(' on')}`
+                ? DID.added(use.grown ? 'medium' : 'small', card)
                 : `gave ${piece(use.copyOf)} a ${use.grown ? 'medium' : 'small'} twin`
         case UseKind.CreateTerritory: {
             const card = use.cardId ?? result?.turnedOver
             const named = card === undefined ? 'a card' : cardName(card)
-            return use.fromDrawPile ? `laid ${named} from the draw pile` : `laid ${named}`
+            return DID.laid(named, use.fromDrawPile)
         }
         case UseKind.Move:
-            return `moved ${piece(use.pieceId)} ${spaces(use.legs.reduce((total, leg) => total + leg.distance, 0))}${onCard(' onto')}`
+            return DID.moved(
+                piece(use.pieceId),
+                use.legs.reduce((total, leg) => total + leg.distance, 0),
+                card
+            )
         case UseKind.PushTerritory:
-            return `pushed ${territory} ${spaces(use.distance)}`
+            return `pushed ${territory} ${spacesWord(use.distance)}`
         case UseKind.GrowPyramid: {
             const grown = result?.swapped?.to
-            return grown === undefined
-                ? `grew ${piece(use.pieceId)}`
-                : `grew ${piece(use.pieceId)} to ${sizeName(pieceSize(grown))}`
+            return DID.grew(
+                piece(use.pieceId),
+                grown === undefined ? undefined : sizeName(pieceSize(grown))
+            )
         }
         case UseKind.GrowTerritory:
             return result?.discarded === undefined
@@ -110,34 +88,30 @@ function describeUse(
                 : `grew ${cardName(result.discarded)} into ${cardName(use.cardId)}`
         case UseKind.AttackPyramid:
             return use.damage >= pieceSize(use.pieceId)
-                ? `destroyed ${piece(use.pieceId)}`
-                : `shrank ${piece(use.pieceId)} to ${sizeName(pieceSize(use.pieceId) - use.damage)}`
+                ? DID.destroyed(piece(use.pieceId))
+                : DID.shrank(piece(use.pieceId), sizeName(pieceSize(use.pieceId) - use.damage))
         case UseKind.AttackTerritory: {
             const was = result?.discarded === undefined ? 'a territory' : cardName(result.discarded)
             return use.cardId === undefined
-                ? `destroyed ${was}`
+                ? DID.destroyed(was)
                 : `shrank ${was} into ${cardName(use.cardId)}`
         }
         case UseKind.Orient:
-            return `turned ${piece(use.pieceId)} ${FACING_WORDS[names.tableFacing(use.facing)] ?? ''}`.trim()
+            return DID.turned(piece(use.pieceId), facingWords(use.facing, names))
         case UseKind.Replace:
-            return `replaced ${piece(use.pieceId)} with one of their own`
+            return DID.replaced(piece(use.pieceId))
         case UseKind.RelocatePyramid:
-            return result?.card === undefined
-                ? `sent ${piece(use.pieceId)} across the board`
-                : `sent ${piece(use.pieceId)} to ${cardName(result.card)}`
+            return DID.sent(piece(use.pieceId), card)
         case UseKind.RelocateTerritory:
-            return `sent ${territory} across the board`
+            return DID.sent(territory)
         case UseKind.Trade:
-            return result?.tradedWith === undefined
-                ? 'traded hands'
-                : `traded hands with ${names.factionName(result.tradedWith)}`
+            return DID.traded(
+                result?.tradedWith === undefined ? undefined : names.factionName(result.tradedWith)
+            )
         case UseKind.Recall:
-            return `took ${andList(use.cardIds.map(cardName))} from the discards`
+            return DID.took(use.cardIds.map(cardName))
         case UseKind.Copy:
-            return result?.copied === undefined
-                ? "copied another major arcana's powers"
-                : `copied ${cardName(result.copied)}`
+            return DID.copied(result?.copied === undefined ? undefined : cardName(result.copied))
     }
 }
 
@@ -159,8 +133,10 @@ function lostToVoid(
         (pyramid: Pyramid) => pyramid.id !== namedTarget(use)
     )
     if (lost.length === 0) return ''
-    const list = andList(lost.map((pyramid) => pieceOf(pyramid.id, actor, names)))
-    return `; ${list} ${lost.length === 1 ? 'was' : 'were'} lost to the void`
+    return DID.lost(
+        lost.map((pyramid) => pieceOf(pyramid.id, actor, names)),
+        'lost to the void'
+    )
 }
 
 // What a power did, without who did it: "grew their small pyramid to medium".
@@ -179,24 +155,24 @@ export function describeStep(action: GameAction, names: Describer): string | und
     if (isMoveZodiac(action)) return `moved to ${signName(action.segment)}`
     if (isActivateCard(action)) {
         const card = action.metadata?.cardId
-        return `activated ${card === undefined ? 'a card' : cardName(card)}`
+        return DID.activated(card === undefined ? undefined : cardName(card))
     }
-    if (isPlayCard(action)) return `played ${cardName(action.cardId)}`
+    if (isPlayCard(action)) return DID.played(cardName(action.cardId))
     if (isDrawCards(action)) {
         const drawn = action.metadata?.drawnCount ?? action.drawCount
-        if (action.discards.length === 0 && drawn === 0) return 'passed'
-        if (action.discards.length === 0) return `drew ${drawn}`
+        if (action.discards.length === 0 && drawn === 0) return DID.passed
+        if (action.discards.length === 0) return DID.drew(drawn)
         return `discarded ${action.discards.length} and drew ${drawn}`
     }
     if (isOrient(action)) {
-        const word = FACING_WORDS[names.tableFacing(action.facing)] ?? ''
-        return `turned ${pieceOf(action.pieceId, action.factionId, names)} ${word}`.trim()
+        return DID.turned(
+            pieceOf(action.pieceId, action.factionId, names),
+            facingWords(action.facing, names)
+        )
     }
     if (isTurnOverCard(action)) {
         const card = action.metadata?.cardId
-        return card === undefined
-            ? 'turned over nothing: the draw pile was empty'
-            : `turned over ${cardName(card)} and played it`
+        return DID.turnedOver(card === undefined ? undefined : cardName(card))
     }
     if (isEndTurn(action)) return describeEndTurn(action, names)
     return undefined

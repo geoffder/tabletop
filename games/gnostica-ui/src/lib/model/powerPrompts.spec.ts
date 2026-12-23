@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PowerKind } from '@tabletop/gnostica'
-import { boardPrompt, orCard, POWER_PROMPTS } from './powerPrompts.js'
+import { boardPrompt, orCard } from '@tabletop/card-territory-ui'
+import { POWER_PROMPTS } from './powerPrompts.js'
 
 describe('a prompt for board targets or a card', () => {
     it('leaves out the verb both share', () => {

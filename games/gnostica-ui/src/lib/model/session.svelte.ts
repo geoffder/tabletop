@@ -58,7 +58,6 @@ import {
     type TableBoard,
     type TwoLegStop
 } from '@tabletop/card-territory-ui'
-import { describerOf } from './names.js'
 import { describeAction } from '$lib/history/describe.js'
 import {
     choiceKey,
@@ -251,7 +250,7 @@ export class GnosticaGameSession extends CardTableSession<
     }
 
     protected describeAction(action: GameAction): string | undefined {
-        return describeAction(action, describerOf(this))
+        return describeAction(action, this.describer)
     }
 
     canBid = $derived(this.canAct(ActionType.Bid))

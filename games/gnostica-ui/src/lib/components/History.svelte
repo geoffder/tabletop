@@ -3,11 +3,10 @@
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { describeAction, describeStep } from '$lib/history/describe.js'
     import { GNOSTICA_HISTORY } from '$lib/history/historyEntries.js'
-    import { describerOf } from '$lib/model/names.js'
     import { actionCoins } from '$lib/history/useCoins.js'
 
     const session = getGameSession()
-    const names = $derived(describerOf(session))
+    const names = $derived(session.describer)
 </script>
 
 <History
