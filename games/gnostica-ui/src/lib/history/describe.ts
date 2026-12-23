@@ -28,6 +28,7 @@ import {
     UseKind,
     type UseResult
 } from '@tabletop/gnostica'
+import { actionFaction } from '$lib/model/actionFaction.js'
 
 export type Describer = {
     // A colour by its player's name, with the colour where a player has two: "Alice (red)".
@@ -250,8 +251,8 @@ export function describeAction(action: GameAction, names: Describer): string | u
             ? `${who(action.factionId)} rolled ${signName(roll)} and refilled their hand`
             : undefined
     }
-    const factionId = (action as { factionId?: unknown }).factionId
+    const factionId = actionFaction(action)
     const step = describeStep(action, names)
-    if (step === undefined || typeof factionId !== 'number') return undefined
+    if (step === undefined || factionId === undefined) return undefined
     return `${who(factionId)} ${step}`
 }

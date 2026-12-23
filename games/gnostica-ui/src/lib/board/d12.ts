@@ -1,5 +1,5 @@
 import { SEGMENTS } from '@tabletop/gnostica'
-import type { BoardView, Vec3 } from './view.js'
+import { add, type BoardView, cross, dot, normalize, scale, type Vec3 } from './view.js'
 
 // The Star Wheel's twelve-sided die: a dodecahedron with a sign on each face, opposite faces
 // adding to thirteen as on a real die, seen as the board is (from the near side, or from
@@ -9,36 +9,19 @@ export type Rotation = readonly [Vec3, Vec3, Vec3]
 
 const PHI = (1 + Math.sqrt(5)) / 2
 
-function add(a: Vec3, b: Vec3): Vec3 {
-    return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-function scale(a: Vec3, by: number): Vec3 {
-    return [a[0] * by, a[1] * by, a[2] * by]
-}
-function dot(a: Vec3, b: Vec3): number {
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-function cross(a: Vec3, b: Vec3): Vec3 {
-    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-}
-function normal(a: Vec3): Vec3 {
-    return scale(a, 1 / Math.sqrt(dot(a, a)))
-}
 function apply(rotation: Rotation, v: Vec3): Vec3 {
     return [dot(rotation[0], v), dot(rotation[1], v), dot(rotation[2], v)]
 }
 export function compose(a: Rotation, b: Rotation): Rotation {
-    const columns: Vec3[] = [0, 1, 2].map(
-        (column) => [b[0][column], b[1][column], b[2][column]] as Vec3
-    )
-    return [0, 1, 2].map((row) =>
-        columns.map((column) => dot(a[row], column))
-    ) as unknown as Rotation
+    const column = (index: 0 | 1 | 2): Vec3 => [b[0][index], b[1][index], b[2][index]]
+    const columns = [column(0), column(1), column(2)] as const
+    const row = (of: Vec3): Vec3 => [dot(of, columns[0]), dot(of, columns[1]), dot(of, columns[2])]
+    return [row(a[0]), row(a[1]), row(a[2])]
 }
 
 // Turning by an angle (radians) about an axis, in the die's own frame.
 export function turning(axis: Vec3, angle: number): Rotation {
-    const [x, y, z] = normal(axis)
+    const [x, y, z] = normalize(axis)
     const c = Math.cos(angle)
     const s = Math.sin(angle)
     const t = 1 - c
@@ -50,12 +33,12 @@ export function turning(axis: Vec3, angle: number): Rotation {
 }
 
 const VERTICES: Vec3[] = [
-    ...[-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [x, y, z] as Vec3))),
+    ...[-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z): Vec3 => [x, y, z]))),
     ...[-1, 1].flatMap((a) =>
-        [-1, 1].flatMap((b) => [
-            [0, a / PHI, b * PHI] as Vec3,
-            [a / PHI, b * PHI, 0] as Vec3,
-            [a * PHI, 0, b / PHI] as Vec3
+        [-1, 1].flatMap((b): Vec3[] => [
+            [0, a / PHI, b * PHI],
+            [a / PHI, b * PHI, 0],
+            [a * PHI, 0, b / PHI]
         ])
     )
 ]
@@ -74,9 +57,9 @@ type Face = {
 // nearest that direction, in order round it.
 const NORMALS: Vec3[] = [-1, 1].flatMap((a) =>
     [-1, 1].flatMap((b) => [
-        normal([0, a * PHI, b]),
-        normal([a * PHI, b, 0]),
-        normal([a, 0, b * PHI])
+        normalize([0, a * PHI, b]),
+        normalize([a * PHI, b, 0]),
+        normalize([a, 0, b * PHI])
     ])
 )
 // Signs 1 to 6 on the faces leaning one way, their opposites 12 to 7.
@@ -88,10 +71,10 @@ const FACES: Face[] = [
 ].map(({ v, sign }) => {
     const near = VERTICES.toSorted((a, b) => dot(b, v) - dot(a, v)).slice(0, 5)
     const centre = scale(
-        near.reduce((sum, corner) => add(sum, corner), [0, 0, 0] as Vec3),
+        near.reduce<Vec3>((sum, corner) => add(sum, corner), [0, 0, 0]),
         1 / 5
     )
-    const first = normal(add(near[0] ?? centre, scale(centre, -1)))
+    const first = normalize(add(near[0] ?? centre, scale(centre, -1)))
     const side = cross(v, first)
     const angle = (corner: Vec3) => {
         const offset = add(corner, scale(centre, -1))
@@ -122,7 +105,7 @@ export function restingOn(sign: number, yaw = 0): Rotation {
 }
 
 // Light from the upper left, over the viewer's shoulder.
-const LIGHT = normal([-0.55, 0.3, 0.8])
+const LIGHT = normalize([-0.55, 0.3, 0.8])
 
 export type DrawnFace = {
     sign: number

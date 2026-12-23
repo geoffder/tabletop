@@ -8,6 +8,7 @@ import {
     type Pyramid,
     type Space
 } from '@tabletop/gnostica'
+import { actionFaction } from '$lib/model/actionFaction.js'
 
 // A finished turn: the colour that took it, and the board before and after.
 export type TurnChange = {
@@ -21,16 +22,11 @@ export type TurnChange = {
 // A turn's actions, from the first to its End turn.
 type TurnSpan = { factionId: number; first: number; last: number }
 
-function factionOf(action: GameAction): number | undefined {
-    const factionId = (action as { factionId?: unknown }).factionId
-    return typeof factionId === 'number' ? factionId : undefined
-}
-
 function finishedTurns(actions: readonly GameAction[]): TurnSpan[] {
     const turns: TurnSpan[] = []
     let open: TurnSpan | undefined
     actions.forEach((action, index) => {
-        const factionId = factionOf(action)
+        const factionId = actionFaction(action)
         if (factionId === undefined) return
         if (open?.factionId !== factionId) open = { factionId, first: index, last: index }
         if (isEndTurn(action)) {

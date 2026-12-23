@@ -2,6 +2,7 @@ import {
     isMajor,
     isRoyalty,
     Major,
+    majorOf,
     PowerKind,
     suitOf,
     suitPower,
@@ -557,8 +558,10 @@ const SUIT_KEYS: Record<SuitPower, readonly KeyBox[]> = {
 }
 
 function keysOf(cardId: number): readonly KeyBox[] | undefined {
+    const major = majorOf(cardId)
+    if (major !== undefined) return MAJOR_KEYS[major]
     const suit = suitOf(cardId)
-    return suit === undefined ? MAJOR_KEYS[cardId as Major] : SUIT_KEYS[suitPower(suit)]
+    return suit === undefined ? undefined : SUIT_KEYS[suitPower(suit)]
 }
 
 // What tells a card's emblem apart, as chosen by eye before the /dodge page's circles: its key

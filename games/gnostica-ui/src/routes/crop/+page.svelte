@@ -52,8 +52,8 @@
 
     // Dragging a tile's art: the cut moves the other way, by the art's share the pointer moves.
     let dragging: { cardId: number; x: number; y: number; scale: number } | undefined
-    function grab(event: PointerEvent, cardId: number) {
-        const target = event.currentTarget as SVGSVGElement
+    function grab(event: PointerEvent & { currentTarget: SVGSVGElement }, cardId: number) {
+        const target = event.currentTarget
         target.setPointerCapture(event.pointerId)
         const scale = target.getBoundingClientRect().width / (side + 4)
         dragging = { cardId, x: event.clientX, y: event.clientY, scale }

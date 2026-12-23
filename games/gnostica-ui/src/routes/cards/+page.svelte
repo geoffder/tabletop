@@ -16,19 +16,18 @@
         square ? { width: SQUARE_SIDE, height: SQUARE_SIDE } : { width: 140, height: 240 }
     )
     // Any of the style's settings given in the address, as ?colour=wash&negative=1.
-    const look: MinimalStyle = $derived.by(() => {
-        const style: Record<string, unknown> = { ...MINIMAL_STYLE }
-        for (const [key, value] of Object.entries(MINIMAL_STYLE)) {
-            const given = params.get(key)
-            if (given === null) continue
-            style[key] =
-                typeof value === 'boolean'
-                    ? given !== '0'
-                    : typeof value === 'number'
-                      ? Number(given)
-                      : given
-        }
-        return style as MinimalStyle
+    function given<Key extends keyof MinimalStyle>(
+        key: Key,
+        parse: (text: string) => MinimalStyle[Key]
+    ): MinimalStyle[Key] {
+        const text = params.get(key)
+        return text === null ? MINIMAL_STYLE[key] : parse(text)
+    }
+    const look: MinimalStyle = $derived({
+        colour: given('colour', (text) => (text === 'wash' ? 'wash' : 'mono')),
+        wash: given('wash', Number),
+        negative: given('negative', (text) => text !== '0'),
+        dodge: given('dodge', Number)
     })
     const pipNames = $derived(params.get('pipNames') !== '0')
     // The tarot art in place of the minimal faces (?faces=tarot), and the coins' size and

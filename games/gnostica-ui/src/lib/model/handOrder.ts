@@ -29,12 +29,14 @@ export function readHandOrder(stored: string | null | undefined): number[] | und
     if (stored === null || stored === undefined) return undefined
     try {
         const order: unknown = JSON.parse(stored)
-        return Array.isArray(order) && order.every((cardId) => Number.isInteger(cardId))
-            ? (order as number[])
-            : undefined
+        return isCardList(order) ? order : undefined
     } catch {
         return undefined
     }
+}
+
+function isCardList(value: unknown): value is number[] {
+    return Array.isArray(value) && value.every((cardId) => Number.isInteger(cardId))
 }
 
 // A server render has no storage, and a browser blocking site data throws on reaching it or on
