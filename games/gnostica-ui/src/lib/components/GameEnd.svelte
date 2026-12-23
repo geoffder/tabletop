@@ -53,8 +53,16 @@
 {/snippet}
 
 <div class="end">
+    <!-- Both draws name every player sharing them, for tournaments; the game itself calls the
+         one drawn and the other lost by all. -->
     {#if session.gameCall}
         <CalledGameEnding />
+    {:else if game.endReason === EndReason.Repetition}
+        <p class="headline">Drawn</p>
+        <p class="detail">The same position came round a third time</p>
+    {:else if game.endReason === EndReason.BiddingExhausted}
+        <p class="headline">Nobody won</p>
+        <p class="detail">The bids tied with a hand left empty</p>
     {:else if winners.length > 0}
         <p class="headline">
             {#each winners as playerId, position (playerId)}<span class="winner"
@@ -73,12 +81,6 @@
                 the challenge
             </p>
         {/if}
-    {:else if game.endReason === EndReason.Repetition}
-        <p class="headline">Drawn</p>
-        <p class="detail">The same position came round a third time</p>
-    {:else if game.endReason === EndReason.BiddingExhausted}
-        <p class="headline">Nobody won</p>
-        <p class="detail">The bids tied with a hand left empty</p>
     {:else}
         <p class="headline">The game is over</p>
     {/if}
