@@ -1647,13 +1647,15 @@ export class GnosticaGameSession extends GameSession<
     // Takes back the card in play and plays another. Throughout (`swapping`), until the new card
     // shows in play, the board hides its marks and the action panel holds what it showed, so the
     // state between, with no card in play, does not flash up. A tick lets the panel copy itself
-    // before the card is taken back.
+    // before the card is taken back, and the card is played once the hand it went back to shows:
+    // the take-back plays its motion before its state is published.
     private async swapPlay(cardId: number) {
         this.selectPlay({})
         this.swapping = true
         try {
             await tick()
             await this.undoCommittedAction()
+            await this.waitForVisibleTransitionSettled()
             const faction = this.actingFaction
             if (!faction || !this.canPlay || !this.isChoosingOption || !faction.holds(cardId)) {
                 return
@@ -1670,11 +1672,13 @@ export class GnosticaGameSession extends GameSession<
     }
 
     // Puts the card just played back in the hand, as a drag of another card of the hand begins
-    // while it is out, before any of its powers is used, as a tap on that card would.
+    // while it is out, before any of its powers is used, as a tap on that card would; settled
+    // once the hand it went back to shows, so a card dropped up out of the hand plays from it.
     async putDownPlay() {
         if (this.quiet || !this.canTakeBackPlay) return
         this.selectPlay({})
         await this.undoCommittedAction()
+        await this.waitForVisibleTransitionSettled()
     }
 
     // Whether a card in play is being swapped for another from the hand.
