@@ -8,11 +8,20 @@
     import { SQUARE_SIDE } from '$lib/board/geometry.js'
     import CardDrawing from '$lib/components/CardDrawing.svelte'
     import { COIN_THICKNESS, coinLook } from '$lib/board/coinLook.svelte.js'
+    import { indexMark } from '$lib/board/indexFigures.js'
 
     const params = $derived(page.url.searchParams)
     const square = $derived(params.get('square') === '1')
     const only = $derived(params.get('cards'))
-    const cards = $derived(only ? only.split(',').map(Number) : ALL_CARDS)
+    // Only the pips, two to ten (?pips=1).
+    const pips = $derived(params.get('pips') === '1')
+    const cards = $derived(
+        (only ? only.split(',').map(Number) : ALL_CARDS).filter(
+            (cardId) => !pips || indexMark(cardId) !== undefined
+        )
+    )
+    // The corner numbers (?indices=1).
+    const indices = $derived(params.get('indices') === '1')
     const size = $derived(
         square ? { width: SQUARE_SIDE, height: SQUARE_SIDE } : { width: 140, height: 240 }
     )
@@ -56,6 +65,7 @@
                 height={size.height}
                 {plain}
                 {pipNames}
+                {indices}
                 {look}
                 coins={coinSpots(size, coinSlots(cardId).length)}
             />

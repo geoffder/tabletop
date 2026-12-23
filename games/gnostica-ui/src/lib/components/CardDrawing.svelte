@@ -13,6 +13,7 @@
     import MinimalFace from './MinimalFace.svelte'
     import PowerCoin, { type CoinTable } from './PowerCoin.svelte'
     import { coinLook } from '$lib/board/coinLook.svelte.js'
+    import { INDEX_EDGE, indexColours, indexMark, indexPlace } from '$lib/board/indexFigures.js'
 
     // A card's face inside an SVG, centred on 0,0 and upright: the tarot art with the powers'
     // coins in its upper left corner, as the stickers go, or a minimal face (MinimalFace). A
@@ -25,6 +26,7 @@
         plain = false,
         look = minimalLook,
         pipNames = true,
+        indices = false,
         coins,
         table,
         drawCoins = true,
@@ -39,6 +41,8 @@
         // Whether a pip card, whose art has no name banner, gets one drawn; on a minimal face,
         // whether any minor card, pip or royal, is named.
         pipNames?: boolean
+        // Whether a minor card's number is drawn in its corners on the tarot art (indexLook).
+        indices?: boolean
         coins?: readonly Point[]
         // How the card lies on the table, so a coin's edge shows towards the viewer.
         table?: CoinTable
@@ -301,6 +305,25 @@
     }
     // Text a few pixels tall drifts on phones; set it large and scaled down.
     const textScale = 0.1
+
+    // A pip's number in its top right corner, as a playing card's index, and again in its bottom
+    // left, turned, where a card in the fan, the next covering its right half, still shows it; not
+    // there when a name banner at its foot names the card. Placed as the minimal faces' numbers
+    // (MinimalFace) and lettered as the banners are (board/indexFigures).
+    const indexText = $derived(indices ? indexMark(cardId) : undefined)
+    const index = $derived.by(() => {
+        if (indexText === undefined) return undefined
+        const between = (upright: number, onSquare: number) =>
+            upright + (onSquare - upright) * shape
+        return indexPlace(
+            indexText,
+            between(19.5, 17),
+            width / 2 - between(10, 9),
+            -height / 2 + between(17, 15),
+            lettering.ink / 2
+        )
+    })
+    const indexCorners = $derived(drawnBanner ? [0] : [0, 180])
     // SVGImageElement takes `decoding` as HTML images do, though Svelte's types leave it out.
     const ASYNC_DECODING: Record<string, string> = { decoding: 'async' }
 </script>
@@ -355,6 +378,31 @@
                 thickness={coins ? coinLook.thickness : 0}
                 {table}
             />
+        {/each}
+    {/if}
+    {#if indexText && index}
+        {@const { ink, edge } = indexColours(cardId)}
+        {#each indexCorners as turn (turn)}
+            <g
+                class="index"
+                transform="rotate({turn}) translate({index.x} {index.y}) scale({textScale})"
+            >
+                {#each ['edge', 'ink'] as layer (layer)}
+                    <text
+                        x={index.textX * 10}
+                        y={index.textY * 10}
+                        font-size={index.font * 10}
+                        font-family={lettering.family}
+                        font-weight={lettering.weight}
+                        fill={layer === 'edge' ? edge : ink}
+                        stroke={layer === 'edge' ? edge : ink}
+                        stroke-width={index.font *
+                            (layer === 'edge' ? lettering.ink + INDEX_EDGE * 2 : lettering.ink) *
+                            10}
+                        stroke-linejoin="round">{indexText}</text
+                    >
+                {/each}
+            </g>
         {/each}
     {/if}
     {#if coins && drawnBanner}

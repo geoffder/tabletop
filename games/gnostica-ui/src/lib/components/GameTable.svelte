@@ -68,6 +68,7 @@
         | 'plain'
         | 'wash'
         | 'names'
+        | 'index'
         | 'coins'
         | 'coinSize'
         | 'recent'
@@ -117,6 +118,14 @@
             icon: 'names',
             pressed: () => session.pipNames,
             onToggle: () => session.togglePipNames(),
+            hidden: () => session.plainFaces
+        },
+        {
+            // Minimal faces always have their numbers in the corners.
+            label: 'Corner numbers',
+            icon: 'index',
+            pressed: () => session.cornerIndices,
+            onToggle: () => session.toggleCornerIndices(),
             hidden: () => session.plainFaces
         },
         {
@@ -347,6 +356,10 @@
             <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>
             <path d="M3.5 7 L8 2.5 M3.5 11.5 L12.5 2.5 M6 14.5 L12.5 8 M10.5 14.5 L12.5 12.5"
             ></path>
+        {:else if icon === 'index'}
+            <!-- A card with a number in its top right corner and again in its bottom left. -->
+            <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>
+            <path d="M9.6 3.6 L10.4 3.2 V6.2 M5.6 12.4 L6.4 12.8 V9.8"></path>
         {:else if icon === 'names'}
             <!-- A card with a name banner across its foot. -->
             <rect x="3.5" y="1.5" width="9" height="13" rx="1.5"></rect>

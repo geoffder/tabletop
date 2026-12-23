@@ -20,6 +20,9 @@ export const GnosticaPreferences = Type.Object(
         darkFaces: Type.Boolean(),
         // A name banner in the style of the art's own on the pip cards, whose art has none.
         pipNames: Type.Boolean(),
+        // The minor cards' numbers in their corners on the tarot art, as a playing card's index,
+        // so a card's value reads at a glance without knowing the deck.
+        cornerIndices: Type.Boolean(),
         // On the plain faces, the card washed in its suit's colour (the majors' plum).
         colourWash: Type.Boolean(),
         // The coins on the cards drawn flat, without the edge that makes them thick.
@@ -45,6 +48,7 @@ export const GnosticaPreferenceDefinition = {
             plainFaces: false,
             darkFaces: false,
             pipNames: true,
+            cornerIndices: false,
             colourWash: false,
             flatCoins: false,
             coinSize: 1,

@@ -553,6 +553,7 @@
                             height={box.height}
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
+                            indices={session.cornerIndices}
                             coins={coinsOf(territory)}
                             table={{ turn: box.turn, tilt: view.tilt }}
                             drawCoins={!coinsLifted}
@@ -581,6 +582,7 @@
                             height={box.height}
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
+                            indices={session.cornerIndices}
                             coins={coinsOf(leaving.territory)}
                             table={{ turn: box.turn, tilt: view.tilt }}
                         />
@@ -608,6 +610,7 @@
                             height={box.height}
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
+                            indices={session.cornerIndices}
                             coins={coinsOf(arriving.territory)}
                             table={{ turn: box.turn, tilt: view.tilt }}
                         />
