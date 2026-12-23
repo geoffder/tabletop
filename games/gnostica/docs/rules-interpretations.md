@@ -56,6 +56,15 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 - **Turn order (design).** The shared turn manager holds the order of the players, and nothing else stores it. The colours' seating follows from it: every player's first colour in that order, then, in the two-colour game, every player's second colour in the same order. The manager keys turns by player, and in the two-colour game one player's two colours take separate turns, so each colour records which of its player's seats it takes (`playerSeat`). That is the only seating kept outside the manager. The bids re-sort the seating freely, which no manager operation expresses, so revealing them sets the manager's order directly, as Kaivai's bidding does.
 - **Refilling.** In reverse turn order, starting with the colour that will go last, each colour takes bid cards of its choice until it holds six.
 
+## Starting positions
+
+For tournaments, a game may be started with assigned starting positions (`docs/tournament-game-capabilities.md`).
+
+- **Seating.** The assignment sets the clockwise seating: position zero takes seat one and the rest follow clockwise. It is the starting order the bidding uses to break ties among losing bids and to alternate the teams.
+- **First turn.** The sealed bid still decides who takes the first turn and re-sorts the seats (FAQ #13): an assignment does not override the bidding, as with an auction in other titles.
+- **Teams** follow the seats, alternating as the rules seat them: positions 0, 2 and 4 against 1, 3 and 5. In the two-colour game each player's colours sit alternately from their seat.
+- **Colours and cards.** Each player's colours and hands, the deck and the board are those an unassigned game with the same seed deals. Only the seating and the teams change, so with assigned positions a team's colours need not share a temperature.
+
 ## Sides
 
 - **Every colour for itself** is the standard game.
