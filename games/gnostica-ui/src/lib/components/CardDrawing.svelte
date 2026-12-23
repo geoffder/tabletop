@@ -306,42 +306,23 @@
     // Text a few pixels tall drifts on phones; set it large and scaled down.
     const textScale = 0.1
 
-    // A minor card's number in its top right corner, as a playing card's index, and again upside
-    // down in its bottom left, where a card in the fan, the next covering its right half, still
-    // shows it; lifted above a name banner at its foot. At the minimal faces' index size and
-    // place, clear of the coins down the left.
-    const indexText = $derived(indices ? indexMark(cardId, indexLook.scope) : undefined)
+    // A pip's number in its top right corner, as a playing card's index, and again in its bottom
+    // left, where a card in the fan, the next covering its right half, still shows it; lifted above
+    // a name banner at its foot. Lettered as the banners are, bare on the art.
+    const indexText = $derived(indices ? indexMark(cardId) : undefined)
     const index = $derived.by(() => {
         const unit = Math.min(width, height) / 140
-        const style = indexLook.style
-        const font = (style === 'tab-serif' ? 23 : 19.5) * unit
-        const chars = indexText?.length ?? 1
-        const textWidth = font * (chars === 1 ? 0.62 : chars * 0.58)
-        const pad = font * 0.28
-        const coin = style === 'tab-suit' ? font * 0.36 : 0
-        const tab = {
-            width: Math.max(textWidth + pad * 2, font * 1.05),
-            height: font * 0.98 + pad + (coin ? coin * 2 + pad * 0.6 : 0)
-        }
-        const inset = 7 * unit
-        const banner = printedBanner || drawnBanner ? height / 2 - bannerTop : 0
+        const font = 24 * unit
+        const inset = 10 * unit
         return {
             font,
-            tab,
-            coin,
-            pad,
-            // The tab's top right corner.
+            // The number's outer edge, across from the card's side, and its baseline.
             right: width / 2 - inset,
-            top: -height / 2 + inset,
-            lift: banner,
-            radius: font * 0.22
+            top: -height / 2 + inset + font * 0.66,
+            bottom: height / 2 - inset - (drawnBanner ? height / 2 - banner.y : 0)
         }
     })
-    // The top right corner's index, and the bottom left's as the trial has it.
     const indexCorners = $derived(indexLook.foot === 'none' ? ['head'] : ['head', indexLook.foot])
-    // Where the foot's banner starts, printed on the art or drawn.
-    const bannerTop = $derived(banner.y)
-    const INDEX_SANS = "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif"
     // SVGImageElement takes `decoding` as HTML images do, though Svelte's types leave it out.
     const ASYNC_DECODING: Record<string, string> = { decoding: 'async' }
 </script>
@@ -400,74 +381,35 @@
     {/if}
     {#if indexText}
         {#each indexCorners as corner (corner)}
-            {@const { font, tab, coin, pad } = index}
-            {@const left = index.right - tab.width}
-            {@const middle = left + tab.width / 2}
+            {@const { font } = index}
+            {@const at =
+                corner === 'head'
+                    ? { x: index.right, y: index.top, anchor: 'end', turn: 0 }
+                    : corner === 'upright'
+                      ? { x: -index.right, y: index.bottom, anchor: 'start', turn: 0 }
+                      : {
+                            x: -index.right,
+                            y: index.bottom - font * 0.66,
+                            anchor: 'end',
+                            turn: 180
+                        }}
             <g
                 class="index"
-                transform={corner === 'turned'
-                    ? `translate(0 ${-index.lift}) rotate(180)`
-                    : corner === 'upright'
-                      ? `translate(${-width / 2 + (width / 2 - index.right) - left} ${
-                            height / 2 -
-                            (index.top + height / 2) -
-                            tab.height -
-                            index.lift -
-                            index.top
-                        })`
-                      : undefined}
+                transform="translate({at.x} {at.y}) rotate({at.turn}) scale({textScale})"
             >
-                {#if indexLook.style !== 'halo'}
-                    <rect
-                        x={left}
-                        y={index.top}
-                        width={tab.width}
-                        height={tab.height}
-                        rx={index.radius}
-                        fill={indexLook.style === 'tab-serif' ? `url(#${uid}-ground)` : '#efe6cf'}
-                        stroke="#1c1512"
-                        stroke-opacity="0.85"
-                        stroke-width={Math.max(0.6, font * 0.06)}
-                    ></rect>
-                {/if}
-                <g
-                    transform="translate({middle} {index.top +
-                        pad / 2 +
-                        font * 0.49}) scale({textScale})"
-                >
+                {#each indexLook.style === 'halo' ? ['halo', 'ink'] : ['ink'] as layer (layer)}
                     <text
-                        text-anchor="middle"
-                        dy={font * 0.36 * 10}
+                        text-anchor={at.anchor}
                         font-size={font * 10}
-                        font-family={indexLook.style === 'tab-serif'
-                            ? lettering.family
-                            : INDEX_SANS}
-                        font-weight={indexLook.style === 'tab-serif' ? 400 : 700}
-                        letter-spacing={indexText.length > 1 ? -font * 0.06 * 10 : undefined}
-                        fill="#1c1512"
-                        stroke={indexLook.style === 'halo'
-                            ? '#f3ead2'
-                            : indexLook.style === 'tab-serif'
-                              ? '#1c1512'
-                              : undefined}
-                        stroke-width={indexLook.style === 'halo'
-                            ? font * 0.26 * 10
-                            : indexLook.style === 'tab-serif'
-                              ? font * lettering.ink * 10
-                              : undefined}
-                        stroke-linejoin="round"
-                        paint-order="stroke">{indexText}</text
+                        font-family={lettering.family}
+                        font-weight={lettering.weight}
+                        fill={layer === 'halo' ? 'none' : '#1c1512'}
+                        stroke={layer === 'halo' ? '#efe6cf' : '#1c1512'}
+                        stroke-opacity={layer === 'halo' ? 0.9 : undefined}
+                        stroke-width={font * (layer === 'halo' ? 0.16 : lettering.ink) * 10}
+                        stroke-linejoin="round">{indexText}</text
                     >
-                </g>
-                {#if coin && slots[0]}
-                    <PowerCoin
-                        kind={slots[0]}
-                        x={middle}
-                        y={index.top + pad / 2 + font * 0.98 + pad * 0.3 + coin}
-                        r={coin}
-                        thickness={0}
-                    />
-                {/if}
+                {/each}
             </g>
         {/each}
     {/if}

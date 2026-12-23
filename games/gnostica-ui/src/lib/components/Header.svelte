@@ -5,12 +5,7 @@
     import { PlayerName } from '@tabletop/frontend-components'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import PowerGuide from './PowerGuide.svelte'
-    import {
-        INDEX_FEET,
-        INDEX_SCOPES,
-        INDEX_STYLES,
-        indexLook
-    } from '$lib/board/indexLook.svelte.js'
+    import { INDEX_FEET, INDEX_STYLES, indexLook } from '$lib/board/indexLook.svelte.js'
 
     const session = getGameSession()
     // Full screen draws a second header in its dialog; each anchors its own guide.
@@ -59,11 +54,6 @@
                 </select>
                 <select aria-label="Bottom corner number" bind:value={indexLook.foot}>
                     {#each INDEX_FEET as option (option.value)}
-                        <option value={option.value}>{option.label}</option>
-                    {/each}
-                </select>
-                <select aria-label="Cards with corner numbers" bind:value={indexLook.scope}>
-                    {#each INDEX_SCOPES as option (option.value)}
                         <option value={option.value}>{option.label}</option>
                     {/each}
                 </select>
