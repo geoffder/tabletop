@@ -1,19 +1,39 @@
 # Card territory UI
 
-The drawing shared by the card-territory titles (Zarcana, Gnostica, Zark City); the titles keep
-their own sessions, prompts and card powers.
+The table shared by the card-territory titles (Gnostica, Zarcana, Zark City): everything a player
+sees except a title's prompts, its rules guide, its words for the history and its powers' flavours.
+A title fills in what the library asks of it and draws nothing of the table itself.
 
-- **Pyramids**: their geometry (`board/pyramid.ts`), the tilted and top-down views
-  (`board/view.ts`), and every resting look pre-rendered in six colours (`images/looks`,
-  `board/looks.ts`), drawn by `Pyramid.svelte` and, small for prompts, `PyramidGlyph.svelte`.
-- **The card grid**: card shapes (tarot, playing card, square) laid in a basket weave or a plain
-  grid, optionally turned a quarter (`board/geometry.ts`), and the pyramids laid out on each card
-  clear of what it shows (`board/slots.ts`, `board/placement.ts`). Titles say what a card's
-  pyramids keep off through `PlacementRules.keepOffOn`.
-- **The tarot**: the 1909 Rider-Waite-Smith faces (public domain) with their square crops and
-  corner numbers, `TarotFace.svelte`, and the shared card back.
-- **Hands**: the fan's outline, dragging cards to reorder and the order kept per game.
-- **Board fitting**: `board/boardFit.ts` eases the board to a new fit.
+- **The session**: a title's session extends `CardTableSession` (`model/tableSession.svelte.ts`),
+  which holds the view settings, the hand's order, the card flights and the hand's motion, and
+  declares what the shared components read: the hand, piles and pool, the board, the choices on
+  it, the last turns' marks and the spaces that won. Its preferences spread the shared view
+  settings (`TABLE_VIEW_PREFERENCES` in `@tabletop/card-territory`). A title's `GameTable` calls
+  `setTableSession` with it.
+- **The table**: `TableFrame.svelte` lays out the board, the hand and piles, the tabs and the view
+  menu round the title's header, action panel, players panel and history (snippets), and anything
+  it draws over the board. `TableHeader.svelte`, `PlayersPanel.svelte` and `History.svelte` are
+  the header, players and history a title fills with its own guide, extras and wording
+  (`history/historyEntries.ts` turns its actions into turns by its `HistoryRules`).
+- **The board**: `Board.svelte` and its animator (`animators/boardAnimator.svelte.ts`) draw and
+  move the pyramids and cards, play the shared power effects (`animators/effects`) that a title's
+  `powerShowOf` picks for each action, and mark the turns since the viewer's own.
+- **The hand and piles**: `Hand.svelte`, `HandCard.svelte`, the card flights between the hand, the
+  piles and the board (`animators/cardFlights.svelte.ts`) and the hand's motion
+  (`animators/handMotion.svelte.ts`).
+- **The cards**: `CardDrawing.svelte` draws a card from the title's `setCardRules`: the 1909
+  Rider-Waite-Smith tarot (public domain) with its crops, coins, minimal faces and corner numbers
+  by default; or, for another deck (Zark City's), the title's own face component, its dodge
+  circles, its pile groups and its tall card's length.
+- **Pyramids and the grid**: pyramid geometry and pre-rendered looks in six colours
+  (`board/pyramid.ts`, `board/looks.ts`), the card shapes laid in a basket weave or a plain grid
+  (`board/geometry.ts`), and the pyramids laid out on each card clear of what it shows
+  (`board/slots.ts`, `board/placement.ts`).
+- **Colours**: the pyramids' player palette and colorizer (`definitions/playerColors.ts`), and the
+  table's theme (`theme.css`), which a title imports in its `app.css` before setting its own cloth
+  (`--ct-table`, `--ct-table-glow`, `--ct-panel`).
+
+A title's `app.css` must also `@source` this library so its Tailwind classes are generated.
 
 The pyramid looks are rendered by Gnostica's `scripts/render-looks.mjs`; rerun it after changing
 how a pyramid is drawn.
