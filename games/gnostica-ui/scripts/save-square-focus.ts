@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as prettier from 'prettier'
 import type { Plugin } from 'vite'
+import { isRecord } from './isRecord.js'
 
 const target = fileURLToPath(new URL('../src/lib/board/squareFocus.ts', import.meta.url))
 const CARDS = 78
@@ -19,8 +20,8 @@ const GROUPS = [
 type Cut = { zoom: number; focus: number[]; across: number[] }
 
 function isCut(value: unknown): value is Cut {
-    if (typeof value !== 'object' || value === null) return false
-    const { zoom, focus, across } = value as Record<string, unknown>
+    if (!isRecord(value)) return false
+    const { zoom, focus, across } = value
     const numbers = (list: unknown) =>
         Array.isArray(list) &&
         list.length === CARDS &&
