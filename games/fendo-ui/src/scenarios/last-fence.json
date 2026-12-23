@@ -1,0 +1,143 @@
+{
+    "game": {
+        "id": "scenario-last-fence",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "fendo",
+        "deleted": false,
+        "name": "Last fence",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bob",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {
+            "size": "7",
+            "whitePlayer": "Random",
+            "whitePawns": "7",
+            "orangePawns": "7"
+        },
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 3367980177,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2026-12-23T09:22:46.825Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2026-12-23T09:22:46.825Z",
+        "progress": {
+            "fraction": 0,
+            "label": "0 of 49 squares closed"
+        }
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "LcsxxcmD3BZrXI0dZXwSj",
+        "gameId": "scenario-last-fence",
+        "seed": 3367980177,
+        "prng": {
+            "seed": 3367980177,
+            "invocations": 1
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "033aacbe6212a2c9bee0cb5c71682e564dd13d1188be676e6f5a533a83f821c3",
+            "invocations": 0
+        },
+        "masterSeed": "0123456789abcdef0123456789abcdef",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "white",
+                "pawnCount": 7
+            },
+            {
+                "playerId": "player-2",
+                "color": "orange",
+                "pawnCount": 7
+            }
+        ],
+        "machineState": "TakingTurn",
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-1",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2"],
+            "turnCounts": {
+                "player-1": 0,
+                "player-2": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "board": {
+            "size": 7,
+            "pawns": [
+                {
+                    "id": 0,
+                    "square": 24
+                },
+                {
+                    "id": 7,
+                    "square": 48
+                },
+                {
+                    "id": 8,
+                    "square": 12
+                }
+            ],
+            "fences": [
+                {
+                    "id": 0,
+                    "edge": 6
+                },
+                {
+                    "id": 1,
+                    "edge": 20
+                },
+                {
+                    "id": 2,
+                    "edge": 34
+                },
+                {
+                    "id": 3,
+                    "edge": 62
+                },
+                {
+                    "id": 4,
+                    "edge": 76
+                },
+                {
+                    "id": 5,
+                    "edge": 90
+                },
+                {
+                    "id": 6,
+                    "edge": 51
+                },
+                {
+                    "id": 7,
+                    "edge": 55
+                }
+            ]
+        }
+    },
+    "actions": []
+}

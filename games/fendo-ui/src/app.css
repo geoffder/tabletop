@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+@plugin 'flowbite/plugin';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --color-primary-50: #fff5f2;
+    --color-primary-100: #fff1ee;
+    --color-primary-200: #ffe4de;
+    --color-primary-300: #ffd5cc;
+    --color-primary-400: #ffbcad;
+    --color-primary-500: #fe795d;
+    --color-primary-600: #ef562f;
+    --color-primary-700: #eb4f27;
+    --color-primary-800: #cc4522;
+    --color-primary-900: #a5371b;
+
+    --color-secondary-50: #f0f9ff;
+    --color-secondary-100: #e0f2fe;
+    --color-secondary-200: #bae6fd;
+    --color-secondary-300: #7dd3fc;
+    --color-secondary-400: #38bdf8;
+    --color-secondary-500: #0ea5e9;
+    --color-secondary-600: #0284c7;
+    --color-secondary-700: #0369a1;
+    --color-secondary-800: #075985;
+    --color-secondary-900: #0c4a6e;
+}
+
+@source "../node_modules/flowbite-svelte/dist";
+@source "../node_modules/flowbite-svelte-icons/dist";
+@source "../../../libs/frontend-components/src/**/*.{html,js,svelte,ts}";
+@source "./**/*.{html,js,svelte,ts}";
+
+@layer base {
+    /* disable chrome cancel button */
+    input[type='search']::-webkit-search-cancel-button {
+        display: none;
+    }
+}
+
+:root {
+    /* A walnut table under the beech board (tableView.ts): the colour past it, and the shade it
+       falls into away from the board. */
+    --fendo-table: #1e140d;
+    --fendo-table-deep: #1e140d;
+    --fendo-light-0: rgb(12 6 2 / 0);
+    --fendo-light-1: rgb(12 6 2 / 0.25);
+    --fendo-light-2: rgb(12 6 2 / 0.7);
+    /* Cards and panels: the white pawns' cream lacquer, edged in the sticks' black. */
+    --fendo-panel: #f3ede1;
+    --fendo-panel-hover: color-mix(in srgb, var(--fendo-panel), #1a1612 7%);
+    --fendo-panel-inset: color-mix(in srgb, var(--fendo-panel), #ffffff 55%);
+    --fendo-panel-rule: color-mix(in srgb, var(--fendo-panel), #1a1612 25%);
+    --fendo-stick: #161412;
+    --fendo-ink: #1a1612;
+    --fendo-ink-quiet: #6a6156;
+    --fendo-control-off: #aaa194;
+    /* Text standing straight on the table. */
+    --fendo-table-ink: #efe6d6;
+    /* The orange pawns' lacquer. */
+    --fendo-orange: #e8661c;
+    --fendo-orange-deep: #b8480c;
+    /* Choice marks, and the squares the latest turn touched. */
+    --fendo-mark: #5ef0ff;
+    --fendo-recent: #f2c14e;
+
+    /* The logo's carved capitals for names, the turn and the prompt; a book face for reading. */
+    --fendo-display: 'Fendo Cinzel', Georgia, 'Times New Roman', serif;
+    --fendo-text: 'Fendo Garamond', Georgia, 'Times New Roman', serif;
+}
+
+/* A sheet of the cream lacquer with a stick's black edge: the prompt, the history and its
+   controls, chat and the open tab. */
+.fendo-panel {
+    background: var(--fendo-panel);
+    color: var(--fendo-ink);
+    box-shadow:
+        inset 0 0 0 1px var(--fendo-stick),
+        0 2px 8px rgb(0 0 0 / 0.45);
+}
+
+/* The side column's tabs, in the display capitals. */
+.fendo-tab {
+    font-family: var(--fendo-display);
+    font-size: 14px;
+    letter-spacing: 0.06em;
+}
