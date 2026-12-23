@@ -1,5 +1,6 @@
 <script lang="ts">
     import { cardName } from '@tabletop/zarcana'
+    import { cardSummary } from '$lib/model/names.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import ZarcanaCard from './ZarcanaCard.svelte'
 
@@ -30,7 +31,7 @@
                 class:live={tappable(cardId)}
                 disabled={!tappable(cardId)}
                 aria-label={cardName(cardId)}
-                title={cardName(cardId)}
+                title={cardSummary(cardId)}
                 onclick={() => session.tapHandCard(cardId)}
             >
                 <svg
@@ -112,6 +113,27 @@
         flex-direction: column;
         align-items: center;
         margin: 0;
+    }
+    @media (max-width: 640px) {
+        .hand-area {
+            gap: 8px;
+            flex-wrap: nowrap;
+        }
+        .hand {
+            flex-wrap: nowrap;
+            gap: 0;
+        }
+        .card + .card {
+            margin-left: -14px;
+        }
+        .card svg {
+            width: 54px;
+            height: auto;
+        }
+        .piles svg {
+            width: 40px;
+            height: auto;
+        }
     }
     figcaption {
         font-size: 11px;
