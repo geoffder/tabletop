@@ -20,7 +20,7 @@
         // How much larger than the board's own size the buttons are drawn, to keep them big
         // enough to tap where the board is drawn small.
         grow: number
-        choices: Facing[]
+        choices: readonly Facing[]
         optional: boolean
         // Which way each facing points on the table as it is seen.
         toTable: (facing: Facing) => Facing
