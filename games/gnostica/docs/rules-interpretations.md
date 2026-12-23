@@ -51,7 +51,7 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 
 ## First player and seats
 
-- **Bidding.** Every colour bids one card at once, in secret. The highest major arcana wins; with none, the highest minor arcana by rank (king, queen, knight, page, ten … ace). A tie sets the bids aside and everyone bids again. If the bidding ties until nobody has a card left, everyone loses (FAQ #15).
+- **Bidding.** Every colour bids one card at once, in secret. The highest major arcana wins; with none, the highest minor arcana by rank (king, queen, knight, page, ten … ace). A tie sets the bids aside and everyone bids again. If the bidding ties until nobody has a card left, everyone loses (FAQ #15). The shared result model has no shared loss, so the game records a draw that every player shares, which tournaments score as a shared draw; the game's end still says that everyone lost.
 - **Seats.** The tournament rule always applies (FAQ #13): seats are re-sorted by bid, and a tie among the losing bidders goes to whoever sits first to the winning bidder's left in the starting order.
 - **Turn order (design).** The shared turn manager holds the order of the players, and nothing else stores it. The colours' seating follows from it: every player's first colour in that order, then, in the two-colour game, every player's second colour in the same order. The manager keys turns by player, and in the two-colour game one player's two colours take separate turns, so each colour records which of its player's seats it takes (`playerSeat`). That is the only seating kept outside the manager. The bids re-sort the seating freely, which no manager operation expresses, so revealing them sets the manager's order directly, as Kaivai's bidding does.
 - **Refilling.** In reverse turn order, starting with the colour that will go last, each colour takes bid cards of its choice until it holds six.
@@ -79,7 +79,7 @@ A position is the board (territories, pyramids and their orientations), the disc
 
 - **Standard:** no repetition rule.
 - **Refresh after a repeat** (Jacob Davenport's second suggestion): when a turn ends in a position that has occurred before, the next colour may discard and draw before taking its turn.
-- **Draw on the third repetition:** the game is drawn when a position occurs for the third time.
+- **Draw on the third repetition:** the game is drawn when a position occurs for the third time. Every player still in the game shares the draw: in a team game, every player on a team that still has a colour in play.
 - **No repeats (superko):** a turn may not end in a position that has occurred before.
 
 ## Star Wheel

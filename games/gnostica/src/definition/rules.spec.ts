@@ -1,4 +1,4 @@
-import type { GameAction } from '@tabletop/common'
+import { GameResult, type GameAction } from '@tabletop/common'
 import { describe, expect, it } from 'vitest'
 import { SpaceKind } from '../model/board.js'
 import { cardPowers } from '../model/powers.js'
@@ -13,7 +13,14 @@ import { ActionType } from './actions.js'
 import type { PowerUse } from '../model/uses.js'
 import { Repetition, Sides } from './config.js'
 import { pyramid, SPOT, Table } from './tests/position.js'
-import { actionBase, createGame, engine, hydrate, startGame } from './tests/playthrough.js'
+import {
+    actionBase,
+    createGame,
+    engine,
+    hydrate,
+    playerIdsFor,
+    startGame
+} from './tests/playthrough.js'
 import { isEndTurn } from '../actions/endTurn.js'
 import { isRevealBids } from '../actions/revealBids.js'
 
@@ -753,12 +760,30 @@ describe('repetition', () => {
             flip(0, Facing.Up)
             flip(15, Facing.Up)
         }
+        const everyone = table.state.players.map((player) => player.playerId)
         expect(table.state.endReason).toBe(EndReason.Repetition)
+        expect(table.state.result).toBe(GameResult.Draw)
+        expect(table.state.winningPlayerIds).toEqual(everyone)
         expect(endTurnMetadata(table.actions)).toMatchObject({
             endReason: EndReason.Repetition,
-            winningPlayerIds: []
+            winningPlayerIds: everyone
         })
     })
+
+    it.each([
+        { sides: Sides.FreeForAll, players: 3, winners: [1, 2] },
+        { sides: Sides.Teams, players: 4, winners: [0, 1, 2, 3] }
+    ])(
+        'shares a draw among the $sides players still in the game',
+        ({ sides, players, winners }) => {
+            const { state } = startGame(createGame({ sides }, playerIdsFor(players)))
+            const table = hydrate(state)
+            table.eliminate(0)
+            table.declareDraw(EndReason.Repetition)
+            const playerOf = (factionId: number) => table.faction(factionId).playerId
+            expect(table.winningPlayerIds.toSorted()).toEqual(winners.map(playerOf).toSorted())
+        }
+    )
 
     it('offers the next colour a refresh after a repeat', () => {
         const { table, flip } = shuffleBack(Repetition.Refresh)
@@ -860,7 +885,7 @@ describe('bidding for first place', () => {
         expect(after.turn?.factionId).toBe(3)
     })
 
-    it('ends the game with no winner when the bids tie and a hand is left empty', () => {
+    it('ends the game, all sharing it, when the bids tie and a hand is left empty', () => {
         const { game, state } = startGame(createGame())
         const kings = [minorCard(Suit.Cups, KING), minorCard(Suit.Rods, KING)]
         state.factions.forEach((faction, index) => {
@@ -881,7 +906,8 @@ describe('bidding for first place', () => {
             processed.push(...result.processedActions)
         }
         expect(after.endReason).toBe(EndReason.BiddingExhausted)
-        expect(after.winningPlayerIds).toEqual([])
+        expect(after.result).toBe(GameResult.Draw)
+        expect(after.winningPlayerIds).toEqual(after.players.map((player) => player.playerId))
         expect(revealed(processed)).toMatchObject({ tie: true, exhausted: true })
     })
 })
