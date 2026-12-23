@@ -9,7 +9,7 @@
         signName
     } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { tick, untrack } from 'svelte'
+    import { tick } from 'svelte'
     import type { Attachment } from 'svelte/attachments'
     import { prefersReducedMotion } from 'svelte/motion'
     import { MediaQuery } from 'svelte/reactivity'
@@ -28,7 +28,7 @@
     import { wheelSpots, type WheelSpot } from '$lib/board/wheelStacks.js'
     import { PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
     import { TILTED_VIEW } from '$lib/board/view.js'
-    import type { GameAction } from '@tabletop/common'
+    import type { Color, GameAction } from '@tabletop/common'
 
     // The Star Wheel: the twelve signs in their suits' colours (as the power coins pencil them),
     // each colour's zodiac pyramid on its sign, and the twelve-sided die in the hub showing the
@@ -123,10 +123,10 @@
 
     // Each zodiac pyramid stands as the board draws a small one, its look's middle on its spot.
     const MARKER_HEIGHT = 13
-    function markerLook(color: string) {
+    function markerLook(color: Color) {
         const look = lookFor(
             session.view,
-            asPyramidColor(color as Parameters<typeof asPyramidColor>[0]),
+            asPyramidColor(color),
             PyramidSize.Small,
             poseOfFacing(Facing.Up)
         )
@@ -255,12 +255,12 @@
     const spots = $derived(spotsFor(shown ?? session.gameState, shownActions ?? session.actions))
     const markers = $derived(
         (shown ?? session.gameState).factions
-            .filter((faction) => spots.has(faction.id))
-            .map((faction) => ({
-                faction,
-                look: markerLook(faction.color),
-                pose: poseOf(spots.get(faction.id) as WheelSpot)
-            }))
+            .flatMap((faction) => {
+                const spot = spots.get(faction.id)
+                return spot
+                    ? [{ faction, look: markerLook(faction.color), pose: poseOf(spot) }]
+                    : []
+            })
             // Those hopping over the rest, then those nearer the viewer over those behind, and
             // those standing on others over them.
             .toSorted(
@@ -285,8 +285,9 @@
     // another sees that one hop up and come down on it. As History steps or Undo takes a move
     // back it makes one quick hop the short way.
     const markerNodes = new Map<number, SVGGElement>()
-    function marker(factionId: number): Attachment<SVGGElement> {
+    function marker(factionId: number, pose: Pose): Attachment<SVGGElement> {
         return (node) => {
+            poseMarker(node, pose)
             markerNodes.set(factionId, node)
             return () => {
                 if (markerNodes.get(factionId) === node) markerNodes.delete(factionId)
@@ -467,12 +468,32 @@
     let tumblingNode: SVGGElement | undefined
     let shadowNode: SVGCircleElement | undefined
     let matchNode: SVGPathElement | undefined
-    const node =
-        (set: (node: SVGElement | undefined) => void): Attachment<SVGElement> =>
-        (element) => {
-            set(element)
-            return () => set(undefined)
+    const matchAt: Attachment<SVGPathElement> = (element) => {
+        matchNode = element
+        return () => {
+            if (matchNode === element) matchNode = undefined
         }
+    }
+    const restingAt: Attachment<SVGGElement> = (element) => {
+        restingNode = element
+        return () => {
+            if (restingNode === element) restingNode = undefined
+        }
+    }
+    const tumblingAt: Attachment<SVGGElement> = (element) => {
+        tumblingNode = element
+        return () => {
+            if (tumblingNode === element) tumblingNode = undefined
+        }
+    }
+    // Placed by code alone, as it moves with the die when it rolls.
+    const shadowAt: Attachment<SVGCircleElement> = (element) => {
+        element.setAttribute('transform', `translate(${SHADOW.x} ${SHADOW.y})`)
+        shadowNode = element
+        return () => {
+            if (shadowNode === element) shadowNode = undefined
+        }
+    }
     function rest() {
         restingNode?.setAttribute('opacity', '1')
         tumblingNode?.setAttribute('opacity', '0')
@@ -483,9 +504,13 @@
 
     let running: gsap.core.Timeline | undefined
     let moved: SVGGElement[] = []
+    // The dock, opened on the timeline for a roll on a narrow table.
+    let dock: HTMLDivElement | undefined
+    const DOCK_OPEN = 0.18
     function stop() {
         running?.kill()
         running = undefined
+        if (dock) gsap.set(dock, { clearProps: 'width,height,transition' })
         for (const node of moved) poseMarker(node, restingPose(node))
         moved = []
         rest()
@@ -601,7 +626,11 @@
                     .map(([id]) => id)
             ])
             // On a narrow table the wheel opened for a move stays open until the pyramid has
-            // landed, and the wheel opens for the roll.
+            // landed, and the wheel opens for the roll: on the timeline, the die thrown once it
+            // has opened.
+            const closedSize = dock?.offsetWidth ?? 0
+            const opening = narrow.current && !wasOpen && rolling && dock !== undefined
+            if (opening && dock) dock.style.transition = 'none'
             holding = narrow.current && ((held && journeys.length > 0) || rolling)
             await tick()
             const timeline = gsap.timeline()
@@ -681,9 +710,24 @@
             if (rolling && isRollZodiac(action) && action.metadata) {
                 const rolled = action.metadata.roll
                 const roller = to.factions.find((faction) => faction.id === action.factionId)
-                // Thrown once the wheel has opened.
-                const opening = narrow.current && !wasOpen ? 0.25 : 0
-                roll(timeline, rolled, roller?.zodiac === rolled, opening)
+                let thrown = 0
+                if (opening && dock) {
+                    const openSize = dock.offsetWidth
+                    timeline.fromTo(
+                        dock,
+                        { width: closedSize, height: closedSize },
+                        {
+                            width: openSize,
+                            height: openSize,
+                            duration: DOCK_OPEN,
+                            ease: 'power1.out',
+                            clearProps: 'width,height,transition'
+                        },
+                        0
+                    )
+                    thrown = DOCK_OPEN
+                }
+                roll(timeline, rolled, roller?.zodiac === rolled, thrown)
             }
             running = timeline
             animationContext.actionTimeline.add(timeline, 0)
@@ -723,14 +767,11 @@
     )
 
     // The player's own opening or closing, forgotten as the zodiac pyramid comes to move and
-    // once it has moved, so one made before never shuts the wheel on a move.
-    let choice: boolean | undefined = $state()
-    let wasInteractive = untrack(() => interactive)
-    $effect.pre(() => {
-        if (interactive === wasInteractive) return
-        wasInteractive = interactive
-        choice = undefined
-    })
+    // once it has moved, so one made before never shuts the wheel on a move: it holds only while
+    // the wheel is as interactive as it was, in the position it was made in.
+    let choiceMade: { value: boolean; at: string } | undefined = $state()
+    const choiceAt = $derived(`${interactive}|${session.gameState.actionCount}`)
+    const choice = $derived(choiceMade?.at === choiceAt ? choiceMade.value : undefined)
     let holding = $state(false)
     let lingering: ReturnType<typeof setTimeout> | undefined
     const LINGER = 0.9
@@ -746,7 +787,7 @@
     }
     function setOpen(value: boolean) {
         endHold()
-        choice = value
+        choiceMade = { value, at: choiceAt }
     }
     const closeOnTapOff: Attachment<HTMLElement> = (node) => {
         const away = (event: PointerEvent) => {
@@ -769,7 +810,13 @@
     }
 </script>
 
-<div class="dock" class:small={!open} class:narrow={narrow.current} {@attach closeOnTapOff}>
+<div
+    class="dock"
+    class:small={!open}
+    class:narrow={narrow.current}
+    bind:this={dock}
+    {@attach closeOnTapOff}
+>
     <svg class="wheel" viewBox="-53 -53 106 106" aria-label="Star Wheel" {@attach travel}>
         <defs>
             <linearGradient
@@ -849,22 +896,22 @@
                 <path class="choice" d={markPath(segment)}></path>
             {/if}
         {/each}
-        <path class="match" opacity="0" {@attach node((n) => (matchNode = n as SVGPathElement))}
-        ></path>
+        <path class="match" opacity="0" {@attach matchAt}></path>
         <circle r={INNER + 0.2} class="lip-shadow" transform="translate(0.6 0.8)"></circle>
         <circle r={INNER + 0.2} fill="url(#{id}-raised)"></circle>
         <circle r={INNER - 2.2} fill="url(#{id}-bowl)"></circle>
         <circle r={INNER - 2.2} fill="url(#{id}-sunk)"></circle>
         {#each markers as { faction, look, pose } (faction.id)}
+            <!-- Posed by code alone (poseMarker), at rest and as it moves; the pose at rest is
+                 kept on it to come back to. -->
             <g
-                transform="rotate({pose.angle})"
                 data-angle={pose.angle}
                 data-radius={pose.radius}
                 data-base={pose.base}
-                {@attach marker(faction.id)}
+                {@attach marker(faction.id, pose)}
             >
-                <g transform="translate(0 {-pose.radius}) rotate({-pose.angle})">
-                    <g transform="translate(0 {-pose.base})">
+                <g>
+                    <g>
                         {#if look}
                             <image
                                 href={look.href}
@@ -882,13 +929,8 @@
             class="die"
             aria-label={face === undefined ? 'Not rolled yet' : `Rolled ${signName(face)}`}
         >
-            <circle
-                class="die-shadow"
-                r={DIE_R * 0.9}
-                transform="translate({SHADOW.x} {SHADOW.y})"
-                {@attach node((n) => (shadowNode = n as SVGCircleElement))}
-            ></circle>
-            <g {@attach node((n) => (restingNode = n as SVGGElement))}>
+            <circle class="die-shadow" r={DIE_R * 0.9} {@attach shadowAt}></circle>
+            <g {@attach restingAt}>
                 {#each restingFaces as drawn (drawn.sign)}
                     <polygon class="die-face" points={drawn.points} fill={faceFill(drawn.light)}
                     ></polygon>
@@ -898,7 +940,7 @@
                     {/if}
                 {/each}
             </g>
-            <g opacity="0" {@attach node((n) => (tumblingNode = n as SVGGElement))}>
+            <g opacity="0" {@attach tumblingAt}>
                 {#each POOL as index (index)}
                     <polygon class="die-face" display="none"></polygon>
                     <path class="die-glyph" display="none"></path>
