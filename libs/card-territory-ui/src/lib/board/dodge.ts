@@ -41,6 +41,16 @@ export function faceCircles(
     plain: boolean,
     circles: readonly DodgeCircle[] = dodgeSet(cardId, plain)
 ): FaceCircle[] {
+    if (cardRules.face) {
+        // A title's own face: hundredths of the card's shorter side, about its centre.
+        const unit = Math.min(width, height)
+        return circles.map(([x, y, r, weight]) => ({
+            x: ((x - 50) / 100) * unit,
+            y: ((y - 50) / 100) * unit,
+            r: (r / 100) * unit,
+            weight
+        }))
+    }
     if (!plain) {
         const art = cardArt(cardId, width, height)
         return circles.map(([x, y, r, weight]) => ({
@@ -68,6 +78,10 @@ export function faceToSet(
     at: Point,
     r: number
 ): { x: number; y: number; r: number } {
+    if (cardRules.face) {
+        const unit = Math.min(width, height)
+        return { x: (at.x / unit) * 100 + 50, y: (at.y / unit) * 100 + 50, r: (r / unit) * 100 }
+    }
     if (!plain) {
         const art = cardArt(cardId, width, height)
         return {

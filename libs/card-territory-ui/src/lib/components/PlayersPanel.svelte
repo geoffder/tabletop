@@ -15,7 +15,8 @@
 
     // One card per colour in turn order: its score, against the target where there is one, its
     // hand, its stash and its standing. A title adds what else a colour shows beside its name
-    // and along the card's foot.
+    // and along the card's foot, and, in a game without a score, what stands in the score's
+    // place (`side`), if anything.
     let {
         factions,
         handLimit,
@@ -28,12 +29,13 @@
         isOut,
         isAlert,
         asides,
-        foot
+        foot,
+        side
     }: {
         factions: readonly TableFaction[]
         handLimit: number
         target?: number
-        scoreOf: (factionId: number) => number
+        scoreOf?: (factionId: number) => number
         stashCount: (factionId: number, size: PyramidSize) => number
         labelOf: (factionId: number) => string
         paletteOf: (color: Color) => { fill: string; text: string } | undefined
@@ -42,6 +44,7 @@
         isAlert?: (factionId: number) => boolean
         asides?: Snippet<[number]>
         foot?: Snippet<[number]>
+        side?: Snippet<[number]>
     } = $props()
 
     const session = getTableSession()
@@ -108,23 +111,28 @@
     {#each factions as faction (faction.id)}
         {@const palette = paletteOf(faction.color)}
         {@const stash = stashOf(asPyramidColor(faction.color))}
-        {@const score = scoreOf(faction.id)}
+        {@const score = scoreOf?.(faction.id)}
         {@const empty = EMPTY[Math.min(faction.handCount, handLimit)]}
         <div
             class="card"
             class:turn={isTurn(faction.id)}
             class:alert={isAlert?.(faction.id) ?? false}
             class:out={isOut?.(faction.id) ?? false}
+            class:bare={score === undefined && !side}
             style:--faction={palette?.fill}
             style:--faction-ink={palette?.text}
         >
-            <div class="score-area">
-                <div class="score" title="Score">
-                    <span class="value">{score}</span>{#if target !== undefined}<span class="of"
-                            >/ {target}</span
-                        >{/if}
+            {#if score !== undefined}
+                <div class="score-area">
+                    <div class="score" title="Score">
+                        <span class="value">{score}</span>{#if target !== undefined}<span class="of"
+                                >/ {target}</span
+                            >{/if}
+                    </div>
                 </div>
-            </div>
+            {:else if side}
+                <div class="score-area">{@render side(faction.id)}</div>
+            {/if}
             <div class="title">
                 <span class="name">{labelOf(faction.id)}</span>
                 {@render asides?.(faction.id)}
@@ -188,9 +196,12 @@
                     </span>
                 {/each}
             </div>
-            {#if target !== undefined || foot}
+            {#if (target !== undefined && score !== undefined) || foot}
                 <div class="foot">
-                    {#if target !== undefined}{@render track(score, target)}{/if}
+                    {#if target !== undefined && score !== undefined}{@render track(
+                            score,
+                            target
+                        )}{/if}
                     {@render foot?.(faction.id)}
                 </div>
             {/if}
@@ -267,6 +278,15 @@
 
     .card.out {
         opacity: 0.55;
+    }
+
+    /* Without a score or anything in its place, the title and holdings take the card's width. */
+    .card.bare {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            'title'
+            'holdings'
+            'foot';
     }
 
     .score-area {

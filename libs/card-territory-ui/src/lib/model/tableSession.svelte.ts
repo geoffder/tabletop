@@ -68,6 +68,8 @@ export interface TableViewPreferenceStore {
 
 export type CardFaces = 'tarot' | 'light' | 'dark'
 
+const NO_SPACES: ReadonlySet<string> = new Set()
+
 // A card-territory title's game session: the view the player picks, the hand's order, the cards
 // flying and the hand moving as a change plays, which every title's table shares; and what the
 // shared hand, piles and board ask of the title, which it fills in.
@@ -338,6 +340,9 @@ export abstract class CardTableSession<
     abstract readonly cardSpaces: ReadonlyMap<string, string>
     // While a card in play is swapped for another, between the two.
     abstract readonly swapping: boolean
-    // The spaces that won the game, marked on the board, such as a power block.
-    readonly wonSpaces: ReadonlySet<string> = new Set()
+    // The spaces that won the game, marked on the board, such as a power block. A getter, not a
+    // field, so a title's own (a $derived, an accessor) is not hidden by one on the instance.
+    get wonSpaces(): ReadonlySet<string> {
+        return NO_SPACES
+    }
 }

@@ -28,7 +28,9 @@ export type CardRules = {
     faceDown: (cardId: number) => boolean
     // The title's own faces, in place of the tarot art and the minimal faces.
     face?: Component<FaceProps>
-    // Where on a face a lone pyramid would hide what matters; the tarot's, if not given.
+    // Where on a face a lone pyramid would hide what matters; the tarot's, if not given. On a
+    // title's own face, each circle's centre and radius are in hundredths of the card's shorter
+    // side, its centre at 50, 50.
     dodge?: (cardId: number, plain: boolean) => readonly DodgeCircle[]
     // Whether a face has a name along its foot for the pyramids to keep clear of; the tarot
     // art's, and a minimal face's on the majors, if not given.
