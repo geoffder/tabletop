@@ -107,7 +107,7 @@
         'faces',
         {
             // On the minimal faces only.
-            label: 'Colour wash',
+            label: 'Suit colours',
             icon: 'wash',
             pressed: () => session.colourWash,
             onToggle: () => session.toggleColourWash(),
