@@ -299,7 +299,11 @@ export abstract class CardTableSession<
 
     // Another card tapped while one just played is still out, before any of its powers is used:
     // the one out goes back to the hand and the card tapped is played instead. Throughout
-    // (`swapping`), until the new card is in play, the panel holds still.
+    // (`swapping`), until the new card shows in play, the board hides its marks and the action
+    // panel holds what it showed, so the state between, with no card in play, does not flash up.
+    // A tick lets the panel copy itself before the card is taken back, and the card is played
+    // once the hand it went back to shows: the take-back plays its motion before its state is
+    // published.
     protected async swapPlay(cardId: number) {
         this.clearPlay()
         this.swapping = true
