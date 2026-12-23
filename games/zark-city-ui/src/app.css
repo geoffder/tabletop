@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@tabletop/card-territory-ui/theme.css';
 @plugin 'flowbite/plugin';
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -30,6 +31,7 @@
 @source "../node_modules/flowbite-svelte/dist";
 @source "../node_modules/flowbite-svelte-icons/dist";
 @source "../../../libs/frontend-components/src/**/*.{html,js,svelte,ts}";
+@source "../../../libs/card-territory-ui/src/**/*.{html,js,svelte,ts}";
 @source "./**/*.{html,js,svelte,ts}";
 
 @layer base {
@@ -40,20 +42,9 @@
 }
 
 :root {
-    /* A reading cloth of deep green baize, the cards and pyramids laid on it. */
-    --zc-table: #13261f;
-    --zc-table-glow: #1f3d31;
-    --zc-panel: #1e3329;
-    --zc-panel-edge: rgb(214 181 104 / 0.32);
-    --zc-panel-shadow: 0 2px 10px rgb(0 0 0 / 0.45);
-    --zc-panel-hover: color-mix(in srgb, var(--zc-panel), #efe4c8 8%);
-    --zc-panel-inset: color-mix(in srgb, var(--zc-panel), #000000 30%);
-    --zc-panel-rule: rgb(214 181 104 / 0.22);
-    --zc-gold: #d6b568;
-    --zc-ink: #efe6d0;
-    --zc-ink-quiet: rgb(239 230 208 / 0.62);
-    --zc-control-off: rgb(239 230 208 / 0.3);
-    /* Choices on the board. */
-    --zc-mark: #5ef0ff;
-    --zc-target: #ffb648;
+    /* A cloth of deep night blue, the city laid out on it. The rest of the table's
+       colours are the card-territory library's (theme.css). */
+    --ct-table: #121b2b;
+    --ct-table-glow: #1d2c45;
+    --ct-panel: #1c293e;
 }

@@ -98,7 +98,7 @@
         align-items: center;
         gap: 6px;
         padding: 6px 8px;
-        color: var(--zc-ink);
+        color: var(--ct-ink);
         text-align: center;
     }
     .prompt {
@@ -111,15 +111,15 @@
         justify-content: center;
     }
     button {
-        border: 1px solid var(--zc-panel-edge);
-        background: var(--zc-panel);
-        color: var(--zc-ink);
+        border: 1px solid var(--ct-panel-edge);
+        background: var(--ct-panel);
+        color: var(--ct-ink);
         border-radius: 8px;
         padding: 4px 10px;
         font-size: 14px;
     }
     button:hover:not(:disabled) {
-        background: var(--zc-panel-hover);
+        background: var(--ct-panel-hover);
     }
     button:disabled {
         opacity: 0.45;
