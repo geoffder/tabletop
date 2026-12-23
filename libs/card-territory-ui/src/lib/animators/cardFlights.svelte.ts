@@ -1,7 +1,7 @@
 import type { Attachment } from 'svelte/attachments'
 import { gsap } from 'gsap'
 import { CARD_SHORT, SQUARE_SIDE, squareness } from '../board/geometry.js'
-import { cardRules } from '../board/cardRules.js'
+import { cardRules, type CoinPlace } from '../board/cardRules.js'
 
 // Where a card shows on screen: its centre, its size standing upright, the turn it is drawn at
 // and how far a board tilted away squashes it, as the board draws its cards.
@@ -23,7 +23,9 @@ export type SpotOf = () => Spot | undefined
 // squashes it, for its coins' edges.
 export type FlyingShape = { width: number; height: number; turn: number; tilt: number }
 
-export type Flight = { key: string; cardId: number; shape: FlyingShape }
+// A card in flight, drawn with the coins it shows where it leaves or lands (in a hand, or on the
+// board).
+export type Flight = { key: string; cardId: number; shape: FlyingShape; place?: CoinPlace }
 
 // A tall card's shape (a tarot card's, unless the title's deck is another, cardRules.tallLong).
 export function tallShape(): FlyingShape {

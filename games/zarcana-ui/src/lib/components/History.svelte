@@ -11,7 +11,7 @@
 
 <History
     {rules}
-    describeAction={(action) => describeAction(action, (id) => session.factionLabel(id))}
-    {describeStep}
+    describeAction={(action) => describeAction(action, session.describer)}
+    describeStep={(action) => describeStep(action, session.describer)}
     {actionCoins}
 />

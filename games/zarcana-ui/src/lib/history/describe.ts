@@ -1,5 +1,6 @@
 import type { GameAction } from '@tabletop/common'
 import { sizeName } from '@tabletop/card-territory'
+import { andList, DID, type Describer, facingWords, pieceWords } from '@tabletop/card-territory-ui'
 import {
     cardName,
     isActivateTerritory,
@@ -13,127 +14,151 @@ import {
     isReorient,
     isRevealBids,
     isScoreGame,
-    isSkipPower,
     isStart,
     isTurnOverCard,
     isUsePower,
+    type PowerUse,
     STOCK,
-    UseKind
+    UseKind,
+    type UseResult
 } from '@tabletop/zarcana'
 
+const PIECES = { factionOf: STOCK.factionOf, sizeOf: STOCK.sizeOf }
+
 // What an action did, in a line starting from who did it, read from its input and its metadata
-// alone: the history lists the bids, the first pyramids, tribute and the final scores by it, and
-// the panel the last thing that happened. `nameOf` names a colour's player.
-export function describeAction(
-    action: GameAction,
-    nameOf: (factionId: number) => string
-): string | undefined {
+// alone, in the words Gnostica uses for the same deeds: the history lists the bids, the first
+// pyramids, tribute and the final scores by it, and the panel the last thing that happened.
+export function describeAction(action: GameAction, names: Describer): string | undefined {
+    const who = (factionId: number) => names.factionName(factionId)
     if (isRevealBids(action)) {
         const meta = action.metadata
         if (!meta) return undefined
-        const bids = meta.bids.map((bid) => `${nameOf(bid.factionId)} ${cardName(bid.cardId)}`)
-        const shown = bids.length > 0 ? `Bids: ${bids.join(', ')}` : 'Everyone held back'
-        if (meta.firstId !== undefined) {
-            return `${shown}; ${nameOf(meta.firstId)} goes first${meta.random ? ' (drawn at random)' : ''}`
-        }
-        return `${shown}: bid again`
+        if (meta.bids.length === 0) return 'Everyone held back: bid again'
+        const list = meta.bids.map((bid) => `${who(bid.factionId)} ${cardName(bid.cardId)}`)
+        if (meta.firstId === undefined) return `Bids tied (${list.join(', ')}): bid again`
+        const random = meta.random ? ' (drawn at random)' : ''
+        return `Bids: ${list.join(', ')}; ${who(meta.firstId)} goes first${random}`
     }
     if (isScoreGame(action)) {
         const scores = action.metadata?.scores
-            .map((entry) => `${nameOf(entry.factionId)} ${entry.score}`)
+            .map((entry) => `${who(entry.factionId)} ${entry.score}`)
             .join(', ')
         return scores ? `Final scores: ${scores}` : undefined
     }
     if (!('factionId' in action) || typeof action.factionId !== 'number') return undefined
-    const who = nameOf(action.factionId)
-    if (isBid(action)) return `${who} bid a card`
-    if (isStart(action)) return `${who} stood a small pyramid on a card`
+    if (isBid(action)) return `${who(action.factionId)} bid a card`
+    if (isStart(action)) return `${who(action.factionId)} placed a small pyramid`
     if (isPayTribute(action)) {
         const count = action.metadata?.count ?? action.cardIds.length
         const to = action.metadata?.toId
-        return `${who} handed ${count} card${count === 1 ? '' : 's'} to ${to === undefined ? 'the Emperor' : nameOf(to)}`
+        const cards = `${count} card${count === 1 ? '' : 's'}`
+        return `${who(action.factionId)} handed ${cards} to ${to === undefined ? 'the Emperor' : who(to)}`
     }
-    const step = describeStep(action)
-    return step === undefined ? undefined : `${who} ${step}`
+    const step = describeStep(action, names)
+    return step === undefined ? undefined : `${who(action.factionId)} ${step}`
 }
 
 // One line of a turn, after the name of the colour taking it; undefined for one history skips.
-export function describeStep(action: GameAction): string | undefined {
-    if (isPlayCard(action)) return `played ${cardName(action.cardId)}`
+export function describeStep(action: GameAction, names: Describer): string | undefined {
+    if (isPlayCard(action)) return DID.played(cardName(action.cardId))
     if (isActivateTerritory(action)) {
         const cardId = action.metadata?.cardId
-        return `used ${cardId === undefined ? 'a territory' : cardName(cardId)}`
+        return DID.activated(cardId === undefined ? undefined : cardName(cardId))
     }
     if (isDiscardForWild(action)) {
-        return `discarded ${action.cardIds.map(cardName).join(' and ')} for a wild power`
+        return `discarded ${andList(action.cardIds.map(cardName))} for a wild power`
     }
     if (isReorient(action)) {
-        const count = action.facings.length
-        return `turned ${count} pyramid${count === 1 ? '' : 's'}`
+        const [only, ...more] = action.facings
+        if (only && more.length === 0) {
+            return DID.turned(
+                pieceWords(only.pieceId, action.factionId, names, PIECES),
+                facingWords(only.facing, names)
+            )
+        }
+        return `turned ${action.facings.length} of their pyramids`
     }
-    if (isDrawCards(action)) return `drew ${action.metadata?.drawnCount ?? action.count}`
-    if (isPass(action)) return 'passed'
+    if (isDrawCards(action)) return DID.drew(action.metadata?.drawnCount ?? action.count)
+    if (isPass(action)) return DID.passed
     if (isCallEnd(action)) return 'called the end: one last turn each'
-    if (isSkipPower(action)) return 'left the power unused'
     if (isTurnOverCard(action)) {
         const cardId = action.metadata?.cardId
-        return cardId === undefined
-            ? 'turned over nothing: the draw pile was empty'
-            : `turned over ${cardName(cardId)} and played it`
+        return DID.turnedOver(cardId === undefined ? undefined : cardName(cardId))
     }
-    if (isUsePower(action)) return describeUse(action.use.kind, action.metadata)
+    if (isUsePower(action)) {
+        return describeUse(action.use, action.metadata, action.factionId, names)
+    }
     return undefined
 }
 
-type Meta = {
-    removed?: { id: number }[]
-    swapped?: { from: number; to: number }
-    laid?: number
-    laidFaceDown?: true
-    discarded?: number[]
-    drawnCount?: number
-    recalled?: number[]
-    copied?: number
-    demanded?: number
-}
-
-function describeUse(kind: UseKind, meta: Meta | undefined): string {
-    const lost = meta?.removed?.length ?? 0
-    const lostText = lost > 0 ? `, destroying ${lost} pyramid${lost > 1 ? 's' : ''}` : ''
-    switch (kind) {
-        case UseKind.Grow:
-            return `grew a pyramid to ${meta?.swapped ? sizeName(STOCK.sizeOf(meta.swapped.to)) : 'a larger size'}`
+function describeUse(
+    use: PowerUse,
+    result: UseResult | undefined,
+    actor: number,
+    names: Describer
+): string {
+    const piece = (pieceId: number) => pieceWords(pieceId, actor, names, PIECES)
+    // Pyramids taken off besides the one the words name.
+    const named = 'pieceId' in use ? use.pieceId : undefined
+    const others = (result?.removed ?? []).filter((pyramid) => pyramid.id !== named)
+    const lost = (where: string) =>
+        DID.lost(
+            others.map((pyramid) => piece(pyramid.id)),
+            where
+        )
+    const discarded = result?.discarded?.[0]
+    const territory = discarded === undefined ? 'a territory' : cardName(discarded)
+    switch (use.kind) {
+        case UseKind.Grow: {
+            const grown = result?.swapped?.to
+            return DID.grew(
+                piece(use.pieceId),
+                grown === undefined ? undefined : sizeName(STOCK.sizeOf(grown))
+            )
+        }
         case UseKind.Clone:
-            return 'cloned a pyramid'
+            return DID.added(sizeName(use.size))
         case UseKind.Move:
-            return `moved a pyramid${lostText}`
-        case UseKind.Build:
-            return meta?.laidFaceDown
-                ? 'built a hidden territory'
-                : `built ${meta?.laid === undefined ? 'a territory' : cardName(meta.laid)}`
-        case UseKind.Attack:
-            return meta?.swapped
-                ? `shrank a pyramid${meta.demanded ? `, demanding ${meta.demanded} cards` : ''}`
-                : `destroyed a pyramid${meta?.demanded ? `, demanding ${meta.demanded} cards` : ''}`
+            return DID.moved(piece(use.minionId)) + lost('lost to the void')
+        case UseKind.Build: {
+            const fromDrawPile = use.cardId === undefined
+            if (result?.laidFaceDown) return DID.laid('a card face down', fromDrawPile)
+            const laid = result?.laid ?? use.cardId
+            return DID.laid(laid === undefined ? 'a card' : cardName(laid), fromDrawPile)
+        }
+        case UseKind.Attack: {
+            const swapped = result?.swapped
+            const done = swapped
+                ? DID.shrank(piece(use.pieceId), sizeName(STOCK.sizeOf(swapped.to)))
+                : DID.destroyed(piece(use.pieceId))
+            const demanded = result?.demanded
+            return demanded
+                ? `${done} and demanded ${demanded} card${demanded === 1 ? '' : 's'}`
+                : done
+        }
         case UseKind.AttackCard:
-            return `destroyed ${meta?.discarded?.[0] === undefined ? 'a card' : cardName(meta.discarded[0])}${lostText}`
+            return DID.destroyed(territory) + lost('destroyed with it')
         case UseKind.Convert:
-            return 'converted a pyramid'
+            return DID.replaced(piece(use.pieceId))
         case UseKind.DestroySpace:
-            return `destroyed a whole space${lostText}`
+            return DID.destroyed(territory) + lost('destroyed with it')
         case UseKind.PlaceInWasteland:
-            return 'placed a pyramid in the wasteland'
-        case UseKind.ReorientAround:
-            return 'turned pyramids nearby'
+            return `added a ${sizeName(use.size)} pyramid in the wasteland`
+        case UseKind.ReorientAround: {
+            const [only, ...more] = use.facings
+            return only && more.length === 0
+                ? DID.turned(piece(only.pieceId), facingWords(only.facing, names))
+                : `turned ${use.facings.length} pyramids`
+        }
         case UseKind.Trade:
-            return 'traded hands'
+            return DID.traded(names.factionName(result?.tradedWith ?? use.factionId))
         case UseKind.Draw:
-            return `drew ${meta?.drawnCount ?? 0}`
+            return DID.drew(result?.drawnCount ?? use.count)
         case UseKind.Recall:
-            return `took back ${(meta?.recalled ?? []).map(cardName).join(', ')}`
+            return DID.took((result?.recalled ?? []).map(cardName))
         case UseKind.Transport:
-            return `moved a territory${lostText}`
+            return DID.sent(territory) + lost('lost to the void')
         case UseKind.Copy:
-            return `copied ${meta?.copied === undefined ? 'a major' : cardName(meta.copied)}`
+            return DID.copied(result?.copied === undefined ? undefined : cardName(result.copied))
     }
 }

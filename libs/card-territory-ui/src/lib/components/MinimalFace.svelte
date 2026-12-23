@@ -3,6 +3,7 @@
     import { isMajor, isRoyalty, majorOf, rankOf, suitOf } from '@tabletop/card-territory'
     import { cardRules } from '../board/cardRules.js'
     import { coinRadius, coinSlots } from '../board/coins.js'
+    import type { CoinPlace } from '../board/cardRules.js'
     import { squareness } from '../board/geometry.js'
     import {
         type Emblem,
@@ -41,7 +42,8 @@
         coins,
         look = MINIMAL_STYLE,
         table,
-        drawCoins = true
+        drawCoins = true,
+        place = 'board'
     }: {
         cardId: number
         width: number
@@ -52,6 +54,7 @@
         table?: CoinTable
         // Whether its coins are drawn with it, or by the board over the marks on the table.
         drawCoins?: boolean
+        place?: CoinPlace
     } = $props()
 
     const colors = {
@@ -60,7 +63,7 @@
         line: '#4a4238'
     }
 
-    const slots = $derived(coinSlots(cardId))
+    const slots = $derived(coinSlots(cardId, place))
     const radius = $derived(Math.min(width, height) * 0.11)
     // 0 upright, 1 on a square tile, between on a card changing shape as it flies.
     const square = $derived(squareness(width, height))

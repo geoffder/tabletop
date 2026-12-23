@@ -1,13 +1,17 @@
 import type { Point } from '@tabletop/common'
-import { cardRules } from './cardRules.js'
+import { cardRules, type CoinPlace } from './cardRules.js'
 import type { CoinFace } from './icons.js'
 import { CARD_SHORT, squareness } from './geometry.js'
 import { coinLook } from './coinLook.svelte.js'
 import type { Footprint, Zone } from './slots.js'
 
-// The coins a card shows, as its title gives them, blanks filling out those with fewer powers.
-export function coinSlots(cardId: number): readonly (CoinFace | undefined)[] {
-    return cardRules.coinFaces(cardId)
+// The coins a card shows where it is, as its title gives them, blanks filling out those with
+// fewer powers.
+export function coinSlots(
+    cardId: number,
+    place: CoinPlace = 'board'
+): readonly (CoinFace | undefined)[] {
+    return cardRules.coinFaces(cardId, place)
 }
 
 // A coin's radius on a card, tarot or square, on the table or in hand: small enough to hide
