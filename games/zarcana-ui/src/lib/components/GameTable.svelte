@@ -3,7 +3,7 @@
     import { GameSession } from '@tabletop/frontend-components'
     import { assert } from '@tabletop/common'
     import type { HydratedZarcanaGameState, ZarcanaProjectedState } from '@tabletop/zarcana'
-    import { setTableSession, TableFrame } from '@tabletop/card-territory-ui'
+    import { autoMinionsToggle, setTableSession, TableFrame } from '@tabletop/card-territory-ui'
     import { ZarcanaGameSession } from '$lib/model/session.svelte.js'
     import { setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { useZarcanaCards } from '$lib/board/cardFaces.js'
@@ -21,9 +21,11 @@
     assert(mounted instanceof ZarcanaGameSession, 'Zarcana needs its own game session')
     setGameSession(mounted)
     setTableSession(mounted)
+
+    const extraToggles = [autoMinionsToggle(mounted)]
 </script>
 
-<TableFrame>
+<TableFrame {extraToggles}>
     {#snippet header()}<Header />{/snippet}
     {#snippet actionPanel()}<ActionPanel />{/snippet}
     {#snippet players()}<PlayersPanel />{/snippet}

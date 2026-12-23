@@ -7,7 +7,15 @@ import {
     type StagedSelectionState,
     undoableStagedSelection
 } from '@tabletop/frontend-components'
-import type { Facing, PyramidSize, Space, TableViewValues } from '@tabletop/card-territory'
+import {
+    type Facing,
+    isMajor,
+    isRoyalty,
+    type MinionValues,
+    type PyramidSize,
+    type Space,
+    type TableViewValues
+} from '@tabletop/card-territory'
 import { CardFlights } from '../animators/cardFlights.svelte.js'
 import { HandMotion } from '../animators/handMotion.svelte.js'
 import { cardLayout, type CardLayout } from '../board/geometry.js'
@@ -26,7 +34,13 @@ import {
 } from '../board/lastTurns.js'
 import { asPyramidColor, type PlacedPiece, type Remembered } from '../board/placement.js'
 import type { PyramidColor } from '../board/pyramid.js'
-import { spacesOnBoard, type TableBoard, type TablePyramid } from '../board/tableBoard.js'
+import {
+    spacesOnBoard,
+    type TableBoard,
+    type TablePyramid,
+    territoryOn
+} from '../board/tableBoard.js'
+import { ranksAbove } from './minionChoosing.svelte.js'
 import type { PowerScene, PowerShow } from '../animators/powerScene.js'
 import { pyramidPlayerColorPalette } from '../definitions/playerColors.js'
 
@@ -67,9 +81,10 @@ export type CardPool = { label: string; cards: number[] }
 export type DeckAction = 'draw' | 'turnOver' | 'lay' | undefined
 
 // The view menu's settings, as the shared table reads and writes them.
+// With Auto-pick minions, for the titles whose powers minions use (MINION_PREFERENCES).
 export interface TableViewPreferenceStore {
-    readonly values: TableViewValues
-    set(values: Partial<TableViewValues>): unknown
+    readonly values: TableViewValues & Partial<MinionValues>
+    set(values: Partial<TableViewValues & MinionValues>): unknown
 }
 
 export type CardFaces = 'tarot' | 'light' | 'dark'
@@ -220,6 +235,14 @@ export abstract class CardTableSession<
         this.viewPreferences().set({ recentTurns: !this.recentTurnMarks })
     }
 
+    // Every minion's targets offered at once, the minion acting picked, rather than the minion
+    // chosen first (model/minionChoosing), in a title whose powers minions use.
+    autoMinions: boolean = $derived(this.viewPreferences().values.autoMinions === true)
+
+    toggleAutoMinions() {
+        this.viewPreferences().set({ autoMinions: !this.autoMinions })
+    }
+
     // While a new state is put on screen: whatever it moves has moved already, on the change's
     // timeline, or should not move at all, as on a silent swap; nothing by the hand eases to it
     // by a transition of its own.
@@ -335,6 +358,46 @@ export abstract class CardTableSession<
             )
         )
         return selection
+    }
+
+    // ---- Picking minions, the same in every title whose powers minions use ----
+
+    // How a minion ranks for doing something several could: the largest, then the one on the
+    // most valuable card (a major arcana, then royalty), then the lowest.
+    protected minionRank(minion: number): number[] {
+        const board = this.boardOf(this.gameState)
+        const pyramid = board.pyramids.find((each) => each.id === minion)
+        const card = pyramid && territoryOn(board, pyramid)
+        const worth = card ? (isMajor(card.cardId) ? 3 : isRoyalty(card.cardId) ? 2 : 1) : 0
+        return [this.pieceSizeOf(minion), worth, -minion]
+    }
+
+    // The strongest of several minions (minionRank).
+    strongestMinion(minions: readonly number[]): number | undefined {
+        let best: number | undefined
+        for (const minion of minions) {
+            if (best === undefined || ranksAbove(this.minionRank(minion), this.minionRank(best))) {
+                best = minion
+            }
+        }
+        return best
+    }
+
+    // Of two uses alike but for their minions, whether the first acts better: the one whose
+    // pyramid acted on is its own minion, then the one with the stronger minions (minionRank,
+    // summed).
+    protected actsBetter(
+        use: { minions: readonly number[]; acted?: number },
+        than: { minions: readonly number[]; acted?: number }
+    ): boolean {
+        const rank = ({ minions, acted }: { minions: readonly number[]; acted?: number }) => {
+            const ranks = minions.map((minion) => [
+                minion === acted ? 1 : 0,
+                ...this.minionRank(minion)
+            ])
+            return [0, 1, 2, 3].map((at) => ranks.reduce((sum, each) => sum + (each[at] ?? 0), 0))
+        }
+        return ranksAbove(rank(use), rank(than))
     }
 
     // ---- The action panel, the same in every title ----

@@ -1,4 +1,5 @@
-import { type Space, targetSpaceOf } from '@tabletop/card-territory'
+import { targetSpaceOf } from '@tabletop/card-territory'
+import { pieceTargetKey, spaceTargetKey } from '@tabletop/card-territory-ui'
 import {
     cardName,
     type HydratedZarcanaGameState,
@@ -16,17 +17,9 @@ import { cardInSentence, pieceName, sizeWord } from './names.js'
 export type UseChoice = {
     key: string
     use: PowerUse
-    minionId?: number
+    minion?: number
     target?: string
     label: string
-}
-
-export function pieceKey(pieceId: number): string {
-    return `p${pieceId}`
-}
-
-export function spaceKey(space: Space): string {
-    return `s${space.x},${space.y}`
 }
 
 export function useChoice(
@@ -38,35 +31,35 @@ export function useChoice(
     if (use.kind === UseKind.Copy) {
         const cardId = state.board.faceUpCard(use)
         const name = cardId === undefined ? 'a major' : cardName(cardId)
-        return { key, use, target: spaceKey(use), label: `Copy ${name}` }
+        return { key, use, target: spaceTargetKey(use), label: `Copy ${name}` }
     }
     const minion = state.board.requirePyramid(use.minionId)
-    const base = { key, use, minionId: use.minionId }
+    const base = { key, use, minion: use.minionId }
     const target = targetSpaceOf(minion)
     switch (use.kind) {
         case UseKind.Grow:
             return {
                 ...base,
-                target: pieceKey(use.pieceId),
+                target: pieceTargetKey(use.pieceId),
                 label: `Grow the ${pieceName(use.pieceId)}`
             }
         case UseKind.Clone:
             return {
                 ...base,
-                target: spaceKey(target),
+                target: spaceTargetKey(target),
                 label: `Clone a ${sizeWord(use.size)} pyramid`
             }
         case UseKind.Move: {
             const moving = usedPower(state.requireFrame().power, UseKind.Move)
             const verb = moving === Power.Gateway ? 'Teleport here' : 'Move here'
-            return { ...base, target: spaceKey(use), label: verb }
+            return { ...base, target: spaceTargetKey(use), label: verb }
         }
         case UseKind.Build: {
             const label =
                 use.cardId === undefined
                     ? 'Build from the draw pile'
                     : `Build ${cardInSentence(use.cardId)} from your hand`
-            return { ...base, target: spaceKey(target), label }
+            return { ...base, target: spaceTargetKey(target), label }
         }
         case UseKind.Attack: {
             const label = use.combined
@@ -74,12 +67,12 @@ export function useChoice(
                 : use.demand
                   ? `Attack and demand ${use.demand} card${use.demand > 1 ? 's' : ''}`
                   : `Attack the ${pieceName(use.pieceId)}`
-            return { ...base, target: pieceKey(use.pieceId), label }
+            return { ...base, target: pieceTargetKey(use.pieceId), label }
         }
         case UseKind.AttackCard:
             return {
                 ...base,
-                target: spaceKey(target),
+                target: spaceTargetKey(target),
                 label: use.regardless
                     ? 'Destroy the card, whoever stands on it'
                     : 'Destroy the card'
@@ -87,22 +80,22 @@ export function useChoice(
         case UseKind.Convert:
             return {
                 ...base,
-                target: pieceKey(use.pieceId),
+                target: pieceTargetKey(use.pieceId),
                 label: `Convert to your ${sizeWord(use.size)} pyramid`
             }
         case UseKind.DestroySpace:
-            return { ...base, target: spaceKey(minion), label: 'Destroy this whole space' }
+            return { ...base, target: spaceTargetKey(minion), label: 'Destroy this whole space' }
         case UseKind.PlaceInWasteland:
             return {
                 ...base,
-                target: spaceKey(use),
+                target: spaceTargetKey(use),
                 label: `Place a ${sizeWord(use.size)} pyramid`
             }
         case UseKind.ReorientAround: {
             const [change] = use.facings
             return {
                 ...base,
-                target: change ? pieceKey(change.pieceId) : undefined,
+                target: change ? pieceTargetKey(change.pieceId) : undefined,
                 label: change ? `Point it ${change.facing}` : 'Turn pyramids'
             }
         }
@@ -115,6 +108,6 @@ export function useChoice(
             return { ...base, label: `Take back ${cards}` }
         }
         case UseKind.Transport:
-            return { ...base, target: spaceKey(use), label: 'Move the card here' }
+            return { ...base, target: spaceTargetKey(use), label: 'Move the card here' }
     }
 }

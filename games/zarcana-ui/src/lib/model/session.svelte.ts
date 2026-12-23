@@ -8,8 +8,15 @@ import {
     type DeckAction,
     type FacingChoice,
     type InPlay,
+    alikeUses,
+    distinctUses,
+    MinionChoosing,
+    pieceTargetKey,
     type PowerScene,
     type PowerShow,
+    spaceTargetKey,
+    targetPiece,
+    targetSpace,
     type TableBoard
 } from '@tabletop/card-territory-ui'
 import {
@@ -37,6 +44,7 @@ import {
     PayTribute,
     PlayCard,
     Power,
+    type PowerUse,
     revealsCards,
     Reorient,
     sameSuit,
@@ -54,7 +62,7 @@ import { faceDownKey } from '$lib/board/cardFaces.js'
 import { powerShowOf } from '$lib/board/powerShow.js'
 import { inPlayOf } from './inPlay.js'
 import { describeAction } from '$lib/history/describe.js'
-import { pieceKey, spaceKey, type UseChoice, useChoice } from './useChoices.js'
+import { type UseChoice, useChoice } from './useChoices.js'
 import {
     chosenFacings,
     chosenMinion,
@@ -76,6 +84,22 @@ import {
 
 // What the hand's cards are being picked for.
 export type PickMode = 'bid' | 'wild' | 'tribute'
+
+// A use as actsBetter ranks it: its minion, and the pyramid it acts on.
+function rankingOf(choice: UseChoice): { minions: number[]; acted?: number } {
+    const acted = 'pieceId' in choice.use ? choice.use.pieceId : undefined
+    return {
+        minions: choice.minion === undefined ? [] : [choice.minion],
+        ...(acted === undefined ? {} : { acted })
+    }
+}
+
+// A use with its minion left out, to tell uses alike but for their minions.
+function withoutMinion(use: PowerUse): object {
+    if (!('minionId' in use)) return use
+    const { minionId: _minion, ...rest } = use
+    return rest
+}
 
 export class ZarcanaGameSession extends CardTableSession<
     ZarcanaProjectedState,
@@ -320,7 +344,8 @@ export class ZarcanaGameSession extends CardTableSession<
 
     // ---- Using a power ----
 
-    choices: UseChoice[] = $derived.by(() => {
+    // Every use of the power, one per minion able to make it.
+    private everyChoice: UseChoice[] = $derived.by(() => {
         if (!this.canUsePower) return []
         const state = this.gameState
         return [...legalUses(state)].map((use) =>
@@ -328,42 +353,64 @@ export class ZarcanaGameSession extends CardTableSession<
         )
     })
 
-    // The pyramids that could use the power, and the one chosen, or the only one.
-    minionChoices: number[] = $derived([
-        ...new Set(
-            this.choices.flatMap((choice) =>
-                choice.minionId === undefined ? [] : [choice.minionId]
-            )
-        )
-    ])
-
-    selectedMinion: number | undefined = $derived.by(() => {
-        const chosen = chosenMinion(this.play.current)
-        if (chosen !== undefined && this.minionChoices.includes(chosen)) return chosen
-        return this.minionChoices.length === 1 ? this.minionChoices[0] : undefined
-    })
-
-    // The uses open with the minion chosen, and those needing no minion (the World's copy).
-    private openChoices: UseChoice[] = $derived(
-        this.choices.filter(
-            (choice) => choice.minionId === undefined || choice.minionId === this.selectedMinion
-        )
+    // Whether the power's targets are offered at once (Auto-pick minions): every power but a
+    // move, where the minion moves itself and so is what the player picks.
+    targetFirst: boolean = $derived(
+        this.autoMinions && !this.everyChoice.some((choice) => choice.use.kind === UseKind.Move)
     )
 
-    targetChoices: ReadonlySet<string> = $derived(
-        new Set(this.openChoices.flatMap((choice) => (choice.target ? [choice.target] : [])))
-    )
-
-    selectedTarget: string | undefined = $derived.by(() => {
-        const chosen = chosenTarget(this.play.current)
-        return chosen !== undefined && this.targetChoices.has(chosen) ? chosen : undefined
+    // With targets offered at once, the uses alike but for their minion, by the key of the one
+    // standing for them all: the pyramid acted on itself where it is a minion, otherwise the
+    // strongest minion.
+    private alikeChoices: ReadonlyMap<string, UseChoice[]> = $derived.by(() => {
+        if (!this.targetFirst) return new Map()
+        return alikeUses(
+            this.everyChoice,
+            (choice) => `${choice.target ?? ''} ${JSON.stringify(withoutMinion(choice.use))}`,
+            (choice) => choice.key,
+            (choice, than) => this.actsBetter(rankingOf(choice), rankingOf(than))
+        )
     })
 
-    // What the panel lists: the uses on the target chosen, or those that need none.
+    // What the power could do, each with the minion using it, or, with targets offered at once,
+    // each alike once with none.
+    choices: UseChoice[] = $derived.by(() => {
+        if (!this.targetFirst) return this.everyChoice
+        return distinctUses(this.everyChoice, this.alikeChoices, (choice) => choice.key).map(
+            ({ minion: _minion, ...choice }) => choice
+        )
+    })
+
+    private chooser = new MinionChoosing<UseChoice>({
+        options: () => this.choices,
+        autoMinions: () => this.autoMinions,
+        targetFirst: () => this.targetFirst,
+        picksMinion: () => false,
+        chosenMinion: () => chosenMinion(this.play.current),
+        chosenTarget: () => chosenTarget(this.play.current),
+        strongest: (minions) => this.strongestMinion(minions),
+        pieceSpace: (pieceId) => this.gameState.board.pyramid(pieceId)
+    })
+
+    get minionChoices(): number[] {
+        return this.chooser.minionChoices
+    }
+
+    get selectedMinion(): number | undefined {
+        return this.chooser.selectedMinion
+    }
+
+    get targetChoices(): ReadonlySet<string> {
+        return this.chooser.targetChoices
+    }
+
+    get selectedTarget(): string | undefined {
+        return this.chooser.selectedTarget
+    }
+
+    // What the panel lists: what the target chosen offers, or the uses that need none.
     listedChoices: UseChoice[] = $derived(
-        this.selectedTarget
-            ? this.openChoices.filter((choice) => choice.target === this.selectedTarget)
-            : this.openChoices.filter((choice) => choice.target === undefined)
+        this.selectedTarget ? this.chooser.targeted : this.chooser.untargeted
     )
 
     chooseUse(choice: UseChoice) {
@@ -380,7 +427,7 @@ export class ZarcanaGameSession extends CardTableSession<
     }
 
     private chooseTarget(target: string) {
-        const choices = this.openChoices.filter((choice) => choice.target === target)
+        const choices = this.chooser.ofMinion.filter((choice) => choice.target === target)
         const [only] = choices
         if (choices.length === 1 && only) {
             this.chooseUse(only)
@@ -399,30 +446,33 @@ export class ZarcanaGameSession extends CardTableSession<
                 .filter((territory) =>
                     HydratedActivateTerritory.canActivate(this.gameState, faction.id, territory)
                 )
-                .map(spaceKey)
+                .map(spaceTargetKey)
         )
     })
 
     startable: ReadonlySet<string> = $derived(
-        this.canStart ? new Set(this.gameState.board.territories.map(spaceKey)) : new Set()
+        this.canStart ? new Set(this.gameState.board.territories.map(spaceTargetKey)) : new Set()
     )
 
     // The spaces and pyramids marked as choices, the spaces by their choice keys.
     private spaceChoices: ReadonlySet<string> = $derived.by(() => {
         if (this.canUsePower) {
             const marked = this.selectedMinion === undefined && this.minionChoices.length > 0
-            return new Set([...this.targetChoices].filter((key) => key.startsWith('s') && !marked))
+            return new Set([...this.targetChoices].filter((key) => targetSpace(key) && !marked))
         }
         return new Set([...this.activatable, ...this.startable])
     })
 
     pieceTargets: ReadonlySet<number> = $derived.by(() => {
         if (this.canUsePower) {
-            if (this.selectedMinion === undefined) return new Set(this.minionChoices)
+            if (this.selectedMinion === undefined && this.minionChoices.length > 0) {
+                return new Set(this.minionChoices)
+            }
             return new Set(
-                [...this.targetChoices]
-                    .filter((key) => key.startsWith('p'))
-                    .map((key) => Number(key.slice(1)))
+                [...this.targetChoices].flatMap((key) => {
+                    const pieceId = targetPiece(key)
+                    return pieceId === undefined ? [] : [pieceId]
+                })
             )
         }
         if (this.reorienting && this.myFaction) {
@@ -450,7 +500,7 @@ export class ZarcanaGameSession extends CardTableSession<
             this.play.set(withMinion(this.play.current, pieceId, 'manual'))
             return
         }
-        const key = pieceKey(pieceId)
+        const key = pieceTargetKey(pieceId)
         if (this.targetChoices.has(key)) {
             this.chooseTarget(key)
             return
@@ -465,7 +515,7 @@ export class ZarcanaGameSession extends CardTableSession<
 
     tapSpace(space: Space) {
         if (!this.choosing) return
-        const key = spaceKey(space)
+        const key = spaceTargetKey(space)
         const faction = this.myFaction
         if (!faction) return
         if (this.canUsePower) {
@@ -635,23 +685,23 @@ export class ZarcanaGameSession extends CardTableSession<
     }
 
     spaceTargets: ReadonlySet<string> = $derived(
-        new Set([...this.spaceChoices].map((key) => key.slice(1)))
+        new Set([...this.spaceChoices].map((key) => targetSpace(key) ?? key))
     )
 
-    selectedSpace: string | undefined = $derived(
-        this.selectedTarget?.startsWith('s') ? this.selectedTarget.slice(1) : undefined
-    )
+    selectedSpace: string | undefined = $derived(targetSpace(this.selectedTarget))
 
     // Every space a choice is on, so those past the board's edge are drawn too.
     markedSpaces: Space[] = $derived(
         [...this.spaceChoices].map((key) => {
-            const [x = 0, y = 0] = key.slice(1).split(',').map(Number)
+            const [x = 0, y = 0] = (targetSpace(key) ?? '').split(',').map(Number)
             return { x, y }
         })
     )
 
     markedMinion: number | undefined = $derived(
-        this.canUsePower && this.minionChoices.length > 1 ? this.selectedMinion : undefined
+        this.canUsePower && (this.minionChoices.length > 1 || !this.targetFirst)
+            ? this.selectedMinion
+            : undefined
     )
 
     readonly cardSpaces: ReadonlyMap<string, string> = new Map()
