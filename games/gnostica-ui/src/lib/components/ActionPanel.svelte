@@ -11,10 +11,9 @@
         UseKind
     } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { describeAction } from '$lib/history/describe.js'
     import { coinFace } from '$lib/board/cardFaces.js'
     import { boardPrompt, type Marked, orCard, promptsFor } from '$lib/model/powerPrompts.js'
-    import { describerOf, factionLabel } from '$lib/model/names.js'
+    import { factionLabel } from '$lib/model/names.js'
     import { PowerCoin, PromptPanel } from '@tabletop/card-territory-ui'
     import GameEnd from './GameEnd.svelte'
     import { PyramidGlyph } from '@tabletop/card-territory-ui'
@@ -27,26 +26,6 @@
 
     const game = $derived(session.gameState)
     const machineState = $derived(game.machineState)
-
-    const ended = $derived(
-        (game.result !== undefined || session.gameCall !== undefined) && !session.isViewingHistory
-    )
-    const acting = $derived(
-        !session.isViewingHistory &&
-            session.isMyTurn &&
-            !ended &&
-            session.actingFaction !== undefined
-    )
-    const names = $derived(describerOf(session))
-    // While waiting: the last thing that happened, or who is being waited for.
-    const lastLine = $derived.by(() => {
-        const shown = session.actions.slice(0, game.actionCount)
-        for (const action of shown.toReversed()) {
-            const line = describeAction(action, names)
-            if (line) return line
-        }
-        return undefined
-    })
 
     const frame = $derived(game.currentFrame())
     const step = $derived(game.currentStep())
@@ -143,11 +122,11 @@
 {/snippet}
 
 <PromptPanel>
-    {#if ended}
+    {#if session.ended}
         <GameEnd />
-    {:else if !acting}
+    {:else if !session.acting}
         <span
-            >{lastLine ??
+            >{session.lastLine ??
                 (session.isViewingHistory ? 'The game begins' : 'Bidding for first place')}</span
         >
     {:else if machineState === MachineState.Bidding}

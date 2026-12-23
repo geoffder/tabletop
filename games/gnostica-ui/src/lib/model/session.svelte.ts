@@ -1,12 +1,6 @@
-import {
-    GameSession,
-    hasManualStagedSelection,
-    type PresentedTransition,
-    type TitlePreferences,
-    undoableStagedSelection
-} from '@tabletop/frontend-components'
+import { hasManualStagedSelection, type TitlePreferences } from '@tabletop/frontend-components'
 import { type InPlay, inPlayOf } from './inPlay.js'
-import type { Color, GameAction } from '@tabletop/common'
+import type { GameAction } from '@tabletop/common'
 import {
     ActionType,
     ActivateCard,
@@ -62,8 +56,8 @@ import {
     type TableBoard,
     type TwoLegStop
 } from '@tabletop/card-territory-ui'
-import { pyramidPlayerColorPalette } from '@tabletop/card-territory-ui'
-import { factionLabel } from './names.js'
+import { describerOf } from './names.js'
+import { describeAction } from '$lib/history/describe.js'
 import {
     choiceKey,
     choiceLabel,
@@ -88,13 +82,13 @@ import {
     chosenPartner,
     chosenPicks,
     chosenTarget,
-    type DrawSelection,
+    type DrawSelectionValues,
     DrawStageOrder,
     isDrawOpen,
     opened,
-    type PickSelection,
+    type PickSelectionValues,
     PickStageOrder,
-    type PlaySelection,
+    type PlaySelectionValues,
     PlayStageOrder,
     withChoice,
     withCard,
@@ -106,10 +100,6 @@ import {
     withPicks,
     withTarget
 } from './selection.js'
-
-type SessionOptions = ConstructorParameters<
-    typeof GameSession<GnosticaProjectedState, HydratedGnosticaGameState>
->[0]
 
 // A choice offered for the target picked: a use, labelled, chosen on the board when it sends
 // something to a space, or in the hand or the discards when it takes a card from there.
@@ -206,14 +196,6 @@ export class GnosticaGameSession extends CardTableSession<
 
     // ---- What the shared hand and piles ask ----
 
-    factionLabel(factionId: number): string {
-        return factionLabel(this, factionId)
-    }
-
-    swatchOf(color: Color): string {
-        return pyramidPlayerColorPalette[color]?.fill ?? color
-    }
-
     inPlayOf(state: HydratedGnosticaGameState, actions: readonly GameAction[]): InPlay {
         return inPlayOf(state, actions)
     }
@@ -265,63 +247,18 @@ export class GnosticaGameSession extends CardTableSession<
 
     // ---- Who is acting ----
 
-    myFactions: HydratedFaction[] = $derived(
-        this.myPlayer ? this.gameState.factionsOf(this.myPlayer.id) : []
-    )
-
-    turnFaction: HydratedFaction | undefined = $derived(
-        this.gameState.turn ? this.gameState.faction(this.gameState.turn.factionId) : undefined
-    )
-
-    // The colour the viewer acts for now: the one whose turn it is, or the first still to bid.
-    actingFaction: HydratedFaction | undefined = $derived.by(() => {
-        if (this.isViewingHistory || !this.isMyTurn) return undefined
-        if (this.gameState.machineState === MachineState.Bidding) {
-            return this.myFactions.find((faction) => faction.hasBid !== true)
-        }
-        const turn = this.turnFaction
-        return turn && this.myFactions.some((faction) => faction.id === turn.id) ? turn : undefined
-    })
-
-    // The hand along the bottom of the table: the acting colour's, or the viewer's next.
-    handOfTurn: HydratedFaction | undefined = $derived.by(() => {
-        if (this.actingFaction) return this.actingFaction
-        const turn = this.turnFaction
-        if (turn && this.myFactions.some((faction) => faction.id === turn.id)) return turn
-        return this.myFactions.find((faction) => faction.isActive()) ?? this.myFactions[0]
-    })
-    // Or another of the viewer's own colours, its hand looked at from the tabs over the hand
-    // where the viewer plays more than one (two colours each): only to look at, until the
-    // viewer goes back to it, the turn moves on, or the state shown changes.
-    private lookedAt: { factionId: number; at: string } | undefined = $state()
-    private get lookedAtKey(): string {
-        return `${this.turnFaction?.id}:${this.gameState.machineState}:${this.isViewingHistory}`
-    }
-    shownHandFaction: HydratedFaction | undefined = $derived.by(() => {
-        const looked = this.lookedAt
-        if (looked && looked.at === this.lookedAtKey) {
-            const faction = this.myFactions.find((mine) => mine.id === looked.factionId)
-            if (faction && faction.id !== this.handOfTurn?.id) return faction
-        }
-        return this.handOfTurn
-    })
-    // Whether the hand shown is one only looked at, not the one in play.
-    lookingAtOtherHand: boolean = $derived(
-        this.shownHandFaction !== undefined && this.shownHandFaction.id !== this.handOfTurn?.id
-    )
-
-    showHand(factionId: number) {
-        this.lookedAt =
-            factionId === this.handOfTurn?.id ? undefined : { factionId, at: this.lookedAtKey }
+    // The game waits on each of the viewer's colours still to bid, or on the one whose turn it is.
+    protected awaits(faction: HydratedFaction): boolean {
+        if (this.gameState.machineState === MachineState.Bidding) return faction.hasBid !== true
+        return faction.id === this.turnFaction?.id
     }
 
-    private canAct(type: ActionType): boolean {
-        return (
-            !this.isViewingHistory &&
-            this.isMyTurn &&
-            this.actingFaction !== undefined &&
-            this.validActionTypes.includes(type)
-        )
+    protected override inGame(faction: HydratedFaction): boolean {
+        return faction.isActive()
+    }
+
+    protected describeAction(action: GameAction): string | undefined {
+        return describeAction(action, describerOf(this))
     }
 
     canBid = $derived(this.canAct(ActionType.Bid))
@@ -341,70 +278,15 @@ export class GnosticaGameSession extends CardTableSession<
 
     // ---- Selections ----
 
-    private selectionOwner: string | undefined = $state(undefined)
-    private playSelection: PlaySelection = $state({})
-    private pickSelection: PickSelection = $state({})
-    private drawSelection: DrawSelection = $state({})
-
-    private ownPlay: PlaySelection = $derived(
-        this.selectionOwner === this.myPlayer?.id ? this.playSelection : {}
-    )
-    private ownPicks: PickSelection = $derived(
-        this.selectionOwner === this.myPlayer?.id ? this.pickSelection : {}
-    )
-    private ownDraw: DrawSelection = $derived(
-        this.selectionOwner === this.myPlayer?.id ? this.drawSelection : {}
-    )
-
-    constructor(options: SessionOptions) {
-        super(options)
-        this.localSelections.register(
-            undoableStagedSelection(
-                PlayStageOrder,
-                () => this.ownPlay,
-                (s) => this.selectPlay(s)
-            )
-        )
-        this.localSelections.register(
-            undoableStagedSelection(
-                PickStageOrder,
-                () => this.ownPicks,
-                (s) => this.selectPicks(s)
-            )
-        )
-        this.localSelections.register(
-            undoableStagedSelection(
-                DrawStageOrder,
-                () => this.ownDraw,
-                (s) => this.selectDraw(s)
-            )
-        )
-    }
-
-    override keepsLocalSelections(_transition: PresentedTransition): boolean {
-        return false
-    }
-
-    private selectPlay(selection: PlaySelection) {
-        this.selectionOwner = this.myPlayer?.id
-        this.playSelection = selection
-    }
-
-    private selectPicks(selection: PickSelection) {
-        this.selectionOwner = this.myPlayer?.id
-        this.pickSelection = selection
-    }
-
-    private selectDraw(selection: DrawSelection) {
-        this.selectionOwner = this.myPlayer?.id
-        this.drawSelection = selection
-    }
+    private play = this.ownSelection<PlaySelectionValues>(PlayStageOrder)
+    private pickSelection = this.ownSelection<PickSelectionValues>(PickStageOrder)
+    private drawSelection = this.ownSelection<DrawSelectionValues>(DrawStageOrder)
 
     currentPower: PowerKind | undefined = $derived(this.gameState.currentStep()?.step.kind)
 
-    picks: number[] = $derived(chosenPicks(this.ownPicks))
+    picks: number[] = $derived(chosenPicks(this.pickSelection.current))
     drawing: boolean = $derived(
-        (this.canDraw && isDrawOpen(this.ownDraw)) ||
+        (this.canDraw && isDrawOpen(this.drawSelection.current)) ||
             this.gameState.machineState === MachineState.RefreshingFirst ||
             (this.canDraw && this.currentPower === PowerKind.Refresh)
     )
@@ -583,7 +465,7 @@ export class GnosticaGameSession extends CardTableSession<
 
     selectedMinion: number | undefined = $derived.by(() => {
         if (this.pickedRecall) return this.strongest(this.ableMinions)
-        const minion = chosenMinion(this.ownPlay)
+        const minion = chosenMinion(this.play.current)
         if (minion !== undefined && this.minionChoices.includes(minion)) return minion
         // With Auto-pick minions off the player always chooses the minion, even a lone one.
         if (!this.autoMinions) return undefined
@@ -604,7 +486,7 @@ export class GnosticaGameSession extends CardTableSession<
     )
 
     selectedTarget: string | undefined = $derived.by(() => {
-        const target = chosenTarget(this.ownPlay)
+        const target = chosenTarget(this.play.current)
         if (target !== undefined && this.targetChoices.has(target)) return target
         return this.onlyTarget
     })
@@ -649,7 +531,7 @@ export class GnosticaGameSession extends CardTableSession<
     }
 
     private chosenFirst: Choice | undefined = $derived.by(() => {
-        const key = chosenChoice(this.ownPlay)
+        const key = chosenChoice(this.play.current)
         const chosen = this.targetedChoices.find((choice) => choice.key === key)
         if (chosen) return chosen
         const [only] = this.targetedChoices
@@ -671,7 +553,7 @@ export class GnosticaGameSession extends CardTableSession<
     )
 
     selectedPartner: number | undefined = $derived.by(() => {
-        const partner = chosenPartner(this.ownPlay)
+        const partner = chosenPartner(this.play.current)
         if (partner !== undefined && this.partnerChoices.includes(partner)) return partner
         const [only] = this.partnerChoices
         return this.partnerChoices.length === 1 ? only : undefined
@@ -832,7 +714,7 @@ export class GnosticaGameSession extends CardTableSession<
     })
 
     pickedCard: number | undefined = $derived.by(() => {
-        const card = chosenCard(this.ownPlay)
+        const card = chosenCard(this.play.current)
         return card !== undefined && this.pickableChoices.has(card) ? card : undefined
     })
 
@@ -970,7 +852,7 @@ export class GnosticaGameSession extends CardTableSession<
     // The use chosen and ready to send but for its orientation.
     selectedChoice: Choice | undefined = $derived.by(() => {
         if (!this.selectedHalf) return this.chosenFirst
-        const key = chosenFinish(this.ownPlay)
+        const key = chosenFinish(this.play.current)
         const chosen = this.finishingChoices.find((choice) => choice.key === key)
         if (chosen) return chosen
         // The Sun's disc can only grow what its cup has just made, so it follows at once.
@@ -1011,7 +893,7 @@ export class GnosticaGameSession extends CardTableSession<
     }
 
     selectedCredit: number | undefined = $derived.by(() => {
-        const credit = chosenCredit(this.ownPlay)
+        const credit = chosenCredit(this.play.current)
         return credit !== undefined && this.creditChoices.includes(credit) ? credit : undefined
     })
 
@@ -1109,14 +991,14 @@ export class GnosticaGameSession extends CardTableSession<
         }
         if (this.recallLimit === 0) return
         if (this.picks.includes(cardId)) {
-            this.selectPicks(
+            this.pickSelection.set(
                 withPicks(
-                    this.ownPicks,
+                    this.pickSelection.current,
                     this.picks.filter((picked) => picked !== cardId)
                 )
             )
         } else if (this.picks.length < this.recallLimit) {
-            this.selectPicks(withPicks(this.ownPicks, [...this.picks, cardId]))
+            this.pickSelection.set(withPicks(this.pickSelection.current, [...this.picks, cardId]))
         }
     }
 
@@ -1173,7 +1055,7 @@ export class GnosticaGameSession extends CardTableSession<
 
     private optionFacing: { pieceId?: number; space: Space; required: boolean } | undefined =
         $derived.by(() => {
-            const target = chosenTarget(this.ownPlay)
+            const target = chosenTarget(this.play.current)
             if (target === undefined) return undefined
             if (target.startsWith('piece:')) {
                 const pieceId = Number(target.slice(6))
@@ -1208,7 +1090,7 @@ export class GnosticaGameSession extends CardTableSession<
     tapPiece(pieceId: number) {
         if (this.quiet) return
         if (this.isChoosingOption) {
-            if (this.orientable.has(pieceId)) this.selectPlay(withTarget({}, pieceKey(pieceId)))
+            if (this.orientable.has(pieceId)) this.play.set(withTarget({}, pieceKey(pieceId)))
             return
         }
         if (!this.canUsePower) return
@@ -1218,7 +1100,7 @@ export class GnosticaGameSession extends CardTableSession<
         }
         if (this.selectedHalf) {
             if (this.partnerChoices.includes(pieceId)) {
-                this.selectPlay(withPartner(this.ownPlay, pieceId, 'manual'))
+                this.play.set(withPartner(this.play.current, pieceId, 'manual'))
                 this.commitIfReady()
             }
             return
@@ -1231,7 +1113,7 @@ export class GnosticaGameSession extends CardTableSession<
             return
         }
         if (this.minionChoices.includes(pieceId)) {
-            this.selectPlay(withMinion({}, pieceId, 'manual'))
+            this.play.set(withMinion({}, pieceId, 'manual'))
         }
     }
 
@@ -1240,7 +1122,7 @@ export class GnosticaGameSession extends CardTableSession<
         const key = spaceKey(space)
         if (this.isChoosingOption) {
             if (this.placeable.has(key)) {
-                this.selectPlay(withTarget({}, spaceTargetKey(space)))
+                this.play.set(withTarget({}, spaceTargetKey(space)))
             } else if (this.activatable.has(key)) {
                 this.activate(space)
             }
@@ -1268,7 +1150,7 @@ export class GnosticaGameSession extends CardTableSession<
 
     // The minion credited, the target and choice it follows kept as stages before it.
     private chooseCredit(minion: number) {
-        let selection = this.ownPlay
+        let selection = this.play.current
         const target = this.selectedTarget
         const choice = this.selectedChoice
         if (target !== undefined && chosenTarget(selection) === undefined) {
@@ -1281,30 +1163,30 @@ export class GnosticaGameSession extends CardTableSession<
         } else if (choice && chosenChoice(selection) === undefined) {
             selection = withChoice(selection, choice.key, 'auto')
         }
-        this.selectPlay(withCredit(selection, minion))
+        this.play.set(withCredit(selection, minion))
         this.commitIfReady()
     }
 
     private chooseTarget(target: string) {
-        let selection = this.ownPlay
+        let selection = this.play.current
         if (this.selectedMinion !== undefined && chosenMinion(selection) === undefined) {
             selection = withMinion(selection, this.selectedMinion, 'auto')
         }
-        this.selectPlay(withTarget(selection, target))
+        this.play.set(withTarget(selection, target))
         this.commitIfReady()
     }
 
     // A card that goes to several spaces, picked, or let go of by a second tap.
     private pickCard(cardId: number) {
         if (this.pickedCard === cardId) {
-            this.selectPlay(withoutCard(this.ownPlay))
+            this.play.set(withoutCard(this.play.current))
             return
         }
-        let selection = this.ownPlay
+        let selection = this.play.current
         if (this.selectedMinion !== undefined && chosenMinion(selection) === undefined) {
             selection = withMinion(selection, this.selectedMinion, 'auto')
         }
-        this.selectPlay(withCard(selection, cardId))
+        this.play.set(withCard(selection, cardId))
     }
 
     // A card tapped in the hand or the discards chooses its use, and the target with it if none
@@ -1314,24 +1196,24 @@ export class GnosticaGameSession extends CardTableSession<
             this.chooseChoice(choice.key)
             return
         }
-        let selection = this.ownPlay
+        let selection = this.play.current
         if (this.selectedMinion !== undefined && chosenMinion(selection) === undefined) {
             selection = withMinion(selection, this.selectedMinion, 'auto')
         }
-        this.selectPlay(withChoice(withTarget(selection, choice.target), choice.key, 'manual'))
+        this.play.set(withChoice(withTarget(selection, choice.target), choice.key, 'manual'))
         this.commitIfReady()
     }
 
     chooseChoice(key: string) {
         if (this.quiet || !this.choices.some((choice) => choice.key === key)) return
         if (this.selectedHalf) {
-            let selection = this.ownPlay
+            let selection = this.play.current
             if (this.selectedPartner !== undefined && chosenPartner(selection) === undefined) {
                 selection = withPartner(selection, this.selectedPartner, 'auto')
             }
-            this.selectPlay(withFinish(selection, key))
+            this.play.set(withFinish(selection, key))
         } else {
-            this.selectPlay(withChoice(this.ownPlay, key, 'manual'))
+            this.play.set(withChoice(this.play.current, key, 'manual'))
         }
         this.commitIfReady()
     }
@@ -1414,7 +1296,7 @@ export class GnosticaGameSession extends CardTableSession<
             const picks = this.picks.includes(cardId)
                 ? this.picks.filter((picked) => picked !== cardId)
                 : [...this.picks, cardId]
-            this.selectPicks(withPicks(this.ownPicks, picks))
+            this.pickSelection.set(withPicks(this.pickSelection.current, picks))
             return
         }
         const handChoice = this.handChoices.get(cardId)
@@ -1435,14 +1317,14 @@ export class GnosticaGameSession extends CardTableSession<
         if (this.quiet || !this.canTakePool) return
         const room = this.actingFaction?.room() ?? 0
         if (this.picks.includes(cardId)) {
-            this.selectPicks(
+            this.pickSelection.set(
                 withPicks(
-                    this.ownPicks,
+                    this.pickSelection.current,
                     this.picks.filter((picked) => picked !== cardId)
                 )
             )
         } else if (this.picks.length < room) {
-            this.selectPicks(withPicks(this.ownPicks, [...this.picks, cardId]))
+            this.pickSelection.set(withPicks(this.pickSelection.current, [...this.picks, cardId]))
         }
     }
 
@@ -1456,7 +1338,7 @@ export class GnosticaGameSession extends CardTableSession<
 
     openDraw() {
         if (this.quiet || !this.canDraw) return
-        this.selectDraw(opened(this.ownDraw))
+        this.drawSelection.set(opened(this.drawSelection.current))
     }
 
     // How many cards drawing now would bring the hand to six, after the picked discards.
@@ -1553,13 +1435,13 @@ export class GnosticaGameSession extends CardTableSession<
     letGo() {
         if (this.quiet) return
         const chosen =
-            hasManualStagedSelection(this.ownPlay, PlayStageOrder) ||
-            hasManualStagedSelection(this.ownPicks, PickStageOrder) ||
-            hasManualStagedSelection(this.ownDraw, DrawStageOrder)
+            hasManualStagedSelection(this.play.current, PlayStageOrder) ||
+            hasManualStagedSelection(this.pickSelection.current, PickStageOrder) ||
+            hasManualStagedSelection(this.drawSelection.current, DrawStageOrder)
         if (chosen) {
-            this.selectPlay({})
-            this.selectPicks({})
-            this.selectDraw({})
+            this.play.set({})
+            this.pickSelection.set({})
+            this.drawSelection.set({})
         } else {
             this.putDownTakenCard()
         }
@@ -1582,7 +1464,7 @@ export class GnosticaGameSession extends CardTableSession<
     // ---- Marks the board draws ----
 
     selectedPiece: number | undefined = $derived.by(() => {
-        const target = this.selectedTarget ?? chosenTarget(this.ownPlay)
+        const target = this.selectedTarget ?? chosenTarget(this.play.current)
         if (target?.startsWith('piece:')) return Number(target.slice(6))
         return undefined
     })
@@ -1590,7 +1472,7 @@ export class GnosticaGameSession extends CardTableSession<
     selectedSpace: string | undefined = $derived.by(() => {
         const stop = this.selectedHalf?.destination
         if (stop) return spaceKey(stop)
-        const target = this.selectedTarget ?? chosenTarget(this.ownPlay)
+        const target = this.selectedTarget ?? chosenTarget(this.play.current)
         if (target?.startsWith('space:')) return target.slice(6)
         return undefined
     })
@@ -1683,7 +1565,7 @@ export class GnosticaGameSession extends CardTableSession<
     }
 
     protected clearPlay() {
-        this.selectPlay({})
+        this.play.set({})
     }
 
     protected takesCard(action: GameAction): boolean {
