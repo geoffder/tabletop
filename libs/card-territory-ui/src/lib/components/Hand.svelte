@@ -13,7 +13,8 @@
     import { evenRows, pileGroups } from '../model/pileGroups.js'
     import { MediaQuery } from 'svelte/reactivity'
     import { visualClientRect } from '@tabletop/frontend-components'
-    import { backBackground, backLook } from '../board/cardBacks.js'
+    import { backLook, tarotBackground } from '../board/cardBacks.js'
+    import BackPicture from './BackPicture.svelte'
 
     // Along the bottom of the table: the hand fanned, the bid cards waiting to be taken, the
     // piles. A card played rises over the hand while its powers are used, then goes to the
@@ -702,13 +703,13 @@
                     type="button"
                     class="back"
                     class:live={deckLabel !== undefined}
-                    class:dark-back={backs === 'dark'}
-                    style:background={backBackground(backs)}
+                    style:background={backs === 'tarot' ? tarotBackground() : undefined}
                     {@attach session.cardFlights.drawPile}
                     aria-disabled={deckLabel === undefined}
                     aria-label={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
                     onclick={() => session.tapDeck()}
-                ></button>
+                    >{#if backs !== 'tarot'}<BackPicture look={backs} />{/if}</button
+                >
                 <span class="count" aria-hidden="true">{game.deck.remaining}</span>
                 <span class="caption">Draw</span>
             </div>
@@ -1090,6 +1091,7 @@
 
     /* The deck's roses-and-lilies back; the count sits on its corner. */
     .back {
+        position: relative;
         padding: 0;
         transition:
             transform 0.15s ease,
@@ -1274,11 +1276,5 @@
         .cards {
             gap: 3px;
         }
-    }
-
-    /* A black back's pale edge, as a dark face's. */
-    .dark-back {
-        outline: 1.5px solid #f6f2e7;
-        outline-offset: -3px;
     }
 </style>

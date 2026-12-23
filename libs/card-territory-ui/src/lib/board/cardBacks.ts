@@ -22,10 +22,19 @@ export function backLook(faces: 'tarot' | 'light' | 'dark'): BackLook {
     return faces !== 'tarot' && cardRules.backEmblem ? faces : 'tarot'
 }
 
-// A back as a CSS background, for the piles and hands drawn in HTML.
-export function backBackground(look: BackLook): string {
-    const emblem = cardRules.backEmblem
-    if (look === 'tarot' || !emblem) return `url(${backUrl}) center / cover`
-    const size = `${EMBLEM_SHARE * 100}% auto`
-    return `url(${emblem}) center / ${size} no-repeat, ${BACK_PAPER[look]}`
+// A light back drawn in a title's colours round its emblem: one colour all over, or two either
+// side of a slash from the card's top right corner to its bottom left; the emblem's ring drawn
+// again in two colours split along the slash (`inner`, its inside edge, as a share of its
+// radius); an ink line round the ring, and round the card.
+export type BackDesign = {
+    fill: string | readonly [string, string]
+    ring?: { colors: readonly [string, string]; inner: number }
+    ringLine?: boolean
+    edgeLine?: boolean
+}
+
+// The tarot's back as a CSS background, for the piles and hands drawn in HTML; the minimal backs
+// are drawn by CardBack.
+export function tarotBackground(): string {
+    return `url(${backUrl}) center / cover`
 }
