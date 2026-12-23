@@ -966,13 +966,12 @@
                 <path class="fx-bits"></path>
                 <path class="fx-bits-light"></path>
                 {#each animator.effects.shards as shard (shard.key)}
+                    <!-- Placed and moved by the effect alone (effects/powerEffects). -->
                     <polygon
                         class="fx-shard"
                         points={shard.points}
                         fill={shard.fill}
-                        transform="translate({shard.x} {shard.y})"
-                        opacity="0"
-                        {@attach animator.effects.shard(shard.key)}
+                        {@attach animator.effects.shard(shard)}
                     ></polygon>
                 {/each}
             </g>
