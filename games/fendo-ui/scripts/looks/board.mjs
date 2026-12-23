@@ -1,5 +1,5 @@
 // The beech board, ray traced: one slab, its top milled into raised square tiles by grooves
-// between them and round the field, each tile's top edge chamfered, the frame's outer edge rounded.
+// between them and round the field, each tile's top edge rounded, the frame's outer edge too.
 // Its shadow falls on the table it stands on. See dimensions.mjs for the measures and light.mjs
 // for the view.
 import { DIMENSIONS, RIM } from './dimensions.mjs'
@@ -18,18 +18,21 @@ import {
     writePixel
 } from './light.mjs'
 
-const { groove, grooveDepth, chamfer, frameRound, depth } = DIMENSIONS
+const { groove, grooveDepth, tileRound, frameRound, depth } = DIMENSIONS
 // How far round the board the image reaches over the table, for its shadow.
 const SHADOW_ROOM = 0.32
 const SHADOW_COLOR = [0x2a, 0x17, 0x0b]
 const SHADOW_STRENGTH = 0.72
 
-// A groove's cross-section, `dx` across it and `z` up: its walls straight down from the chamfers
-// to a flat floor. Negative inside. A bound rather than a distance where the chamfer meets the
-// wall, so the march steps short.
+// A groove's cross-section, `dx` across it and `z` up: its walls straight down from the tiles'
+// rounded edges to a flat floor. Negative inside.
 export function grooveCut(dx, z) {
-    const halfWidth = groove / 2 + Math.max(0, z + chamfer)
-    return Math.max(Math.abs(dx) - halfWidth, -grooveDepth - z)
+    // The tile beside it, as the quadrant past its edge's centre of rounding, grown by the radius.
+    const a = groove / 2 + tileRound - Math.abs(dx)
+    const b = z + tileRound
+    const tile =
+        Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - tileRound
+    return Math.max(-tile, -grooveDepth - z)
 }
 
 function grooves(size, x, y, z) {

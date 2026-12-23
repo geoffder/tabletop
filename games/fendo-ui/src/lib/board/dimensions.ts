@@ -4,12 +4,12 @@ export const DIMENSIONS = {
     tilt: 0.75,
     groove: 0.16,
     grooveDepth: 0.1,
-    chamfer: 0.03,
+    tileRound: 0.045,
     frame: 0.42,
     frameRound: 0.06,
     depth: 0.28,
-    stick: { length: 0.9, width: 0.11, height: 0.15, round: 0.018 },
-    pawn: { foot: 0.26, height: 0.92 }
+    stick: { length: 0.92, radius: 0.09, axis: 0.008, round: 0.02 },
+    pawn: { foot: 0.29, height: 0.87 }
 }
 
 // How far the board reaches beyond its outer grooves' centre lines.

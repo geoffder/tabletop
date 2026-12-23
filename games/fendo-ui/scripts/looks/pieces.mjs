@@ -13,66 +13,79 @@ import {
     paint,
     PAINTS,
     rayStart,
-    sdRoundBox,
     shade,
-    smin,
     viewOf,
     writePixel
 } from './light.mjs'
 
 const { pawn, stick, grooveDepth } = DIMENSIONS
 
-// A capped cone round the z axis from radius r1 at z = 0 to r2 at z = h (Inigo Quilez).
-function sdCappedCone(r, z, h, r1, r2) {
-    const qz = z - h / 2
-    const hh = h / 2
-    const k1r = r2
-    const k1z = hh
-    const k2r = r2 - r1
-    const k2z = 2 * hh
-    const car = r - Math.min(r, qz < 0 ? r1 : r2)
-    const caz = Math.abs(qz) - hh
-    const dot2 = k2r * k2r + k2z * k2z
-    const t = Math.min(Math.max(((k1r - r) * k2r + (k1z - qz) * k2z) / dot2, 0), 1)
-    const cbr = r - k1r + k2r * t
-    const cbz = qz - k1z + k2z * t
-    const s = cbr < 0 && caz < 0 ? -1 : 1
-    return s * Math.sqrt(Math.min(car * car + caz * caz, cbr * cbr + cbz * cbz))
+// The signed distance to a closed polygon in the plane (Inigo Quilez), negative inside.
+function sdPolygon(px, py, points) {
+    let d = Infinity
+    let inside = false
+    for (let i = 0, j = points.length - 1; i < points.length; j = i, i++) {
+        const [ax, ay] = points[i]
+        const [bx, by] = points[j]
+        const ex = bx - ax
+        const ey = by - ay
+        const wx = px - ax
+        const wy = py - ay
+        const t = Math.min(Math.max((wx * ex + wy * ey) / (ex * ex + ey * ey), 0), 1)
+        d = Math.min(d, Math.hypot(wx - ex * t, wy - ey * t))
+        if (ay > py !== by > py && px < ax + ((py - ay) * ex) / ey) inside = !inside
+    }
+    return inside ? -d : d
 }
 
-// A rounded disc round the z axis from z = 0 to h, its edges rounded by e.
-function sdDisc(r, z, radius, h, e) {
-    const dr = r - radius + e
-    const dz = Math.abs(z - h / 2) - h / 2 + e
-    return Math.min(Math.max(dr, dz), 0) + Math.hypot(Math.max(dr, 0), Math.max(dz, 0)) - e
-}
+// The pawn, from photographs of the wooden edition: a broad foot flaring up into a waist, under a
+// pointed cap whose brim overhangs it, all turned from one piece. Its profile, radius against
+// height, is drawn `SOFT` inside the turned outline, and the outline grown by it, so every edge is
+// a little rounded.
+const SOFT = 0.008
+const H = pawn.height - SOFT
+const WAIST = { radius: 0.142, at: 0.53 }
+const BRIM = { radius: 0.228, under: 0.545, edge: 0.575 }
 
-// The pawn, from the photographs: a broad foot with a rounded edge, a body tapering up from it,
-// and a ball on top, all turned from one piece.
-const FOOT = { radius: pawn.foot, height: 0.07, round: 0.025 }
-const BODY = { from: 0.05, to: 0.66, bottom: 0.2, top: 0.085 }
-const HEAD = { radius: 0.13, at: pawn.height - 0.13 }
+const PAWN_SIDE = (() => {
+    const foot = pawn.foot - SOFT
+    const side = [
+        [foot - 0.015, 0],
+        [foot, 0.015]
+    ]
+    // The foot's side curves in as it rises, flaring at the bottom.
+    for (let i = 1; i <= 10; i++) {
+        const t = i / 10
+        side.push([
+            WAIST.radius + (foot - WAIST.radius) * Math.pow(1 - t, 1.25),
+            0.015 + t * (WAIST.at - 0.015)
+        ])
+    }
+    side.push([BRIM.radius - 0.012, BRIM.under], [BRIM.radius, BRIM.under + 0.012])
+    side.push([BRIM.radius, BRIM.edge])
+    // The cap's cone, met by a small ball at the point.
+    const tip = 0.03
+    const slope = Math.atan2(H - BRIM.edge, BRIM.radius)
+    const centre = H - tip / Math.cos(slope)
+    for (let i = 0; i <= 6; i++) {
+        const a = Math.PI / 2 - slope + (slope * i) / 6
+        side.push([tip * Math.cos(a), centre + tip * Math.sin(a)])
+    }
+    return side
+})()
+// Both sides of the turned outline, so the axis is no edge of it.
+const PAWN_OUTLINE = [...PAWN_SIDE, ...PAWN_SIDE.map(([r, z]) => [-r, z]).reverse()]
 
 export function pawnSdf([x, y, z]) {
-    const r = Math.hypot(x, y)
-    const foot = sdDisc(r, z, FOOT.radius, FOOT.height, FOOT.round)
-    const body = sdCappedCone(r, z - BODY.from, BODY.to - BODY.from, BODY.bottom, BODY.top) - 0.004
-    const head = Math.hypot(r, z - HEAD.at) - HEAD.radius
-    return smin(smin(foot, body, 0.05), head, 0.045)
+    return sdPolygon(Math.hypot(x, y), z, PAWN_OUTLINE) - SOFT
 }
 
-// A stick lying along x in its groove, its foot on the groove's floor.
-const STICK_MIDDLE = -grooveDepth + stick.height / 2
-
+// A stick lying along x, a dowel resting in its groove, its ends' edges rounded.
 export function stickSdf([x, y, z]) {
-    return sdRoundBox(
-        x,
-        y,
-        z - STICK_MIDDLE,
-        stick.length / 2,
-        stick.width / 2,
-        stick.height / 2,
-        stick.round
+    const dr = Math.hypot(y, z - stick.axis) - stick.radius + stick.round
+    const dx = Math.abs(x) - stick.length / 2 + stick.round
+    return (
+        Math.min(Math.max(dr, dx), 0) + Math.hypot(Math.max(dr, 0), Math.max(dx, 0)) - stick.round
     )
 }
 
@@ -88,8 +101,8 @@ export const PIECES = {
     stick: {
         sdf: stickSdf,
         reachX: stick.length / 2 + 0.01,
-        reachY: stick.width / 2 + 0.01,
-        top: STICK_MIDDLE + stick.height / 2 + 0.01,
+        reachY: stick.radius + 0.01,
+        top: stick.axis + stick.radius + 0.01,
         bottom: -grooveDepth,
         surround: stickSurroundSdf
     }

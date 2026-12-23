@@ -2,7 +2,7 @@
 // them at once. Sizes and places are in the sheet's pixels, perSquare to a square.
 import sheetUrl from '../images/looks/sheet.webp'
 
-export const LOOK_SHEET = { url: sheetUrl, width: 2022, height: 308, perSquare: 240 }
+export const LOOK_SHEET = { url: sheetUrl, width: 1924, height: 330, perSquare: 240 }
 
 export type LookSheet = { url: string; width: number; height: number; perSquare: number }
 
@@ -18,102 +18,25 @@ export type PieceLook = {
 }
 
 export const PIECE_LOOKS: Record<string, PieceLook> = {
-    'pawn-white': {
-        x: -63.000000000000014,
-        y: -156.83292315740417,
-        width: 126,
-        height: 202,
-        sheetX: 124,
-        sheetY: 6
-    },
-    'pawn-orange': {
-        x: -63.000000000000014,
-        y: -156.83292315740417,
-        width: 126,
-        height: 202,
-        sheetX: 262,
-        sheetY: 6
-    },
-    'pawn-shadow': {
-        x: -81.60000000000001,
-        y: -121.5,
-        width: 258,
-        height: 183,
-        sheetX: 479,
-        sheetY: 6
-    },
-    'stick-across': {
-        x: -108.2,
-        y: -16.024704719832524,
-        width: 217,
-        height: 40,
-        sheetX: 1799,
-        sheetY: 6
-    },
-    'stick-shadow-across': {
-        x: -124.80000000000001,
-        y: -27.499999999999993,
-        width: 257,
-        height: 50,
-        sheetX: 1530,
-        sheetY: 6
-    },
-    'stick-along': {
-        x: -13.400000000000002,
-        y: -87.12470471983254,
-        width: 27,
-        height: 183,
-        sheetX: 749,
-        sheetY: 6
-    },
-    'stick-shadow-along': { x: -30, y: -98.6, width: 67, height: 193, sheetX: 400, sheetY: 6 },
-    'pawn-white-flat': {
-        x: -63.000000000000014,
-        y: -63.000000000000014,
-        width: 126,
-        height: 126,
-        sheetX: 985,
-        sheetY: 6
-    },
-    'pawn-orange-flat': {
-        x: -63.000000000000014,
-        y: -63.000000000000014,
-        width: 126,
-        height: 126,
-        sheetX: 1123,
-        sheetY: 6
-    },
-    'pawn-shadow-flat': {
-        x: -81.60000000000001,
-        y: -97.62,
-        width: 185,
-        height: 180,
-        sheetX: 788,
-        sheetY: 6
-    },
-    'stick-across-flat': {
-        x: -108.2,
-        y: -13.400000000000002,
-        width: 217,
-        height: 27,
-        sheetX: 6,
-        sheetY: 275
-    },
+    'pawn-white': { x: -70, y: -138, width: 140, height: 189, sheetX: 518, sheetY: 6 },
+    'pawn-orange': { x: -70, y: -138, width: 140, height: 189, sheetX: 670, sheetY: 6 },
+    'pawn-shadow': { x: -89, y: -110, width: 246, height: 177, sheetX: 822, sheetY: 6 },
+    'stick-across': { x: -111, y: -23, width: 221, height: 44, sheetX: 6, sheetY: 280 },
+    'stick-shadow-across': { x: -127, y: -34, width: 261, height: 63, sheetX: 1657, sheetY: 6 },
+    'stick-along': { x: -22, y: -97, width: 44, height: 191, sheetX: 462, sheetY: 6 },
+    'stick-shadow-along': { x: -38, y: -101, width: 84, height: 197, sheetX: 158, sheetY: 6 },
+    'pawn-white-flat': { x: -70, y: -70, width: 140, height: 140, sheetX: 1080, sheetY: 6 },
+    'pawn-orange-flat': { x: -70, y: -70, width: 140, height: 140, sheetX: 1232, sheetY: 6 },
+    'pawn-shadow-flat': { x: -89, y: -103, width: 196, height: 192, sheetX: 254, sheetY: 6 },
+    'stick-across-flat': { x: -111, y: -22, width: 221, height: 44, sheetX: 239, sheetY: 280 },
     'stick-shadow-across-flat': {
-        x: -124.80000000000001,
-        y: -37.04,
-        width: 257,
-        height: 68,
-        sheetX: 1261,
+        x: -127,
+        y: -45,
+        width: 261,
+        height: 84,
+        sheetX: 1384,
         sheetY: 6
     },
-    'stick-along-flat': {
-        x: -13.400000000000002,
-        y: -108.2,
-        width: 27,
-        height: 217,
-        sheetX: 85,
-        sheetY: 6
-    },
-    'stick-shadow-along-flat': { x: -30, y: -131.84, width: 67, height: 257, sheetX: 6, sheetY: 6 }
+    'stick-along-flat': { x: -22, y: -111, width: 44, height: 221, sheetX: 102, sheetY: 6 },
+    'stick-shadow-along-flat': { x: -38, y: -134, width: 84, height: 262, sheetX: 6, sheetY: 6 }
 }
