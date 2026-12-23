@@ -66,6 +66,7 @@ import { describeAction } from '$lib/history/describe.js'
 import { type UseChoice, useChoice } from './useChoices.js'
 import {
     chosenFacings,
+    chosenChoice,
     chosenMinion,
     chosenPiece,
     chosenPicks,
@@ -76,6 +77,7 @@ import {
     PlayStageOrder,
     type TurnSelectionValues,
     TurnStageOrder,
+    withChoice,
     withFacings,
     withMinion,
     withPicks,
@@ -93,6 +95,23 @@ function rankingOf(choice: UseChoice): { minions: number[]; acted?: number } {
         minions: choice.minion === undefined ? [] : [choice.minion],
         ...(acted === undefined ? {} : { acted })
     }
+}
+
+function isAttack(
+    choice: UseChoice
+): choice is UseChoice & { use: Extract<PowerUse, { kind: UseKind.Attack }> } {
+    return choice.use.kind === UseKind.Attack
+}
+
+// An attack apart from the cards it demands, as the key of its blow.
+function blowOf(choice: UseChoice): string | undefined {
+    if (!isAttack(choice)) return undefined
+    const { demand: _demand, ...blow } = choice.use
+    return JSON.stringify(blow)
+}
+
+function demandOf(choice: UseChoice): number {
+    return isAttack(choice) ? (choice.use.demand ?? 0) : 0
 }
 
 // A use with its minion left out, to tell uses alike but for their minions.
@@ -409,14 +428,57 @@ export class ZarcanaGameSession extends CardTableSession<
         return this.chooser.selectedTarget
     }
 
-    // What the panel lists: what the target chosen offers, or the uses that need none.
-    listedChoices: UseChoice[] = $derived(
+    // What the target chosen offers, or the uses that need none.
+    private offered: UseChoice[] = $derived(
         this.selectedTarget ? this.chooser.targeted : this.chooser.untargeted
     )
+
+    // The Emperor's blows: what an attack does to the pyramid, the cards it may demand besides
+    // asked for after it (demandChoices).
+    private blows: UseChoice[] = $derived.by(() => {
+        const seen = new Map<string, UseChoice>()
+        for (const choice of this.offered) {
+            const key = blowOf(choice) ?? choice.key
+            const held = seen.get(key)
+            if (!held || (isAttack(held) && held.use.demand !== undefined)) seen.set(key, choice)
+        }
+        return [...seen.values()]
+    })
+
+    private demandsOf(blow: UseChoice): UseChoice[] {
+        const key = blowOf(blow)
+        if (key === undefined) return []
+        const variants = this.offered.filter((choice) => blowOf(choice) === key)
+        return variants.some((choice) => isAttack(choice) && choice.use.demand !== undefined)
+            ? variants.toSorted((a, b) => demandOf(a) - demandOf(b))
+            : []
+    }
+
+    // The blow chosen whose cards are to be demanded: the one tapped, or the only one.
+    chosenBlow: UseChoice | undefined = $derived.by(() => {
+        const key = chosenChoice(this.play.current)
+        const tapped = this.blows.find((choice) => blowOf(choice) === key)
+        const [only] = this.blows
+        const blow = tapped ?? (this.blows.length === 1 ? only : undefined)
+        return blow && this.demandsOf(blow).length > 0 ? blow : undefined
+    })
+
+    // How many cards the blow chosen may demand besides: none, or one to three.
+    demandChoices: UseChoice[] = $derived(this.chosenBlow ? this.demandsOf(this.chosenBlow) : [])
+
+    // What the panel lists: what the target chosen offers, or the uses that need none; the
+    // Emperor's blows, until one is chosen and its demand asked for.
+    listedChoices: UseChoice[] = $derived(this.chosenBlow ? [] : this.blows)
 
     chooseUse(choice: UseChoice) {
         const faction = this.myFaction
         if (!faction || !this.canUsePower) return
+        // The Emperor's blow, its demand asked for next.
+        const blow = blowOf(choice)
+        if (this.chosenBlow === undefined && blow && this.demandsOf(choice).length > 0) {
+            this.play.set(withChoice(this.play.current, blow))
+            return
+        }
         const reveals = revealsCards(this.gameState, choice.use)
         this.act(
             this.createPlayerAction(UsePower, {

@@ -7,6 +7,7 @@
         boardPrompt,
         type ChoicePicture,
         ChoiceButtons,
+        CardBackFan,
         GameEnd,
         PowerCoin,
         PromptPanel,
@@ -183,6 +184,8 @@
                 {ASK.nothing}
             {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
                 {asks.minion}
+            {:else if session.chosenBlow}
+                {session.chosenBlow.label}; {asks.how}
             {:else if session.facingFor}
                 {ASK.facing}
             {:else if session.selectedTarget === undefined}
@@ -196,8 +199,27 @@
         <!-- The choices and the button to pass on share a line, after the prompt and beside it
              where there is room. -->
         {@const listing = !session.facingFor && session.listedChoices.length > 0}
-        {#if session.choosing && (listing || session.canSkip)}
+        {@const demanding = session.demandChoices.length > 0}
+        {#if session.choosing && (listing || demanding || session.canSkip)}
             <span class="choices">
+                {#if demanding}
+                    <!-- The cards demanded, as many face down as asked for. -->
+                    {#each session.demandChoices as choice (choice.key)}
+                        {@const count =
+                            choice.use.kind === UseKind.Attack ? choice.use.demand : undefined}
+                        <button
+                            type="button"
+                            class="inline"
+                            class:fanned={count !== undefined}
+                            aria-label={choice.label}
+                            title={choice.label}
+                            onclick={() => session.chooseUse(choice)}
+                            >{#if count === undefined}None{:else}<CardBackFan
+                                    {count}
+                                />{/if}</button
+                        >
+                    {/each}
+                {/if}
                 {#if listing}
                     <ChoiceButtons
                         choices={session.listedChoices.map((choice) => ({
@@ -223,3 +245,14 @@
         {/if}
     {/if}
 </PromptPanel>
+
+<style>
+    /* A button of cards face down: as tall as one of words, the cards within its padding. */
+    .fanned {
+        display: inline-flex;
+        align-items: center;
+        vertical-align: middle;
+        padding-top: 1px;
+        padding-bottom: 1px;
+    }
+</style>

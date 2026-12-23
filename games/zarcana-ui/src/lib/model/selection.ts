@@ -25,6 +25,15 @@ export function chosenTarget(selection: PlaySelection): string | undefined {
     return getStagedSelectionValue<PlaySelectionValues, 'target'>(selection, 'target')
 }
 
+export function chosenChoice(selection: PlaySelection): string | undefined {
+    return getStagedSelectionValue<PlaySelectionValues, 'choice'>(selection, 'choice')
+}
+
+// The Emperor's blow chosen, before the cards it demands.
+export function withChoice(selection: PlaySelection, choice: string): PlaySelection {
+    return setStagedSelectionValue(selection, PlayStageOrder, 'choice', choice, 'manual')
+}
+
 export function withMinion(
     selection: PlaySelection,
     minion: number,
