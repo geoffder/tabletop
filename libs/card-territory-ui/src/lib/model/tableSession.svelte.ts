@@ -1,7 +1,12 @@
 import { tick } from 'svelte'
 import { SvelteMap } from 'svelte/reactivity'
 import type { Color, GameAction, GameState, HydratedGameState } from '@tabletop/common'
-import { GameSession, type PresentedTransition } from '@tabletop/frontend-components'
+import {
+    GameSession,
+    type PresentedTransition,
+    type StagedSelectionState,
+    undoableStagedSelection
+} from '@tabletop/frontend-components'
 import type { Facing, PyramidSize, Space, TableViewValues } from '@tabletop/card-territory'
 import { CardFlights } from '../animators/cardFlights.svelte.js'
 import { HandMotion } from '../animators/handMotion.svelte.js'
@@ -23,6 +28,7 @@ import { asPyramidColor, type PlacedPiece, type Remembered } from '../board/plac
 import type { PyramidColor } from '../board/pyramid.js'
 import { spacesOnBoard, type TableBoard, type TablePyramid } from '../board/tableBoard.js'
 import type { PowerScene, PowerShow } from '../animators/powerScene.js'
+import { pyramidPlayerColorPalette } from '../definitions/playerColors.js'
 
 // A colour at the table, as the shared table reads it.
 export interface TableFaction {
@@ -69,6 +75,27 @@ export interface TableViewPreferenceStore {
 export type CardFaces = 'tarot' | 'light' | 'dark'
 
 const NO_SPACES: ReadonlySet<string> = new Set()
+
+// A title's colour, as its own state has it.
+export type FactionOf<U extends TableState> = U['factions'][number]
+
+// A choice made in stages, kept for the viewer who made it: another viewer at the same table,
+// as in hotseat, starts with nothing chosen.
+export class OwnSelection<V extends Record<string, unknown>> {
+    private owner: string | undefined = $state(undefined)
+    private value: StagedSelectionState<V> = $state({})
+
+    constructor(private readonly viewer: () => string | undefined) {}
+
+    get current(): StagedSelectionState<V> {
+        return this.owner === this.viewer() ? this.value : {}
+    }
+
+    set(selection: StagedSelectionState<V>) {
+        this.owner = this.viewer()
+        this.value = selection
+    }
+}
 
 // A card-territory title's game session: the view the player picks, the hand's order, the cards
 // flying and the hand moving as a change plays, which every title's table shares; and what the
@@ -206,17 +233,132 @@ export abstract class CardTableSession<
 
     // ---- What the title tells the shared hand and piles ----
 
-    // The viewer's own colours.
-    abstract readonly myFactions: readonly TableFaction[]
-    // The colour the viewer acts for now, if any.
-    abstract readonly actingFaction: TableFaction | undefined
-    // The hand along the bottom of the table, and whether it is one only looked at.
-    abstract readonly handOfTurn: TableFaction | undefined
-    abstract readonly shownHandFaction: TableFaction | undefined
-    abstract readonly lookingAtOtherHand: boolean
-    abstract showHand(factionId: number): void
-    abstract factionLabel(factionId: number): string
-    abstract swatchOf(color: Color): string
+    // ---- Who is acting, the same in every title ----
+
+    // The viewer's own colours: one each, or two where a player plays two.
+    myFactions: FactionOf<U>[] = $derived.by(() => {
+        const playerId = this.myPlayer?.id
+        if (playerId === undefined) return []
+        return this.gameState.factions.filter(
+            (faction): faction is FactionOf<U> => faction.playerId === playerId
+        )
+    })
+
+    // The colour whose turn it is, if the game is in a turn.
+    turnFaction: FactionOf<U> | undefined = $derived.by(() => {
+        const turn = this.gameState.turn
+        return turn ? (this.gameState.faction(turn.factionId) as FactionOf<U>) : undefined
+    })
+
+    // Whether the game waits on a colour to act now: its turn, or its part in something all do
+    // at once, such as a bid.
+    protected abstract awaits(faction: FactionOf<U>): boolean
+    // Whether a colour is still in the game; the hand shown between turns is the first such.
+    protected inGame(_faction: FactionOf<U>): boolean {
+        return true
+    }
+
+    // The colour the viewer acts for now, if any: the first of theirs the game waits on.
+    actingFaction: FactionOf<U> | undefined = $derived.by(() => {
+        if (this.isViewingHistory || !this.isMyTurn) return undefined
+        return this.myFactions.find((faction) => this.awaits(faction))
+    })
+
+    private isMine(faction: FactionOf<U> | undefined): faction is FactionOf<U> {
+        return faction !== undefined && this.myFactions.some((mine) => mine.id === faction.id)
+    }
+
+    // The hand along the bottom of the table: the acting colour's, or the viewer's next.
+    handOfTurn: FactionOf<U> | undefined = $derived.by(() => {
+        if (this.actingFaction) return this.actingFaction
+        if (this.isMine(this.turnFaction)) return this.turnFaction
+        return this.myFactions.find((faction) => this.inGame(faction)) ?? this.myFactions[0]
+    })
+    // Or another of the viewer's own colours, its hand looked at from the tabs over the hand
+    // where the viewer plays more than one: only to look at, until the viewer goes back to it,
+    // the turn moves on, or the state shown changes.
+    private lookedAt: { factionId: number; at: string } | undefined = $state()
+    private get lookedAtKey(): string {
+        return `${this.turnFaction?.id}:${this.gameState.actionCount}:${this.isViewingHistory}`
+    }
+    shownHandFaction: FactionOf<U> | undefined = $derived.by(() => {
+        const looked = this.lookedAt
+        if (looked && looked.at === this.lookedAtKey) {
+            const faction = this.myFactions.find((mine) => mine.id === looked.factionId)
+            if (faction && faction.id !== this.handOfTurn?.id) return faction
+        }
+        return this.handOfTurn
+    })
+    // Whether the hand shown is one only looked at, not the one in play.
+    lookingAtOtherHand: boolean = $derived(
+        this.shownHandFaction !== undefined && this.shownHandFaction.id !== this.handOfTurn?.id
+    )
+
+    showHand(factionId: number) {
+        this.lookedAt =
+            factionId === this.handOfTurn?.id ? undefined : { factionId, at: this.lookedAtKey }
+    }
+
+    // A colour by its player's name, and its own colour where a player has two.
+    factionLabel(factionId: number): string {
+        const faction = this.gameState.faction(factionId)
+        const name = this.getPlayerName(faction.playerId)
+        const shared =
+            this.gameState.factions.filter((each) => each.playerId === faction.playerId).length > 1
+        return shared ? `${name} (${faction.color})` : name
+    }
+
+    swatchOf(color: Color): string {
+        return pyramidPlayerColorPalette[color]?.fill ?? color
+    }
+
+    // Whether the viewer may take an action of a type now, for the colour they act for.
+    protected canAct(type: string): boolean {
+        return (
+            !this.isViewingHistory &&
+            this.actingFaction !== undefined &&
+            this.validActionTypes.includes(type)
+        )
+    }
+
+    // A choice made in stages (frontend-components' staged selections), registered so Undo
+    // steps back through it and a new state clears it, and kept for the viewer who made it.
+    protected ownSelection<V extends Record<string, unknown>>(
+        order: readonly Extract<keyof V, string>[]
+    ): OwnSelection<V> {
+        const selection = new OwnSelection<V>(() => this.myPlayer?.id)
+        this.localSelections.register(
+            undoableStagedSelection(
+                order,
+                () => selection.current,
+                (state) => selection.set(state)
+            )
+        )
+        return selection
+    }
+
+    // ---- The action panel, the same in every title ----
+
+    // Whether the game is over, by its end or a call or concession, shown as it stands now.
+    ended: boolean = $derived(
+        (this.gameState.result !== undefined || this.gameCall !== undefined) &&
+            !this.isViewingHistory
+    )
+    // Whether the viewer has something to choose now.
+    acting: boolean = $derived(
+        !this.isViewingHistory && !this.ended && this.actingFaction !== undefined
+    )
+    // What an action did, in a line, or nothing for one not worth a line of its own.
+    protected abstract describeAction(action: GameAction): string | undefined
+    // While waiting: the last thing that happened, as shown.
+    lastLine: string | undefined = $derived.by(() => {
+        const shown = this.actions.slice(0, this.gameState.actionCount)
+        for (const action of shown.toReversed()) {
+            const line = this.describeAction(action)
+            if (line) return line
+        }
+        return undefined
+    })
 
     // Cards in play over the hand, as a state with the actions behind it shows them.
     abstract inPlayOf(state: U, actions: readonly GameAction[]): InPlay

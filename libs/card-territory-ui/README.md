@@ -5,8 +5,11 @@ sees except a title's prompts, its rules guide, its words for the history and it
 A title fills in what the library asks of it and draws nothing of the table itself.
 
 - **The session**: a title's session extends `CardTableSession` (`model/tableSession.svelte.ts`),
-  which holds the view settings, the hand's order, the card flights and the hand's motion, and
-  declares what the shared components read: the hand, piles and pool, the board, the choices on
+  which holds the view settings, the hand's order, the card flights and the hand's motion; who
+  the viewer acts for (from the title's `awaits`), the hand shown and the colours' labels; the
+  staged choices kept for the viewer who made them (`ownSelection`); playing, taking back and
+  swapping a card from the hand; and the action panel's state (`ended`, `acting`, `lastLine`, from
+  the title's `describeAction`). It declares what else the shared components read: the hand, piles and pool, the board, the choices on
   it, the last turns' marks and the spaces that won. Its preferences spread the shared view
   settings (`TABLE_VIEW_PREFERENCES` in `@tabletop/card-territory`). A title's `GameTable` calls
   `setTableSession` with it.
@@ -15,6 +18,9 @@ A title fills in what the library asks of it and draws nothing of the table itse
   it draws over the board. `TableHeader.svelte`, `PlayersPanel.svelte` and `History.svelte` are
   the header, players and history a title fills with its own guide, extras and wording
   (`history/historyEntries.ts` turns its actions into turns by its `HistoryRules`).
+  `PromptPanel.svelte` holds a title's prompts, and `GameEnd.svelte` shows the end in it: the
+  winners in their colours, or a called or conceded game, the title saying how it was won (or,
+  for a draw, what stands in place of the winners).
 - **The board**: `Board.svelte` and its animator (`animators/boardAnimator.svelte.ts`) draw and
   move the pyramids and cards, play the shared power effects (`animators/effects`) that a title's
   `powerShowOf` picks for each action, and mark the turns since the viewer's own.

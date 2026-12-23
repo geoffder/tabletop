@@ -1,25 +1,11 @@
 <script lang="ts">
     import { sizeName } from '@tabletop/card-territory'
-    import { PromptPanel } from '@tabletop/card-territory-ui'
+    import { GameEnd, PromptPanel } from '@tabletop/card-territory-ui'
     import { cardName, MachineState } from '@tabletop/zark-city'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { describeAction } from '$lib/history/describe.js'
 
     const session = getGameSession()
     const state = $derived(session.gameState)
-    const ended = $derived(state.result !== undefined && !session.isViewingHistory)
-    const acting = $derived(
-        !session.isViewingHistory && !ended && session.actingFaction !== undefined
-    )
-    const nameOf = (factionId: number) => session.factionLabel(factionId)
-    // While waiting: the last thing that happened.
-    const lastLine = $derived.by(() => {
-        for (const action of session.actions.slice(0, state.actionCount).toReversed()) {
-            const line = describeAction(action, nameOf)
-            if (line) return line
-        }
-        return undefined
-    })
     const [picked] = $derived(session.picks)
 </script>
 
@@ -28,13 +14,13 @@
 {/snippet}
 
 <PromptPanel>
-    {#if ended}
+    {#if session.ended}
+        <GameEnd>
+            {#snippet detail()}By holding all three cards of a power block{/snippet}
+        </GameEnd>
+    {:else if !session.acting}
         <span
-            >{state.win ? nameOf(state.win.factionId) : 'Someone'} holds a power block and wins</span
-        >
-    {:else if !acting}
-        <span
-            >{lastLine ??
+            >{session.lastLine ??
                 (state.machineState === MachineState.Bidding
                     ? 'Choosing cards for first place'
                     : 'The game begins')}</span
