@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- Five ways to put a 40×40 square at x=300 in an SVG under CSS zoom 0.5. Each square's left
+     edge should sit on the grey guide line (150 px on screen). Shoot it in Firefox and Chromium
+     (`zoom-probe.mjs`), then add the transform in question as another row. -->
+<html>
+    <body style="margin: 0; background: #fff">
+        <div style="zoom: 0.5; width: 800px; height: 400px">
+            <svg width="800" height="400" viewBox="0 0 800 400">
+                <line x1="300" y1="0" x2="300" y2="400" stroke="#ccc" />
+                <g transform="matrix(1 0 0 1 300 50)"><rect width="40" height="40" fill="red" /></g>
+                <g transform="translate(300 120)"><rect width="40" height="40" fill="green" /></g>
+                <g style="transform: translate(300px, 190px)"><rect width="40" height="40" fill="blue" /></g>
+                <g transform="translate(300 260) scale(1.5)"><rect width="40" height="40" fill="orange" /></g>
+                <g transform="translate(0 330)">
+                    <g style="transform: translateX(300px) scale(1)"><rect width="40" height="40" fill="purple" /></g>
+                </g>
+            </svg>
+        </div>
+    </body>
+</html>
