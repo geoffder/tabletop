@@ -5,14 +5,13 @@ import {
     GameResult,
     GameState,
     HydratableGameState,
-    HydratedDrawBag,
     HydratedTurnManager,
     PlayerState,
     type PrngState,
-    shuffle,
     Visibility
 } from '@tabletop/common'
 import * as Type from 'typebox'
+import { drawWithReshuffle, HydratedDeck, takeCards } from '@tabletop/card-territory'
 import { Compile } from 'typebox/compile'
 import { MachineState } from '../definition/states.js'
 import { Board, HydratedBoard, type Pyramid, type Space } from './board.js'
@@ -40,13 +39,6 @@ export enum EndReason {
 }
 
 export const DECK_SCHEMA = DrawBag(CardId)
-const DeckValidator = Compile(DECK_SCHEMA)
-
-export class HydratedDeck extends HydratedDrawBag<number, typeof DECK_SCHEMA> {
-    constructor(data: Type.Static<typeof DECK_SCHEMA>) {
-        super(data, DeckValidator)
-    }
-}
 
 export type GnosticaGameState = Type.Static<typeof GnosticaGameState>
 export const GnosticaGameState = Type.Object({
@@ -173,42 +165,23 @@ export class HydratedGnosticaGameState
 
     // Pyramids in the void go back to their stashes.
     clearVoid(): Pyramid[] {
-        const lost = this.board.piecesInVoid()
-        for (const pyramid of lost) this.board.removePyramid(pyramid.id)
-        return lost
+        return this.board.clearVoid()
     }
 
     // ---- Cards ----
 
     // Draws from the top of the pile, shuffling the discards into a new one when it runs out.
     drawCards(count: number): number[] {
-        const drawn: number[] = []
-        for (let index = 0; index < count; index++) {
-            if (this.deck.isEmpty()) this.reshuffle()
-            if (this.deck.isEmpty()) break
-            drawn.push(this.deck.draw())
-        }
-        return drawn
+        return drawWithReshuffle(this.deck, this.discard, count, this.getProtectedPrng().random)
+            .drawn
     }
 
     drawableCount(): number {
         return this.deck.count() + this.discard.length
     }
 
-    private reshuffle() {
-        if (this.discard.length === 0) return
-        const cards = this.discard.splice(0)
-        shuffle(cards, this.getProtectedPrng().random)
-        this.deck.items = cards
-        this.deck.remaining = cards.length
-    }
-
     takeFromDiscard(cardIds: readonly number[]) {
-        for (const cardId of cardIds) {
-            const index = this.discard.indexOf(cardId)
-            if (index < 0) throw Error(`Card ${cardId} is not in the discard pile`)
-            this.discard.splice(index, 1)
-        }
+        takeCards(this.discard, cardIds)
     }
 
     // ---- The turn's powers ----

@@ -4,14 +4,19 @@ import type { PyramidStock } from './pyramids.js'
 import { takeCards } from './piles.js'
 
 // The fields every colour at the table has: its player, its colour and its hand, which only
-// its player sees. Titles spread these into their own colour schema.
-export function factionFields(stock: PyramidStock, cardId: Type.TInteger) {
+// its player sees, at most `handLimit` cards where the title never lets a hand grow past it.
+// Titles spread these into their own colour schema.
+export function factionFields(stock: PyramidStock, cardId: Type.TInteger, handLimit?: number) {
+    const most = handLimit === undefined ? {} : { maxItems: handLimit }
     return {
         id: stock.factionId,
         playerId: Type.String(),
         color: Type.Enum(Color),
-        hand: Visibility.protect(Type.Array(cardId), { policy: Visibility.Policy.Owner }),
-        handCount: Type.Integer({ minimum: 0 })
+        hand: Visibility.protect(Type.Array(cardId, most), { policy: Visibility.Policy.Owner }),
+        handCount: Type.Integer({
+            minimum: 0,
+            ...(handLimit === undefined ? {} : { maximum: handLimit })
+        })
     }
 }
 

@@ -5012,6 +5012,9 @@ importers:
 
   games/gnostica:
     dependencies:
+      '@tabletop/card-territory':
+        specifier: workspace:*
+        version: link:../../libs/card-territory
       '@tabletop/common':
         specifier: workspace:*
         version: link:../../libs/common
@@ -5046,6 +5049,12 @@ importers:
 
   games/gnostica-ui:
     dependencies:
+      '@tabletop/card-territory':
+        specifier: workspace:*
+        version: link:../../libs/card-territory
+      '@tabletop/card-territory-ui':
+        specifier: workspace:*
+        version: link:../../libs/card-territory-ui
       '@tabletop/common':
         specifier: workspace:*
         version: link:../../libs/common

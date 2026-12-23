@@ -39,9 +39,11 @@
         "svelte": "^5.0.0"
     },
     "dependencies": {
+        "@tabletop/card-territory": "workspace:*",
+        "@tabletop/card-territory-ui": "workspace:*",
         "@tabletop/common": "workspace:*",
-        "@tabletop/gnostica": "workspace:*",
         "@tabletop/frontend-components": "workspace:*",
+        "@tabletop/gnostica": "workspace:*",
         "gsap": "^3.14.2"
     },
     "devDependencies": {

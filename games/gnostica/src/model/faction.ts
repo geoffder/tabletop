@@ -1,8 +1,9 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
-import { Color, Hydratable, Visibility } from '@tabletop/common'
+import { factionFields, HydratedCardFaction } from '@tabletop/card-territory'
+import { Visibility } from '@tabletop/common'
 import { CardId, HAND_LIMIT } from './cards.js'
-import { FactionId, MAX_FACTIONS } from './pyramids.js'
+import { MAX_FACTIONS, STOCK } from './pyramids.js'
 
 export const ZodiacSegment = Type.Integer({ minimum: 1, maximum: 12 })
 
@@ -10,18 +11,12 @@ export const ZodiacSegment = Type.Integer({ minimum: 1, maximum: 12 })
 // has one colour, or two in the two-player variant.
 export type Faction = Type.Static<typeof Faction>
 export const Faction = Type.Object({
-    id: FactionId,
-    playerId: Type.String(),
-    color: Type.Enum(Color),
+    ...factionFields(STOCK, CardId, HAND_LIMIT),
     // Colours on one team win together; without teams each colour is its own.
     team: Type.Integer({ minimum: 0, maximum: MAX_FACTIONS - 1 }),
     // Which of its player's seats the colour takes: 1 for the colour a two-colour player moves
     // second, after every player's first.
     playerSeat: Type.Integer({ minimum: 0, maximum: 1 }),
-    hand: Visibility.protect(Type.Array(CardId, { maxItems: HAND_LIMIT }), {
-        policy: Visibility.Policy.Owner
-    }),
-    handCount: Type.Integer({ minimum: 0, maximum: HAND_LIMIT }),
     // The card bid face down for first place, until the bids are revealed.
     bid: Visibility.protect(Type.Optional(CardId), { policy: Visibility.Policy.Owner }),
     hasBid: Type.Optional(Type.Boolean()),
@@ -35,16 +30,11 @@ export type ProjectedFaction = Type.Static<typeof ProjectedFaction>
 const ProjectedFactionValidator = Compile(ProjectedFaction)
 
 export class HydratedFaction
-    extends Hydratable<typeof ProjectedFaction>
+    extends HydratedCardFaction<typeof ProjectedFaction>
     implements ProjectedFaction
 {
-    declare id: number
-    declare playerId: string
-    declare color: Color
     declare team: number
     declare playerSeat: number
-    declare hand?: number[]
-    declare handCount: number
     declare bid?: number
     declare hasBid?: boolean
     declare eliminated?: boolean
@@ -54,35 +44,15 @@ export class HydratedFaction
         super(data, ProjectedFactionValidator)
     }
 
-    knownHand(): number[] {
-        const hand = this.hand
-        if (hand === undefined) throw Error(`The hand of colour ${this.id} is hidden`)
-        return hand
-    }
-
-    holds(cardId: number): boolean {
-        return this.knownHand().includes(cardId)
-    }
-
-    takeFromHand(cardIds: readonly number[]) {
-        const hand = this.knownHand()
-        for (const cardId of cardIds) {
-            const index = hand.indexOf(cardId)
-            if (index < 0) throw Error(`Colour ${this.id} does not hold card ${cardId}`)
-            hand.splice(index, 1)
+    override addToHand(cardIds: readonly number[]) {
+        if (this.handCount + cardIds.length > HAND_LIMIT) {
+            throw Error(`Colour ${this.id} would hold too many cards`)
         }
-        this.handCount = hand.length
+        super.addToHand(cardIds)
     }
 
-    addToHand(cardIds: readonly number[]) {
-        const hand = this.knownHand()
-        hand.push(...cardIds)
-        if (hand.length > HAND_LIMIT) throw Error(`Colour ${this.id} would hold too many cards`)
-        this.handCount = hand.length
-    }
-
-    room(): number {
-        return HAND_LIMIT - this.handCount
+    override room(limit: number = HAND_LIMIT): number {
+        return super.room(limit)
     }
 
     isActive(): boolean {
