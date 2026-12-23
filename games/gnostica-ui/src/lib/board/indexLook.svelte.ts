@@ -2,8 +2,8 @@ import { isMajor, rankOf } from '@tabletop/gnostica'
 
 // How the corner numbers on the tarot art are drawn, while the looks are tried in the dev
 // harness: lettered as the banners are, filled black or white, outlined in the other colour at
-// one of a few weights or not at all; and the bottom left's copy upright, as the cards never
-// turn round on the table, turned as a playing card's (where a 9 reads as a 6), or none.
+// one of a few weights or not at all; and the bottom left's copy turned, as a playing card's and
+// the minimal faces' are, upright, as the cards never turn round on the table, or none.
 export type IndexFill = 'black' | 'white'
 export type IndexOutline = 'none' | 'thin' | 'medium' | 'thick'
 export type IndexFoot = 'upright' | 'turned' | 'none'
@@ -39,7 +39,7 @@ export const INDEX_INKS: Record<IndexFill, string> = { black: '#1c1512', white: 
 class IndexLook {
     fill: IndexFill = $state('black')
     outline: IndexOutline = $state('thin')
-    foot: IndexFoot = $state('upright')
+    foot: IndexFoot = $state('turned')
 }
 
 export const indexLook = new IndexLook()

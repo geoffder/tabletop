@@ -312,14 +312,21 @@
     const textScale = 0.1
 
     // A pip's number in its top right corner, as a playing card's index, and again in its bottom
-    // left, where a card in the fan, the next covering its right half, still shows it; not there
-    // when a name banner at its foot names the card. As large and placed as the minimal faces'
-    // numbers (MinimalFace), lettered as the banners are.
+    // left, turned, where a card in the fan, the next covering its right half, still shows it; not
+    // there when a name banner at its foot names the card. Placed as the minimal faces' numbers
+    // (MinimalFace) and lettered as the banners are, whose old-style figures stand shorter than
+    // the minimal faces' sans: set larger, so the tall 6 and 8 are as tall as those, the short 2
+    // and 10 about two thirds, and the figures' whole span, from the 8's top to the 4's tail,
+    // centred where the minimal faces' figures are.
     const indexText = $derived(indices ? indexMark(cardId) : undefined)
+    // The tall figures' height in IM Fell English SC, against a sans figure's, about 0.6 of the
+    // size to 0.7; and how far the figures' baseline sits below their span's middle.
+    const INDEX_FIGURE_SCALE = 1.17
+    const INDEX_FIGURE_DROP = 0.18
     const index = $derived.by(() => {
         const between = (upright: number, onSquare: number) =>
             upright + (onSquare - upright) * shape
-        const font = between(19.5, 17)
+        const font = between(19.5, 17) * INDEX_FIGURE_SCALE
         const inset = between(10, 9)
         // The numbers' middles, across from the card's sides and down from its top.
         const middle = -height / 2 + between(17, 15)
@@ -403,7 +410,7 @@
                 {#each outline > 0 ? ['outline', 'ink'] : ['ink'] as layer (layer)}
                     <text
                         text-anchor={at.anchor}
-                        dy={font * 0.36 * 10}
+                        dy={font * INDEX_FIGURE_DROP * 10}
                         font-size={font * 10}
                         font-family={lettering.family}
                         font-weight={lettering.weight}
