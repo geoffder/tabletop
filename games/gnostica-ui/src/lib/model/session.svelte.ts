@@ -240,6 +240,7 @@ export class GnosticaGameSession extends GameSession<
     pipNames: boolean = $derived(this.preferences.values.pipNames)
     colourWash: boolean = $derived(this.preferences.values.colourWash)
     flatCoins: boolean = $derived(this.preferences.values.flatCoins)
+    cornerIndices: boolean = $derived(this.preferences.values.cornerIndices)
     coinSize: number = $derived(this.preferences.values.coinSize)
     recentTurnMarks: boolean = $derived(this.preferences.values.recentTurns)
     // Every minion's targets offered at once, the minion acting picked (TARGET_FIRST, Judgement),
@@ -277,6 +278,10 @@ export class GnosticaGameSession extends GameSession<
 
     togglePipNames() {
         this.preferences.set({ pipNames: !this.pipNames })
+    }
+
+    toggleCornerIndices() {
+        this.preferences.set({ cornerIndices: !this.cornerIndices })
     }
 
     toggleFlatCoins() {

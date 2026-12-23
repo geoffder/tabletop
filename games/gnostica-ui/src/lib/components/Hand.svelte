@@ -508,6 +508,7 @@
                     {cardId}
                     plain={session.plainFaces}
                     pipNames={session.pipNames}
+                    indices={session.cornerIndices}
                     choosable={offeredInPlay(cardId)}
                     offered={offeredInPlay(cardId)}
                     onclick={() => session.tapDiscard(cardId)}
@@ -599,6 +600,7 @@
                                     {cardId}
                                     plain={session.plainFaces}
                                     pipNames={session.pipNames}
+                                    indices={session.cornerIndices}
                                     choosable={out
                                         ? offeredInPlay(cardId)
                                         : acting && session.playableCards.has(cardId)}
@@ -638,6 +640,7 @@
                                                 cardId={above}
                                                 plain={session.plainFaces}
                                                 pipNames={session.pipNames}
+                                                indices={session.cornerIndices}
                                                 choosable={offeredInPlay(above)}
                                                 offered={offeredInPlay(above)}
                                                 onclick={() => session.tapDiscard(above)}
@@ -663,6 +666,7 @@
                             {cardId}
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
+                            indices={session.cornerIndices}
                             choosable
                             chosen={session.picks.includes(cardId)}
                             onclick={() => session.tapDiscard(cardId)}
@@ -680,6 +684,7 @@
                             {cardId}
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
+                            indices={session.cornerIndices}
                             choosable={session.canTakeBidCards}
                             chosen={session.picks.includes(cardId)}
                             onclick={() => session.tapPoolCard(cardId)}
@@ -708,7 +713,12 @@
                 <div class="empty-pile" {@attach session.cardFlights.discardPile}></div>
                 {#each pileTop as cardId (cardId)}
                     <div class="top" {@attach session.handMotion.card(cardId, 'pile')}>
-                        <HandCard {cardId} plain={session.plainFaces} pipNames={session.pipNames} />
+                        <HandCard
+                            {cardId}
+                            plain={session.plainFaces}
+                            pipNames={session.pipNames}
+                            indices={session.cornerIndices}
+                        />
                     </div>
                 {/each}
                 <!-- Over the pile's cards, which hold buttons of their own: a tap looks through it. -->
@@ -760,6 +770,7 @@
                                             {cardId}
                                             plain={session.plainFaces}
                                             pipNames={session.pipNames}
+                                            indices={session.cornerIndices}
                                             lifted={frontCard === cardId}
                                             choosable={offering &&
                                                 session.offeredDiscards.has(cardId)}
