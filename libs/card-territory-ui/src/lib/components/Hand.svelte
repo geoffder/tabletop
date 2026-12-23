@@ -13,12 +13,15 @@
     import { evenRows, pileGroups } from '../model/pileGroups.js'
     import { MediaQuery } from 'svelte/reactivity'
     import { visualClientRect } from '@tabletop/frontend-components'
-    import cardBack from '../images/card-back.webp'
+    import { backBackground, backLook } from '../board/cardBacks.js'
 
     // Along the bottom of the table: the hand fanned, the bid cards waiting to be taken, the
     // piles. A card played rises over the hand while its powers are used, then goes to the
     // discard pile; taken back, it returns to the hand.
     const session = getTableSession()
+    // The cards' backs: the tarot's, or white or black with the title's emblem by the minimal
+    // faces.
+    const backs = $derived(backLook(session.faces))
     // As a change plays, the hand, the cards in play and the discard pile show the incoming
     // state at once, the hand's motion moving each card from where it was (animators/handMotion).
     const showing = $derived(
@@ -699,7 +702,8 @@
                     type="button"
                     class="back"
                     class:live={deckLabel !== undefined}
-                    style:background-image="url({cardBack})"
+                    class:dark-back={backs === 'dark'}
+                    style:background={backBackground(backs)}
                     {@attach session.cardFlights.drawPile}
                     aria-disabled={deckLabel === undefined}
                     aria-label={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
@@ -1270,5 +1274,11 @@
         .cards {
             gap: 3px;
         }
+    }
+
+    /* A black back's pale edge, as a dark face's. */
+    .dark-back {
+        outline: 1.5px solid #f6f2e7;
+        outline-offset: -3px;
     }
 </style>

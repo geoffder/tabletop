@@ -334,7 +334,11 @@
 </script>
 
 {#if cardRules.faceDown(cardId)}
-    <CardBack {width} {height} />
+    <CardBack
+        {width}
+        {height}
+        look={plain && cardRules.backEmblem ? (look.negative ? 'dark' : 'light') : 'tarot'}
+    />
 {:else if cardRules.face}
     <cardRules.face {cardId} {width} {height} {plain} dark={look.negative} />
 {:else}

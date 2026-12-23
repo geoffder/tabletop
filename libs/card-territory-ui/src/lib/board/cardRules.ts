@@ -31,6 +31,9 @@ export type CardRules = {
     artUrl: (cardId: number) => string | undefined
     // A card on the board laid face down, drawn by its back.
     faceDown: (cardId: number) => boolean
+    // The title's emblem, drawn on its cards' backs with the minimal faces, on a white back or a
+    // black one as the faces are light or dark; without it the backs keep the tarot's.
+    backEmblem?: string
     // The title's own faces, in place of the tarot art and the minimal faces.
     face?: Component<FaceProps>
     // Where on a face a lone pyramid would hide what matters; the tarot's, if not given. On a
