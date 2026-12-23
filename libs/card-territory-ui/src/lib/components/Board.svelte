@@ -891,7 +891,9 @@
                             {/if}
                         </g>
                     {/if}
-                    <g {@attach animator.piece(piece.pyramid.id)}>
+                    <!-- The drawing takes no taps: they fall to the pyramid's own hit area when it
+                         is a choice, else to the card it stands on. -->
+                    <g class="piece-art" {@attach animator.piece(piece.pyramid.id)}>
                         <g transform="scale({layout.pieceScale})">
                             <Pyramid
                                 color={piece.color}
@@ -1112,6 +1114,10 @@
     .piece-mark.chosen {
         stroke: var(--ct-target);
         fill: rgb(255 182 72 / 0.14);
+    }
+
+    .piece-art {
+        pointer-events: none;
     }
 
     .piece-hit {
