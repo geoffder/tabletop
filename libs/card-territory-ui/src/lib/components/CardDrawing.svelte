@@ -2,7 +2,7 @@
     import type { Attachment } from 'svelte/attachments'
     import type { Point } from '@tabletop/common'
     import { isMajor, rankOf } from '@tabletop/card-territory'
-    import { cardRules } from '../board/cardRules.js'
+    import { cardRules, type CoinPlace } from '../board/cardRules.js'
     import bannerGroundUrl from '../images/banner-ground.webp'
     import { BANNER_FONT, loadBannerFont } from '../fonts/fonts.js'
     import { coinRadius, coinSlots } from '../board/coins.js'
@@ -31,6 +31,7 @@
         coins,
         table,
         drawCoins = true,
+        place = 'board',
         crop
     }: {
         cardId: number
@@ -49,6 +50,8 @@
         table?: CoinTable
         // Whether its coins are drawn with it, or by the board over the marks on the table.
         drawCoins?: boolean
+        // Where the card is, for the coins it shows there (CoinPlace).
+        place?: CoinPlace
         // A square tile's cut of its art in place of the settled one (board/squareFocus.ts), as
         // the dev harness's /crop page sets it.
         crop?: SquareCut
@@ -56,7 +59,7 @@
 
     const uid = $props.id()
     loadBannerFont()
-    const slots = $derived(coinSlots(cardId))
+    const slots = $derived(coinSlots(cardId, place))
     const radius = $derived(Math.min(width, height) * 0.11)
     const corner = $derived(Math.min(width, height) * 0.06)
     // 0 on a tarot card, 1 on a square tile, between on a card changing shape as it flies.
@@ -357,7 +360,17 @@
     </defs>
     <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner} fill="#e9dfc4"></rect>
     {#if plain}
-        <MinimalFace {cardId} {width} {height} {corner} {coins} {look} {table} {drawCoins} />
+        <MinimalFace
+            {cardId}
+            {width}
+            {height}
+            {corner}
+            {coins}
+            {look}
+            {table}
+            {drawCoins}
+            {place}
+        />
     {:else}
         <!-- Decoded off the frame: a card's art first drawn, as a card is drawn into the hand, would
          otherwise hold up the frame it first paints in (a 3x phone stalled 0.4 s on a draw). -->

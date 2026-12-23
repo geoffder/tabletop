@@ -20,8 +20,13 @@ export type FaceProps = {
 // its faces, what a pyramid on one stands aside from, how a pile of them is grouped, and how long
 // its tall cards are. A title sets them once, as it loads (setCardRules); they default to the
 // tarot's names and art, without coins.
+// Where a card is drawn, for the coins it shows there: in a hand (or played from one), or on the
+// board (or about to be laid there, as a card picked from the hand to lay shows what it will do
+// on the board). Zarcana's royalty is wild in the hand, and only its suit on the board.
+export type CoinPlace = 'hand' | 'board'
+
 export type CardRules = {
-    coinFaces: (cardId: number) => readonly (CoinFace | undefined)[]
+    coinFaces: (cardId: number, place: CoinPlace) => readonly (CoinFace | undefined)[]
     cardName: (cardId: number) => string
     artUrl: (cardId: number) => string | undefined
     // A card on the board laid face down, drawn by its back.

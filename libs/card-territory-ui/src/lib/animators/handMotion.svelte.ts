@@ -178,7 +178,14 @@ export class HandMotion<U extends TableState = TableState> {
         this.plan = { moves, quick }
         return moves.flatMap((move) =>
             'key' in move && move.key !== undefined
-                ? [{ key: move.key, cardId: move.cardId, shape: tallShape() }]
+                ? [
+                      {
+                          key: move.key,
+                          cardId: move.cardId,
+                          shape: tallShape(),
+                          place: 'hand' as const
+                      }
+                  ]
                 : []
         )
     }

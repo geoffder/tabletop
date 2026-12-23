@@ -31,11 +31,12 @@
                         indices={session.cornerIndices}
                         coins={coinSpots(
                             { width, height },
-                            coinSlots(flight.cardId).length,
+                            coinSlots(flight.cardId, flight.place).length,
                             coinEdge(tilt) * lying,
                             true
                         )}
                         table={{ turn, tilt }}
+                        place={flight.place}
                     />
                 </svg>
             </div>

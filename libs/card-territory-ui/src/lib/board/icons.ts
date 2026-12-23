@@ -42,9 +42,24 @@ export type CoinFace =
     | 'cupFortune'
     | 'swordFromDiscard'
     | 'discFromDiscard'
-    | 'discFortune'
     | 'wasteland'
     | 'destroySpace'
+    // Zarcana's majors, as its rulebook's stickers draw them, where no other coin does what they
+    // do: the suits' own drawings within them where the stickers have them.
+    | 'playTwice'
+    | 'drawAgain'
+    | 'drawFour'
+    | 'swordDemand'
+    | 'rodTwice'
+    | 'cupTwice'
+    | 'swordTwice'
+    | 'discUnlimited'
+    | 'hiddenTerritory'
+    | 'reorientNeighbours'
+    | 'destroyTerritory'
+    | 'transport'
+    | 'buildFromHand'
+    | 'mimicDiscard'
 
 function isSuitIcon(face: CoinFace): face is SuitIcon {
     return face === 'cup' || face === 'rod' || face === 'disc' || face === 'sword'
@@ -55,13 +70,17 @@ export function faceTint(face: CoinFace): string | undefined {
     switch (face) {
         case 'cupUnlimited':
         case 'cupFortune':
+        case 'cupTwice':
             return POWER_TINTS.cup
         case 'rodUnlimited':
+        case 'rodTwice':
             return POWER_TINTS.rod
         case 'swordFromDiscard':
+        case 'swordTwice':
+        case 'swordDemand':
             return POWER_TINTS.sword
         case 'discFromDiscard':
-        case 'discFortune':
+        case 'discUnlimited':
             return POWER_TINTS.disc
         default:
             return isSuitIcon(face) ? POWER_TINTS[face] : undefined
@@ -425,6 +444,107 @@ const WING =
     'C4 10.8 4.8 10.6 5.2 10.4 C4.4 11 4.4 12 5.2 12.4 C5.8 12.6 6.6 12.4 7 12.2 ' +
     'C6.6 12.8 6.8 13.6 7.6 13.8 C8.6 13.9 9.8 13.6 10.8 13.4 Z'
 
+// A figure written with a pen's stroke, in a 24-unit box like a coin's, for the counts the
+// stickers print: 2, 3, 4 and 6.
+const FIGURES: Record<number, string> = {
+    2: 'M7.4 7.6 C7.6 4.6 10 3.2 12.4 3.2 C15 3.2 16.8 5 16.8 7.4 C16.8 11.6 8.6 15.4 7.2 20.6 H17.2',
+    3: 'M7.6 5.4 C8.6 3.8 10.4 3.2 12.2 3.2 C14.8 3.2 16.6 4.8 16.6 7 C16.6 9.6 14.4 11 11.6 11 C14.8 11 17 12.6 17 15.4 C17 18.6 14.6 20.6 11.8 20.6 C9.6 20.6 7.8 19.6 7 18',
+    4: 'M14.2 20.6 V3.4 L6.4 15 H18'
+}
+
+// A figure in ink, `size` tall, centred at `x,y`, on a paper ground so it reads over a drawing.
+function figure(value: number, x: number, y: number, size: number, ground = false): IconPart[] {
+    const scale = round(size / 17.4)
+    const transform = `translate(${x} ${y}) scale(${scale}) translate(-12 -11.9)`
+    const d = FIGURES[value] ?? ''
+    return [
+        ...(ground ? [{ d, stroke: 'paper', width: 6.4, transform }] : []),
+        { d, stroke: 'ink', width: 2.6, transform }
+    ]
+}
+
+// A card lying flat on the table, seen from the near side as the stickers draw the board: a
+// parallelogram, its near edge `width` wide at `y`, its far edge set back and over to the right.
+function tile(x: number, y: number, width: number, deep: number, fill: Paint = 'paper'): IconPart {
+    const lean = deep * 0.7
+    return {
+        d: `M${x} ${y} L${round(x + width)} ${y} L${round(x + width + lean)} ${round(y - deep)} L${round(x + lean)} ${round(y - deep)} Z`,
+        fill,
+        stroke: 'ink',
+        width: LINE
+    }
+}
+
+// A zigzag of lightning from its top down to its tip, filled.
+const BOLT = 'M13.4 1.8 L8.6 9.6 H12 L8.4 16.4 L15.8 7.8 H12.4 L16.4 1.8 Z'
+
+// A mushroom cloud: the cap's billows, the column under it and the skirt where it meets the
+// ground.
+const MUSHROOM: IconPart[] = [
+    outlined('M9.6 12.2 C9.8 15 9.4 17.4 8 19.2 H16 C14.6 17.4 14.2 15 14.4 12.2 Z', '#cfc4b0'),
+    outlined(
+        'M5.2 19.6 C6.2 18.4 8 18 9.6 18.4 C10.6 17.6 13.4 17.6 14.4 18.4 C16 18 17.8 18.4 18.8 19.6 ' +
+            'C18.4 20.6 16.6 21 15.4 20.6 C14 21.2 10 21.2 8.6 20.6 C7.4 21 5.6 20.6 5.2 19.6 Z',
+        'paper'
+    ),
+    outlined(
+        'M5.4 9.2 C4.4 7.4 5.6 5.2 7.6 5.2 C8 3.4 10 2.4 11.8 3.2 C13.2 2 15.8 2.4 16.6 4.4 ' +
+            'C18.6 4.4 19.8 6.6 18.8 8.4 C20 9.8 19 12.2 17 12.2 C16.2 13.4 14 13.6 12.8 12.8 ' +
+            'C11.6 13.8 9.2 13.6 8.4 12.4 C6.4 12.8 4.6 11 5.4 9.2 Z',
+        'paper'
+    ),
+    {
+        d: 'M8.2 8 C9.2 7.2 10.6 7.4 11.2 8.2 M13 6.4 C14 5.8 15.4 6.2 15.8 7.2',
+        stroke: 'ink',
+        width: 0.6
+    }
+]
+
+// A burst of spikes round `x,y`, as the Lovers' sticker marks the wasteland.
+function burst(x: number, y: number, inner: number, outer: number, points = 8): IconPart {
+    const corners = Array.from({ length: points * 2 }, (_, index) =>
+        at(x, y, index % 2 === 0 ? outer : inner, (index * 180) / points + 10)
+    )
+    return {
+        d: `M${corners.map(({ x: px, y: py }) => `${px} ${py}`).join(' L')} Z`,
+        fill: 'paper',
+        stroke: 'ink',
+        width: LINE
+    }
+}
+
+// A little square of the Devil's cross, with an arrow turning within it.
+function turningSquare(x: number, y: number, size: number, from: number, to: number): IconPart[] {
+    return [
+        {
+            d: roundRect(round(x - size / 2), round(y - size / 2), size, size, 0.8),
+            fill: 'paper',
+            stroke: 'ink',
+            width: 0.7
+        },
+        ...arcArrow(x, y, size * 0.27, from, to, 1.5, 0.75)
+    ]
+}
+
+// A mirror's frame standing, with a figure's head and shoulders within it, facing `facing` (1
+// right, -1 left): the Doppelganger's two likenesses.
+function likeness(x: number, facing: 1 | -1): IconPart[] {
+    const head = `M${x} 7.6 C${round(x + 1.9 * facing)} 7.6 ${round(x + 2.6 * facing)} 8.8 ${round(x + 2.4 * facing)} 10.2 L${round(x + 3 * facing)} 11.2 L${round(x + 2.3 * facing)} 11.4 C${round(x + 2.2 * facing)} 12.6 ${round(x + 1.2 * facing)} 13.2 ${x} 13 C${round(x - 1.8 * facing)} 13 ${round(x - 2.4 * facing)} 11.4 ${round(x - 2.4 * facing)} 10.2 C${round(x - 2.4 * facing)} 8.8 ${round(x - 1.6 * facing)} 7.6 ${x} 7.6 Z`
+    return [
+        {
+            d: roundRect(round(x - 4.6), 3.6, 9.2, 16.8, 4.2),
+            fill: 'paper',
+            stroke: 'ink',
+            width: LINE
+        },
+        outlined(head, '#cfc4b0'),
+        outlined(
+            `M${round(x - 3.8)} 19.2 C${round(x - 3.6)} 15.8 ${round(x - 2)} 14 ${x} 14 C${round(x + 2)} 14 ${round(x + 3.6)} 15.8 ${round(x + 3.8)} 19.2 Z`,
+            '#cfc4b0'
+        )
+    ]
+}
+
 // The suits' drawings as the minimal faces draw them.
 export const SUIT_ICONS: Record<SuitIcon, IconDrawing> = {
     cup: CUP,
@@ -523,15 +643,102 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
         ...CUP.filter((part) => part.stroke !== 'paper' && part.d !== 'M6 6 H18'),
         ...questionOver(12, 8.6)
     ],
-    // A disc with a question: a card laid face down from the top of the pile.
-    discFortune: [...DISC, ...questionOver(12, 12)],
-    // A pyramid set down in the wasteland beside a card.
-    wasteland: [card(3.2, 4, 8.4, 13.6), standing(17.4, 18.4, 10.4)],
-    // A card struck from the board, its space left empty.
-    destroySpace: [
-        card(7, 4, 10, 16),
-        { d: 'M5.6 6 L18.4 18 M18.4 6 L5.6 18', stroke: POWER_TINTS.sword, width: 1.8 }
+    // Zarcana's Lovers: a pyramid of any size set down by a card, in the wasteland, marked by a
+    // burst.
+    wasteland: [
+        tile(2.6, 19.6, 10.4, 7.4),
+        standing(9.2, 15.2, 9.4, true),
+        burst(17.6, 12.6, 2.4, 5)
     ],
+    // Zarcana's Hanged Man: the space destroyed, a mushroom cloud.
+    destroySpace: MUSHROOM,
     swordFromDiscard: [...placed(SWORD_UPRIGHT, 0.64), ...DISCARD_RING],
+    // The Fool: two cards turned over, unknown, played one after the other.
+    playTwice: [
+        { ...card(3.2, 5.4, 8.8, 13.6), transform: 'rotate(-6 7.6 12.2)' },
+        ...QUESTION.map((part) => ({
+            ...part,
+            transform: 'rotate(-6 7.6 12.2) translate(7.6 12.2) scale(0.6) translate(-12.3 -11.4)'
+        })),
+        { ...card(12, 5.4, 8.8, 13.6), transform: 'rotate(6 16.4 12.2)' },
+        ...QUESTION.map((part) => ({
+            ...part,
+            transform: 'rotate(6 16.4 12.2) translate(16.4 12.2) scale(0.6) translate(-12.3 -11.4)'
+        }))
+    ],
+    // The High Priestess: two cards drawn into the hand, and the turn again, round the foot.
+    drawAgain: [
+        ...fan(9.4, 11.6, 6.8, 9.8, 2, 8.4),
+        ...figure(2, 17.4, 6.4, 6.4, true),
+        ...arcArrow(12, 12, 9.2, 110, 245, 2.4)
+    ],
+    // The Star: four cards drawn into the hand.
+    drawFour: [...fan(9.4, 13.4, 7.4, 10.6, 3, 8.4), ...figure(4, 17.6, 7, 7, true)],
+    // The Emperor: a sword's attack, and cards demanded, up to three.
+    swordDemand: [
+        { ...card(3.4, 3.4, 8.6, 12.4), transform: 'rotate(-14 7.7 9.6)' },
+        ...figure(3, 7.6, 9.6, 6.4).map((part) => ({
+            ...part,
+            transform: `rotate(-14 7.7 9.6) ${part.transform}`
+        })),
+        ...placed(SWORD, 0.78, 3.2, 3)
+    ],
+    // The Chariot: a rod twice.
+    rodTwice: [...placed(ROD, 0.78, -3.8, 0.4), ...placed(ROD, 0.78, 3.8, -0.4)],
+    // Strength: a cup twice.
+    cupTwice: [...placed(CUP, 0.6, -4.6, 0.6), ...placed(CUP, 0.6, 4.6, 0.6)],
+    // Death: a sword twice, crossed.
+    swordTwice: [
+        ...placed(SWORD_UPRIGHT, 0.8).map((part) => ({
+            ...part,
+            transform: `rotate(-38 12 12) ${part.transform}`
+        })),
+        ...placed(SWORD_UPRIGHT, 0.8).map((part) => ({
+            ...part,
+            transform: `rotate(38 12 12) ${part.transform}`
+        }))
+    ],
+    // Temperance: a disc among pyramids, built where the limits would bar it.
+    discUnlimited: [...placed(DISC, 0.56), ...AMONG_PYRAMIDS],
+    // The Wheel of Fortune: a territory laid hidden, a question on it.
+    hiddenTerritory: [
+        tile(2.4, 20, 14.4, 7.8),
+        standing(12.4, 17.6, 14.6),
+        ...questionOver(12.4, 12.6)
+    ],
+    // The Devil: the pyramids of a space and the four beside it, each turned any way.
+    reorientNeighbours: [
+        ...turningSquare(12, 4.6, 6, 30, 300),
+        ...turningSquare(4.6, 12, 6, 210, 120),
+        ...turningSquare(12, 12, 6, 30, 300),
+        ...turningSquare(19.4, 12, 6, 30, 300),
+        ...turningSquare(12, 19.4, 6, 210, 120)
+    ],
+    // The Tower: a territory struck down, whoever stands on it.
+    destroyTerritory: [
+        tile(2.4, 20.4, 14.6, 7.6),
+        standing(14.2, 17.6, 7.4, true),
+        standing(8.8, 18.2, 5.6),
+        { d: BOLT, fill: 'paper', stroke: 'ink', width: LINE }
+    ],
+    // The Moon: a territory, with its pyramids, carried off to another space.
+    transport: [
+        tile(1.6, 21, 7.4, 4.6),
+        tile(9.8, 21, 7.4, 4.6),
+        tile(5.6, 15.2, 7.4, 4.6),
+        tile(10.4, 9.4, 8.6, 5.4),
+        standing(16.4, 7.8, 6),
+        { d: 'M8.2 11.6 C7 9 8.6 6.4 11.4 5.6', stroke: 'ink', width: 1 },
+        { d: 'M10.6 4.2 L12.6 5.4 L10.8 7 Z', fill: 'ink', stroke: 'ink', width: 0.6 }
+    ],
+    // The Sun: a card from the hand laid as a territory.
+    buildFromHand: [
+        ...fan(7.6, 8.6, 5.6, 8, 2, 8.4),
+        tile(8.6, 21, 11.4, 6.4),
+        standing(15.8, 18.6, 7.4),
+        ...arcArrow(9, 14, 6.6, 95, 175, 2.2)
+    ],
+    // The Doppelganger: a likeness in a mirror, the last card discarded taken on.
+    mimicDiscard: [...likeness(6.6, 1), ...likeness(17.4, -1)],
     discFromDiscard: [...placed(DISC, 0.6), ...DISCARD_RING]
 }

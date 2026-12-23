@@ -32,9 +32,13 @@ A title fills in what the library asks of it and draws nothing of the table itse
   piles and the board (`animators/cardFlights.svelte.ts`) and the hand's motion
   (`animators/handMotion.svelte.ts`).
 - **The cards**: `CardDrawing.svelte` draws a card from the title's `setCardRules`: the 1909
-  Rider-Waite-Smith tarot (public domain) with its crops, coins, minimal faces and corner numbers
-  by default; or, for another deck (Zark City's), the title's own face component, its dodge
+  Rider-Waite-Smith tarot (public domain) with its crops, coins (by where the card is: in a hand,
+  or on the board), minimal faces and corner numbers by default; or, for another deck (Zark City's), the title's own face component, its dodge
   circles, its pile groups and its tall card's length.
+- **Words**: what the panels say for the same deed in every title (`words/`): the history's
+  verbs and how it names pyramids (`describer.ts`, with the session's `describer`), the power
+  prompts and how the board's marks are asked for (`powerPrompts.ts`), and the choice labels
+  (`useLabels.ts`); `ChoiceButtons.svelte` offers the choices, pictured on a phone.
 - **Pyramids and the grid**: pyramid geometry and pre-rendered looks in six colours
   (`board/pyramid.ts`, `board/looks.ts`), the card shapes laid in a basket weave or a plain grid
   (`board/geometry.ts`), and the pyramids laid out on each card clear of what it shows

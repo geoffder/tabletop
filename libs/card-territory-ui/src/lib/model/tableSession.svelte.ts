@@ -18,7 +18,9 @@ import {
 } from '@tabletop/card-territory'
 import { CardFlights } from '../animators/cardFlights.svelte.js'
 import { HandMotion } from '../animators/handMotion.svelte.js'
-import { cardLayout, type CardLayout } from '../board/geometry.js'
+import { cardLayout, type CardLayout, tableFacing } from '../board/geometry.js'
+import type { Describer } from '../words/describer.js'
+import type { CoinPlace } from '../board/cardRules.js'
 import { LayoutMemory } from '../board/placement.js'
 import { boardView, type BoardView } from '../board/view.js'
 import { coinLook } from '../board/coinLook.svelte.js'
@@ -331,6 +333,26 @@ export abstract class CardTableSession<
         return shared ? `${name} (${faction.color})` : name
     }
 
+    // How the history and the waiting panel name colours and the way pyramids point.
+    describer: Describer = $derived.by(() => {
+        const faction = (factionId: number) => this.gameState.faction(factionId)
+        const shared = (playerId: string) =>
+            this.gameState.factions.filter((each) => each.playerId === playerId).length > 1
+        const layout = this.layout
+        return {
+            factionName: (factionId) => this.factionLabel(factionId),
+            possessive: (factionId) => {
+                const { playerId, color } = faction(factionId)
+                const name = this.getPlayerName(playerId)
+                return shared(playerId) ? `${name}'s ${color}` : `${name}'s`
+            },
+            playerName: (playerId) => this.getPlayerName(playerId),
+            samePlayer: (a, b) => faction(a).playerId === faction(b).playerId,
+            colorOf: (factionId) => faction(factionId).color,
+            tableFacing: (facing) => tableFacing(layout, facing)
+        }
+    })
+
     swatchOf(color: Color): string {
         return pyramidPlayerColorPalette[color]?.fill ?? color
     }
@@ -450,6 +472,11 @@ export abstract class CardTableSession<
     abstract readonly deckAction: DeckAction
     abstract readonly drawRoom: number
     abstract cardLetter(cardId: number, fromDiscard?: boolean): string | undefined
+    // Where a card by the hand counts as being, for the coins it shows: in the hand, unless the
+    // title says it is about to be laid on the board, or is in play for the power it has there.
+    coinPlaceInHand(_cardId: number, _inPlay: boolean): CoinPlace {
+        return 'hand'
+    }
     abstract tapHandCard(cardId: number): void
     abstract tapDiscard(cardId: number): void
     abstract tapPoolCard(cardId: number): void

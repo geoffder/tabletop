@@ -1,6 +1,7 @@
 <script lang="ts">
     import { cardRules } from '../board/cardRules.js'
     import { coinSlots, coinSpots } from '../board/coins.js'
+    import type { CoinPlace } from '../board/cardRules.js'
     import CardDrawing from './CardDrawing.svelte'
     import SpaceLetter from './SpaceLetter.svelte'
 
@@ -19,6 +20,7 @@
         liftable = true,
         lifted = false,
         letter,
+        place = 'hand',
         onclick
     }: {
         cardId: number
@@ -37,13 +39,15 @@
         lifted?: boolean
         // The letter of the space it goes to, where the offered cards go to several.
         letter?: string
+        // Where the card counts as being, for its coins: in the hand, or as laid on the board.
+        place?: CoinPlace
         onclick?: () => void
     } = $props()
 
     // A tarot card, 140 by 240, or the title's own tall card, as long as it is.
     const long = cardRules.tallLong
     // Where and as large as on the table.
-    const coins = $derived(coinSpots({ width: 140, height: long }, coinSlots(cardId).length))
+    const coins = $derived(coinSpots({ width: 140, height: long }, coinSlots(cardId, place).length))
 </script>
 
 <!-- The face lifts on hover while the hit area stays where the card sits, so the pointer moves
@@ -61,7 +65,16 @@
 >
     <div class="face" aria-hidden="true">
         <svg viewBox="-70 {-long / 2} 140 {long}">
-            <CardDrawing {cardId} width={140} height={long} {plain} {pipNames} {indices} {coins} />
+            <CardDrawing
+                {cardId}
+                width={140}
+                height={long}
+                {plain}
+                {pipNames}
+                {indices}
+                {coins}
+                {place}
+            />
         </svg>
         <!-- Over the card's outline, which would otherwise draw over the part of it on the card. -->
         {#if letter}

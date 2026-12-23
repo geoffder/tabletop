@@ -507,6 +507,7 @@
                     plain={session.plainFaces}
                     pipNames={session.pipNames}
                     indices={session.cornerIndices}
+                    place={session.coinPlaceInHand(cardId, true)}
                     choosable={offeredInPlay(cardId)}
                     offered={offeredInPlay(cardId)}
                     onclick={() => session.tapDiscard(cardId)}
@@ -598,6 +599,7 @@
                                     plain={session.plainFaces}
                                     pipNames={session.pipNames}
                                     indices={session.cornerIndices}
+                                    place={session.coinPlaceInHand(cardId, false)}
                                     choosable={out
                                         ? offeredInPlay(cardId)
                                         : acting && session.playableCards.has(cardId)}
