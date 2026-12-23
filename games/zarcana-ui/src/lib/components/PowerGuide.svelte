@@ -68,7 +68,7 @@
         {
             power: Power.Chariot,
             name: 'The Chariot',
-            text: 'One pyramid moves once or twice, whichever way it points.'
+            text: 'One pyramid moves once or twice, in any direction, however it points.'
         },
         {
             power: Power.Strength,
