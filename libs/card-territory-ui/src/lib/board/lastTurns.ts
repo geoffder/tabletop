@@ -6,10 +6,12 @@ type Board = TableBoard
 type Pyramid = TablePyramid
 
 // What a title tells the marks of its turns: the colour an action is taken for, if any, and
-// whether it ends a turn.
+// whether it ends a turn. A title without an action that ends turns has a turn end where the
+// next colour acts, the last one once another colour is to play.
 export type TurnRules = {
     factionOf(action: GameAction): number | undefined
-    endsTurn(action: GameAction): boolean
+    endsTurn?(action: GameAction): boolean
+    toPlay?: number
 }
 
 // The colour an action was taken for, for actions that carry one.
@@ -31,18 +33,23 @@ export type TurnChange = {
 // A turn's actions, from the first to its End turn.
 type TurnSpan = { factionId: number; first: number; last: number }
 
-function finishedTurns(actions: readonly GameAction[], rules: TurnRules): TurnSpan[] {
+export function finishedTurns(actions: readonly GameAction[], rules: TurnRules): TurnSpan[] {
     const turns: TurnSpan[] = []
     let open: TurnSpan | undefined
     actions.forEach((action, index) => {
         const factionId = rules.factionOf(action)
         if (factionId === undefined) return
-        if (open?.factionId !== factionId) open = { factionId, first: index, last: index }
-        if (rules.endsTurn(action)) {
-            turns.push({ ...open, last: index })
+        if (open?.factionId !== factionId) {
+            if (open && !rules.endsTurn) turns.push(open)
+            open = { factionId, first: index, last: index }
+        }
+        open.last = index
+        if (rules.endsTurn?.(action)) {
+            turns.push(open)
             open = undefined
         }
     })
+    if (open && !rules.endsTurn && open.factionId !== rules.toPlay) turns.push(open)
     return turns
 }
 
@@ -53,7 +60,7 @@ export function recentTurns<T extends GameState>(
     actions: readonly GameAction[],
     mine: ReadonlySet<number>,
     limit: number,
-    rules: TurnRules & { boardOf(state: T): Board; toPlay?: number }
+    rules: TurnRules & { boardOf(state: T): Board }
 ): TurnChange[] {
     const turns = finishedTurns(actions, rules)
     const own = mine.size > 0 ? mine : new Set(rules.toPlay === undefined ? [] : [rules.toPlay])

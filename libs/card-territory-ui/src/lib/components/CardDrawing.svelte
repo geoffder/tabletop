@@ -11,6 +11,7 @@
     import type { MinimalStyle } from '../board/emblems.js'
     import { minimalLook } from '../board/minimalLook.svelte.js'
     import MinimalFace from './MinimalFace.svelte'
+    import CardBack from './CardBack.svelte'
     import PowerCoin, { type CoinTable } from './PowerCoin.svelte'
     import { coinLook } from '../board/coinLook.svelte.js'
     import { INDEX_EDGE, indexColours, indexMark, indexPlace } from '../board/indexFigures.js'
@@ -329,171 +330,159 @@
     const ASYNC_DECODING: Record<string, string> = { decoding: 'async' }
 </script>
 
-<defs>
-    <pattern
-        id="{uid}-ground"
-        patternUnits="userSpaceOnUse"
-        x={banner.x}
-        y={banner.y}
-        width={groundTile.width}
-        height={groundTile.height}
-    >
-        <image
-            href={bannerGroundUrl}
+{#if cardRules.faceDown(cardId)}
+    <CardBack {width} {height} />
+{:else}
+    <defs>
+        <pattern
+            id="{uid}-ground"
+            patternUnits="userSpaceOnUse"
+            x={banner.x}
+            y={banner.y}
             width={groundTile.width}
             height={groundTile.height}
-            preserveAspectRatio="none"
-        ></image>
-    </pattern>
-    <clipPath id="{uid}-clip">
-        <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner}></rect>
-    </clipPath>
-</defs>
-<rect x={-width / 2} y={-height / 2} {width} {height} rx={corner} fill="#e9dfc4"></rect>
-{#if plain}
-    <MinimalFace {cardId} {width} {height} {corner} {coins} {look} {table} {drawCoins} />
-{:else}
-    <!-- Decoded off the frame: a card's art first drawn, as a card is drawn into the hand, would
-         otherwise hold up the frame it first paints in (a 3x phone stalled 0.4 s on a draw). -->
-    <image
-        {...ASYNC_DECODING}
-        href={cardRules.artUrl(cardId)}
-        x={art.x}
-        y={art.y}
-        width={art.width}
-        height={art.height}
-        preserveAspectRatio="xMidYMid slice"
-        clip-path="url(#{uid}-clip)"
-    ></image>
-    {#if drawCoins}
-        {#each slots as kind, index (index)}
-            {@const at = coins?.[index] ?? {
-                x: -width / 2 + radius * 1.35 + index * radius * 2.05,
-                y: -height / 2 + radius * 1.35
-            }}
-            <PowerCoin
-                {kind}
-                x={at.x}
-                y={at.y}
-                r={coins ? coinRadius() : radius}
-                thickness={coins ? coinLook.thickness : 0}
-                {table}
-            />
-        {/each}
-    {/if}
-    {#if indexText && index}
-        {@const { ink, edge } = indexColours(cardId)}
-        {#each indexCorners as turn (turn)}
-            <g
-                class="index"
-                transform="rotate({turn}) translate({index.x} {index.y}) scale({textScale})"
-            >
-                {#each ['edge', 'ink'] as layer (layer)}
-                    <text
-                        x={index.textX * 10}
-                        y={index.textY * 10}
-                        font-size={index.font * 10}
-                        font-family={lettering.family}
-                        font-weight={lettering.weight}
-                        fill={layer === 'edge' ? edge : ink}
-                        stroke={layer === 'edge' ? edge : ink}
-                        stroke-width={index.font *
-                            (layer === 'edge' ? lettering.ink + INDEX_EDGE * 2 : lettering.ink) *
-                            10}
-                        stroke-linejoin="round">{indexText}</text
-                    >
-                {/each}
-            </g>
-        {/each}
-    {/if}
-    {#if coins && drawnBanner}
-        <!-- Framed inside the tarot art's frame; on a square tile, cut inside it, under a line
-             alone. -->
-        <g clip-path="url(#{uid}-clip)" opacity={bannerShown < 1 ? bannerShown : undefined}>
-            <rect
-                x={banner.x}
-                y={banner.y}
-                width={banner.width}
-                height={banner.height}
-                fill="url(#{uid}-ground)"
-                stroke={shape < 1 ? '#1c1512' : 'none'}
-                stroke-opacity={shape > 0 ? 1 - shape : undefined}
-                stroke-width={banner.line}
-            ></rect>
-            {#if shape > 0}
-                <line
-                    x1={banner.x}
-                    x2={banner.x + banner.width}
-                    y1={banner.y}
-                    y2={banner.y}
-                    stroke="#1c1512"
-                    stroke-opacity={shape < 1 ? shape : undefined}
-                    stroke-width={banner.line}
-                ></line>
-            {/if}
-        </g>
-        {#if numeralColumn > 0}
-            <g opacity={shape < 1 ? shape : undefined}>
-                <g
-                    transform="translate({banner.x +
-                        numeralMiddle} {banner.middle}) scale({textScale *
-                        numeralSqueeze} {textScale})"
-                >
-                    <text
-                        text-anchor="middle"
-                        {@attach measureNumeral}
-                        dy={banner.font * NUMERAL_SIZE * 0.35 * 10}
-                        font-size={banner.font * NUMERAL_SIZE * 10}
-                        font-family={lettering.family}
-                        font-weight={lettering.weight}
-                        stroke={lettering.ink ? '#1c1512' : undefined}
-                        stroke-width={banner.font * NUMERAL_SIZE * lettering.ink * 10}
-                        stroke-linejoin="round"
-                        fill="#1c1512">{numeralGlyph}</text
-                    >
-                </g>
-            </g>
-        {/if}
-        <g
-            transform="translate({nameSpan.middle} {banner.middle +
-                banner.font * 0.35}) scale({textScale})"
-            opacity={bannerShown < 1 ? bannerShown : undefined}
         >
-            <!-- Its baseline set by the group, as the letters' own shifts (a lifted J) would
-                 otherwise stand in for a shift on the text. -->
-            <text
-                text-anchor="middle"
-                font-size={banner.font * 10}
-                lengthAdjust="spacingAndGlyphs"
-                {@attach fitTo(nameSpan.room * 10, `${bannerWords.before} ${bannerWords.after}`)}
-                font-family={lettering.family}
-                font-weight={lettering.weight}
-                stroke={lettering.ink ? '#1c1512' : undefined}
-                stroke-width={banner.font * lettering.ink * 10}
-                stroke-linejoin="round"
-                letter-spacing={banner.font * 0.06 * 10}
-                fill="#1c1512"
-                >{#each lettered(bannerWords.before) as part, index (index)}<tspan
-                        font-size={part.size ? banner.font * part.size * 10 : undefined}
-                        stroke={part.ink ? '#1c1512' : undefined}
-                        stroke-width={part.ink
-                            ? banner.font * (lettering.ink + part.ink) * 10
-                            : undefined}
-                        stroke-linejoin={part.ink ? 'round' : undefined}
-                        dx={part.dx ? banner.font * part.dx * 10 : undefined}
-                        dy={part.dy ? banner.font * part.dy * 10 : undefined}>{part.text}</tspan
-                    >{/each}{#if bannerWords.after !== undefined}<tspan
-                        font-size={banner.font * 0.52 * 10}
-                        font-family="Georgia, 'Times New Roman', serif"
-                        font-weight="700"
-                        font-style="italic"
+            <image
+                href={bannerGroundUrl}
+                width={groundTile.width}
+                height={groundTile.height}
+                preserveAspectRatio="none"
+            ></image>
+        </pattern>
+        <clipPath id="{uid}-clip">
+            <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner}></rect>
+        </clipPath>
+    </defs>
+    <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner} fill="#e9dfc4"></rect>
+    {#if plain}
+        <MinimalFace {cardId} {width} {height} {corner} {coins} {look} {table} {drawCoins} />
+    {:else}
+        <!-- Decoded off the frame: a card's art first drawn, as a card is drawn into the hand, would
+         otherwise hold up the frame it first paints in (a 3x phone stalled 0.4 s on a draw). -->
+        <image
+            {...ASYNC_DECODING}
+            href={cardRules.artUrl(cardId)}
+            x={art.x}
+            y={art.y}
+            width={art.width}
+            height={art.height}
+            preserveAspectRatio="xMidYMid slice"
+            clip-path="url(#{uid}-clip)"
+        ></image>
+        {#if drawCoins}
+            {#each slots as kind, index (index)}
+                {@const at = coins?.[index] ?? {
+                    x: -width / 2 + radius * 1.35 + index * radius * 2.05,
+                    y: -height / 2 + radius * 1.35
+                }}
+                <PowerCoin
+                    {kind}
+                    x={at.x}
+                    y={at.y}
+                    r={coins ? coinRadius() : radius}
+                    thickness={coins ? coinLook.thickness : 0}
+                    {table}
+                />
+            {/each}
+        {/if}
+        {#if indexText && index}
+            {@const { ink, edge } = indexColours(cardId)}
+            {#each indexCorners as turn (turn)}
+                <g
+                    class="index"
+                    transform="rotate({turn}) translate({index.x} {index.y}) scale({textScale})"
+                >
+                    {#each ['edge', 'ink'] as layer (layer)}
+                        <text
+                            x={index.textX * 10}
+                            y={index.textY * 10}
+                            font-size={index.font * 10}
+                            font-family={lettering.family}
+                            font-weight={lettering.weight}
+                            fill={layer === 'edge' ? edge : ink}
+                            stroke={layer === 'edge' ? edge : ink}
+                            stroke-width={index.font *
+                                (layer === 'edge'
+                                    ? lettering.ink + INDEX_EDGE * 2
+                                    : lettering.ink) *
+                                10}
+                            stroke-linejoin="round">{indexText}</text
+                        >
+                    {/each}
+                </g>
+            {/each}
+        {/if}
+        {#if coins && drawnBanner}
+            <!-- Framed inside the tarot art's frame; on a square tile, cut inside it, under a line
+             alone. -->
+            <g clip-path="url(#{uid}-clip)" opacity={bannerShown < 1 ? bannerShown : undefined}>
+                <rect
+                    x={banner.x}
+                    y={banner.y}
+                    width={banner.width}
+                    height={banner.height}
+                    fill="url(#{uid}-ground)"
+                    stroke={shape < 1 ? '#1c1512' : 'none'}
+                    stroke-opacity={shape > 0 ? 1 - shape : undefined}
+                    stroke-width={banner.line}
+                ></rect>
+                {#if shape > 0}
+                    <line
+                        x1={banner.x}
+                        x2={banner.x + banner.width}
+                        y1={banner.y}
+                        y2={banner.y}
                         stroke="#1c1512"
-                        stroke-width={banner.font * 0.035 * 10}
-                        stroke-linejoin="round"
-                        rotate="0 -30 -30 0"
-                        dx={ofShift}
-                        dy={ofSteps}>{' of '}</tspan
-                    >{#each lettered(bannerWords.after) as part, index (index)}<tspan
+                        stroke-opacity={shape < 1 ? shape : undefined}
+                        stroke-width={banner.line}
+                    ></line>
+                {/if}
+            </g>
+            {#if numeralColumn > 0}
+                <g opacity={shape < 1 ? shape : undefined}>
+                    <g
+                        transform="translate({banner.x +
+                            numeralMiddle} {banner.middle}) scale({textScale *
+                            numeralSqueeze} {textScale})"
+                    >
+                        <text
+                            text-anchor="middle"
+                            {@attach measureNumeral}
+                            dy={banner.font * NUMERAL_SIZE * 0.35 * 10}
+                            font-size={banner.font * NUMERAL_SIZE * 10}
+                            font-family={lettering.family}
+                            font-weight={lettering.weight}
+                            stroke={lettering.ink ? '#1c1512' : undefined}
+                            stroke-width={banner.font * NUMERAL_SIZE * lettering.ink * 10}
+                            stroke-linejoin="round"
+                            fill="#1c1512">{numeralGlyph}</text
+                        >
+                    </g>
+                </g>
+            {/if}
+            <g
+                transform="translate({nameSpan.middle} {banner.middle +
+                    banner.font * 0.35}) scale({textScale})"
+                opacity={bannerShown < 1 ? bannerShown : undefined}
+            >
+                <!-- Its baseline set by the group, as the letters' own shifts (a lifted J) would
+                 otherwise stand in for a shift on the text. -->
+                <text
+                    text-anchor="middle"
+                    font-size={banner.font * 10}
+                    lengthAdjust="spacingAndGlyphs"
+                    {@attach fitTo(
+                        nameSpan.room * 10,
+                        `${bannerWords.before} ${bannerWords.after}`
+                    )}
+                    font-family={lettering.family}
+                    font-weight={lettering.weight}
+                    stroke={lettering.ink ? '#1c1512' : undefined}
+                    stroke-width={banner.font * lettering.ink * 10}
+                    stroke-linejoin="round"
+                    letter-spacing={banner.font * 0.06 * 10}
+                    fill="#1c1512"
+                    >{#each lettered(bannerWords.before) as part, index (index)}<tspan
                             font-size={part.size ? banner.font * part.size * 10 : undefined}
                             stroke={part.ink ? '#1c1512' : undefined}
                             stroke-width={part.ink
@@ -502,42 +491,64 @@
                             stroke-linejoin={part.ink ? 'round' : undefined}
                             dx={part.dx ? banner.font * part.dx * 10 : undefined}
                             dy={part.dy ? banner.font * part.dy * 10 : undefined}>{part.text}</tspan
-                        >{/each}{/if}{' '}<tspan
-                    font-size={banner.font * stop.size * 10}
-                    dx={banner.font * stop.gap * 10}
-                    dy={-banner.font * stop.rise * 10}>.</tspan
-                ></text
-            >
-            <!-- Each Q's tail, over the O it is lettered as. -->
-            {#each qTails as tail, index (index)}
-                <g
-                    transform="translate({tail.x -
-                        banner.font * (Q_TAIL.in - Q_TAIL.width / 2) * 10} {-banner.font *
-                        Q_TAIL.up *
-                        10}) rotate({-Q_TAIL.turn}) scale({-Q_TAIL.across} {Q_TAIL.tall})"
+                        >{/each}{#if bannerWords.after !== undefined}<tspan
+                            font-size={banner.font * 0.52 * 10}
+                            font-family="Georgia, 'Times New Roman', serif"
+                            font-weight="700"
+                            font-style="italic"
+                            stroke="#1c1512"
+                            stroke-width={banner.font * 0.035 * 10}
+                            stroke-linejoin="round"
+                            rotate="0 -30 -30 0"
+                            dx={ofShift}
+                            dy={ofSteps}>{' of '}</tspan
+                        >{#each lettered(bannerWords.after) as part, index (index)}<tspan
+                                font-size={part.size ? banner.font * part.size * 10 : undefined}
+                                stroke={part.ink ? '#1c1512' : undefined}
+                                stroke-width={part.ink
+                                    ? banner.font * (lettering.ink + part.ink) * 10
+                                    : undefined}
+                                stroke-linejoin={part.ink ? 'round' : undefined}
+                                dx={part.dx ? banner.font * part.dx * 10 : undefined}
+                                dy={part.dy ? banner.font * part.dy * 10 : undefined}
+                                >{part.text}</tspan
+                            >{/each}{/if}{' '}<tspan
+                        font-size={banner.font * stop.size * 10}
+                        dx={banner.font * stop.gap * 10}
+                        dy={-banner.font * stop.rise * 10}>.</tspan
+                    ></text
                 >
-                    <text
-                        text-anchor="middle"
-                        font-size={banner.font * 10}
-                        font-family={lettering.family}
-                        font-weight={lettering.weight}
-                        stroke={lettering.ink ? '#1c1512' : undefined}
-                        stroke-width={banner.font * lettering.ink * 10}
-                        stroke-linejoin="round"
-                        fill="#1c1512">,</text
+                <!-- Each Q's tail, over the O it is lettered as. -->
+                {#each qTails as tail, index (index)}
+                    <g
+                        transform="translate({tail.x -
+                            banner.font * (Q_TAIL.in - Q_TAIL.width / 2) * 10} {-banner.font *
+                            Q_TAIL.up *
+                            10}) rotate({-Q_TAIL.turn}) scale({-Q_TAIL.across} {Q_TAIL.tall})"
                     >
-                </g>
-            {/each}
-        </g>
+                        <text
+                            text-anchor="middle"
+                            font-size={banner.font * 10}
+                            font-family={lettering.family}
+                            font-weight={lettering.weight}
+                            stroke={lettering.ink ? '#1c1512' : undefined}
+                            stroke-width={banner.font * lettering.ink * 10}
+                            stroke-linejoin="round"
+                            fill="#1c1512">,</text
+                        >
+                    </g>
+                {/each}
+            </g>
+        {/if}
     {/if}
+    <rect
+        x={-width / 2}
+        y={-height / 2}
+        {width}
+        {height}
+        rx={corner}
+        fill="none"
+        stroke="rgb(30 20 10 / 0.55)"
+        stroke-width={edgeLine}
+    ></rect>
 {/if}
-<rect
-    x={-width / 2}
-    y={-height / 2}
-    {width}
-    {height}
-    rx={corner}
-    fill="none"
-    stroke="rgb(30 20 10 / 0.55)"
-    stroke-width={edgeLine}
-></rect>
