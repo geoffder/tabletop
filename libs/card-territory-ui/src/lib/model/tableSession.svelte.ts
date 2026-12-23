@@ -279,7 +279,7 @@ export abstract class CardTableSession<
     // the turn moves on, or the state shown changes.
     private lookedAt: { factionId: number; at: string } | undefined = $state()
     private get lookedAtKey(): string {
-        return `${this.turnFaction?.id}:${this.gameState.actionCount}:${this.isViewingHistory}`
+        return `${this.turnFaction?.id}:${this.gameState.machineState}:${this.isViewingHistory}`
     }
     shownHandFaction: FactionOf<U> | undefined = $derived.by(() => {
         const looked = this.lookedAt
