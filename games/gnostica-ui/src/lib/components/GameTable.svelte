@@ -3,7 +3,7 @@
     import { GameSession } from '@tabletop/frontend-components'
     import { assert } from '@tabletop/common'
     import type { GnosticaProjectedState, HydratedGnosticaGameState } from '@tabletop/gnostica'
-    import { setTableSession, TableFrame, type ViewToggle } from '@tabletop/card-territory-ui'
+    import { autoMinionsToggle, setTableSession, TableFrame } from '@tabletop/card-territory-ui'
     import History from './History.svelte'
     import PlayersPanel from './PlayersPanel.svelte'
     import Header from './Header.svelte'
@@ -25,14 +25,7 @@
     setTableSession(mounted)
     const session = getGameSession()
 
-    const extraToggles: ViewToggle[] = [
-        {
-            label: 'Auto-pick minions',
-            icon: 'auto',
-            pressed: () => session.autoMinions,
-            onToggle: () => session.toggleAutoMinions()
-        }
-    ]
+    const extraToggles = [autoMinionsToggle(session)]
 </script>
 
 <TableFrame {extraToggles}>

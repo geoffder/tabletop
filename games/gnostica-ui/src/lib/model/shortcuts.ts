@@ -8,15 +8,8 @@ import {
     type Space,
     UseKind
 } from '@tabletop/gnostica'
-import {
-    choiceKey,
-    choiceLabel,
-    destinationOf,
-    spaceTargetKey,
-    pieceKey,
-    targetOf,
-    theCard
-} from './useChoices.js'
+import { choiceKey, choiceLabel, destinationOf, targetOf, theCard } from './useChoices.js'
+import { spaceTargetKey, pieceTargetKey } from '@tabletop/card-territory-ui'
 
 // A use the Chariot, Strength, Death or Sun makes of two powers at once.
 export function isCombined(use: PowerUse): boolean {
@@ -79,7 +72,7 @@ function splits(state: HydratedGnosticaGameState, use: PowerUse): Split[] {
                     label: `Move ${first.distance} with the first rod`,
                     minion: first.minionId,
                     partner: second.minionId,
-                    target: pieceKey(use.pieceId),
+                    target: pieceTargetKey(use.pieceId),
                     ...(destination ? { destination } : {})
                 }
             ]
@@ -99,7 +92,7 @@ function splits(state: HydratedGnosticaGameState, use: PowerUse): Split[] {
                     label: `Grow to ${sizeWord(use.pieceId, 1)}`,
                     minion: first,
                     partner: second,
-                    target: pieceKey(use.pieceId)
+                    target: pieceTargetKey(use.pieceId)
                 }
             ]
         }
@@ -122,7 +115,7 @@ function splits(state: HydratedGnosticaGameState, use: PowerUse): Split[] {
                     label: `Shrink to ${sizeWord(use.pieceId, -damage)}`,
                     minion: first,
                     partner: second,
-                    target: pieceKey(use.pieceId)
+                    target: pieceTargetKey(use.pieceId)
                 })
             }
             return result

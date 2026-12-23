@@ -5,7 +5,6 @@ import {
     ActionType,
     ActivateCard,
     Bid,
-    cardValue,
     DrawCards,
     EndTurn,
     Facing,
@@ -50,7 +49,10 @@ import { chariotStopOf, powerShowOf } from '$lib/board/powerShow.js'
 import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
 import {
     CardTableSession,
+    alikeUses,
     type CardPool,
+    distinctUses,
+    MinionChoosing,
     type PowerScene,
     type PowerShow,
     type TableBoard,
@@ -65,14 +67,13 @@ import {
     minionOf,
     overkill,
     takenCardOf,
-    pieceKey,
     spaceKey,
-    spaceTargetKey,
     targetOf,
     theCard,
     turnedPiece,
     withFacing
 } from './useChoices.js'
+import { pieceTargetKey, spaceTargetKey } from '@tabletop/card-territory-ui'
 import {
     chosenChoice,
     chosenCard,
@@ -184,14 +185,6 @@ export class GnosticaGameSession extends CardTableSession<
 
     protected viewPreferences() {
         return this.preferences
-    }
-
-    // Every minion's targets offered at once, the minion acting picked (TARGET_FIRST, Judgement),
-    // rather than the minion chosen first.
-    autoMinions: boolean = $derived(this.preferences.values.autoMinions)
-
-    toggleAutoMinions() {
-        this.preferences.set({ autoMinions: !this.autoMinions })
     }
 
     // ---- What the shared hand and piles ask ----
@@ -318,83 +311,37 @@ export class GnosticaGameSession extends CardTableSession<
     // card, then the lowest.
     private alikeUses: ReadonlyMap<string, PowerUse[]> = $derived.by(() => {
         if (!this.targetFirst) return new Map()
-        const groups = new Map<string, PowerUse[]>()
-        for (const use of this.singleUses) {
-            // What it acts on and where it goes are part of it: a rod's minions push their own
-            // ways, and the Hermit's territory is the one its minion targets.
-            const destination = destinationOf(this.gameState, use)
-            const key = [
-                targetOf(this.gameState, use),
-                destination ? spaceKey(destination) : '',
-                choiceKey(withoutMinion(use))
-            ].join(' ')
-            groups.set(key, [...(groups.get(key) ?? []), use])
-        }
-        const alike = new Map<string, PowerUse[]>()
-        for (const uses of groups.values()) {
-            const best = uses.reduce((held, use) => (this.actsBetter(use, held) ? use : held))
-            alike.set(choiceKey(best), uses)
-        }
-        return alike
+        // What it acts on and where it goes are part of it: a rod's minions push their own ways,
+        // and the Hermit's territory is the one its minion targets.
+        return alikeUses(
+            this.singleUses,
+            (use) => {
+                const destination = destinationOf(this.gameState, use)
+                return [
+                    targetOf(this.gameState, use),
+                    destination ? spaceKey(destination) : '',
+                    choiceKey(withoutMinion(use))
+                ].join(' ')
+            },
+            choiceKey,
+            (use, than) => this.usesBetter(use, than)
+        )
     })
 
-    private distinctUses: PowerUse[] = $derived.by(() => {
-        if (!this.targetFirst) return this.singleUses
-        const keys = new Set(this.alikeUses.keys())
-        const seen = new Set<string>()
-        return this.singleUses.filter((use) => {
-            const key = choiceKey(use)
-            if (!keys.has(key) || seen.has(key)) return false
-            seen.add(key)
-            return true
-        })
-    })
-
-    // The minion with the most pips, then the one on the most valuable card, then the lowest.
-    private strongest(minionIds: number[]): number | undefined {
-        const rank = (minion: number) => {
-            const pyramid = this.gameState.board.pyramid(minion)
-            const card = pyramid && this.gameState.board.territoryAt(pyramid)
-            return [pieceSize(minion), card ? cardValue(card.cardId) : 0, -minion]
-        }
-        let best: number | undefined
-        for (const minion of minionIds) {
-            if (best === undefined) {
-                best = minion
-                continue
-            }
-            const a = rank(minion)
-            const b = rank(best)
-            const index = a.findIndex((value, at) => value !== b[at])
-            if (index >= 0 && a[index]! > b[index]!) best = minion
-        }
-        return best
-    }
+    private distinctUses: PowerUse[] = $derived(
+        this.targetFirst
+            ? distinctUses(this.singleUses, this.alikeUses, choiceKey)
+            : this.singleUses
+    )
 
     // Of two uses alike but for their minions: the one whose pyramid acted on is its own minion,
-    // then the one with the larger minions, then on the more valuable cards, then the lowest.
-    private actsBetter(use: PowerUse, than: PowerUse): boolean {
-        const rank = (candidate: PowerUse) => {
-            const minions = minionsOf(candidate)
-            const acted = 'pieceId' in candidate ? candidate.pieceId : undefined
-            const ranks = minions.map((minion) => {
-                const pyramid = this.gameState.board.pyramid(minion)
-                const card = pyramid && this.gameState.board.territoryAt(pyramid)
-                return [
-                    minion === acted ? 1 : 0,
-                    pieceSize(minion),
-                    card ? cardValue(card.cardId) : 0,
-                    -minion
-                ]
-            })
-            return [0, 1, 2, 3].map((at) => ranks.reduce((sum, rank) => sum + rank[at]!, 0))
-        }
-        const a = rank(use)
-        const b = rank(than)
-        for (let index = 0; index < a.length; index++) {
-            if (a[index] !== b[index]) return a[index]! > b[index]!
-        }
-        return false
+    // then the one with the stronger minions (the shared actsBetter).
+    private usesBetter(use: PowerUse, than: PowerUse): boolean {
+        const ranking = (candidate: PowerUse) => ({
+            minions: minionsOf(candidate),
+            ...('pieceId' in candidate ? { acted: candidate.pieceId } : {})
+        })
+        return this.actsBetter(ranking(use), ranking(than))
     }
 
     // The halves on offer: with targets offered at once, those alike but for their first minion
@@ -445,89 +392,47 @@ export class GnosticaGameSession extends CardTableSession<
         }))
     ])
 
-    // The minions able to act, whether or not one is to be chosen.
-    private ableMinions: number[] = $derived([
-        ...new Set(
-            this.firstChoices
-                .map((choice) => choice.minion)
-                .filter((minion) => minion !== undefined)
-        )
-    ])
-
-    // The minions with something to do; a step without a minion (the World) goes straight on.
     // Judgement's minion only sets how many cards it takes back, so with Auto-pick minions on
     // the one taking the most acts with no choice made.
     private pickedRecall: boolean = $derived(
         this.autoMinions && this.currentPower === PowerKind.Recall
     )
 
-    minionChoices: number[] = $derived(this.pickedRecall ? [] : this.ableMinions)
-
-    selectedMinion: number | undefined = $derived.by(() => {
-        if (this.pickedRecall) return this.strongest(this.ableMinions)
-        const minion = chosenMinion(this.play.current)
-        if (minion !== undefined && this.minionChoices.includes(minion)) return minion
-        // With Auto-pick minions off the player always chooses the minion, even a lone one.
-        if (!this.autoMinions) return undefined
-        const [only] = this.minionChoices
-        return this.minionChoices.length === 1 ? only : undefined
+    // The minion, the target and what it offers there, chosen as in every title whose powers
+    // minions use.
+    private chooser = new MinionChoosing<Choice>({
+        options: () => this.firstChoices,
+        autoMinions: () => this.autoMinions,
+        targetFirst: () => this.targetFirst,
+        picksMinion: () => this.pickedRecall,
+        chosenMinion: () => chosenMinion(this.play.current),
+        chosenTarget: () => chosenTarget(this.play.current),
+        strongest: (minions) => this.strongestMinion(minions),
+        pieceSpace: (pieceId) => this.gameState.board.pyramid(pieceId)
     })
 
-    private minionChoicesOf: Choice[] = $derived.by(() => {
-        if (this.minionChoices.length === 0) return this.firstChoices
-        const minion = this.selectedMinion
-        return minion === undefined
-            ? []
-            : this.firstChoices.filter((choice) => choice.minion === minion)
-    })
+    get minionChoices(): number[] {
+        return this.chooser.minionChoices
+    }
 
-    targetChoices: ReadonlySet<string> = $derived(
-        new Set(this.minionChoicesOf.map((choice) => choice.target))
-    )
+    get selectedMinion(): number | undefined {
+        return this.chooser.selectedMinion
+    }
 
-    selectedTarget: string | undefined = $derived.by(() => {
-        const target = chosenTarget(this.play.current)
-        if (target !== undefined && this.targetChoices.has(target)) return target
-        return this.onlyTarget
-    })
+    get targetChoices(): ReadonlySet<string> {
+        return this.chooser.targetChoices
+    }
 
-    // The one pyramid or space a chosen minion can act on, chosen with it so it needs no second
-    // tap, as when the minion can only turn or move itself; or the one target of a power whose
-    // minion only lends its reach. Not where a card is to be chosen, as the cards are offered
-    // with the minion anyway.
-    private onlyTarget: string | undefined = $derived.by(() => {
-        if (this.selectedMinion === undefined && !this.targetFirst) return undefined
-        const [only, ...more] = this.targetChoices
-        if (only === undefined || more.length > 0) return undefined
-        if (!only.startsWith('piece:') && !only.startsWith('space:')) return undefined
-        return this.minionChoicesOf.some((choice) => choice.card !== undefined) ? undefined : only
-    })
+    get selectedTarget(): string | undefined {
+        return this.chooser.selectedTarget
+    }
 
-    // What the player may do first to the target chosen, one entry per use apart from
-    // orientation.
-    // What the target chosen offers. A pyramid standing on a space that is a target too offers
-    // the territory's uses after its own: the pyramid covers the middle of the card, so a tap on
-    // it is the likeliest way to pick either.
-    private targetedChoices: Choice[] = $derived.by(() => {
-        const target = this.selectedTarget
-        if (target === undefined) return []
-        const under = this.spaceUnder(target)
-        const seen = new Map<string, Choice>()
-        for (const wanted of [target, under]) {
-            if (wanted === undefined) continue
-            for (const choice of this.minionChoicesOf) {
-                if (choice.target === wanted && !seen.has(choice.key)) seen.set(choice.key, choice)
-            }
-        }
-        return [...seen.values()]
-    })
+    private get minionChoicesOf(): Choice[] {
+        return this.chooser.ofMinion
+    }
 
-    private spaceUnder(target: string): string | undefined {
-        if (!target.startsWith('piece:')) return undefined
-        const pyramid = this.gameState.board.pyramid(Number(target.slice('piece:'.length)))
-        if (!pyramid) return undefined
-        const space = spaceTargetKey(pyramid)
-        return this.targetChoices.has(space) ? space : undefined
+    private get targetedChoices(): Choice[] {
+        return this.chooser.targeted
     }
 
     private chosenFirst: Choice | undefined = $derived.by(() => {
@@ -565,21 +470,18 @@ export class GnosticaGameSession extends CardTableSession<
     private finishingAlike: ReadonlyMap<string, PowerUse[]> = $derived.by(() => {
         const half = this.selectedHalf
         if (!half || !this.targetFirst) return new Map()
-        const groups = new Map<string, PowerUse[]>()
-        for (const { use } of half.completions) {
-            const destination = destinationOf(this.gameState, use)
-            const key = [
-                destination ? spaceKey(destination) : '',
-                choiceKey(withoutMinion(use))
-            ].join(' ')
-            groups.set(key, [...(groups.get(key) ?? []), use])
-        }
-        const alike = new Map<string, PowerUse[]>()
-        for (const uses of groups.values()) {
-            const best = uses.reduce((held, use) => (this.actsBetter(use, held) ? use : held))
-            alike.set(choiceKey(best), uses)
-        }
-        return alike
+        return alikeUses(
+            half.completions.map((completion) => completion.use),
+            (use) => {
+                const destination = destinationOf(this.gameState, use)
+                return [
+                    destination ? spaceKey(destination) : '',
+                    choiceKey(withoutMinion(use))
+                ].join(' ')
+            },
+            choiceKey,
+            (use, than) => this.usesBetter(use, than)
+        )
     })
 
     // The combined uses the chosen partner can finish the half with, or with targets offered at
@@ -910,7 +812,7 @@ export class GnosticaGameSession extends CardTableSession<
             minionsOf(alike).includes(credit)
         )
         const use = crediting.reduce<PowerUse | undefined>(
-            (held, alike) => (held === undefined || this.actsBetter(alike, held) ? alike : held),
+            (held, alike) => (held === undefined || this.usesBetter(alike, held) ? alike : held),
             undefined
         )
         return use ? { ...choice, key: choiceKey(use), use } : choice
@@ -1090,7 +992,7 @@ export class GnosticaGameSession extends CardTableSession<
     tapPiece(pieceId: number) {
         if (this.quiet) return
         if (this.isChoosingOption) {
-            if (this.orientable.has(pieceId)) this.play.set(withTarget({}, pieceKey(pieceId)))
+            if (this.orientable.has(pieceId)) this.play.set(withTarget({}, pieceTargetKey(pieceId)))
             return
         }
         if (!this.canUsePower) return
@@ -1105,7 +1007,7 @@ export class GnosticaGameSession extends CardTableSession<
             }
             return
         }
-        const key = pieceKey(pieceId)
+        const key = pieceTargetKey(pieceId)
         // A target once the minion is chosen, or at once where no minion is to be chosen.
         const targeting = this.selectedMinion !== undefined || this.minionChoices.length === 0
         if (targeting && this.boardTargets.has(key)) {

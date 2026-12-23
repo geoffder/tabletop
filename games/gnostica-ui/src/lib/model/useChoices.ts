@@ -1,3 +1,4 @@
+import { pieceTargetKey, spaceTargetKey } from '@tabletop/card-territory-ui'
 import {
     cardName,
     cardValue,
@@ -28,14 +29,6 @@ function theTerritory(state: HydratedGnosticaGameState, space: Space): string {
 
 export function spaceKey(space: Space): string {
     return `${space.x},${space.y}`
-}
-
-export function pieceKey(pieceId: number): string {
-    return `piece:${pieceId}`
-}
-
-export function spaceTargetKey(space: Space): string {
-    return `space:${spaceKey(space)}`
 }
 
 // The minion acting in a use: the first, for uses two minions share.
@@ -74,7 +67,7 @@ export function takenCardOf(use: PowerUse): { card: number; fromDiscard?: true }
 export function targetOf(state: HydratedGnosticaGameState, use: PowerUse): string {
     switch (use.kind) {
         case UseKind.CreatePyramid:
-            return use.copyOf === undefined ? spaceTargetKey(use) : pieceKey(use.copyOf)
+            return use.copyOf === undefined ? spaceTargetKey(use) : pieceTargetKey(use.copyOf)
         case UseKind.Move:
         case UseKind.GrowPyramid:
         case UseKind.AttackPyramid:
@@ -82,7 +75,7 @@ export function targetOf(state: HydratedGnosticaGameState, use: PowerUse): strin
         case UseKind.Replace:
         case UseKind.RelocatePyramid:
         case UseKind.Trade:
-            return pieceKey(use.pieceId)
+            return pieceTargetKey(use.pieceId)
         case UseKind.PushTerritory:
         case UseKind.RelocateTerritory:
             return spaceTargetKey(targetSpaceOf(state.board.requirePyramid(use.minionId)))
