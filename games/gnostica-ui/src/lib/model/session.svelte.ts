@@ -266,6 +266,12 @@ export class GnosticaGameSession extends GameSession<
         this.preferences.set({ turnedBoard: !this.turnedBoard })
     }
 
+    // The minimal faces in place of the tarot art, light or dark as last shown (light if never),
+    // or the tarot art again.
+    toggleMinimalFaces() {
+        this.preferences.set({ plainFaces: !this.plainFaces })
+    }
+
     // The minimal faces light or dark, or the tarot art again when those already shown are picked.
     pickMinimalFaces(faces: 'light' | 'dark') {
         if (this.faces === faces) this.preferences.set({ plainFaces: false })
