@@ -1,6 +1,6 @@
 <script lang="ts">
     import { minimalLook } from '$lib/board/minimalLook.svelte.js'
-    import { COIN_THICKNESS, coinLook } from '$lib/board/coinLook.svelte.js'
+    import { coinLook } from '$lib/board/coinLook.svelte.js'
     import { untrack } from 'svelte'
     import type { Attachment } from 'svelte/attachments'
     import {
@@ -139,21 +139,9 @@
             onToggle: () => session.toggleAutoMinions()
         }
     ]
-    // The minimal faces washed in their suits' colours, where the player picks it.
-    $effect.pre(() => {
-        minimalLook.colour = session.colourWash ? 'wash' : 'mono'
-    })
-    $effect.pre(() => {
-        minimalLook.negative = session.darkFaces
-    })
-    // The coins on the cards thick, or flat where the player picks it, and at the player's size.
-    $effect.pre(() => {
-        coinLook.thickness = session.flatCoins ? 0 : COIN_THICKNESS
-    })
-    $effect.pre(() => {
-        coinLook.size = session.coinSize
-        coinLook.placedSize = session.coinSize
-    })
+    // The cards' faces and coins as the player picks them.
+    minimalLook.preferences = session
+    coinLook.preferences = session
     // As 1.3, never 1.30000001.
     const sizeLabel = (size: number) => `×${Number(size.toFixed(2))}`
 
@@ -207,9 +195,6 @@
         coinLook.placedSize = size
         if (size !== session.coinSize) session.setCoinSize(size)
     }
-    $effect(() => {
-        if (!menuOpen) sizeOpen = false
-    })
     // The slider's touches are kept from the board's pan and zoom, as the list's are.
     const keepTouches: Attachment<HTMLElement> = (node) => {
         const keep = (event: Event) => event.stopPropagation()
@@ -241,12 +226,16 @@
     // The view toggles sit in a menu over the board's corner, which stays open until a tap
     // elsewhere or Escape, so several can be changed in one go.
     let menuOpen = $state(false)
+    function closeMenu() {
+        menuOpen = false
+        sizeOpen = false
+    }
     const closeOnTapOff: Attachment<HTMLElement> = (node) => {
         const away = (event: PointerEvent) => {
-            if (!(event.target instanceof Node) || !node.contains(event.target)) menuOpen = false
+            if (!(event.target instanceof Node) || !node.contains(event.target)) closeMenu()
         }
         const escape = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') menuOpen = false
+            if (event.key === 'Escape') closeMenu()
         }
         window.addEventListener('pointerdown', away, true)
         window.addEventListener('keydown', escape)
@@ -450,7 +439,7 @@
                                 aria-label="View options"
                                 aria-haspopup="menu"
                                 aria-expanded={menuOpen}
-                                onclick={() => (menuOpen = !menuOpen)}
+                                onclick={() => (menuOpen ? closeMenu() : (menuOpen = true))}
                             >
                                 <svg
                                     viewBox="0 0 16 16"

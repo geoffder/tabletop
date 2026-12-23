@@ -1,6 +1,7 @@
 <script lang="ts">
     // Every card face side by side, to look the deck over. Not part of the game.
     import { ALL_CARDS } from '@tabletop/gnostica'
+    import { afterNavigate } from '$app/navigation'
     import { page } from '$app/state'
     import { coinSlots, coinSpots } from '$lib/board/coins.js'
     import { MINIMAL_STYLE, type MinimalStyle } from '$lib/board/emblems.js'
@@ -33,9 +34,10 @@
     // The tarot art in place of the minimal faces (?faces=tarot), and the coins' size and
     // thickness (?coinSize=1.45&coinThickness=0.28).
     const plain = $derived(params.get('faces') !== 'tarot')
-    $effect(() => {
-        coinLook.size = Number(params.get('coinSize') ?? 1)
-        coinLook.thickness = Number(params.get('coinThickness') ?? COIN_THICKNESS)
+    afterNavigate(({ to }) => {
+        const given = to?.url.searchParams
+        coinLook.size = Number(given?.get('coinSize') ?? 1)
+        coinLook.thickness = Number(given?.get('coinThickness') ?? COIN_THICKNESS)
     })
 </script>
 
