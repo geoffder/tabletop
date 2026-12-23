@@ -13,12 +13,7 @@
     import MinimalFace from './MinimalFace.svelte'
     import PowerCoin, { type CoinTable } from './PowerCoin.svelte'
     import { coinLook } from '$lib/board/coinLook.svelte.js'
-    import {
-        INDEX_INKS,
-        indexLook,
-        indexMark,
-        OUTLINE_WIDTHS
-    } from '$lib/board/indexLook.svelte.js'
+    import { INDEX_EDGE, indexColours, indexMark, indexPlace } from '$lib/board/indexFigures.js'
 
     // A card's face inside an SVG, centred on 0,0 and upright: the tarot art with the powers'
     // coins in its upper left corner, as the stickers go, or a minimal face (MinimalFace). A
@@ -314,27 +309,21 @@
     // A pip's number in its top right corner, as a playing card's index, and again in its bottom
     // left, turned, where a card in the fan, the next covering its right half, still shows it; not
     // there when a name banner at its foot names the card. Placed as the minimal faces' numbers
-    // (MinimalFace) and lettered as the banners are, whose old-style figures stand shorter than
-    // the minimal faces' sans: set larger, so the tall 6 and 8 are as tall as those, the short 2
-    // and 10 about two thirds, and the figures' whole span, from the 8's top to the 4's tail,
-    // centred where the minimal faces' figures are.
+    // (MinimalFace) and lettered as the banners are (board/indexFigures).
     const indexText = $derived(indices ? indexMark(cardId) : undefined)
-    // The tall figures' height in IM Fell English SC, against a sans figure's, about 0.6 of the
-    // size to 0.7; and how far the figures' baseline sits below their span's middle.
-    const INDEX_FIGURE_SCALE = 1.17
-    const INDEX_FIGURE_DROP = 0.18
     const index = $derived.by(() => {
+        if (indexText === undefined) return undefined
         const between = (upright: number, onSquare: number) =>
             upright + (onSquare - upright) * shape
-        const font = between(19.5, 17) * INDEX_FIGURE_SCALE
-        const inset = between(10, 9)
-        // The numbers' middles, across from the card's sides and down from its top.
-        const middle = -height / 2 + between(17, 15)
-        return { font, right: width / 2 - inset, middle }
+        return indexPlace(
+            indexText,
+            between(19.5, 17),
+            width / 2 - between(10, 9),
+            -height / 2 + between(17, 15),
+            lettering.ink / 2
+        )
     })
-    const indexCorners = $derived(
-        indexLook.foot === 'none' || drawnBanner ? ['head'] : ['head', indexLook.foot]
-    )
+    const indexCorners = $derived(drawnBanner ? [0] : [0, 180])
     // SVGImageElement takes `decoding` as HTML images do, though Svelte's types leave it out.
     const ASYNC_DECODING: Record<string, string> = { decoding: 'async' }
 </script>
@@ -391,33 +380,24 @@
             />
         {/each}
     {/if}
-    {#if indexText}
-        {@const ink = INDEX_INKS[indexLook.fill]}
-        {@const edge = INDEX_INKS[indexLook.fill === 'black' ? 'white' : 'black']}
-        {@const outline = OUTLINE_WIDTHS[indexLook.outline]}
-        {#each indexCorners as corner (corner)}
-            {@const { font } = index}
-            {@const at =
-                corner === 'head'
-                    ? { x: index.right, y: index.middle, anchor: 'end', turn: 0 }
-                    : corner === 'upright'
-                      ? { x: -index.right, y: -index.middle, anchor: 'start', turn: 0 }
-                      : { x: -index.right, y: -index.middle, anchor: 'end', turn: 180 }}
+    {#if indexText && index}
+        {@const { ink, edge } = indexColours(cardId)}
+        {#each indexCorners as turn (turn)}
             <g
                 class="index"
-                transform="translate({at.x} {at.y}) rotate({at.turn}) scale({textScale})"
+                transform="rotate({turn}) translate({index.x} {index.y}) scale({textScale})"
             >
-                {#each outline > 0 ? ['outline', 'ink'] : ['ink'] as layer (layer)}
+                {#each ['edge', 'ink'] as layer (layer)}
                     <text
-                        text-anchor={at.anchor}
-                        dy={font * INDEX_FIGURE_DROP * 10}
-                        font-size={font * 10}
+                        x={index.textX * 10}
+                        y={index.textY * 10}
+                        font-size={index.font * 10}
                         font-family={lettering.family}
                         font-weight={lettering.weight}
-                        fill={layer === 'outline' ? edge : ink}
-                        stroke={layer === 'outline' ? edge : ink}
-                        stroke-width={font *
-                            (layer === 'outline' ? lettering.ink + outline * 2 : lettering.ink) *
+                        fill={layer === 'edge' ? edge : ink}
+                        stroke={layer === 'edge' ? edge : ink}
+                        stroke-width={index.font *
+                            (layer === 'edge' ? lettering.ink + INDEX_EDGE * 2 : lettering.ink) *
                             10}
                         stroke-linejoin="round">{indexText}</text
                     >

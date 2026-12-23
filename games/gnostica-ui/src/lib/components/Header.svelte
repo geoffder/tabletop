@@ -5,12 +5,6 @@
     import { PlayerName } from '@tabletop/frontend-components'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import PowerGuide from './PowerGuide.svelte'
-    import {
-        INDEX_FEET,
-        INDEX_FILLS,
-        INDEX_OUTLINES,
-        indexLook
-    } from '$lib/board/indexLook.svelte.js'
 
     const session = getGameSession()
     // Full screen draws a second header in its dialog; each anchors its own guide.
@@ -49,26 +43,6 @@
     </div>
 
     <div class="flex items-center gap-x-2">
-        {#if session.isDeveloperHarness && session.cornerIndices && !session.plainFaces}
-            <!-- The dev harness's trial of the corner numbers' looks (board/indexLook). -->
-            <div class="index-trial">
-                <select aria-label="Corner number colour" bind:value={indexLook.fill}>
-                    {#each INDEX_FILLS as option (option.value)}
-                        <option value={option.value}>{option.label}</option>
-                    {/each}
-                </select>
-                <select aria-label="Corner number outline" bind:value={indexLook.outline}>
-                    {#each INDEX_OUTLINES as option (option.value)}
-                        <option value={option.value}>{option.label}</option>
-                    {/each}
-                </select>
-                <select aria-label="Bottom corner number" bind:value={indexLook.foot}>
-                    {#each INDEX_FEET as option (option.value)}
-                        <option value={option.value}>{option.label}</option>
-                    {/each}
-                </select>
-            </div>
-        {/if}
         <div class="header-grid grid text-[18px] max-sm:text-[14px]">
             {#if session.hasLocalSelection || session.undoableAction}
                 <button type="button" onclick={() => session.undo()} class="header-button"
@@ -137,23 +111,6 @@
 
     .guide-button .dot {
         fill: var(--gn-table-ink);
-    }
-
-    .index-trial {
-        display: flex;
-        gap: 4px;
-        letter-spacing: normal;
-    }
-
-    .index-trial select {
-        padding: 1px 18px 1px 4px;
-        border: 1px solid rgb(214 181 104 / 0.5);
-        border-radius: 4px;
-        background-color: var(--gn-panel);
-        background-position: right 2px center;
-        color: var(--gn-table-ink);
-        font-size: 11px;
-        line-height: 1.2;
     }
 
     .header-button {
