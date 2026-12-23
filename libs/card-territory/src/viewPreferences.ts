@@ -48,3 +48,15 @@ export const TABLE_VIEW_DEFAULTS: TableViewValues = {
     coinSize: 1,
     recentTurns: true
 }
+
+// How a player likes to choose the minion using a power, for the titles whose powers minions use
+// (Gnostica, Zarcana): spread beside the table's view.
+export const MINION_PREFERENCES = {
+    // A power's targets offered at once, every pyramid and space the viewer's minions reach, the
+    // minion acting picked for them; otherwise the minion is chosen first.
+    autoMinions: Type.Boolean()
+}
+
+export type MinionValues = { autoMinions: boolean }
+
+export const MINION_DEFAULTS: MinionValues = { autoMinions: false }

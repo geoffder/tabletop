@@ -9,7 +9,11 @@ A title fills in what the library asks of it and draws nothing of the table itse
   the viewer acts for (from the title's `awaits`), the hand shown and the colours' labels; the
   staged choices kept for the viewer who made them (`ownSelection`); playing, taking back and
   swapping a card from the hand; and the action panel's state (`ended`, `acting`, `lastLine`, from
-  the title's `describeAction`). It declares what else the shared components read: the hand, piles and pool, the board, the choices on
+  the title's `describeAction`); and, for a title whose powers minions use, Auto-pick minions and
+  the minions' ranking. `MinionChoosing` (`model/minionChoosing.svelte.ts`) chooses who uses a
+  power and on what, minion first or, with Auto-pick, every minion's targets at once (the uses
+  alike but for their minion offered once, by `alikeUses`). It declares what else the shared
+  components read: the hand, piles and pool, the board, the choices on
   it, the last turns' marks and the spaces that won. Its preferences spread the shared view
   settings (`TABLE_VIEW_PREFERENCES` in `@tabletop/card-territory`). A title's `GameTable` calls
   `setTableSession` with it.

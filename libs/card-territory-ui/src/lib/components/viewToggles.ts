@@ -21,3 +21,16 @@ export type ViewToggle = {
     // Left out of the menu while it would do nothing.
     hidden?: () => boolean
 }
+
+// The view menu's row for Auto-pick minions, in a title whose powers minions use.
+export function autoMinionsToggle(session: {
+    readonly autoMinions: boolean
+    toggleAutoMinions(): void
+}): ViewToggle {
+    return {
+        label: 'Auto-pick minions',
+        icon: 'auto',
+        pressed: () => session.autoMinions,
+        onToggle: () => session.toggleAutoMinions()
+    }
+}

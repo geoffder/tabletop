@@ -9,8 +9,11 @@ Two players, nine cards with the Chariot, the Moon, the Lovers and the Tower amo
 stacked on the Eight of Rods. Alice holds the Fool, the Emperor, the Queen of Swords, the Two of Cups
 and Judgement.
 
-- Tap the Chariot (it holds Alice's medium pyramid): its two moves are offered, the minion picked
-  for you. Move to a marked space, then again, or Done.
+- Tap the Chariot (it holds Bob's medium pyramid): the panel asks which pyramid uses it, the medium
+  marked. Tap it: its two moves are offered. Move to a marked space, then again, or Done.
+- Turn on **Auto-pick minions** in the view menu and play the Emperor: the Three of Rods and Alice's
+  large on the Seven of Swords are marked at once, with no pyramid to choose; tap one and the
+  pyramid that reaches it attacks.
 - Play the Fool: turn over two cards, each played if any pyramid can.
 - Play the Emperor with a pyramid lying towards Bob's: attack and demand cards; Bob chooses which.
 - Play the Queen of Swords: royalty from the hand is wild, any suit's power.
