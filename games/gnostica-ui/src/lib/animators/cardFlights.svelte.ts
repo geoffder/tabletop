@@ -29,16 +29,6 @@ export const TAROT_SHAPE: FlyingShape = { width: CARD_SHORT, height: CARD_LONG, 
 // The width a flying card is drawn at, scaled to each spot it passes.
 export const FLYER_WIDTH = 120
 
-// The hand parting for a card flying out of it: how far clear of it the cards in its way go
-// (pixels), and how long after it lands they have to close up.
-const HAND_MARGIN = 4
-const HAND_CLOSE = 0.3
-const HAND_LEAD = 0.14
-// How quickly the cards in its way follow where they should be (s), and how far ahead along
-// its way they look for it.
-const HAND_EASE = 0.06
-const HAND_AHEAD = [0, 0.05, 0.1, 0.15]
-
 // How tall a card is for its width, `square` of the way from a tarot card to a square tile.
 const tallness = (square: number) => CARD_LONG / CARD_SHORT + (1 - CARD_LONG / CARD_SHORT) * square
 // How far a flying card has changed shape `t` of the way: once it is off, and done before it
@@ -54,17 +44,10 @@ function reshaped(t: number): number {
 export class CardFlights {
     flying: Flight[] = $state([])
 
-    private readonly handCards = new Map<number, HTMLElement>()
     private readonly factionCards = new Map<number, HTMLElement>()
     private readonly flyers = new Map<string, HTMLElement>()
     private drawPileNode: HTMLElement | undefined
-    // Cards of the hand parted for a card flying out of it, put back when the move ends.
-    private parted: HTMLElement[] = []
     private discardPileNode: HTMLElement | undefined
-
-    handCard(cardId: number): Attachment<HTMLElement> {
-        return (node) => register(this.handCards, cardId, node)
-    }
 
     faction(factionId: number): Attachment<HTMLElement> {
         return (node) => register(this.factionCards, factionId, node)
@@ -85,20 +68,6 @@ export class CardFlights {
         this.discardPileNode = node
         return () => {
             if (this.discardPileNode === node) this.discardPileNode = undefined
-        }
-    }
-
-    // The face of a card in the hand shown, to hide as it flies off.
-    handFace(cardId: number): HTMLElement | undefined {
-        return this.handCards.get(cardId)?.querySelector<HTMLElement>('.face') ?? undefined
-    }
-
-    fromHand(cardId: number): SpotOf | undefined {
-        const face = this.handFace(cardId)
-        if (!face) return undefined
-        return () => {
-            const tilt = parseFloat(getComputedStyle(face).getPropertyValue('--tilt')) || 0
-            return spotOf(face, tilt)
         }
     }
 
@@ -170,133 +139,6 @@ export class CardFlights {
         return node
     }
 
-    // The hand parts for a card flying out of it, over `time` from `at`. The cards after it in
-    // the fan, drawn over it, slide right together as far as uncovers its way out, so it rises
-    // out from under them rather than through them; those before it lie under it, and it flies
-    // over them. A card in play over the hand (the card played from it, and any lying on it)
-    // that its way crosses slides aside, the shorter way. They start `lead` before it leaves, so
-    // they are out of its way as it goes; each frame they make way for where it is and is about
-    // to be, wherever they are themselves moving to, and ease back once it has passed.
-    partHand(
-        timeline: gsap.core.Timeline,
-        cardId: number,
-        from: SpotOf,
-        to: SpotOf,
-        { at, time, lead }: { at: number; time: number; lead: number }
-    ) {
-        const own = this.handCards.get(cardId)
-        if (!own) return
-        const later = [...this.handCards]
-            .filter(
-                ([other, node]) =>
-                    other !== cardId &&
-                    !node.closest('.slot.out') &&
-                    own.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING
-            )
-            .map(([, node]) => node)
-        const inPlay = [
-            ...[...this.handCards.values()].filter((node) => node.closest('.slot.out')),
-            ...document.querySelectorAll<HTMLElement>('.in-play .played')
-        ]
-        // The fan's cards over it go right together; each card in play goes its own way.
-        const groups: { nodes: HTMLElement[]; way: number; shift: number }[] = [
-            ...(later.length > 0 ? [{ nodes: later, way: 1, shift: 0 }] : []),
-            ...inPlay.map((node) => ({ nodes: [node], way: 0, shift: 0 }))
-        ]
-        if (groups.length === 0) return
-        for (const group of groups) this.parted.push(...group.nodes)
-        const ease = gsap.parseEase(FLIGHT_EASE)
-        const faceOf = (node: HTMLElement) =>
-            (node.querySelector<HTMLElement>('.face svg') ?? node).getBoundingClientRect()
-        const whole = time + HAND_CLOSE
-        const clock = { elapsed: -lead }
-        let before = -lead
-        const frame = () => {
-            const elapsed = clock.elapsed
-            const step = Math.max(0, elapsed - before)
-            before = elapsed
-            const start = from()
-            const end = to()
-            // Where the flying card is and is about to be, while it flies.
-            const boxes =
-                start && end && elapsed < time
-                    ? HAND_AHEAD.map((ahead) => {
-                          const flight = flightAt(
-                              start,
-                              end,
-                              Math.min(1, ease(Math.max(0, elapsed) / time) + ahead)
-                          )
-                          const turn = (flight.turn * Math.PI) / 180
-                          const cos = Math.abs(Math.cos(turn))
-                          const sin = Math.abs(Math.sin(turn))
-                          const across = (cos * flight.width + sin * flight.height) / 2
-                          const down =
-                              ((sin * flight.width + cos * flight.height) / 2) * flight.squash
-                          return {
-                              left: flight.x - across,
-                              right: flight.x + across,
-                              top: flight.y - down,
-                              bottom: flight.y + down
-                          }
-                      })
-                    : []
-            const most = (start?.width ?? 0) * 1.5
-            for (const group of groups) {
-                let target = 0
-                for (const node of group.nodes) {
-                    // Where it is without the way it has made.
-                    const face = faceOf(node)
-                    const left = face.left - group.shift
-                    const right = face.right - group.shift
-                    for (const box of boxes) {
-                        if (
-                            box.right <= left ||
-                            box.left >= right ||
-                            box.bottom <= face.top ||
-                            box.top >= face.bottom
-                        )
-                            continue
-                        const rightward = box.right + HAND_MARGIN - left
-                        const leftward = right + HAND_MARGIN - box.left
-                        if (group.way === 0) group.way = rightward <= leftward ? 1 : -1
-                        target = Math.max(target, group.way > 0 ? rightward : leftward)
-                    }
-                }
-                const goal = Math.min(target, most) * (group.way || 1)
-                group.shift += (goal - group.shift) * (1 - Math.exp(-step / HAND_EASE))
-                if (elapsed >= whole) group.shift = 0
-                for (const node of group.nodes) {
-                    node.style.translate = Math.abs(group.shift) < 0.25 ? '' : `${group.shift}px 0`
-                }
-            }
-        }
-        timeline.to(
-            clock,
-            { elapsed: whole, duration: whole + lead, ease: 'none', onUpdate: frame },
-            at - lead
-        )
-    }
-
-    // How long before a card flies out of the hand the cards in its way start to part: none
-    // where nothing lies in its way, the last card of the fan with no card in play.
-    handLead(cardId: number): number {
-        const own = this.handCards.get(cardId)
-        if (!own) return 0
-        const inWay = [...this.handCards].some(
-            ([other, node]) =>
-                other !== cardId &&
-                (node.closest('.slot.out') !== null ||
-                    own.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)
-        )
-        return inWay || document.querySelector('.in-play .played') ? HAND_LEAD : 0
-    }
-
-    // Puts back the hand's cards parted for a card flying out of it.
-    closeHand() {
-        for (const node of this.parted) node.style.translate = ''
-        this.parted = []
-    }
-
     // Moves a card that has flown, or is about to fly, along the table with the board's drawing
     // of it, from one spot to another over `time` from `at` as `ease` goes: the board draws the
     // part of it on the board, under the pyramids it slides under, and the flying card the part
@@ -343,20 +185,6 @@ export class CardFlights {
         timeline.to(progress, { t: 1, duration: time, ease, onUpdate: write, onStart: write }, at)
         timeline.call(() => (clip.style.clipPath = ''), [], at + time)
     }
-
-    // Where a flyer landed, as the place taking it from there (handFlight) measures a card: with
-    // the margin round a card in hand (HandCard).
-    landed(node: HTMLElement): DOMRect {
-        const box = node.getBoundingClientRect()
-        const width = (box.width * 144) / 140
-        const height = (box.height * 244) / 240
-        return new DOMRect(
-            box.left + (box.width - width) / 2,
-            box.top + (box.height - height) / 2,
-            width,
-            height
-        )
-    }
 }
 
 // Draws a flying card where and as it is on screen: its centre, its size upright, how square it
@@ -376,13 +204,33 @@ function draw(
 ) {
     const tall = tallness(at.square)
     const units = CARD_SHORT + (SQUARE_SIDE - CARD_SHORT) * at.square
-    flight.shape = { width: units, height: units * tall, turn: at.turn, tilt: at.squash }
+    // The drawing follows the shape in steps, not every frame: a card flying between two places
+    // of one shape draws once.
+    const shape = {
+        width: step(units, 2),
+        height: step(units * tall, 2),
+        turn: step(at.turn, 3),
+        tilt: step(at.squash, 0.02)
+    }
+    const was = flight.shape
+    if (
+        was.width !== shape.width ||
+        was.height !== shape.height ||
+        was.turn !== shape.turn ||
+        was.tilt !== shape.tilt
+    ) {
+        flight.shape = shape
+    }
     const drawn = FLYER_WIDTH * tall
     node.style.height = `${drawn}px`
     node.style.transform =
         `translate(${at.x - FLYER_WIDTH / 2}px, ${at.y - drawn / 2}px) ` +
         `scale(1, ${at.squash}) rotate(${at.turn}deg) ` +
         `scale(${at.width / FLYER_WIDTH}, ${at.height / drawn})`
+}
+
+function step(value: number, size: number): number {
+    return Math.round(value / size) * size
 }
 
 // How a flight goes, `t` of the way from one spot to the other: its centre on screen, rising a
@@ -430,6 +278,27 @@ function spotOf(node: HTMLElement, turn = 0): Spot {
         y: box.top + box.height / 2,
         width: (node.offsetWidth * 140) / 144,
         height: (node.offsetHeight * 240) / 244,
+        turn,
+        squash: 1
+    }
+}
+
+// The spot a card by the hand shows at, wherever it is and however it is turned or scaled: the
+// centre of its face, and its size found from the box round it as turned (its face 144 by 244
+// with the card 140 by 240 inside).
+export function spotOfFace(element: HTMLElement): Spot | undefined {
+    const face = element.querySelector<HTMLElement>('.face') ?? element
+    const box = face.getBoundingClientRect()
+    if (box.width <= 0 || box.height <= 0) return undefined
+    const turn = parseFloat(getComputedStyle(face).getPropertyValue('--tilt')) || 0
+    const angle = (turn * Math.PI) / 180
+    const across = box.width / (Math.abs(Math.cos(angle)) + (244 / 144) * Math.abs(Math.sin(angle)))
+    const width = (across * 140) / 144
+    return {
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+        width,
+        height: (width * 240) / 140,
         turn,
         squash: 1
     }
