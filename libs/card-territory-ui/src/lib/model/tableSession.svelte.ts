@@ -255,8 +255,9 @@ export abstract class CardTableSession<
     abstract boardOf(state: T): TableBoard
     abstract pieceFactionOf(pieceId: number): number
     abstract pieceSizeOf(pieceId: number): PyramidSize
-    // Whether an action ends its colour's turn, for the marks of the turns since the viewer's.
-    abstract endsTurn(action: GameAction): boolean
+    // Whether an action ends its colour's turn, for the marks of the turns since the viewer's;
+    // without it, a turn ends where the next colour acts.
+    endsTurn?(action: GameAction): boolean
     // The colour an action is taken for, if any.
     actionFactionOf(action: GameAction): number | undefined {
         return actionFaction(action)
@@ -309,7 +310,9 @@ export abstract class CardTableSession<
                 boardOf: (state) => this.boardOf(state),
                 toPlay: this.gameState.turn?.factionId,
                 factionOf: (action) => this.actionFactionOf(action),
-                endsTurn: (action) => this.endsTurn(action)
+                ...(this.endsTurn
+                    ? { endsTurn: (action: GameAction) => this.endsTurn?.(action) === true }
+                    : {})
             }
         )
         return lastTurnMarks(turns, this.boardOf(this.gameState), {

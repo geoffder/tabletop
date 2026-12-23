@@ -42,6 +42,9 @@ export type CoinFace =
     | 'cupFortune'
     | 'swordFromDiscard'
     | 'discFromDiscard'
+    | 'discFortune'
+    | 'wasteland'
+    | 'destroySpace'
 
 function isSuitIcon(face: CoinFace): face is SuitIcon {
     return face === 'cup' || face === 'rod' || face === 'disc' || face === 'sword'
@@ -58,6 +61,7 @@ export function faceTint(face: CoinFace): string | undefined {
         case 'swordFromDiscard':
             return POWER_TINTS.sword
         case 'discFromDiscard':
+        case 'discFortune':
             return POWER_TINTS.disc
         default:
             return isSuitIcon(face) ? POWER_TINTS[face] : undefined
@@ -392,6 +396,20 @@ const QUESTION: IconPart[] = [
     { d: circle(12.3, 17, 1.35), fill: 'ink' }
 ]
 
+// The question in paper, outlined in ink, small, centred at `x,y`: drawn first wide in ink, then
+// narrower over it.
+function questionOver(x: number, y: number): IconPart[] {
+    return [QUESTION, QUESTION].flatMap((question, layer) =>
+        question.map((part) => ({
+            d: part.stroke ? part.d : circle(12.3, 17, layer === 0 ? 1.95 : 1.35),
+            stroke: part.stroke ? (layer === 0 ? 'ink' : 'paper') : undefined,
+            fill: part.fill ? (layer === 0 ? 'ink' : 'paper') : undefined,
+            width: part.stroke ? (layer === 0 ? 3.9 : 2.4) : undefined,
+            transform: `translate(${x} ${y}) scale(0.5) translate(-12.3 -11.4)`
+        }))
+    )
+}
+
 // Four small pyramids round a suit power: two open, two solid, as the Empress's and Emperor's
 // stickers have them.
 const AMONG_PYRAMIDS: IconPart[] = [
@@ -503,16 +521,16 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
     // The Wheel of Fortune: a cup with a question, the new territory from the top of the pile.
     cupFortune: [
         ...CUP.filter((part) => part.stroke !== 'paper' && part.d !== 'M6 6 H18'),
-        // The question in paper, outlined in ink: drawn first wide in ink, then narrower over it.
-        ...[QUESTION, QUESTION].flatMap((question, layer) =>
-            question.map((part) => ({
-                d: part.stroke ? part.d : circle(12.3, 17, layer === 0 ? 1.95 : 1.35),
-                stroke: part.stroke ? (layer === 0 ? 'ink' : 'paper') : undefined,
-                fill: part.fill ? (layer === 0 ? 'ink' : 'paper') : undefined,
-                width: part.stroke ? (layer === 0 ? 3.9 : 2.4) : undefined,
-                transform: 'translate(12 8.6) scale(0.5) translate(-12.3 -11.4)'
-            }))
-        )
+        ...questionOver(12, 8.6)
+    ],
+    // A disc with a question: a card laid face down from the top of the pile.
+    discFortune: [...DISC, ...questionOver(12, 12)],
+    // A pyramid set down in the wasteland beside a card.
+    wasteland: [card(3.2, 4, 8.4, 13.6), standing(17.4, 18.4, 10.4)],
+    // A card struck from the board, its space left empty.
+    destroySpace: [
+        card(7, 4, 10, 16),
+        { d: 'M5.6 6 L18.4 18 M18.4 6 L5.6 18', stroke: POWER_TINTS.sword, width: 1.8 }
     ],
     swordFromDiscard: [...placed(SWORD_UPRIGHT, 0.64), ...DISCARD_RING],
     discFromDiscard: [...placed(DISC, 0.6), ...DISCARD_RING]

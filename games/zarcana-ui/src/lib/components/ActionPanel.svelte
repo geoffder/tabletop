@@ -156,7 +156,7 @@
         align-items: center;
         gap: 6px;
         padding: 6px 8px;
-        color: var(--zr-ink);
+        color: var(--ct-ink);
         text-align: center;
     }
     .prompt {
@@ -164,7 +164,7 @@
     }
     .hint {
         font-size: 13px;
-        color: var(--zr-ink-quiet);
+        color: var(--ct-ink-quiet);
     }
     .scores {
         display: flex;
@@ -180,20 +180,20 @@
         justify-content: center;
     }
     button {
-        border: 1px solid var(--zr-panel-edge);
-        background: var(--zr-panel);
-        color: var(--zr-ink);
+        border: 1px solid var(--ct-panel-edge);
+        background: var(--ct-panel);
+        color: var(--ct-ink);
         border-radius: 8px;
         padding: 4px 10px;
         font-size: 14px;
     }
     button:hover:not(:disabled) {
-        background: var(--zr-panel-hover);
+        background: var(--ct-panel-hover);
     }
     button:disabled {
         opacity: 0.45;
     }
     button.quiet {
-        color: var(--zr-ink-quiet);
+        color: var(--ct-ink-quiet);
     }
 </style>

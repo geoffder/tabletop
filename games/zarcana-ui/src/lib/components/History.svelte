@@ -25,17 +25,17 @@
         display: flex;
         flex-direction: column;
         gap: 4px;
-        color: var(--zr-ink);
+        color: var(--ct-ink);
         font-size: 13px;
         padding: 6px 8px;
-        background: var(--zr-panel);
-        border: 1px solid var(--zr-panel-edge);
+        background: var(--ct-panel);
+        border: 1px solid var(--ct-panel-edge);
         border-radius: 10px;
         max-height: 70vh;
         overflow-y: auto;
     }
     li {
-        border-bottom: 1px solid var(--zr-panel-rule);
+        border-bottom: 1px solid var(--ct-panel-rule);
         padding-bottom: 3px;
     }
 </style>
