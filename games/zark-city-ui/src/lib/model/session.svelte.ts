@@ -495,16 +495,6 @@ export class ZarkCityGameSession extends CardTableSession<
         return this.getPlayerName(this.gameState.faction(factionId).playerId)
     }
 
-    private act(action: Parameters<typeof this.applyAction>[0]) {
-        this.sending = true
-        void this.applyAction(action).finally(() => {
-            this.sending = false
-        })
-    }
-
-    private sending = $state(false)
-    choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
-
     // ---- What the shared hand and piles read ----
 
     // No card stays in play over the hand: a card built goes straight to the board, and cards
@@ -527,19 +517,42 @@ export class ZarkCityGameSession extends CardTableSession<
         return undefined
     }
 
-    // Hand cards the player may tap now, raised.
-    playableCards: ReadonlySet<number> = $derived.by(() => {
+    // Hand cards the player may tap now.
+    tappableHand: ReadonlySet<number> = $derived.by(() => {
         const hand = this.myFaction?.hand ?? []
         return new Set(hand.filter((cardId) => this.pickable(cardId)))
     })
-    offeredHand: ReadonlySet<number> = $derived(this.playableCards)
+    // Raised above the rest: the cards that may be chosen for a bid or a discard.
+    offeredHand: ReadonlySet<number> = $derived(
+        this.canBid || this.canDiscard ? this.tappableHand : new Set<number>()
+    )
     readonly offeredDiscards: ReadonlySet<number> = new Set()
     readonly pickedCard = undefined
     readonly recallLimit = 0
     readonly canTakePool = false
-    readonly canTakeBackPlay = false
+    // No card stays in play to be taken back or swapped: a card built goes straight to the
+    // board, and cards spent straight to the discards.
+    protected playedCardOf(_action: GameAction): undefined {
+        return undefined
+    }
 
-    async putDownPlay() {}
+    protected playUnused(_cardId: number): boolean {
+        return false
+    }
+
+    protected playActionFor(_cardId: number): undefined {
+        return undefined
+    }
+
+    protected clearPlay() {
+        this.select({})
+    }
+
+    protected takesCard(_action: GameAction): boolean {
+        return false
+    }
+
+    protected readonly usingCardPowers = false
 
     // The draw pile gives the card every turn starts with.
     deckAction: DeckAction = $derived(this.canDrawCard && this.choosing ? 'draw' : undefined)
@@ -592,8 +605,6 @@ export class ZarkCityGameSession extends CardTableSession<
 
     readonly markedMinion = undefined
     readonly cardSpaces: ReadonlyMap<string, string> = new Map()
-    readonly swapping = false
-
     // Zark City's pyramids always stand upright.
     readonly facingFor: FacingChoice | undefined = undefined
     readonly facingOptional = false

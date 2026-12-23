@@ -21,8 +21,9 @@ import {
     UseKind
 } from '@tabletop/zarcana'
 
-// What an action outside any turn did, read from its input and its metadata alone: the bids,
-// the first pyramids, tribute and the final scores. `nameOf` names a colour's player.
+// What an action did, in a line starting from who did it, read from its input and its metadata
+// alone: the history lists the bids, the first pyramids, tribute and the final scores by it, and
+// the panel the last thing that happened. `nameOf` names a colour's player.
 export function describeAction(
     action: GameAction,
     nameOf: (factionId: number) => string
@@ -52,7 +53,8 @@ export function describeAction(
         const to = action.metadata?.toId
         return `${who} handed ${count} card${count === 1 ? '' : 's'} to ${to === undefined ? 'the Emperor' : nameOf(to)}`
     }
-    return describeStep(action)
+    const step = describeStep(action)
+    return step === undefined ? undefined : `${who} ${step}`
 }
 
 // One line of a turn, after the name of the colour taking it; undefined for one history skips.

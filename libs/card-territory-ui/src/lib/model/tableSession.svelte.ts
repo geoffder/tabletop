@@ -234,12 +234,13 @@ export abstract class CardTableSession<
     // What the viewer may tap by the hand now.
     abstract readonly offeredHand: ReadonlySet<number> | ReadonlyMap<number, unknown>
     abstract readonly offeredDiscards: ReadonlySet<number> | ReadonlyMap<number, unknown>
-    abstract readonly playableCards: ReadonlySet<number>
+    // The hand's cards the title lets the viewer tap now; while the card just played is still
+    // unused, every card may be tapped besides, to play in its place (playableCards).
+    abstract readonly tappableHand: ReadonlySet<number>
     abstract readonly picks: readonly number[]
     abstract readonly pickedCard: number | undefined
     abstract readonly recallLimit: number
     abstract readonly cardsInPlay: readonly number[]
-    abstract readonly canTakeBackPlay: boolean
     abstract readonly canTakePool: boolean
     abstract readonly deckAction: DeckAction
     abstract readonly drawRoom: number
@@ -248,8 +249,100 @@ export abstract class CardTableSession<
     abstract tapDiscard(cardId: number): void
     abstract tapPoolCard(cardId: number): void
     abstract tapDeck(): void
-    abstract putDownPlay(): Promise<void>
     abstract letGo(): void
+
+    // ---- Playing from the hand, the same in every title ----
+
+    // A choice of the viewer's on its way to the server.
+    protected sending = $state(false)
+    // Whether the player is choosing: nothing of theirs on its way, and nothing playing out.
+    choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
+
+    // Sends a choice, the player waiting until it is on its way.
+    protected act(action: Parameters<typeof this.applyAction>[0]) {
+        this.sending = true
+        void this.applyAction(action).finally(() => {
+            this.sending = false
+        })
+    }
+
+    // The card an action played from the hand, if it played one.
+    protected abstract playedCardOf(action: GameAction): number | undefined
+    // Whether a card in play has had none of its powers used yet.
+    protected abstract playUnused(cardId: number): boolean
+    // The action playing a card from the hand now, if the card may be played now.
+    protected abstract playActionFor(
+        cardId: number
+    ): Parameters<typeof this.applyAction>[0] | undefined
+    // Lets go of everything chosen for the card in play.
+    protected abstract clearPlay(): void
+    // Whether an action took up a card whose powers are used next (played it or activated it),
+    // and whether such a card's powers are being used now.
+    protected abstract takesCard(action: GameAction): boolean
+    protected abstract readonly usingCardPowers: boolean
+
+    // Whether the card just played may be put back, before any of its powers is used.
+    canTakeBackPlay: boolean = $derived.by(() => {
+        const played = this.undoableAction
+        const cardId = played === undefined ? undefined : this.playedCardOf(played)
+        return cardId !== undefined && this.cardsInPlay.includes(cardId) && this.playUnused(cardId)
+    })
+
+    // Hand cards the viewer may tap now: the title's, or, while the card just played is still
+    // unused, every one, to play in its place.
+    playableCards: ReadonlySet<number> = $derived.by(() =>
+        this.canTakeBackPlay ? new Set(this.actingFaction?.hand ?? []) : this.tappableHand
+    )
+
+    // Whether a card in play is being swapped for another from the hand.
+    swapping = $state(false)
+
+    // Another card tapped while one just played is still out, before any of its powers is used:
+    // the one out goes back to the hand and the card tapped is played instead. Throughout
+    // (`swapping`), until the new card is in play, the panel holds still.
+    protected async swapPlay(cardId: number) {
+        this.clearPlay()
+        this.swapping = true
+        try {
+            await tick()
+            await this.undoCommittedAction()
+            await this.waitForVisibleTransitionSettled()
+            const action = this.playActionFor(cardId)
+            if (!action) return
+            this.sending = true
+            await this.applyAction(action)
+            await this.waitForVisibleTransitionSettled()
+        } finally {
+            this.sending = false
+            this.swapping = false
+        }
+    }
+
+    // Puts the card just played back in the hand, as a drag of another card of the hand begins
+    // while it is out, before any of its powers is used, as a tap on that card would; settled
+    // once the hand it went back to shows, so a card dropped up out of the hand plays from it.
+    async putDownPlay() {
+        if (this.updatingVisibleState || !this.canTakeBackPlay) return
+        this.clearPlay()
+        await this.undoCommittedAction()
+        await this.waitForVisibleTransitionSettled()
+    }
+
+    // The action that took up the card whose powers are being used, if Undo can reach it.
+    protected cardTaken: GameAction | undefined = $derived.by(() => {
+        if (!this.usingCardPowers) return undefined
+        return this.undoableTargets.find((action) => this.takesCard(action))
+    })
+
+    // With nothing chosen, a tap away from every choice puts down the card whose powers are
+    // being used, undoing back to before it was played or activated, so long as Undo can still
+    // reach that far. Whether it did.
+    protected putDownTakenCard(): boolean {
+        if (this.cardTaken === undefined) return false
+        this.clearPlay()
+        void this.undoCommittedAction(this.cardTaken)
+        return true
+    }
 
     // ---- What the title tells the shared board ----
 
@@ -338,8 +431,6 @@ export abstract class CardTableSession<
     abstract readonly markedMinion: number | undefined
     // The letters on the board's cards a choice is picked by, by space.
     abstract readonly cardSpaces: ReadonlyMap<string, string>
-    // While a card in play is swapped for another, between the two.
-    abstract readonly swapping: boolean
     // The spaces that won the game, marked on the board, such as a power block. A getter, not a
     // field, so a title's own (a $derived, an accessor) is not hidden by one on the instance.
     get wonSpaces(): ReadonlySet<string> {

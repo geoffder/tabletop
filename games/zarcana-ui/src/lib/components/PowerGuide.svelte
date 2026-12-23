@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Power } from '@tabletop/zarcana'
     import { PowerCoin } from '@tabletop/card-territory-ui'
-    import { powerCoins } from '$lib/board/cardFaces.js'
+    import { powerCoin } from '$lib/board/cardFaces.js'
     import { restrictionWords } from '$lib/model/names.js'
 
     // A player aid: what every suit, major arcana and extra card does, as the rulebook's power
@@ -152,18 +152,16 @@
 </script>
 
 {#snippet row(entry: Entry)}
-    {@const coins = powerCoins(entry.power)}
+    {@const coin = powerCoin(entry.power)}
     {@const limits = restrictionWords(entry.power)}
     <div class="row">
-        <svg class="coins" viewBox="-13 -13 53 26" aria-hidden="true">
-            {#each coins as face, index (index)}
-                <PowerCoin kind={face} x={index * 27} />
-            {/each}
+        <svg class="coins" viewBox="-13 -13 26 26" aria-hidden="true">
+            {#if coin}<PowerCoin kind={coin} />{/if}
         </svg>
         <div>
             <strong>{entry.name}.</strong>
             {entry.text}
-            {#if limits.length > 0}<span class="limits">{limits.join('; ')}.</span>{/if}
+            {#if limits.length > 0}<span class="limits">{limits.join(' ')}</span>{/if}
         </div>
     </div>
 {/snippet}
@@ -172,8 +170,9 @@
     <h3>Suits</h3>
     {#each SUITS as entry (entry.power)}{@render row(entry)}{/each}
     <p class="note">
-        Royalty played from the hand is wild: cups, rods, discs or swords. On the board it has its
-        suit’s power.
+        Royalty played from the hand is wild: cups, rods, discs or swords. On the board it has only
+        its suit’s power. Discarding two cards of one suit, or two major arcana, also gives a wild
+        power.
     </p>
     <h3>Major arcana</h3>
     {#each MAJORS as entry (entry.power)}{@render row(entry)}{/each}
@@ -205,7 +204,7 @@
 
     .row {
         display: grid;
-        grid-template-columns: 56px 1fr;
+        grid-template-columns: 26px 1fr;
         align-items: center;
         gap: 8px;
         padding: 3px 0;
@@ -213,7 +212,7 @@
     }
 
     .coins {
-        width: 53px;
+        width: 26px;
         height: 26px;
     }
 
