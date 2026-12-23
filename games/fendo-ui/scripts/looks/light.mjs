@@ -64,7 +64,7 @@ const lin = (rgb) => rgb.map(srgbToLinear)
 export const LIGHT = normalize([-0.45, -0.4, 0.8])
 
 // Beech, steamed pale pink-brown: fine, close rings and the short dark flecks of its rays.
-const BEECH = { early: lin([0.9, 0.73, 0.55]), late: lin([0.82, 0.62, 0.44]) }
+const BEECH = { early: lin([0.89, 0.68, 0.5]), late: lin([0.8, 0.57, 0.4]) }
 
 // Solid beech at (along, across, depth), in squares, a log lying under the board along x.
 export function beech(along, across, depth, seed) {
@@ -85,17 +85,20 @@ export function beech(along, across, depth, seed) {
     return BEECH.early.map((e, i) => (e * (1 - t) + BEECH.late[i] * t) * (1 + figure))
 }
 
-// The pawns' lacquer and the sticks' black stain, with the wood's grain faintly through them.
+// The pawns' lacquer and the sticks' near-black stain, with the wood's grain through them: round
+// the pawn's upright axis, and along a stick, which lies along x.
 export const PAINTS = {
-    white: { color: lin([0.93, 0.89, 0.8]), grain: 0.05, shine: 0.07, gloss: 60 },
-    orange: { color: lin([0.96, 0.4, 0.07]), grain: 0.06, shine: 0.08, gloss: 60 },
-    black: { color: lin([0.06, 0.055, 0.05]), grain: 0.25, shine: 0.12, gloss: 24 }
+    white: { color: lin([0.93, 0.89, 0.8]), grain: 0.035, shine: 0.07, gloss: 60 },
+    orange: { color: lin([0.97, 0.43, 0.09]), grain: 0.06, shine: 0.08, gloss: 60 },
+    black: { color: lin([0.14, 0.1, 0.08]), grain: 0.55, shine: 0.1, gloss: 28, along: true }
 }
 
 export function paint(name, x, y, z, seed) {
     const p = PAINTS[name]
-    const r = Math.hypot(x + 0.4, y - 0.2)
-    const year = r / 0.03 + fbm(x * 3, y * 3, z * 0.5, seed, 2) * 1.5
+    const r = p.along ? Math.hypot(y - 0.25, z + 0.35) : Math.hypot(x + 0.4, y - 0.2)
+    const year = p.along
+        ? r / 0.022 + fbm(x * 0.8, y * 6, z * 6, seed, 2) * 1.5
+        : r / 0.03 + fbm(x * 3, y * 3, z * 0.5, seed, 2) * 1.5
     const f = year - Math.floor(year)
     const t = Math.pow(Math.max(0, Math.sin(Math.PI * f)), 6) * p.grain
     return p.color.map((c) => c * (1 - t))
