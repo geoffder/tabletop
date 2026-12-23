@@ -2,8 +2,7 @@
 // The faces are the 1909 Rider–Waite–Smith "Roses & Lilies" scans (public domain), cut to the
 // board's 7:12 card and encoded as WebP outside the repository. Strength, the Hermit and Death
 // are mirrored, so the coins in the top left corner do not cover their figures; their numerals,
-// names and Smith's monograms are laid back as printed. Their faces as printed are kept, unused,
-// in ../src/lib/images/cards-unmirrored. Rerun after changing the files.
+// names and Smith's monograms are laid back as printed. Rerun after changing the files.
 import { readdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
