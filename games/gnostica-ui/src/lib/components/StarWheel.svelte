@@ -1036,7 +1036,7 @@
 
     .glyph {
         fill: none;
-        stroke: var(--gn-parchment);
+        stroke: var(--ct-parchment);
         stroke-width: 2.6;
         stroke-linecap: round;
         stroke-linejoin: round;
@@ -1046,7 +1046,7 @@
 
     .choice {
         fill: none;
-        stroke: var(--gn-mark);
+        stroke: var(--ct-mark);
         stroke-width: 2px;
         vector-effect: non-scaling-stroke;
         stroke-linejoin: round;
@@ -1055,7 +1055,7 @@
 
     .match {
         fill: none;
-        stroke: var(--gn-gold);
+        stroke: var(--ct-gold);
         stroke-width: 2.4;
         stroke-linejoin: round;
         pointer-events: none;

@@ -157,8 +157,8 @@
         max-height: 70dvh;
         overflow-y: auto;
         padding: 10px 14px 12px;
-        background: var(--gn-panel);
-        color: var(--gn-ink);
+        background: var(--ct-panel);
+        color: var(--ct-ink);
         font-size: 13px;
         line-height: 1.35;
         letter-spacing: normal;
@@ -170,7 +170,7 @@
         font-size: 12px;
         letter-spacing: 0.12em;
         text-transform: uppercase;
-        color: var(--gn-gold);
+        color: var(--ct-gold);
     }
 
     .row {
@@ -179,7 +179,7 @@
         align-items: center;
         gap: 8px;
         padding: 3px 0;
-        border-bottom: 1px solid var(--gn-panel-rule);
+        border-bottom: 1px solid var(--ct-panel-rule);
     }
 
     .coins {
@@ -193,7 +193,7 @@
 
     .note {
         margin: 6px 0;
-        color: var(--gn-ink-quiet);
+        color: var(--ct-ink-quiet);
     }
 
     .text {

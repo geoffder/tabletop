@@ -1,7 +1,7 @@
 import type { Attachment } from 'svelte/attachments'
 import type { Point } from '@tabletop/common'
 import { gsap } from 'gsap'
-import { type PyramidSize } from '@tabletop/gnostica'
+import type { PyramidSize } from '@tabletop/gnostica'
 import { POWER_TINTS } from '@tabletop/card-territory-ui'
 import {
     drawPyramid,

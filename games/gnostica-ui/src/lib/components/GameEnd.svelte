@@ -97,7 +97,7 @@
 
     .headline {
         font-size: 19px;
-        color: var(--gn-gold);
+        color: var(--ct-gold);
     }
 
     .winner {

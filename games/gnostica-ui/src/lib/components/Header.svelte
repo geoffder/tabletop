@@ -16,7 +16,7 @@
 
 <div
     id={headerId}
-    class="relative mx-2 flex h-[44px] items-center justify-between border-b border-(--gn-panel-rule) px-4 tracking-[0.08em] text-(--gn-table-ink) max-sm:h-[30px] max-sm:px-1"
+    class="relative mx-2 flex h-[44px] items-center justify-between border-b border-(--ct-panel-rule) px-4 tracking-[0.08em] text-(--ct-table-ink) max-sm:h-[30px] max-sm:px-1"
 >
     <div class="header-grid grid text-[18px] max-sm:text-[14px]">
         {#if session.isViewingHistory}
@@ -103,14 +103,14 @@
 
     .guide-button .mark {
         fill: none;
-        stroke: var(--gn-table-ink);
+        stroke: var(--ct-table-ink);
         stroke-width: 2.2;
         stroke-linecap: round;
         stroke-linejoin: round;
     }
 
     .guide-button .dot {
-        fill: var(--gn-table-ink);
+        fill: var(--ct-table-ink);
     }
 
     .header-button {

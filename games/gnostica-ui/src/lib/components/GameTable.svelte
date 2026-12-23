@@ -22,15 +22,16 @@
     import Board from './Board.svelte'
     import Header from './Header.svelte'
     import ActionPanel from './ActionPanel.svelte'
-    import Hand from './Hand.svelte'
+    import { Hand } from '@tabletop/card-territory-ui'
     import StarWheel from './StarWheel.svelte'
-    import CardFlights from './CardFlights.svelte'
+    import { CardFlights } from '@tabletop/card-territory-ui'
     import ChallengeNotice from './ChallengeNotice.svelte'
     import { GnosticaGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { fetchAllLooks } from '@tabletop/card-territory-ui'
     import { asPyramidColor } from '$lib/board/placement.js'
     import { useGnosticaCards } from '$lib/board/cardFaces.js'
+    import { setTableSession } from '@tabletop/card-territory-ui'
 
     useGnosticaCards()
 
@@ -40,6 +41,7 @@
     const mounted = untrack(() => gameSession)
     assert(mounted instanceof GnosticaGameSession, 'Gnostica needs its own game session')
     setGameSession(mounted)
+    setTableSession(mounted)
     const session = getGameSession()
     // Every look of the colours at the table ahead of need, once the table is drawn, so those on
     // show are asked for first.
@@ -375,28 +377,28 @@
     </svg>
 {/snippet}
 
-<div class="gn-table">
+<div class="ct-table">
     <DefaultTableLayout phoneColumns={{ sidePeekVw: 3 }}>
         {#snippet mobileControlsContent()}
             <HistoryControls
-                enabledColor="text-(--gn-ink)"
-                disabledColor="text-(--gn-control-off)"
-                borderClass="border-b border-(--gn-panel-edge)"
-                bgClass="bg-(--gn-panel) shadow-(--gn-panel-shadow)"
+                enabledColor="text-(--ct-ink)"
+                disabledColor="text-(--ct-control-off)"
+                borderClass="border-b border-(--ct-panel-edge)"
+                bgClass="bg-(--ct-panel) shadow-(--ct-panel-shadow)"
             />
         {/snippet}
         {#snippet sideContent()}
             <div class="max-sm:hidden">
                 <HistoryControls
-                    enabledColor="text-(--gn-ink)"
-                    disabledColor="text-(--gn-control-off)"
-                    borderClass="rounded-lg border border-(--gn-panel-edge)"
-                    bgClass="rounded-lg bg-(--gn-panel) shadow-(--gn-panel-shadow)"
+                    enabledColor="text-(--ct-ink)"
+                    disabledColor="text-(--ct-control-off)"
+                    borderClass="rounded-lg border border-(--ct-panel-edge)"
+                    bgClass="rounded-lg bg-(--ct-panel) shadow-(--ct-panel-shadow)"
                 />
             </div>
             <DefaultTabs
-                activeTabClass="py-1 px-3 max-sm:[&_svg]:hidden bg-(--gn-panel) shadow-(--gn-panel-shadow) ring-1 ring-(--gn-panel-edge) border-2 border-transparent rounded-lg text-(--gn-ink)"
-                inactiveTabClass="text-(--gn-table-ink) py-1 px-3 max-sm:[&_svg]:hidden rounded-lg border-2 border-transparent hover:border-[rgb(214_181_104/0.25)]"
+                activeTabClass="py-1 px-3 max-sm:[&_svg]:hidden bg-(--ct-panel) shadow-(--ct-panel-shadow) ring-1 ring-(--ct-panel-edge) border-2 border-transparent rounded-lg text-(--ct-ink)"
+                inactiveTabClass="text-(--ct-table-ink) py-1 px-3 max-sm:[&_svg]:hidden rounded-lg border-2 border-transparent hover:border-[rgb(214_181_104/0.25)]"
             >
                 {#snippet playersPanel()}
                     <PlayersPanel />
@@ -406,14 +408,14 @@
                 {/snippet}
                 {#snippet chat()}
                     <GameChat
-                        timeColor="text-(--gn-ink-quiet)"
-                        messageTextColor="text-(--gn-ink)"
-                        composerTextColor="text-(--gn-ink)"
-                        messageHoverColor="hover:bg-(--gn-panel-hover)"
-                        bgColor="bg-(--gn-panel) shadow-(--gn-panel-shadow)"
-                        inputBgColor="bg-(--gn-panel-inset)"
-                        inputBorderColor="border-(--gn-panel-rule)"
-                        borderColor="border-(--gn-panel-edge)"
+                        timeColor="text-(--ct-ink-quiet)"
+                        messageTextColor="text-(--ct-ink)"
+                        composerTextColor="text-(--ct-ink)"
+                        messageHoverColor="hover:bg-(--ct-panel-hover)"
+                        bgColor="bg-(--ct-panel) shadow-(--ct-panel-shadow)"
+                        inputBgColor="bg-(--ct-panel-inset)"
+                        inputBorderColor="border-(--ct-panel-rule)"
+                        borderColor="border-(--ct-panel-edge)"
                     />
                 {/snippet}
             </DefaultTabs>
@@ -649,12 +651,12 @@
 </div>
 
 <style>
-    .gn-table {
+    .ct-table {
         height: 100%;
         touch-action: manipulation;
         background:
-            radial-gradient(ellipse at 50% 40%, var(--gn-table-glow), transparent 70%),
-            var(--gn-table);
+            radial-gradient(ellipse at 50% 40%, var(--ct-table-glow), transparent 70%),
+            var(--ct-table);
     }
 
     .fullscreen-backdrop {
@@ -663,12 +665,12 @@
         z-index: -2;
         pointer-events: none;
         background:
-            radial-gradient(ellipse at 50% 40%, var(--gn-table-glow), transparent 70%),
-            var(--gn-table);
+            radial-gradient(ellipse at 50% 40%, var(--ct-table-glow), transparent 70%),
+            var(--ct-table);
     }
 
     /* The table covers the page behind full screen, so the dialog's blur of it is only cost. */
-    .gn-table :global(dialog:modal) {
+    .ct-table :global(dialog:modal) {
         backdrop-filter: none !important;
     }
 
@@ -695,7 +697,7 @@
 
     .view-menu .opener[aria-expanded='true'] {
         color: white;
-        border-color: var(--gn-toggle-on);
+        border-color: var(--ct-toggle-on);
     }
 
     .view-menu .list {
@@ -843,7 +845,7 @@
         border-radius: 2px;
         background: linear-gradient(
             to right,
-            var(--gn-toggle-on) var(--fill),
+            var(--ct-toggle-on) var(--fill),
             rgb(255 255 255 / 0.3) var(--fill)
         );
     }
@@ -852,7 +854,7 @@
         border-radius: 2px;
         background: linear-gradient(
             to right,
-            var(--gn-toggle-on) var(--fill),
+            var(--ct-toggle-on) var(--fill),
             rgb(255 255 255 / 0.3) var(--fill)
         );
     }
@@ -880,7 +882,7 @@
     }
 
     .view-menu .list button[aria-checked='true'] .dot {
-        background: var(--gn-toggle-on);
+        background: var(--ct-toggle-on);
         box-shadow: none;
     }
 
@@ -907,7 +909,7 @@
         border-radius: 6px;
     }
     .view-menu .list .faces .pick button[aria-checked='true'] {
-        border-color: var(--gn-toggle-on);
+        border-color: var(--ct-toggle-on);
         background: rgb(255 255 255 / 0.08);
     }
 </style>

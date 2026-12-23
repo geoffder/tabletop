@@ -410,12 +410,12 @@
         text-align: center;
         font-size: 17px;
         letter-spacing: 0.02em;
-        color: var(--gn-table-ink);
+        color: var(--ct-table-ink);
     }
 
     .step strong {
         font-weight: 600;
-        color: var(--gn-gold);
+        color: var(--ct-gold);
     }
 
     .coin {
@@ -449,7 +449,7 @@
     /* Always the prompt's last words, so it wraps whole rather than splitting across lines. */
     .note {
         font-size: 0.85em;
-        color: var(--gn-table-ink-quiet);
+        color: var(--ct-table-ink-quiet);
         white-space: nowrap;
     }
 

@@ -121,10 +121,10 @@
         gap: 2px;
         padding: 6px;
         border-radius: 10px;
-        background: var(--gn-panel);
-        box-shadow: var(--gn-panel-shadow);
-        border: 1px solid var(--gn-panel-edge);
-        color: var(--gn-ink);
+        background: var(--ct-panel);
+        box-shadow: var(--ct-panel-shadow);
+        border: 1px solid var(--ct-panel-edge);
+        color: var(--ct-ink);
         max-height: 70dvh;
         overflow-y: auto;
     }
@@ -172,7 +172,7 @@
         display: flex;
         align-items: baseline;
         font-size: 13px;
-        color: var(--gn-ink-quiet);
+        color: var(--ct-ink-quiet);
     }
 
     .coins {
@@ -195,7 +195,7 @@
 
     .note .body,
     .quiet {
-        color: var(--gn-ink-quiet);
+        color: var(--ct-ink-quiet);
     }
 
     .quiet {
@@ -213,7 +213,7 @@
 
     @media (hover: hover) {
         .replayable:hover {
-            background: var(--gn-panel-hover);
+            background: var(--ct-panel-hover);
         }
     }
 
@@ -225,7 +225,7 @@
         font-size: 11px;
         letter-spacing: 0.18em;
         text-transform: uppercase;
-        color: var(--gn-ink-quiet);
+        color: var(--ct-ink-quiet);
     }
 
     .divider::before,
@@ -233,6 +233,6 @@
         content: '';
         flex: 1;
         height: 1px;
-        background: var(--gn-panel-rule);
+        background: var(--ct-panel-rule);
     }
 </style>

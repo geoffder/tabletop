@@ -6,10 +6,8 @@ import {
     type TitlePreferences,
     undoableStagedSelection
 } from '@tabletop/frontend-components'
-import { CardFlights } from '$lib/animators/cardFlights.svelte.js'
-import { HandMotion } from '$lib/animators/handMotion.svelte.js'
-import { type InPlay, inPlayOf, shownDiscardOf } from './inPlay.js'
-import type { GameAction } from '@tabletop/common'
+import { type InPlay, inPlayOf } from './inPlay.js'
+import type { Color, GameAction } from '@tabletop/common'
 import {
     ActionType,
     ActivateCard,
@@ -29,6 +27,7 @@ import {
     isCardFrame,
     isLegalUse,
     isPlayCard,
+    isUsePower,
     legalUses,
     MachineState,
     mayTurn,
@@ -53,14 +52,11 @@ import {
     wouldRepeat,
     zodiacChoices
 } from '@tabletop/gnostica'
-import { boardView, type BoardView } from '@tabletop/card-territory-ui'
 import { lastTurnMarks, NO_MARKS, recentTurns, type LastTurnMarks } from '$lib/board/lastTurns.js'
-import { cardLayout, type CardLayout } from '@tabletop/card-territory-ui'
-import { minimalLook } from '@tabletop/card-territory-ui'
 import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
-import { arranged, loadHandOrder, saveHandOrder } from '@tabletop/card-territory-ui'
-import { SvelteMap } from 'svelte/reactivity'
-import { LayoutMemory } from '$lib/board/placement.js'
+import { CardTableSession, type CardPool } from '@tabletop/card-territory-ui'
+import { gnosticaPlayerColorPalette } from '$lib/definitions/palette.js'
+import { factionLabel } from './names.js'
 import {
     choiceKey,
     choiceLabel,
@@ -107,9 +103,6 @@ import {
 type SessionOptions = ConstructorParameters<
     typeof GameSession<GnosticaProjectedState, HydratedGnosticaGameState>
 >[0]
-
-// The cards' faces: the tarot art, or the minimal faces, light or dark.
-export type CardFaces = 'tarot' | 'light' | 'dark'
 
 // A choice offered for the target picked: a use, labelled, chosen on the board when it sends
 // something to a space, or in the hand or the discards when it takes a card from there.
@@ -184,7 +177,7 @@ function withoutMinion(use: PowerUse): PowerUse {
     return use
 }
 
-export class GnosticaGameSession extends GameSession<
+export class GnosticaGameSession extends CardTableSession<
     GnosticaProjectedState,
     HydratedGnosticaGameState
 > {
@@ -192,118 +185,45 @@ export class GnosticaGameSession extends GameSession<
         GnosticaPreferenceDefinition
     )
 
-    // Cards flying between the hand, the piles and the board as a change plays.
-    readonly cardFlights = new CardFlights()
-
-    // The cards by the hand moving as a change plays (animators/handMotion).
-    readonly handMotion: HandMotion = new HandMotion(this)
-
-    // Where each space's pyramids were last laid out on the board shown (board/placement.ts),
-    // for this visit only.
-    readonly layouts = new LayoutMemory()
-
-    // Where each card sat in the hand of the faction it belongs to, kept here rather than by the
-    // hand so a card in play keeps its place when the hand is drawn afresh, as on entering full
-    // screen. Plain, not state: the hand writes it as it works out its places.
-    readonly handHomes: Map<number, Map<number, number>> = new Map()
-
-    // The order each of the viewer's hands is laid out in, as dragged along it: read from the
-    // browser's storage the first time the hand shows, and kept there as it is laid out again.
-    private handOrders = new SvelteMap<number, number[]>()
-    private storedOrders = new Map<number, number[] | undefined>()
-
-    arrangedHand(factionId: number, hand: readonly number[]): number[] {
-        let order = this.handOrders.get(factionId)
-        if (!order) {
-            if (!this.storedOrders.has(factionId)) {
-                this.storedOrders.set(factionId, loadHandOrder(this.game.id, factionId))
-            }
-            order = this.storedOrders.get(factionId)
-        }
-        return arranged(order, hand)
+    protected viewPreferences() {
+        return this.preferences
     }
 
-    // Lays the hand out in the order given, the cards it holds now.
-    arrangeHand(factionId: number, order: readonly number[]) {
-        const laid = [...order]
-        this.handOrders.set(factionId, laid)
-        saveHandOrder(this.game.id, factionId, laid)
-    }
-
-    flatBoard: boolean = $derived(this.preferences.values.flatBoard)
-    squareCards: boolean = $derived(this.preferences.values.squareCards)
-    turnedBoard: boolean = $derived(this.preferences.values.turnedBoard)
-    plainFaces: boolean = $derived(this.preferences.values.plainFaces)
-    darkFaces: boolean = $derived(this.preferences.values.darkFaces)
-    // The cards' faces: the tarot art, or the minimal faces, light or dark.
-    faces: CardFaces = $derived(this.plainFaces ? (this.darkFaces ? 'dark' : 'light') : 'tarot')
-    pipNames: boolean = $derived(this.preferences.values.pipNames)
-    colourWash: boolean = $derived(this.preferences.values.colourWash)
-    flatCoins: boolean = $derived(this.preferences.values.flatCoins)
-    cornerIndices: boolean = $derived(this.preferences.values.cornerIndices)
-    coinSize: number = $derived(this.preferences.values.coinSize)
-    recentTurnMarks: boolean = $derived(this.preferences.values.recentTurns)
     // Every minion's targets offered at once, the minion acting picked (TARGET_FIRST, Judgement),
     // rather than the minion chosen first.
     autoMinions: boolean = $derived(this.preferences.values.autoMinions)
 
-    view: BoardView = $derived(boardView(this.flatBoard))
-    layout: CardLayout = $derived({
-        ...cardLayout(this.squareCards, this.turnedBoard),
-        dodge: minimalLook.dodge,
-        plain: this.plainFaces
-    })
-
-    toggleFlatBoard() {
-        this.preferences.set({ flatBoard: !this.flatBoard })
-    }
-
-    toggleSquareCards() {
-        this.preferences.set({ squareCards: !this.squareCards })
-    }
-
-    toggleTurnedBoard() {
-        this.preferences.set({ turnedBoard: !this.turnedBoard })
-    }
-
-    // The minimal faces in place of the tarot art, light or dark as last shown (light if never),
-    // or the tarot art again.
-    toggleMinimalFaces() {
-        this.preferences.set({ plainFaces: !this.plainFaces })
-    }
-
-    // The minimal faces light or dark, or the tarot art again when those already shown are picked.
-    pickMinimalFaces(faces: 'light' | 'dark') {
-        if (this.faces === faces) this.preferences.set({ plainFaces: false })
-        else this.preferences.set({ plainFaces: true, darkFaces: faces === 'dark' })
-    }
-
-    toggleColourWash() {
-        this.preferences.set({ colourWash: !this.colourWash })
-    }
-
-    togglePipNames() {
-        this.preferences.set({ pipNames: !this.pipNames })
-    }
-
-    toggleCornerIndices() {
-        this.preferences.set({ cornerIndices: !this.cornerIndices })
-    }
-
-    toggleFlatCoins() {
-        this.preferences.set({ flatCoins: !this.flatCoins })
-    }
-
-    setCoinSize(size: number) {
-        this.preferences.set({ coinSize: size })
-    }
-
-    toggleRecentTurnMarks() {
-        this.preferences.set({ recentTurns: !this.recentTurnMarks })
-    }
-
     toggleAutoMinions() {
         this.preferences.set({ autoMinions: !this.autoMinions })
+    }
+
+    // ---- What the shared hand and piles ask ----
+
+    factionLabel(factionId: number): string {
+        return factionLabel(this, factionId)
+    }
+
+    swatchOf(color: Color): string {
+        return gnosticaPlayerColorPalette[color]?.fill ?? color
+    }
+
+    inPlayOf(state: HydratedGnosticaGameState, actions: readonly GameAction[]): InPlay {
+        return inPlayOf(state, actions)
+    }
+
+    boardCardIds(state: HydratedGnosticaGameState): number[] {
+        return state.board.territories.map((territory) => territory.cardId)
+    }
+
+    tradeIn(action: GameAction): { factionId: number; withId: number } | undefined {
+        if (!isUsePower(action) || action.use.kind !== UseKind.Trade) return undefined
+        const withId = action.metadata?.tradedWith
+        return withId === undefined ? undefined : { factionId: action.factionId, withId }
+    }
+
+    poolOf(state: HydratedGnosticaGameState): CardPool | undefined {
+        if (state.machineState !== MachineState.TakingBidCards) return undefined
+        return { label: 'Bid cards', cards: state.bidPool }
     }
 
     // ---- Who is acting ----
@@ -381,7 +301,7 @@ export class GnosticaGameSession extends GameSession<
     }
 
     canBid = $derived(this.canAct(ActionType.Bid))
-    canTakeBidCards = $derived(this.canAct(ActionType.TakeBidCards))
+    canTakePool = $derived(this.canAct(ActionType.TakeBidCards))
     canMoveZodiac = $derived(this.canAct(ActionType.MoveZodiac))
     canPlace = $derived(this.canAct(ActionType.PlacePyramid))
     canActivate = $derived(this.canAct(ActionType.ActivateCard))
@@ -439,17 +359,6 @@ export class GnosticaGameSession extends GameSession<
 
     override keepsLocalSelections(_transition: PresentedTransition): boolean {
         return false
-    }
-
-    // While a new state is put on screen: whatever it moves has moved already, on the change's
-    // timeline, or should not move at all, as on a silent swap; nothing by the hand eases to it
-    // by a transition of its own.
-    publishing = $state(false)
-
-    override beforeNewState(transition: PresentedTransition) {
-        super.beforeNewState(transition)
-        this.publishing = true
-        void tick().then(() => (this.publishing = false))
     }
 
     private selectPlay(selection: PlaySelection) {
@@ -1499,7 +1408,7 @@ export class GnosticaGameSession extends GameSession<
     }
 
     tapPoolCard(cardId: number) {
-        if (this.quiet || !this.canTakeBidCards) return
+        if (this.quiet || !this.canTakePool) return
         const room = this.actingFaction?.room() ?? 0
         if (this.picks.includes(cardId)) {
             this.selectPicks(
@@ -1685,7 +1594,7 @@ export class GnosticaGameSession extends GameSession<
     swapping = $state(false)
 
     // Cards in play, shown over the hand (model/inPlay).
-    private inPlay: InPlay = $derived(inPlayOf(this.gameState, this.actions))
+    private inPlay: InPlay = $derived(this.inPlayOf(this.gameState, this.actions))
 
     cardsInPlay: number[] = $derived(this.inPlay.cards)
 
@@ -1693,7 +1602,7 @@ export class GnosticaGameSession extends GameSession<
     playedFromHand: number | undefined = $derived(this.inPlay.played)
 
     // The discard pile as it shows, without the cards in play.
-    shownDiscard: number[] = $derived(shownDiscardOf(this.gameState, this.inPlay))
+    shownDiscard: number[] = $derived(this.shownDiscardOf(this.gameState, this.inPlay))
 
     // Whether the card just played may be put back, before any of its powers is used.
     canTakeBackPlay: boolean = $derived.by(() => {

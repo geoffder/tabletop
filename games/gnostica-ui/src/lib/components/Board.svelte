@@ -32,7 +32,7 @@
     import { CardDrawing } from '@tabletop/card-territory-ui'
     import { Pyramid } from '@tabletop/card-territory-ui'
     import { FacingPicker } from '@tabletop/card-territory-ui'
-    import SpaceLetter from './SpaceLetter.svelte'
+    import { SpaceLetter } from '@tabletop/card-territory-ui'
     import { MediaQuery } from 'svelte/reactivity'
     import { prefersReducedMotion } from 'svelte/motion'
     import type { Attachment } from 'svelte/attachments'
@@ -393,7 +393,7 @@
     function recentColor(factionId: number, space: Space): string {
         const color = asPyramidColor(session.gameState.faction(factionId).color)
         const onCard = session.gameState.board.territoryAt(space) !== undefined
-        return `var(--gn-recent-${color}${onCard && color !== 'yellow' ? '-deep' : ''})`
+        return `var(--ct-recent-${color}${onCard && color !== 'yellow' ? '-deep' : ''})`
     }
     // Yellow on a card is edged in black rather than white: most of the deck's art is pale or
     // yellow, where a white edge and a bright line vanish, and only the dark edge parts the
@@ -1040,12 +1040,12 @@
 
     .space-mark {
         fill: rgb(94 240 255 / 0.08);
-        stroke: var(--gn-mark);
+        stroke: var(--ct-mark);
         stroke-width: 3.2;
     }
 
     .space-mark.chosen {
-        stroke: var(--gn-target);
+        stroke: var(--ct-target);
         fill: rgb(255 182 72 / 0.1);
     }
 
@@ -1102,12 +1102,12 @@
 
     .piece-mark {
         fill: rgb(94 240 255 / 0.12);
-        stroke: var(--gn-mark);
+        stroke: var(--ct-mark);
         stroke-width: 2.6;
     }
 
     .piece-mark.chosen {
-        stroke: var(--gn-target);
+        stroke: var(--ct-target);
         fill: rgb(255 182 72 / 0.14);
     }
 

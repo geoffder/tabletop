@@ -219,17 +219,17 @@
                 color-mix(in srgb, var(--faction) 10%, transparent) 45%,
                 transparent 80%
             ),
-            var(--gn-panel);
-        box-shadow: var(--gn-panel-shadow);
-        border: 1px solid var(--gn-panel-edge);
-        color: var(--gn-ink);
+            var(--ct-panel);
+        box-shadow: var(--ct-panel-shadow);
+        border: 1px solid var(--ct-panel-edge);
+        color: var(--ct-ink);
     }
 
     .card::before {
         content: '';
         position: absolute;
         inset: 3px;
-        border: 1px solid var(--gn-panel-rule);
+        border: 1px solid var(--ct-panel-rule);
         border-radius: 7px;
         pointer-events: none;
     }
@@ -247,11 +247,11 @@
     }
 
     .card.turn {
-        border-color: var(--gn-gold);
+        border-color: var(--ct-gold);
         box-shadow:
-            0 0 0 1px var(--gn-gold),
+            0 0 0 1px var(--ct-gold),
             0 0 14px rgb(214 181 104 / 0.35),
-            var(--gn-panel-shadow);
+            var(--ct-panel-shadow);
     }
 
     .card.turn::before {
@@ -280,14 +280,14 @@
         font-size: 34px;
         font-weight: 700;
         line-height: 1;
-        color: var(--gn-gold);
+        color: var(--ct-gold);
         text-shadow: 0 2px 6px rgb(0 0 0 / 0.45);
     }
 
     .score .of {
         margin-left: 4px;
         font-size: 14px;
-        color: var(--gn-ink-quiet);
+        color: var(--ct-ink-quiet);
     }
 
     .title {
@@ -313,7 +313,7 @@
 
     .aside {
         font-size: 12px;
-        color: var(--gn-ink-quiet);
+        color: var(--ct-ink-quiet);
         white-space: nowrap;
     }
 
@@ -375,15 +375,15 @@
         height: 18px;
         padding: 1px 4px 0;
         border-radius: 9px;
-        background: var(--gn-panel);
+        background: var(--ct-panel);
         box-shadow:
-            inset 0 0 0 1px var(--gn-panel-edge),
+            inset 0 0 0 1px var(--ct-panel-edge),
             0 1px 2px rgb(0 0 0 / 0.4);
         font-size: 11px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         line-height: 1;
-        color: var(--gn-ink);
+        color: var(--ct-ink);
     }
 
     /* By the pyramid's tip, whatever its size. */
@@ -477,11 +477,11 @@
 
     /* A challenge is a big deal: the card burns at its edge and carries a banner. */
     .card.challenging {
-        border-color: var(--gn-challenge);
+        border-color: var(--ct-challenge);
         box-shadow:
-            0 0 0 1px var(--gn-challenge),
+            0 0 0 1px var(--ct-challenge),
             0 0 18px rgb(255 96 48 / 0.45),
-            var(--gn-panel-shadow);
+            var(--ct-panel-shadow);
     }
 
     .card.challenging::after {

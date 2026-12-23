@@ -32,7 +32,7 @@ import {
     type PlacedPiece
 } from '$lib/board/placement.js'
 import { destinationOf } from '$lib/model/useChoices.js'
-import { type SpotOf, TAROT_SHAPE } from './cardFlights.svelte.js'
+import { type SpotOf, TAROT_SHAPE } from '@tabletop/card-territory-ui'
 import type { PyramidPose } from '@tabletop/card-territory-ui'
 import { plasticColor, PYRAMID_BASE, PYRAMID_HEIGHT } from '@tabletop/card-territory-ui'
 import { POWER_TINTS } from '@tabletop/card-territory-ui'
