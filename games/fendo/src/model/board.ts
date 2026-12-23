@@ -1,8 +1,8 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
 import { assert, assertExists, Color, Hydratable } from '@tabletop/common'
+import { BoardSize, PAWNS_PER_COLOR } from './sets.js'
 import {
-    BoardSize,
     Edge,
     geometryOf,
     isTurn,
@@ -19,10 +19,7 @@ export const PawnColor = Type.Union([Type.Literal(Color.White), Type.Literal(Col
 // White moves first.
 export const COLORS = [Color.White, Color.Orange] as const
 
-// A full set; a handicapped player leaves some of theirs in the box.
-export const PAWNS_PER_COLOR = 7
 export const PAWN_COUNT = PAWNS_PER_COLOR * COLORS.length
-export const FEWEST_PAWNS = 5
 
 // The grooves of the largest board, more than any game can fill.
 const MOST_FENCES = 2 * 11 * 10

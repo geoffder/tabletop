@@ -1,7 +1,8 @@
 import { Hydratable, PlayerState } from '@tabletop/common'
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
-import { FEWEST_PAWNS, PawnColor, PAWNS_PER_COLOR } from './board.js'
+import { PawnColor } from './board.js'
+import { FEWEST_PAWNS, PAWNS_PER_COLOR } from './sets.js'
 
 // A player plays the pawns of one colour, White or Orange: seven, or fewer under a handicap.
 export type FendoPlayerState = Type.Static<typeof FendoPlayerState>

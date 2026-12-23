@@ -6,8 +6,7 @@ import {
     type GameConfig,
     type GameConfigOptions
 } from '@tabletop/common'
-import { BOARD_SIZES, type BoardSize } from '../model/geometry.js'
-import { FEWEST_PAWNS, PAWNS_PER_COLOR } from '../model/board.js'
+import { BOARD_SIZES, FEWEST_PAWNS, PAWNS_PER_COLOR, type BoardSize } from '../model/sets.js'
 
 export enum WhitePlayer {
     Random = 'Random',
