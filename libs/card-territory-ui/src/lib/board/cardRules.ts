@@ -35,7 +35,7 @@ export type CardRules = {
     // The title's emblem, drawn on its cards' backs with the minimal faces, on a white back or a
     // black one as the faces are light or dark; without it the backs keep the tarot's.
     backEmblem?: string
-    // How the light back is drawn round the emblem, if not plain white (BackDesign).
+    // How the minimal backs are drawn round the emblem, if not plain white or black (BackDesign).
     backDesign?: BackDesign
     // The title's own faces, in place of the tarot art and the minimal faces.
     face?: Component<FaceProps>
