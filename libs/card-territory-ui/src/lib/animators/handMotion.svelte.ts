@@ -153,7 +153,6 @@ export class HandMotion<U extends TableState = TableState> {
             new Set(factionId === undefined ? [] : (state.faction(factionId).hand ?? []))
         const heldBefore = held(from)
         const heldAfter = held(to)
-        const places = this.session.cardFlights
         const moves: Move[] = []
         for (const [cardId, place] of will) {
             const seen = before.get(cardId)

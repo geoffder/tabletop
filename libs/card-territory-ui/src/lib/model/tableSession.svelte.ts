@@ -2,7 +2,7 @@ import { tick } from 'svelte'
 import { SvelteMap } from 'svelte/reactivity'
 import type { Color, GameAction, GameState, HydratedGameState } from '@tabletop/common'
 import { GameSession, type PresentedTransition } from '@tabletop/frontend-components'
-import type { TableViewValues } from '@tabletop/card-territory'
+import type { Facing, PyramidSize, Space, TableViewValues } from '@tabletop/card-territory'
 import { CardFlights } from '../animators/cardFlights.svelte.js'
 import { HandMotion } from '../animators/handMotion.svelte.js'
 import { cardLayout, type CardLayout } from '../board/geometry.js'
@@ -11,6 +11,18 @@ import { boardView, type BoardView } from '../board/view.js'
 import { coinLook } from '../board/coinLook.svelte.js'
 import { minimalLook } from '../board/minimalLook.svelte.js'
 import { arranged, loadHandOrder, saveHandOrder } from './handOrder.js'
+import { placeBoard } from '../board/boardPlacement.js'
+import {
+    actionFaction,
+    lastTurnMarks,
+    NO_MARKS,
+    recentTurns,
+    type LastTurnMarks
+} from '../board/lastTurns.js'
+import { asPyramidColor, type PlacedPiece, type Remembered } from '../board/placement.js'
+import type { PyramidColor } from '../board/pyramid.js'
+import { spacesOnBoard, type TableBoard, type TablePyramid } from '../board/tableBoard.js'
+import type { PowerScene, PowerShow } from '../animators/powerScene.js'
 
 // A colour at the table, as the shared table reads it.
 export interface TableFaction {
@@ -29,7 +41,14 @@ export interface TableState extends HydratedGameState {
     readonly discard: readonly number[]
     readonly deck: { readonly remaining: number }
     readonly turn?: { readonly factionId: number }
+    readonly actionCount: number
 }
+
+// Where a pyramid moved twice in one go stops between: the board as it stands there.
+export type TwoLegStop = { pieceId: number; board: TableBoard }
+
+// A pyramid whose facing is being picked, on the space it stands on or is going to.
+export type FacingChoice = { pieceId?: number; space: Space; required: boolean }
 
 // Cards in play, shown over the hand: the card played from the hand, if one was, and every card
 // in play stacked in the order it came.
@@ -229,4 +248,91 @@ export abstract class CardTableSession<
     abstract tapDeck(): void
     abstract putDownPlay(): Promise<void>
     abstract letGo(): void
+
+    // ---- What the title tells the shared board ----
+
+    // The board of a state, hydrated or as recorded.
+    abstract boardOf(state: T): TableBoard
+    abstract pieceFactionOf(pieceId: number): number
+    abstract pieceSizeOf(pieceId: number): PyramidSize
+    // Whether an action ends its colour's turn, for the marks of the turns since the viewer's.
+    abstract endsTurn(action: GameAction): boolean
+    // The colour an action is taken for, if any.
+    actionFactionOf(action: GameAction): number | undefined {
+        return actionFaction(action)
+    }
+    // The flavour an action's power plays over the board, if it uses one.
+    abstract powerShowOf(action: GameAction, scene: PowerScene<U>): PowerShow | undefined
+    // Where a pyramid an action moves twice stops between its two moves, if it does.
+    twoLegStopOf(_action: GameAction, _from: U): TwoLegStop | undefined {
+        return undefined
+    }
+
+    pieceColorOf(state: U, pieceId: number): PyramidColor {
+        return asPyramidColor(state.faction(this.pieceFactionOf(pieceId)).color)
+    }
+
+    // Every pyramid of a state where the board draws it, far ones first.
+    placedPieces(state: U, remembered?: Remembered): PlacedPiece<TablePyramid>[] {
+        return this.placedOn(this.boardOf(state), state, remembered)
+    }
+
+    // The pyramids of any board, such as one from before a turn, in a state's colours.
+    placedOn(board: TableBoard, state: U, remembered?: Remembered): PlacedPiece<TablePyramid>[] {
+        return placeBoard(
+            board,
+            {
+                colorOf: (pieceId) => this.pieceColorOf(state, pieceId),
+                sizeOf: (pieceId) => this.pieceSizeOf(pieceId)
+            },
+            this.layout,
+            this.view,
+            remembered
+        )
+    }
+
+    // Every space a pyramid or territory could be sent to.
+    spacesInPlayOf(state: U): Space[] {
+        return spacesOnBoard(this.boardOf(state))
+    }
+
+    // What the turns since the viewer's own did on the board, to mark in each colour; nothing
+    // while the marks are switched off.
+    lastTurns: LastTurnMarks = $derived.by(() => {
+        if (!this.recentTurnMarks) return NO_MARKS
+        const turns = recentTurns(
+            this.gameState.dehydrate(),
+            this.actions,
+            new Set(this.myFactions.map((faction) => faction.id)),
+            this.gameState.factions.length,
+            {
+                boardOf: (state) => this.boardOf(state),
+                toPlay: this.gameState.turn?.factionId,
+                factionOf: (action) => this.actionFactionOf(action),
+                endsTurn: (action) => this.endsTurn(action)
+            }
+        )
+        return lastTurnMarks(turns, this.boardOf(this.gameState), {
+            factionOf: (pieceId) => this.pieceFactionOf(pieceId),
+            sizeOf: (pieceId) => this.pieceSizeOf(pieceId)
+        })
+    })
+
+    // What the viewer may choose on the board now.
+    abstract readonly facingFor: FacingChoice | undefined
+    abstract readonly facingOptional: boolean
+    abstract readonly facingChoices: readonly Facing[]
+    abstract chooseFacing(facing: Facing | undefined): void
+    abstract tapSpace(space: Space): void
+    abstract tapPiece(pieceId: number): void
+    abstract readonly spaceTargets: ReadonlySet<string>
+    abstract readonly markedSpaces: readonly Space[]
+    abstract readonly selectedSpace: string | undefined
+    abstract readonly selectedPiece: number | undefined
+    abstract readonly pieceTargets: ReadonlySet<number>
+    abstract readonly markedMinion: number | undefined
+    // The letters on the board's cards a choice is picked by, by space.
+    abstract readonly cardSpaces: ReadonlyMap<string, string>
+    // While a card in play is swapped for another, between the two.
+    abstract readonly swapping: boolean
 }

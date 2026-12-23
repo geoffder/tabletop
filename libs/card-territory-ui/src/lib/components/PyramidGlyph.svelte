@@ -77,7 +77,7 @@
                     <polygon points={snap.tip}></polygon>
                 </clipPath>
             </defs>
-            <g class="broken" style:--outline="var(--gn-recent-{color})">
+            <g class="broken" style:--outline="var(--ct-recent-{color})">
                 <g clip-path="url(#{uid}-base)">
                     <image {href} x={box.x} y={box.y} width={box.width} height={box.height}></image>
                     <polygon class="wash" points={outline}></polygon>
@@ -129,7 +129,7 @@
        it rather than an opacity, which WebKit draws as a layer with hairline edges; its outline
        kept at full strength in its colour (pale for black). */
     .wash {
-        fill: var(--gn-panel);
+        fill: var(--ct-panel);
         opacity: 0.62;
     }
 
