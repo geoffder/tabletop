@@ -11,7 +11,7 @@
         suitPower
     } from '@tabletop/gnostica'
     import { coinRadius, coinSlots } from '$lib/board/coins.js'
-    import { squareness } from '$lib/board/geometry.js'
+    import { squareness } from '@tabletop/card-territory-ui'
     import {
         type Emblem,
         type EmblemPart,

@@ -3,7 +3,7 @@
     import { EndReason, isEndTurn, PyramidSize } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { asPyramidColor } from '$lib/board/placement.js'
-    import PyramidGlyph from './PyramidGlyph.svelte'
+    import { PyramidGlyph } from '@tabletop/card-territory-ui'
 
     // The game's end in the action area: who won, each by their colours, and how, in the game's
     // own terms; or, for a game called or conceded, the host's account of it.

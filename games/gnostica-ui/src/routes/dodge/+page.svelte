@@ -24,7 +24,8 @@
         suitPower
     } from '@tabletop/gnostica'
     import type { Point } from '@tabletop/common'
-    import { coinEdge, coinSlots, coinSpots, coinZone, nameZone } from '$lib/board/coins.js'
+    import { coinEdge, coinSlots, coinSpots, coinZone } from '$lib/board/coins.js'
+    import { nameZone } from '@tabletop/card-territory-ui'
     import { coinLook } from '$lib/board/coinLook.svelte.js'
     import { faceCircles, faceToSet } from '$lib/board/dodge.js'
     import {
@@ -33,7 +34,7 @@
         MINIMAL_PIP_DODGE,
         MINIMAL_ROYAL_DODGE,
         TAROT_DODGE
-    } from '$lib/board/dodgeZones.js'
+    } from '@tabletop/card-territory-ui'
     import { emblemBoxes, emblemKeyBoxes, MINIMAL_STYLE } from '$lib/board/emblems.js'
     import {
         CARD_LONG,
@@ -41,10 +42,10 @@
         cardLayout,
         SQUARE_SIDE,
         tableFacing
-    } from '$lib/board/geometry.js'
+    } from '@tabletop/card-territory-ui'
     import { dodgeZones, footprintOf, poseOfFacing } from '$lib/board/placement.js'
-    import { slotOffsets } from '$lib/board/slots.js'
-    import { TILTED_VIEW } from '$lib/board/view.js'
+    import { slotOffsets } from '@tabletop/card-territory-ui'
+    import { TILTED_VIEW } from '@tabletop/card-territory-ui'
     import CardDrawing from '$lib/components/CardDrawing.svelte'
 
     type Circle = [x: number, y: number, r: number, weight: number]

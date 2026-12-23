@@ -1,5 +1,5 @@
 import type { Facing } from '@tabletop/gnostica'
-import { tableFacing } from '$lib/board/geometry.js'
+import { tableFacing } from '@tabletop/card-territory-ui'
 import type { Describer } from '$lib/history/describe.js'
 import type { GnosticaGameSession } from './session.svelte.js'
 

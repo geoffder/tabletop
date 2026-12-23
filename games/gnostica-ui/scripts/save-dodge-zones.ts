@@ -1,5 +1,5 @@
 // The dev server's end of the harness's /dodge page: a POST to /__dodge-zones with the circles a
-// lone pyramid stands aside from rewrites src/lib/board/dodgeZones.ts. Served in development
+// lone pyramid stands aside from rewrites the card-territory UI library's board/dodgeZones.ts. Served in development
 // only.
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -7,7 +7,9 @@ import * as prettier from 'prettier'
 import type { Plugin } from 'vite'
 import { isRecord } from './isRecord.js'
 
-const target = fileURLToPath(new URL('../src/lib/board/dodgeZones.ts', import.meta.url))
+const target = fileURLToPath(
+    new URL('../../../libs/card-territory-ui/src/lib/board/dodgeZones.ts', import.meta.url)
+)
 const SUITS = ['cup', 'disc', 'sword', 'rod'] as const
 const MAJOR_NAMES = [
     'Fool',

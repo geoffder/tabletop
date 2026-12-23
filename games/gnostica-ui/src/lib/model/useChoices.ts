@@ -12,7 +12,7 @@ import {
     UseKind
 } from '@tabletop/gnostica'
 import { asPyramidColor, pyramidColor } from '$lib/board/placement.js'
-import type { PyramidColor } from '$lib/board/pyramid.js'
+import type { PyramidColor } from '@tabletop/card-territory-ui'
 
 // A card by name after a verb: a major keeps its own capital "The", any other takes "the".
 export function theCard(cardId: number): string {

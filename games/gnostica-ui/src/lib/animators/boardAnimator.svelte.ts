@@ -33,8 +33,8 @@ import {
 } from '$lib/board/placement.js'
 import { destinationOf } from '$lib/model/useChoices.js'
 import { type SpotOf, TAROT_SHAPE } from './cardFlights.svelte.js'
-import type { PyramidPose } from '$lib/board/pyramid.js'
-import { plasticColor, PYRAMID_BASE, PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
+import type { PyramidPose } from '@tabletop/card-territory-ui'
+import { plasticColor, PYRAMID_BASE, PYRAMID_HEIGHT } from '@tabletop/card-territory-ui'
 import { POWER_TINTS } from '$lib/board/icons.js'
 import {
     type Charge,
@@ -44,10 +44,10 @@ import {
     PowerEffects
 } from './effects/powerEffects.svelte.js'
 import { MAJOR_TINTS } from './effects/majorEffects.js'
-import { paintPyramid } from './paintPyramid.js'
-import { poseOf, setPose } from './svgPose.js'
-import { TEMPO } from './tempo.js'
-import { BoardFit } from '$lib/board/boardFit.js'
+import { paintPyramid } from '@tabletop/card-territory-ui'
+import { poseOf, setPose } from '@tabletop/card-territory-ui'
+import { TEMPO } from '@tabletop/card-territory-ui'
+import { BoardFit } from '@tabletop/card-territory-ui'
 
 type Step = TransitionStep<HydratedGnosticaGameState, AnimationContext>
 

@@ -9,9 +9,9 @@
     } from '@tabletop/gnostica'
     import type { Point } from '@tabletop/common'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { cardFootprint, planCentre, tableFacing } from '$lib/board/geometry.js'
-    import { onTable } from '$lib/board/view.js'
-    import { PYRAMID_BASE, PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
+    import { cardFootprint, planCentre, tableFacing } from '@tabletop/card-territory-ui'
+    import { onTable } from '@tabletop/card-territory-ui'
+    import { PYRAMID_BASE, PYRAMID_HEIGHT } from '@tabletop/card-territory-ui'
     import {
         asPyramidColor,
         cardBox,
@@ -27,16 +27,16 @@
     import { coinEdge, coinRadius, coinSlots, coinSpots } from '$lib/board/coins.js'
     import { coinLook } from '$lib/board/coinLook.svelte.js'
     import PowerCoin, { coinEdgePath } from './PowerCoin.svelte'
-    import { pieceMark } from '$lib/board/marks.js'
-    import { snapOf } from '$lib/board/snap.js'
+    import { pieceMark } from '@tabletop/card-territory-ui'
+    import { snapOf } from '@tabletop/card-territory-ui'
     import CardDrawing from './CardDrawing.svelte'
-    import Pyramid from './Pyramid.svelte'
-    import FacingPicker from './FacingPicker.svelte'
+    import { Pyramid } from '@tabletop/card-territory-ui'
+    import { FacingPicker } from '@tabletop/card-territory-ui'
     import SpaceLetter from './SpaceLetter.svelte'
     import { MediaQuery } from 'svelte/reactivity'
     import { prefersReducedMotion } from 'svelte/motion'
     import type { Attachment } from 'svelte/attachments'
-    import type { FitBox, FitMotion } from '$lib/board/boardFit.js'
+    import type { FitBox, FitMotion } from '@tabletop/card-territory-ui'
     import { visualClientRect } from '@tabletop/frontend-components'
 
     const session = getGameSession()

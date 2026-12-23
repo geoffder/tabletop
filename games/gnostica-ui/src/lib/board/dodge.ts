@@ -1,14 +1,14 @@
 import { isMajor, isRoyalty, suitOf, suitPower } from '@tabletop/gnostica'
 import type { Point } from '@tabletop/common'
 import { type FaceBox, emblemBoxes, emblemPlace } from './emblems.js'
-import { cardArt } from './squareCut.js'
+import { cardArt } from '@tabletop/card-territory-ui'
 import {
     type DodgeCircle,
     MINIMAL_MAJOR_DODGE,
     MINIMAL_PIP_DODGE,
     MINIMAL_ROYAL_DODGE,
     TAROT_DODGE
-} from './dodgeZones.js'
+} from '@tabletop/card-territory-ui'
 
 // What a pyramid alone on a card stands aside from, from the circles placed on the /dodge page
 // (board/dodgeZones.ts): on the tarot art its circles, placed on the art, so they follow it onto

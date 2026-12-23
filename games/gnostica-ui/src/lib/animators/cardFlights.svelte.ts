@@ -1,6 +1,6 @@
 import type { Attachment } from 'svelte/attachments'
 import { gsap } from 'gsap'
-import { CARD_LONG, CARD_SHORT, SQUARE_SIDE, squareness } from '$lib/board/geometry.js'
+import { CARD_LONG, CARD_SHORT, SQUARE_SIDE, squareness } from '@tabletop/card-territory-ui'
 
 // Where a card shows on screen: its centre, its size standing upright, the turn it is drawn at
 // and how far a board tilted away squashes it, as the board draws its cards.

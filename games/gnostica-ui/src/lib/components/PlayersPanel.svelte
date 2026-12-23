@@ -4,14 +4,14 @@
     import { factionLabel } from '$lib/model/names.js'
     import { gnosticaPlayerColorPalette } from '$lib/definitions/runtime.js'
     import { asPyramidColor, poseOfFacing } from '$lib/board/placement.js'
-    import { lookBox, lookFor, type LookBox } from '$lib/board/looks.js'
-    import { LOOK_URLS } from '$lib/board/lookUrls.js'
-    import { TILTED_VIEW } from '$lib/board/view.js'
-    import type { PyramidColor } from '$lib/board/pyramid.js'
-    import cardBack from '$lib/images/card-back.webp'
+    import { lookBox, lookFor, type LookBox } from '@tabletop/card-territory-ui'
+    import { LOOK_URLS } from '@tabletop/card-territory-ui'
+    import { TILTED_VIEW } from '@tabletop/card-territory-ui'
+    import type { PyramidColor } from '@tabletop/card-territory-ui'
+    import { cardBackUrl as cardBack } from '@tabletop/card-territory-ui'
     import Swords from './Swords.svelte'
     import { zodiacGlyph } from '$lib/board/zodiac.js'
-    import { fanOutline, type FanCard } from './fanOutline.js'
+    import { fanOutline, type FanCard } from '@tabletop/card-territory-ui'
 
     // One card per colour in turn order: its score against the target, hand, stash and standing.
     const session = getGameSession()

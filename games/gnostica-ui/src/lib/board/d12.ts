@@ -1,5 +1,13 @@
 import { SEGMENTS } from '@tabletop/gnostica'
-import { add, type BoardView, cross, dot, normalize, scale, type Vec3 } from './view.js'
+import {
+    add,
+    type BoardView,
+    cross,
+    dot,
+    normalize,
+    scale,
+    type Vec3
+} from '@tabletop/card-territory-ui'
 
 // The Star Wheel's twelve-sided die: a dodecahedron with a sign on each face, opposite faces
 // adding to thirteen as on a real die, seen as the board is (from the near side, or from

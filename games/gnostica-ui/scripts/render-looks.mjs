@@ -1,12 +1,21 @@
-// Pre-renders every pyramid's resting look (board/looks.ts) to src/lib/images/looks and writes
-// board/lookUrls.ts: drawn live, the pyramids stuttered every move in WebKit. Rerun after changing
+// Pre-renders every pyramid's resting look (board/looks.ts) to the card-territory UI library's
+// images/looks and writes its board/lookUrls.ts: drawn live, the pyramids stuttered every move in WebKit. Rerun after changing
 // how a pyramid is drawn, with the harness running: pnpm run render-looks (PORT defaults to 5241)
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 
-const LIB = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'lib')
+const LIB = join(
+    dirname(fileURLToPath(import.meta.url)),
+    '..',
+    '..',
+    '..',
+    'libs',
+    'card-territory-ui',
+    'src',
+    'lib'
+)
 const OUT = join(LIB, 'images', 'looks')
 const browser = await chromium.launch()
 const page = await browser.newPage()

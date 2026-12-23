@@ -1,5 +1,5 @@
 import type { Point } from '@tabletop/common'
-import type { BoardView } from '$lib/board/view.js'
+import type { BoardView } from '@tabletop/card-territory-ui'
 
 // Shapes the board's flavours are drawn from, as SVG path data in the board's units.
 

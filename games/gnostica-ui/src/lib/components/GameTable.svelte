@@ -28,7 +28,7 @@
     import ChallengeNotice from './ChallengeNotice.svelte'
     import { GnosticaGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { fetchAllLooks } from '$lib/board/lookImages.js'
+    import { fetchAllLooks } from '@tabletop/card-territory-ui'
     import { asPyramidColor } from '$lib/board/placement.js'
 
     let {

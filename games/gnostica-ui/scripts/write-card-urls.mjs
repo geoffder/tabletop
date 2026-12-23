@@ -1,4 +1,4 @@
-// Writes src/lib/images/cardUrls.generated.ts: the face image of each card, by card id.
+// Writes the card-territory UI library's images/cardUrls.generated.ts: the face image of each card, by card id.
 // The faces are the 1909 Rider–Waite–Smith "Roses & Lilies" scans (public domain), cut to the
 // board's 7:12 card and encoded as WebP outside the repository. Strength, the Hermit and Death
 // are mirrored, so the coins in the top left corner do not cover their figures; their numerals,
@@ -6,8 +6,12 @@
 import { readdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const imagesDir = fileURLToPath(new URL('../src/lib/images/cards/', import.meta.url))
-const target = fileURLToPath(new URL('../src/lib/images/cardUrls.generated.ts', import.meta.url))
+const imagesDir = fileURLToPath(
+    new URL('../../../libs/card-territory-ui/src/lib/images/cards/', import.meta.url)
+)
+const target = fileURLToPath(
+    new URL('../../../libs/card-territory-ui/src/lib/images/cardUrls.generated.ts', import.meta.url)
+)
 const suits = ['cups', 'discs', 'swords', 'rods']
 const names = [
     ...Array.from({ length: 22 }, (_, major) => `major-${String(major).padStart(2, '0')}`),

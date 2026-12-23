@@ -5,10 +5,10 @@
     import { page } from '$app/state'
     import { coinSlots, coinSpots } from '$lib/board/coins.js'
     import { MINIMAL_STYLE, type MinimalStyle } from '$lib/board/emblems.js'
-    import { SQUARE_SIDE } from '$lib/board/geometry.js'
+    import { SQUARE_SIDE } from '@tabletop/card-territory-ui'
     import CardDrawing from '$lib/components/CardDrawing.svelte'
     import { COIN_THICKNESS, coinLook } from '$lib/board/coinLook.svelte.js'
-    import { indexMark } from '$lib/board/indexFigures.js'
+    import { indexMark } from '@tabletop/card-territory-ui'
 
     const params = $derived(page.url.searchParams)
     const square = $derived(params.get('square') === '1')

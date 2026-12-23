@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { ms } from '$lib/animators/tempo.js'
+    import { ms } from '@tabletop/card-territory-ui'
     import { fade } from 'svelte/transition'
     import { Popover } from 'flowbite-svelte'
     import { PlayerName } from '@tabletop/frontend-components'

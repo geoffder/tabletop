@@ -11,7 +11,7 @@
     } from '$lib/history/historyEntries.js'
     import { describerOf, factionLabel } from '$lib/model/names.js'
     import { gnosticaPlayerColorPalette } from '$lib/definitions/runtime.js'
-    import { ms } from '$lib/animators/tempo.js'
+    import { ms } from '@tabletop/card-territory-ui'
     import { actionCoins } from '$lib/history/useCoins.js'
     import type { CoinFace } from '$lib/board/icons.js'
     import PowerCoin from './PowerCoin.svelte'

@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { COIN_SIZE_RANGE, Facing, FACINGS, PyramidSize } from '@tabletop/gnostica'
 import type { Point } from '@tabletop/common'
-import { cardFootprint, cardLayout } from './geometry.js'
+import { cardFootprint, cardLayout } from '@tabletop/card-territory-ui'
 import { footprintOf, LayoutMemory, poseOfFacing } from './placement.js'
-import { coinEdge, coinZone, nameZone } from './coins.js'
-import { type Footprint, type KeepOff, slotOffsets, slotOffsetsNear, type Zone } from './slots.js'
-import { TILTED_VIEW } from './view.js'
+import { coinEdge, coinZone } from './coins.js'
+import { nameZone } from '@tabletop/card-territory-ui'
+import {
+    type Footprint,
+    type KeepOff,
+    slotOffsets,
+    slotOffsetsNear,
+    type Zone
+} from '@tabletop/card-territory-ui'
+import { TILTED_VIEW } from '@tabletop/card-territory-ui'
 
 function reach(card: Footprint, pieces: Footprint[], offsets: Point[], clear?: Zone) {
     const boxes = pieces.map((piece, index) => {

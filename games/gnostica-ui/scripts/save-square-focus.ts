@@ -1,5 +1,5 @@
 // The dev server's end of the harness's /crop page: a POST to /__square-focus with the square
-// tiles' zoom and each card's cut rewrites src/lib/board/squareFocus.ts. Served in development
+// tiles' zoom and each card's cut rewrites the card-territory UI library's board/squareFocus.ts. Served in development
 // only.
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -7,7 +7,9 @@ import * as prettier from 'prettier'
 import type { Plugin } from 'vite'
 import { isRecord } from './isRecord.js'
 
-const target = fileURLToPath(new URL('../src/lib/board/squareFocus.ts', import.meta.url))
+const target = fileURLToPath(
+    new URL('../../../libs/card-territory-ui/src/lib/board/squareFocus.ts', import.meta.url)
+)
 const CARDS = 78
 const GROUPS = [
     { title: 'Major arcana, 0 to XXI', count: 22 },

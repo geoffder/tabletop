@@ -8,9 +8,9 @@ import {
     plasticColor,
     type PyramidColor,
     type PyramidPose
-} from '$lib/board/pyramid.js'
-import type { BoardView } from '$lib/board/view.js'
-import { TEMPO } from '../tempo.js'
+} from '@tabletop/card-territory-ui'
+import type { BoardView } from '@tabletop/card-territory-ui'
+import { TEMPO } from '@tabletop/card-territory-ui'
 import {
     BEAM_LEAD,
     drawMajor,

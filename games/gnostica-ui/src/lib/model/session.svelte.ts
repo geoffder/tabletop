@@ -53,12 +53,12 @@ import {
     wouldRepeat,
     zodiacChoices
 } from '@tabletop/gnostica'
-import { boardView, type BoardView } from '$lib/board/view.js'
+import { boardView, type BoardView } from '@tabletop/card-territory-ui'
 import { lastTurnMarks, NO_MARKS, recentTurns, type LastTurnMarks } from '$lib/board/lastTurns.js'
-import { cardLayout, type CardLayout } from '$lib/board/geometry.js'
+import { cardLayout, type CardLayout } from '@tabletop/card-territory-ui'
 import { minimalLook } from '$lib/board/minimalLook.svelte.js'
 import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
-import { arranged, loadHandOrder, saveHandOrder } from './handOrder.js'
+import { arranged, loadHandOrder, saveHandOrder } from '@tabletop/card-territory-ui'
 import { SvelteMap } from 'svelte/reactivity'
 import { LayoutMemory } from '$lib/board/placement.js'
 import {

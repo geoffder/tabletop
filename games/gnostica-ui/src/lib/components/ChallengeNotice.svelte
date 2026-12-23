@@ -1,6 +1,6 @@
 <script lang="ts">
     import { fade } from 'svelte/transition'
-    import { ms } from '$lib/animators/tempo.js'
+    import { ms } from '@tabletop/card-territory-ui'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { describerOf, factionLabel } from '$lib/model/names.js'
     import Swords from './Swords.svelte'

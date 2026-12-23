@@ -1,6 +1,6 @@
 import type { Point } from '@tabletop/common'
-import type { BoardView } from '$lib/board/view.js'
-import { TEMPO } from '../tempo.js'
+import type { BoardView } from '@tabletop/card-territory-ui'
+import { TEMPO } from '@tabletop/card-territory-ui'
 import {
     dot,
     easeOut,

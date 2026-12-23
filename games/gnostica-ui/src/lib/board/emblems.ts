@@ -8,7 +8,7 @@ import {
     suitPower,
     type SuitPower
 } from '@tabletop/gnostica'
-import { squareness } from './geometry.js'
+import { squareness } from '@tabletop/card-territory-ui'
 
 // The minimal faces' emblems: bold flat silhouettes, as a print-and-play deck draws its cards,
 // each in a 100-unit box centred on 50,50. A part is filled with the emblem's colour, or with the

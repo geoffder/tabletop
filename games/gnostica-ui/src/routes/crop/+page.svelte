@@ -7,9 +7,9 @@
     import { ALL_CARDS, cardName, COIN_SIZE_RANGE } from '@tabletop/gnostica'
     import { coinSlots, coinSpots } from '$lib/board/coins.js'
     import { coinLook } from '$lib/board/coinLook.svelte.js'
-    import { SQUARE_SIDE } from '$lib/board/geometry.js'
-    import { SQUARE_ACROSS, SQUARE_FOCUS, SQUARE_ZOOM } from '$lib/board/squareFocus.js'
-    import { artSize, insideFrame } from '$lib/board/squareCut.js'
+    import { SQUARE_SIDE } from '@tabletop/card-territory-ui'
+    import { SQUARE_ACROSS, SQUARE_FOCUS, SQUARE_ZOOM } from '@tabletop/card-territory-ui'
+    import { artSize, insideFrame } from '@tabletop/card-territory-ui'
     import CardDrawing from '$lib/components/CardDrawing.svelte'
 
     const side = SQUARE_SIDE

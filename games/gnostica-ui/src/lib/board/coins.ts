@@ -1,9 +1,9 @@
 import type { Point } from '@tabletop/common'
 import { cardPowers, isMajor, rankOf } from '@tabletop/gnostica'
 import { type CoinFace, coinFace } from './icons.js'
-import { CARD_SHORT, squareness } from './geometry.js'
+import { CARD_SHORT, squareness } from '@tabletop/card-territory-ui'
 import { coinLook } from './coinLook.svelte.js'
-import type { Footprint, Zone } from './slots.js'
+import type { Footprint, Zone } from '@tabletop/card-territory-ui'
 
 // The coins a card shows, as the stickers go: as many as the card's value, three on a major
 // arcana, two on royalty and one on the pips, blanks filling out those with fewer powers.
@@ -36,9 +36,6 @@ const CLEAR = 1
 export function coinEdge(tilt: number, size: number = coinLook.size): number {
     return (coinLook.thickness * coinRadius(size)) / tilt
 }
-// The banner along the foot of a card's art that carries its name, as the tarot art's does.
-export const NAME_BAND = 23
-
 // A card's coins run down the left edge of its art from the top corner, as in hand, however the
 // card lies on the table, so the eye knows where to find them. A card lying across has its art
 // turned a quarter left: the top of its art at its left end and the foot at its right, so its
@@ -94,28 +91,4 @@ export function coinZone(
               near: card.deep / 2 - long,
               far: card.deep / 2
           }
-}
-
-// The band the card's name takes.
-export function nameZone(card: Footprint): Zone {
-    const whole = { left: -card.across / 2, right: card.across / 2 }
-    return liesAcross(card)
-        ? {
-              left: card.across / 2 - NAME_BAND,
-              right: card.across / 2,
-              near: -card.deep / 2,
-              far: card.deep / 2
-          }
-        : { ...whole, near: -card.deep / 2, far: -card.deep / 2 + NAME_BAND }
-}
-
-// A part of the upright card's face, y down from its centre, where it lies on the table: as is,
-// or turned a quarter left on a card lying across, the top of its art at its left end.
-export function faceZone(
-    card: Footprint,
-    box: { left: number; right: number; top: number; bottom: number }
-): Zone {
-    return liesAcross(card)
-        ? { left: box.top, right: box.bottom, near: box.left, far: box.right }
-        : { left: box.left, right: box.right, near: -box.bottom, far: -box.top }
 }

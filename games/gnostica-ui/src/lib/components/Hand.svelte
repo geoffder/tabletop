@@ -10,13 +10,13 @@
     import HandCard from './HandCard.svelte'
     import { PILE_SHOWN } from '$lib/animators/handMotion.svelte.js'
     import { inPlayOf, shownDiscardOf } from '$lib/model/inPlay.js'
-    import { handDrag, noTextSelection } from './handDrag.js'
-    import { moved } from '$lib/model/handOrder.js'
+    import { handDrag, noTextSelection } from '@tabletop/card-territory-ui'
+    import { moved } from '@tabletop/card-territory-ui'
     import PowerCoin from './PowerCoin.svelte'
     import { evenRows, pileGroups } from '$lib/model/pileGroups.js'
     import { MediaQuery } from 'svelte/reactivity'
     import { visualClientRect } from '@tabletop/frontend-components'
-    import cardBack from '$lib/images/card-back.webp'
+    import { cardBackUrl as cardBack } from '@tabletop/card-territory-ui'
 
     // Along the bottom of the table: the hand fanned, the bid cards waiting to be taken, the
     // piles. A card played rises over the hand while its powers are used, then goes to the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { compose, drawDie, restingOn, turning } from './d12.js'
-import { FLAT_VIEW, TILTED_VIEW } from './view.js'
+import { FLAT_VIEW, TILTED_VIEW } from '@tabletop/card-territory-ui'
 
 function centreOf(points: string) {
     const corners = points.split(' ').map((pair) => pair.split(',').map(Number))

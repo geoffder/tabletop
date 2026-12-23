@@ -1,8 +1,8 @@
 <script lang="ts">
     // Every look drawn live, for scripts/render-looks.mjs to save as bitmaps. Not part of the game.
-    import { LOOK_SCALE, lookBox, PYRAMID_LOOKS } from '$lib/board/looks.js'
+    import { LOOK_SCALE, lookBox, PYRAMID_LOOKS } from '@tabletop/card-territory-ui'
     import { poseOfFacing } from '$lib/board/placement.js'
-    import Pyramid from '$lib/components/Pyramid.svelte'
+    import { Pyramid } from '@tabletop/card-territory-ui'
 </script>
 
 {#each PYRAMID_LOOKS as look (look.name)}
