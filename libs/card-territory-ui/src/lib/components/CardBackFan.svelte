@@ -1,7 +1,8 @@
 <script lang="ts">
     import backUrl from '../images/card-back.webp'
     import { cardRules } from '../board/cardRules.js'
-    import { BACK_EDGE, BACK_PAPER, backLook } from '../board/cardBacks.js'
+    import { backLook } from '../board/cardBacks.js'
+    import CardBack from './CardBack.svelte'
     import { getTableSession } from '../model/tableContext.svelte.js'
 
     // A few cards face down, fanned as a hand is, for a button that hands over or takes that
@@ -40,25 +41,32 @@
     </defs>
     {#each angles as angle, index (index)}
         <g transform="rotate({angle} 0 2)">
-            <image
-                href={backUrl}
-                x={-CARD.width / 2}
-                y={-CARD.height}
-                width={CARD.width}
-                height={CARD.height}
-                preserveAspectRatio="xMidYMid slice"
-                clip-path="url(#{uid}-card)"
-            ></image>
-            <rect
-                x={-CARD.width / 2}
-                y={-CARD.height}
-                width={CARD.width}
-                height={CARD.height}
-                rx="1.6"
-                fill="none"
-                stroke={look === 'light' ? 'rgb(0 0 0 / 0.45)' : BACK_EDGE}
-                stroke-width="1.1"
-            ></rect>
+            {#if look === 'tarot' || !cardRules.backEmblem}
+                <image
+                    href={backUrl}
+                    x={-CARD.width / 2}
+                    y={-CARD.height}
+                    width={CARD.width}
+                    height={CARD.height}
+                    preserveAspectRatio="xMidYMid slice"
+                    clip-path="url(#{uid}-card)"
+                ></image>
+                <rect
+                    x={-CARD.width / 2}
+                    y={-CARD.height}
+                    width={CARD.width}
+                    height={CARD.height}
+                    rx="1.6"
+                    fill="none"
+                    stroke="#f3ead6"
+                    stroke-width="1.1"
+                ></rect>
+            {:else}
+                <!-- The minimal back, as on the board. -->
+                <g transform="translate(0 {-CARD.height / 2}) scale({CARD.width / 140})">
+                    <CardBack width={140} height={240} {look} />
+                </g>
+            {/if}
         </g>
     {/each}
 </svg>

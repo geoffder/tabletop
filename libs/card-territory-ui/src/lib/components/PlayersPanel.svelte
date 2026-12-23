@@ -10,7 +10,8 @@
     import { LOOK_URLS } from '../board/lookUrls.js'
     import { TILTED_VIEW } from '../board/view.js'
     import type { PyramidColor } from '../board/pyramid.js'
-    import { backBackground, backLook } from '../board/cardBacks.js'
+    import { backLook, tarotBackground } from '../board/cardBacks.js'
+    import BackPicture from './BackPicture.svelte'
     import { fanOutline, type FanCard } from './fanOutline.js'
 
     // One card per colour in turn order: its score, against the target where there is one, its
@@ -160,10 +161,10 @@
                         {#each FAN.slice(0, faction.handCount) as turn, index (index)}
                             <span
                                 class="back"
-                                class:dark-back={backs === 'dark'}
-                                style:background={backBackground(backs)}
+                                style:background={backs === 'tarot' ? tarotBackground() : undefined}
                                 style:rotate="{turn}deg"
-                            ></span>
+                                >{#if backs !== 'tarot'}<BackPicture look={backs} />{/if}</span
+                            >
                         {/each}
                         <span class="chip">{faction.handCount}</span>
                     </span>
@@ -530,11 +531,5 @@
         margin: 6px -12px -10px -18px;
         overflow: hidden;
         border-radius: 0 0 9px 9px;
-    }
-
-    /* A black back's pale edge, as a dark face's. */
-    .dark-back {
-        outline: 1.5px solid #f6f2e7;
-        outline-offset: -3px;
     }
 </style>
