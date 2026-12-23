@@ -83,15 +83,16 @@
         {/if}
     {/if}
     {#if design.edgeLine}
+        {@const line = unit * design.edgeLine}
         <rect
-            x={left + unit * 1.8}
-            y={top + unit * 1.8}
-            width={width - unit * 3.6}
-            height={height - unit * 3.6}
-            rx={Math.max(corner - unit * 1.8, 1)}
+            x={left + line / 2}
+            y={top + line / 2}
+            width={width - line}
+            height={height - line}
+            rx={Math.max(corner - line / 2, 1)}
             fill="none"
             stroke={INK}
-            stroke-width={unit * 3.6}
+            stroke-width={line}
         ></rect>
     {/if}
 {:else if emblem && look !== 'tarot'}
