@@ -35,10 +35,9 @@
     import SpaceLetter from './SpaceLetter.svelte'
     import { MediaQuery } from 'svelte/reactivity'
     import { prefersReducedMotion } from 'svelte/motion'
-    import { untrack } from 'svelte'
-    import { gsap } from 'gsap'
     import type { Attachment } from 'svelte/attachments'
-    import { TEMPO } from '$lib/animators/tempo.js'
+    import type { FitBox, FitMotion } from '$lib/board/boardFit.js'
+    import { visualClientRect } from '@tabletop/frontend-components'
 
     const session = getGameSession()
     const animator = new BoardAnimator(session)
@@ -198,7 +197,7 @@
     let unitsPerPx = $state(1)
     function measureUnit(svg: SVGSVGElement) {
         let frame = requestAnimationFrame(function measure() {
-            const shown = svg.getBoundingClientRect().width
+            const shown = visualClientRect(svg).width
             const drawn = svg.viewBox.baseVal.width
             if (shown > 0 && drawn > 0) {
                 const next = drawn / shown
@@ -294,53 +293,35 @@
         }
     })
 
-    // The board eases to a new fit rather than jumping to it: at the pace of the move that grew
-    // or shrank it, quickly as History steps or Undo takes it back, over a moment when a choice
-    // marks spaces further out, and at once when the view is resized, the board's look changes or
-    // the table is shown as it is. The svg's size and viewBox are written here, so the frames
-    // between go straight to it.
-    const SETTLE = 0.32 * TEMPO
-    const fit: Attachment<SVGSVGElement> = (svg) => {
-        const drawn = { ...untrack(() => bounds) }
-        const write = () => {
-            svg.setAttribute('viewBox', `${drawn.x} ${drawn.y} ${drawn.width} ${drawn.height}`)
-            svg.setAttribute('width', String(drawn.width))
-            svg.setAttribute('height', String(drawn.height))
+    // The board eases to a new fit rather than jumping to it: with a move, on the move's own
+    // timeline (BoardAnimator), quickly as History steps or Undo takes it back; over a moment
+    // when a choice marks spaces further out; and at once when the view is resized, the board's
+    // look changes or the table is shown as it is, unmoved (board/boardFit).
+    const boardFit = animator.fit
+    let seen: { state: object; layout: object; view: object; size: object | undefined } | undefined
+    function motionFor(now: {
+        state: object
+        layout: object
+        view: object
+        size: object | undefined
+    }): FitMotion {
+        const last = seen
+        seen = now
+        if (!last || prefersReducedMotion.current) return 'snap'
+        if (now.layout !== last.layout || now.view !== last.view || now.size !== last.size) {
+            return 'snap'
         }
-        write()
-        let seen = untrack(() => ({ shown, layout, view, viewSize }))
-        let tween: gsap.core.Tween | undefined
-        $effect(() => {
-            const target = bounds
-            const now = { shown, layout, view, viewSize }
-            untrack(() => {
-                const time =
-                    prefersReducedMotion.current ||
-                    now.layout !== seen.layout ||
-                    now.view !== seen.view ||
-                    now.viewSize !== seen.viewSize
-                        ? 0
-                        : now.shown !== seen.shown
-                          ? animator.fitTime
-                          : SETTLE
-                seen = now
-                tween?.kill()
-                tween = undefined
-                if (time === 0) {
-                    Object.assign(drawn, target)
-                    write()
-                } else {
-                    tween = gsap.to(drawn, {
-                        ...target,
-                        duration: time,
-                        ease: 'power2.inOut',
-                        onUpdate: write
-                    })
-                }
-            })
-        })
-        return () => tween?.kill()
+        if (now.state !== last.state) return boardFit.expects(now.state) ? 'timeline' : 'snap'
+        return 'settle'
     }
+    const fitTo =
+        (
+            box: FitBox,
+            now: { state: object; layout: object; view: object; size: object | undefined }
+        ): Attachment<SVGSVGElement> =>
+        () => {
+            boardFit.show(box, motionFor(now))
+        }
 
     function enclosing(boxes: Box[]): Box {
         return {
@@ -532,7 +513,8 @@
     <svg
         class="board"
         {@attach watchView}
-        {@attach fit}
+        {@attach boardFit.attach}
+        {@attach fitTo(bounds, { state: shown, layout, view, size: viewSize })}
         {@attach marking && session.facingFor ? measureUnit : undefined}
     >
         <!-- Wasteland: the empty spaces beside a territory, faintly marked on the cloth. -->
