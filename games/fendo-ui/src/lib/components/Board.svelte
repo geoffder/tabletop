@@ -365,16 +365,16 @@
 
     .area.white {
         fill: #fffaf0;
-        fill-opacity: 0.38;
+        fill-opacity: 0.5;
         stroke: #fffaf0;
-        stroke-opacity: 0.5;
+        stroke-opacity: 0.65;
     }
 
     .area.orange {
         fill: var(--fendo-orange);
-        fill-opacity: 0.3;
+        fill-opacity: 0.5;
         stroke: var(--fendo-orange);
-        stroke-opacity: 0.45;
+        stroke-opacity: 0.65;
     }
 
     .recent {
