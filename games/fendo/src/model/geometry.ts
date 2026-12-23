@@ -1,12 +1,8 @@
 import * as Type from 'typebox'
 import { assertExists } from '@tabletop/common'
+import { BOARD_SIZES, type BoardSize } from './sets.js'
 
-// Fendo is played on 7×7, or on 9×9 and 11×11 in the larger-board variant. Columns run A, B, …
-// from White's left and rows 1, 2, … from White's side.
-export type BoardSize = Type.Static<typeof BoardSize>
-export const BoardSize = Type.Union([Type.Literal(7), Type.Literal(9), Type.Literal(11)])
-
-export const BOARD_SIZES: readonly BoardSize[] = [7, 9, 11]
+// Columns run A, B, … from White's left and rows 1, 2, … from White's side.
 
 const LARGEST_SIZE = 11
 export const MOST_SQUARES = LARGEST_SIZE * LARGEST_SIZE

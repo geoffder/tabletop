@@ -1,7 +1,7 @@
 """Renders the walnut table Fendo's board stands on into src/lib/images/table/walnut.webp: a seamless
 tile of dark walnut planks, flatsawn, shown straight down over TILE_SQUARES of the board's squares
-(src/lib/components/tableView.ts lays it, foreshortened by the view's tilt). The planks are drawn
-as Tak's table draws its own. The tile's noise is filtered in frequency, so it wraps without a seam.
+(src/lib/components/tableView.ts lays it, foreshortened by the view's tilt). The tile's noise is
+filtered in frequency, so it wraps without a seam.
 
 Run from games/fendo-ui, with numpy and pillow installed (pip install numpy pillow):
     python3 -I scripts/render-table.py
