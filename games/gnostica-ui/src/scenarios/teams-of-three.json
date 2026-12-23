@@ -49,26 +49,27 @@
             "target": "9",
             "sides": "Teams",
             "repetition": "Standard",
-            "starWheel": false
+            "starWheel": false,
+            "minorStartingBoard": false
         },
         "hotseat": false,
         "winningPlayerIds": [],
         "seed": 622303373,
         "activePlayerIds": ["player-6"],
-        "createdAt": "2026-12-15T05:11:05.289Z",
+        "createdAt": "2026-12-23T03:23:22.665Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-15T05:11:05.289Z",
+        "startedAt": "2026-12-23T03:23:22.665Z",
         "protectedInformation": true
     },
     "state": {
         "systemVersion": 3,
-        "id": "jrdZlZP3e9KDjYORrQD1q",
+        "id": "YxB0FF4AdC8YbT023fFS9",
         "gameId": "scenario-teams-of-three",
         "seed": 622303373,
         "prng": {
             "seed": 622303373,
-            "invocations": 10
+            "invocations": 5
         },
         "protectedPrng": {
             "algorithm": "chacha20-v1",
@@ -116,12 +117,12 @@
             ],
             "turnOrder": ["player-6", "player-5", "player-3", "player-1", "player-2", "player-4"],
             "turnCounts": {
-                "player-6": 0,
-                "player-5": 0,
-                "player-3": 0,
                 "player-1": 0,
                 "player-2": 0,
-                "player-4": 0
+                "player-3": 0,
+                "player-4": 0,
+                "player-5": 0,
+                "player-6": 0
             },
             "seriesKeeps": "latest"
         },
@@ -132,6 +133,7 @@
                 "playerId": "player-6",
                 "color": "red",
                 "team": 0,
+                "playerSeat": 0,
                 "hand": [23],
                 "handCount": 1
             },
@@ -140,6 +142,7 @@
                 "playerId": "player-5",
                 "color": "blue",
                 "team": 1,
+                "playerSeat": 0,
                 "hand": [65],
                 "handCount": 1
             },
@@ -148,6 +151,7 @@
                 "playerId": "player-3",
                 "color": "yellow",
                 "team": 0,
+                "playerSeat": 0,
                 "hand": [51],
                 "handCount": 1
             },
@@ -156,6 +160,7 @@
                 "playerId": "player-1",
                 "color": "green",
                 "team": 1,
+                "playerSeat": 0,
                 "hand": [37],
                 "handCount": 1
             },
@@ -164,6 +169,7 @@
                 "playerId": "player-2",
                 "color": "purple",
                 "team": 0,
+                "playerSeat": 0,
                 "hand": [25],
                 "handCount": 1
             },
@@ -172,11 +178,11 @@
                 "playerId": "player-4",
                 "color": "black",
                 "team": 1,
+                "playerSeat": 0,
                 "hand": [67],
                 "handCount": 1
             }
         ],
-        "seats": [0, 1, 2, 3, 4, 5],
         "board": {
             "territories": [
                 {

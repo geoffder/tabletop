@@ -11,9 +11,9 @@ import { EndReason } from '../model/gameState.js'
 import { MachineState } from './states.js'
 import { ActionType } from './actions.js'
 import type { PowerUse } from '../model/uses.js'
-import { Repetition } from './config.js'
+import { Repetition, Sides } from './config.js'
 import { pyramid, SPOT, Table } from './tests/position.js'
-import { actionBase, createGame, engine, startGame } from './tests/playthrough.js'
+import { actionBase, createGame, engine, hydrate, startGame } from './tests/playthrough.js'
 import { isEndTurn } from '../actions/endTurn.js'
 import { isRevealBids } from '../actions/revealBids.js'
 
@@ -721,8 +721,7 @@ describe('challenges', () => {
             pyramids: [pyramid(0, 0, 0)],
             hands: [[CUPS()]]
         })
-        const order = table.state.seats
-        expect(order[0]).toBe(0)
+        expect(table.hydrated.seats[0]).toBe(0)
         table.draw([], 0).endTurn(true)
         for (let turn = 0; turn < 2; turn++) {
             table.act({ type: ActionType.PlacePyramid, x: turn, y: 1, facing: Facing.Up }).endTurn()
@@ -824,6 +823,43 @@ describe('the Star Wheel', () => {
 })
 
 describe('bidding for first place', () => {
+    function bidAll(sides: Sides, bids: number[]) {
+        const { game, state } = startGame(createGame({ sides }))
+        state.factions.forEach((faction, index) => {
+            const cardId = bids[index]
+            if (cardId === undefined) throw Error('A bid for every colour')
+            faction.hand = [cardId]
+            faction.handCount = 1
+        })
+        let after = state
+        for (const faction of state.factions) {
+            const bid = {
+                ...actionBase(game, faction.playerId),
+                type: ActionType.Bid,
+                factionId: faction.id,
+                cardId: faction.hand?.[0]
+            }
+            after = engine.executeCanonicalAction({ game, state: after, action: bid }).updatedState
+        }
+        return { before: state, after }
+    }
+
+    it('reseats a two-colour player whose second colour bid best ahead of their first', () => {
+        const { before, after } = bidAll(Sides.TwoColours, [
+            minorCard(Suit.Cups, 2),
+            minorCard(Suit.Rods, KING),
+            Major.World,
+            minorCard(Suit.Discs, QUEEN)
+        ])
+        const [first, second] = before.turnManager.turnOrder
+        expect(hydrate(before).seats).toEqual([0, 1, 2, 3])
+        expect(after.turnManager.turnOrder).toEqual([first, second])
+        expect(hydrate(after).seats).toEqual([2, 1, 0, 3])
+        expect(after.factions.map((faction) => faction.playerSeat)).toEqual([1, 0, 0, 1])
+        expect(after.machineState).toBe(MachineState.TakingBidCards)
+        expect(after.turn?.factionId).toBe(3)
+    })
+
     it('ends the game with no winner when the bids tie and a hand is left empty', () => {
         const { game, state } = startGame(createGame())
         const kings = [minorCard(Suit.Cups, KING), minorCard(Suit.Rods, KING)]

@@ -44,10 +44,10 @@ export class GnosticaGameInitializer
     initializeGameState(game: Game, state: UninitializedGameState): HydratedGnosticaGameState {
         const prng = new Prng(state.prng)
         const sides = effectiveSides(game.config, game.players.length)
-        const playerIds = game.players.map((player) => player.id)
-        shuffle(playerIds, prng.random)
+        const turnManager = this.seat(game, prng)
+        turnManager.seriesKeeps = 'latest'
+        const playerIds = turnManager.turnOrder
         const factionCount = sides === Sides.TwoColours ? 4 : playerIds.length
-        const teamCount = sides === Sides.FreeForAll ? factionCount : 2
 
         assertExists(state.protectedPrng, 'Shuffling the tarot needs protected randomness')
         const deckPrng = new Prng(state.protectedPrng)
@@ -59,8 +59,11 @@ export class GnosticaGameInitializer
             const color = FACTION_COLORS[id]
             assertExists(playerId, 'Every colour has a player')
             assertExists(color, 'Every colour has a colour')
+            const seat = playerIds.indexOf(playerId)
+            const team = sides === Sides.FreeForAll ? id : seat % 2
+            const playerSeat = Math.floor(id / playerIds.length)
             const hand = cards.splice(0, HAND_LIMIT)
-            return { id, playerId, color, team: id % teamCount, hand, handCount: hand.length }
+            return { id, playerId, color, team, playerSeat, hand, handCount: hand.length }
         })
         const minorBoard = minorStartingBoardFromConfig(game.config)
         const territories = startingCards(cards, minorBoard).map((cardId, index) => ({
@@ -75,16 +78,12 @@ export class GnosticaGameInitializer
             assertExists(first, 'Every player has a colour')
             return { playerId, color: first.color }
         })
-        const turnManager = HydratedTurnManager.generate(players, prng.random)
-        turnManager.turnOrder = [...playerIds]
-        turnManager.seriesKeeps = 'latest'
 
         const gameState: GnosticaGameState = Object.assign(state, {
             players,
             turnManager,
             machineState: MachineState.Bidding,
             factions,
-            seats: factions.map((faction) => faction.id),
             board: { territories, pyramids: [] },
             deck: { items: cards, remaining: cards.length },
             discard: [],
@@ -94,6 +93,13 @@ export class GnosticaGameInitializer
             starWheel: starWheelFromConfig(game.config)
         })
         return new HydratedGnosticaGameState(gameState)
+    }
+
+    // The clockwise seating of the players. Colours follow from it, so the turn manager reads
+    // only the player ids.
+    private seat(game: Game, prng: Prng): HydratedTurnManager {
+        const players = game.players.map((player) => ({ playerId: player.id, color: Color.Gray }))
+        return HydratedTurnManager.generate(players, prng.random)
     }
 }
 

@@ -25,26 +25,27 @@
             "target": "9",
             "sides": "TwoColours",
             "repetition": "Standard",
-            "starWheel": false
+            "starWheel": false,
+            "minorStartingBoard": false
         },
         "hotseat": false,
         "winningPlayerIds": [],
         "seed": 622303373,
         "activePlayerIds": ["player-1"],
-        "createdAt": "2026-12-15T05:11:05.287Z",
+        "createdAt": "2026-12-23T03:23:22.662Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-15T05:11:05.287Z",
+        "startedAt": "2026-12-23T03:23:22.663Z",
         "protectedInformation": true
     },
     "state": {
         "systemVersion": 3,
-        "id": "EzlKxi1h5fhRyPm_B0pQH",
+        "id": "WvjQejVWpl1icg8-bPk2L",
         "gameId": "scenario-two-colours",
         "seed": 622303373,
         "prng": {
             "seed": 622303373,
-            "invocations": 2
+            "invocations": 1
         },
         "protectedPrng": {
             "algorithm": "chacha20-v1",
@@ -88,6 +89,7 @@
                 "playerId": "player-1",
                 "color": "red",
                 "team": 0,
+                "playerSeat": 0,
                 "hand": [5, 27, 72],
                 "handCount": 3
             },
@@ -96,6 +98,7 @@
                 "playerId": "player-2",
                 "color": "blue",
                 "team": 1,
+                "playerSeat": 0,
                 "hand": [51, 42, 18],
                 "handCount": 3
             },
@@ -104,6 +107,7 @@
                 "playerId": "player-1",
                 "color": "yellow",
                 "team": 0,
+                "playerSeat": 1,
                 "hand": [0, 31, 39],
                 "handCount": 3
             },
@@ -112,11 +116,11 @@
                 "playerId": "player-2",
                 "color": "green",
                 "team": 1,
+                "playerSeat": 1,
                 "hand": [77, 58, 32],
                 "handCount": 3
             }
         ],
-        "seats": [0, 1, 2, 3],
         "board": {
             "territories": [
                 {

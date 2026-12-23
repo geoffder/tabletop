@@ -51,9 +51,6 @@ export class BiddingStateHandler implements MachineStateHandler<
             }
             return MachineState.Bidding
         }
-        state.turnManager.turnOrder = [
-            ...new Set(state.seats.map((factionId) => state.faction(factionId).playerId))
-        ]
         const last = state.seats.at(-1)
         if (last === undefined) throw Error('The table has seats')
         state.turn = newTurn(last)
