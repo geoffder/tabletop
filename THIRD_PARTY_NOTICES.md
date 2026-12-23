@@ -54,3 +54,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## English pattern playing cards
+
+Zark City's court figures (`games/zark-city-ui/src/lib/images/courts`) are cut from Dmitry Fomin's
+English pattern playing cards on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_English_pattern_playing_cards),
+dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Their pips and indices were taken off, and the Stars suit's figures are the Diamonds' mirrored and
+recoloured.

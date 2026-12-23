@@ -302,5 +302,13 @@
     {
         "gameId": "amazons",
         "packageId": "amazons"
+    },
+    {
+        "gameId": "zarcana",
+        "packageId": "zarcana"
+    },
+    {
+        "gameId": "zark-city",
+        "packageId": "zark-city"
     }
 ]
