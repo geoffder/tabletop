@@ -46,6 +46,8 @@ export class BiddingStateHandler implements MachineStateHandler<
         if (action.metadata?.tie) {
             if (state.factions.some((faction) => faction.handCount === 0)) {
                 action.metadata.exhausted = true
+                // The rules say everyone loses (FAQ #15), but a result has no shared loss: a
+                // Draw every player shares is the nearest, and tournaments score it as one.
                 state.declareDraw(EndReason.BiddingExhausted)
                 return MachineState.EndOfGame
             }
