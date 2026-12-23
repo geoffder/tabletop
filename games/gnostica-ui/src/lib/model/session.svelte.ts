@@ -7,6 +7,8 @@ import {
     undoableStagedSelection
 } from '@tabletop/frontend-components'
 import { CardFlights } from '$lib/animators/cardFlights.svelte.js'
+import { HandMotion } from '$lib/animators/handMotion.svelte.js'
+import { type InPlay, inPlayOf, shownDiscardOf } from './inPlay.js'
 import type { GameAction } from '@tabletop/common'
 import {
     ActionType,
@@ -24,13 +26,9 @@ import {
     type HydratedGnosticaGameState,
     HydratedActivateCard,
     HydratedPlacePyramid,
-    isActivateCard,
     isCardFrame,
-    isEndTurn,
     isLegalUse,
     isPlayCard,
-    isTurnOverCard,
-    isUsePower,
     legalUses,
     MachineState,
     mayTurn,
@@ -196,6 +194,9 @@ export class GnosticaGameSession extends GameSession<
 
     // Cards flying between the hand, the piles and the board as a change plays.
     readonly cardFlights = new CardFlights()
+
+    // The cards by the hand moving as a change plays (animators/handMotion).
+    readonly handMotion: HandMotion = new HandMotion(this)
 
     // Where each space's pyramids were last laid out on the board shown (board/placement.ts),
     // for this visit only.
@@ -427,6 +428,17 @@ export class GnosticaGameSession extends GameSession<
 
     override keepsLocalSelections(_transition: PresentedTransition): boolean {
         return false
+    }
+
+    // While a new state is put on screen: whatever it moves has moved already, on the change's
+    // timeline, or should not move at all, as on a silent swap; nothing by the hand eases to it
+    // by a transition of its own.
+    publishing = $state(false)
+
+    override beforeNewState(transition: PresentedTransition) {
+        super.beforeNewState(transition)
+        this.publishing = true
+        void tick().then(() => (this.publishing = false))
     }
 
     private selectPlay(selection: PlaySelection) {
@@ -1657,47 +1669,8 @@ export class GnosticaGameSession extends GameSession<
     // Whether a card in play is being swapped for another from the hand.
     swapping = $state(false)
 
-    // Cards in play, shown over the hand: the card played from the hand, any the Fool turned
-    // over and any the World copied, stacked in the order they came, for as long as any of them
-    // still has powers to use. A card spent before the others stays in the stack (the game drops
-    // it, so the stack is read from the turn's actions), and all go to the discard pile together
-    // once the last is spent; the game has them there all along. A position opened without its
-    // actions shows the cards the game still holds in play.
-    private inPlay: { cards: number[]; played?: number } = $derived.by(() => {
-        const frames = (this.gameState.turn?.frames ?? []).filter(isCardFrame)
-        const live = frames.filter((frame) => frame.allMinions)
-        if (live.length === 0) return { cards: [] }
-        // Back through the turn to the card that began it: played, or activated on the board.
-        const came: { cardId: number; copy: boolean }[] = []
-        let played: number | undefined
-        for (let index = this.actions.length - 1; index >= 0; index--) {
-            const action = this.actions[index]
-            if (isTurnOverCard(action)) {
-                const cardId = action.metadata?.cardId
-                if (cardId !== undefined) came.unshift({ cardId, copy: false })
-            } else if (isUsePower(action)) {
-                const copied = action.metadata?.copied
-                if (copied !== undefined) came.unshift({ cardId: copied, copy: true })
-            } else if (isPlayCard(action)) {
-                played = action.cardId
-                came.unshift({ cardId: action.cardId, copy: false })
-                break
-            } else if (isActivateCard(action) || isEndTurn(action)) break
-        }
-        // A card copied is in play over the hand only when the card copying it was.
-        const cards: number[] = []
-        for (const { cardId, copy } of came) {
-            if ((!copy || cards.length > 0) && !cards.includes(cardId)) cards.push(cardId)
-        }
-        for (const frame of live) {
-            if (!cards.includes(frame.cardId)) cards.push(frame.cardId)
-        }
-        const first = frames[0]
-        if (played === undefined && first?.allMinions && this.actions.length === 0) {
-            played = first.cardId
-        }
-        return { cards, played }
-    })
+    // Cards in play, shown over the hand (model/inPlay).
+    private inPlay: InPlay = $derived(inPlayOf(this.gameState, this.actions))
 
     cardsInPlay: number[] = $derived(this.inPlay.cards)
 
@@ -1705,9 +1678,7 @@ export class GnosticaGameSession extends GameSession<
     playedFromHand: number | undefined = $derived(this.inPlay.played)
 
     // The discard pile as it shows, without the cards in play.
-    shownDiscard: number[] = $derived(
-        this.gameState.discard.filter((cardId) => !this.cardsInPlay.includes(cardId))
-    )
+    shownDiscard: number[] = $derived(shownDiscardOf(this.gameState, this.inPlay))
 
     // Whether the card just played may be put back, before any of its powers is used.
     canTakeBackPlay: boolean = $derived.by(() => {

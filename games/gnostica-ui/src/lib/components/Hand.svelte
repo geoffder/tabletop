@@ -4,29 +4,40 @@
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { factionLabel } from '$lib/model/names.js'
     import { gnosticaPlayerColorPalette } from '$lib/definitions/runtime.js'
+    import { untrack } from 'svelte'
     import { flip } from 'svelte/animate'
     import { prefersReducedMotion } from 'svelte/motion'
     import HandCard from './HandCard.svelte'
-    import { receiveCard, sendCard } from './handFlight.js'
+    import { PILE_SHOWN } from '$lib/animators/handMotion.svelte.js'
+    import { inPlayOf, shownDiscardOf } from '$lib/model/inPlay.js'
     import { handDrag, noTextSelection } from './handDrag.js'
     import { moved } from '$lib/model/handOrder.js'
     import PowerCoin from './PowerCoin.svelte'
     import { evenRows, pileGroups } from '$lib/model/pileGroups.js'
     import { MediaQuery } from 'svelte/reactivity'
+    import { visualClientRect } from '@tabletop/frontend-components'
     import cardBack from '$lib/images/card-back.webp'
 
     // Along the bottom of the table: the hand fanned, the bid cards waiting to be taken, the
     // piles. A card played rises over the hand while its powers are used, then goes to the
     // discard pile; taken back, it returns to the hand.
     const session = getGameSession()
-    const game = $derived(session.gameState)
+    // As a change plays, the hand, the cards in play and the discard pile show the incoming
+    // state at once, the hand's motion moving each card from where it was (animators/handMotion).
+    const showing = $derived(
+        session.handMotion.shown ?? { state: session.gameState, actions: session.actions }
+    )
+    const game = $derived(showing.state)
+    const shownInPlay = $derived(inPlayOf(showing.state, showing.actions))
     const faction = $derived(session.shownHandFaction)
-    const hand = $derived(faction?.hand ?? [])
+    const hand = $derived(faction ? (game.faction(faction.id).hand ?? []) : [])
+    // Nothing by the hand eases by a transition of its own while a change is shown or put on
+    // screen: the change's own motion has moved it, or nothing should.
+    const instant = $derived(session.handMotion.presenting || session.publishing)
     const acting = $derived(session.actingFaction?.id === faction?.id && faction !== undefined)
     const takingBids = $derived(game.machineState === MachineState.TakingBidCards)
-    const discard = $derived(session.shownDiscard)
+    const discard = $derived(shownDiscardOf(game, shownInPlay))
     // The top of the discard pile, deep enough that every card discarded at once lands on it.
-    const PILE_SHOWN = 8
     const pileTop = $derived(discard.slice(-PILE_SHOWN))
     // Cards the Star or the Tower may take from the discard pile, chosen in its view. The card in
     // play is among them, being in the discard pile already.
@@ -57,44 +68,6 @@
     const uid = $props.id()
     const discardOpener = `gn-discard-${uid}`
 
-    // A card that arrives here sent from nowhere else was taken from the discard pile when it
-    // was there before the change shown, as Judgement takes them: it flies from the discard pile.
-    // Otherwise it was drawn when the draw pile shrank in the change, for the same colour: it
-    // flies from the draw pile. Noted before the cards arriving are laid down.
-    let deck: HTMLButtonElement | undefined = $state()
-    let pile: HTMLDivElement | undefined = $state()
-    let deckSeen: { remaining: number; faction?: number } | undefined
-    let drew = false
-    let discardSeen: number[] = []
-    let takenBack = new Set<number>()
-    let handSeen: { faction?: number; key: string } = { key: '' }
-    let tradedWith: number | undefined
-    $effect.pre(() => {
-        const now = { remaining: game.deck.remaining, faction: faction?.id }
-        drew =
-            deckSeen !== undefined &&
-            now.faction === deckSeen.faction &&
-            now.remaining < deckSeen.remaining
-        deckSeen = now
-        const left = new Set(discard)
-        takenBack = new Set(discardSeen.filter((cardId) => !left.has(cardId)))
-        discardSeen = [...discard]
-        // Hands traded by Justice or the Hanged Man: the cards given go to the other colour's
-        // player card, and those taken come from it.
-        const last = session.actions.at(-1)
-        const changed = handSeen.faction === now.faction && handSeen.key !== hand.join()
-        tradedWith = undefined
-        if (changed && isUsePower(last) && last.use.kind === UseKind.Trade) {
-            const other = last.metadata?.tradedWith
-            if (now.faction === last.factionId) tradedWith = other
-            else if (other !== undefined && now.faction === other) tradedWith = last.factionId
-        }
-        handSeen = { faction: now.faction, key: hand.join() }
-    })
-    const partnerFan = () =>
-        tradedWith === undefined ? undefined : session.cardFlights.factionFan(tradedWith)
-    const fromPile = (cardId: number) => () =>
-        partnerFan() ?? (takenBack.has(cardId) ? pile : drew ? deck : undefined)
     // How far round from upright each card of the hand leans, and how far it rises, in a fan:
     // the outer cards stand on the strip's foot and those between rise in an arc above them.
     const LEAN = 3.5
@@ -126,7 +99,7 @@
     const slots = $derived.by(() => {
         order.forEach((cardId, index) => homes.set(cardId, index))
         const held = order.map((cardId) => ({ cardId, out: false }))
-        const out = session.playedFromHand
+        const out = shownInPlay.played
         if (out === undefined || game.turn?.factionId !== faction?.id) return held
         if (order.includes(out)) return held
         // A card played before the hand was shown, as after a page load, has no place known:
@@ -144,7 +117,7 @@
     const SPLAY = 12
     const lifted = $derived(slots.some((slot) => slot.out))
     const extras = $derived(
-        session.cardsInPlay.filter(
+        shownInPlay.cards.filter(
             (cardId) => !slots.some((slot) => slot.out && slot.cardId === cardId)
         )
     )
@@ -262,24 +235,28 @@
     // The controls laid over the board, which a card in play must not cover either: the zoom
     // buttons, the view menu and the Star Wheel.
     function overBoard(): Element[] {
-        const zoom = document.querySelector('button[aria-label="Zoom in"]')?.parentElement
-        return [...(zoom ? [zoom] : []), ...document.querySelectorAll('.view-menu, .wheel')]
+        const table = tableOf()
+        const zoom = table?.querySelector('button[aria-label="Zoom in"]')?.parentElement
+        return [...(zoom ? [zoom] : []), ...(table?.querySelectorAll('.view-menu, .wheel') ?? [])]
     }
+    // The table this hand lies along, which holds the board: no element outside it is looked at.
+    const tableOf = () => fit?.closest('.gn-table') ?? undefined
 
     // What a card in play must stay below, on screen: the board's content and the controls over
     // it, and the foot of the area the board scrolls in, below which the board shows nothing.
     type Blockers = { boxes: DOMRect[]; clip: number }
     function blockers(): Blockers | undefined {
-        const board = document.querySelector('svg.board')
+        const board = tableOf()?.querySelector('svg.board')
         if (!board) return undefined
-        const boxes = [...document.querySelectorAll(BOARD_CONTENT), ...overBoard()]
-            .map((part) => part.getBoundingClientRect())
+        // Measured as shown, under the zoom the board is drawn at.
+        const boxes = [...(tableOf()?.querySelectorAll(BOARD_CONTENT) ?? []), ...overBoard()]
+            .map((part) => visualClientRect(part))
             .filter((box) => box.width > 0 && box.height > 0)
         let clip = Infinity
         for (let node = board.parentElement; node; node = node.parentElement) {
             const { overflowX, overflowY } = getComputedStyle(node)
             if ([overflowX, overflowY].some((value) => value !== 'visible')) {
-                clip = node.getBoundingClientRect().bottom
+                clip = visualClientRect(node).bottom
                 break
             }
         }
@@ -377,7 +354,12 @@
             y: yOf(bottom),
             scale: (width / slot.offsetWidth) * scale
         }
-        if (Object.entries(next).some(([key, value]) => lift[key as keyof typeof lift] !== value)) {
+        if (
+            lift.cardId !== next.cardId ||
+            lift.x !== next.x ||
+            lift.y !== next.y ||
+            lift.scale !== next.scale
+        ) {
             lift = next
         }
     }
@@ -448,35 +430,37 @@
         }
     }
 
-    // Measures again whenever the strip, the board or the card resizes, and once a move has
-    // played on the board, as pieces and cards slide into place.
+    // Measures again whenever the strip, the board or the card resizes, and whenever what it
+    // stands clear of may have moved: a new state shown, the board's look, or the hand offered.
+    // The attachments take these as arguments, so each change places them afresh.
+    const placing = $derived({
+        state: session.gameState,
+        layout: session.layout,
+        view: session.view,
+        offering: handOffering,
+        settled: session.handMotion.settled
+    })
     function remeasure(place: () => void, ...observed: (Element | null | undefined)[]) {
         const observer = new ResizeObserver(place)
-        for (const node of [fit, document.querySelector('svg.board'), ...observed]) {
+        for (const node of [fit, tableOf()?.querySelector('svg.board'), ...observed]) {
             if (node) observer.observe(node)
         }
-        $effect(() => {
-            void session.gameState
-            void session.layout
-            void session.view
-            void handOffering
-            place()
-            const later = setTimeout(place, 900)
-            return () => clearTimeout(later)
-        })
+        // Only the arguments it is attached with place it again, not what it reads as it does.
+        untrack(place)
         return () => observer.disconnect()
     }
 
-    function extrasSpot(spot: HTMLDivElement) {
-        return remeasure(() => placeExtras(spot), spot)
-    }
+    const extrasSpot = (_when: object) => (spot: HTMLDivElement) =>
+        remeasure(() => placeExtras(spot), spot)
 
-    const lifting = (cardId: number) => (node: HTMLElement) => {
+    const lifting = (cardId: number, _when: object) => (node: HTMLElement) => {
         const slot = node.parentElement!
         const stop = remeasure(() => placeLift(cardId, slot), slot)
         return () => {
             stop()
-            if (lift.cardId === cardId) lift = { x: 0, y: 0, scale: 1 }
+            untrack(() => {
+                if (lift.cardId === cardId) lift = { x: 0, y: 0, scale: 1 }
+            })
         }
     }
 
@@ -502,21 +486,24 @@
     })
 </script>
 
-<div class="fit" role="presentation" onclick={tapOff} bind:this={fit} {@attach noTextSelection}>
+<div
+    class="fit"
+    class:instant
+    role="presentation"
+    onclick={tapOff}
+    bind:this={fit}
+    {@attach noTextSelection}
+>
     <div
         class="in-play"
         aria-label="Cards in play"
         style:bottom="{room.bottom}px"
         style:scale={room.scale}
-        {@attach extrasSpot}
+        {@attach extrasSpot(placing)}
     >
         <div class="sizer" bind:this={sizer}></div>
         {#each lifted ? [] : extras as cardId (cardId)}
-            <div
-                class="played"
-                in:receiveCard={{ key: cardId, from: fromPile(cardId) }}
-                out:sendCard={{ key: cardId }}
-            >
+            <div class="played" {@attach session.handMotion.card(cardId, 'played')}>
                 <HandCard
                     {cardId}
                     plain={session.plainFaces}
@@ -588,7 +575,10 @@
                             style:--drop="{out ? 0 : arcOf(offset)}px"
                             animate:flip={{
                                 duration:
-                                    prefersReducedMotion.current || dragged?.cardId === cardId
+                                    prefersReducedMotion.current ||
+                                    instant ||
+                                    !dragged ||
+                                    dragged.cardId === cardId
                                         ? 0
                                         : 220
                             }}
@@ -602,10 +592,8 @@
                                     : dragged?.cardId === cardId
                                       ? `translate(${dragged.x}px, ${dragged.y}px)`
                                       : undefined}
-                                in:receiveCard={{ key: cardId, from: fromPile(cardId) }}
-                                out:sendCard={{ key: cardId, to: partnerFan }}
-                                {@attach out ? lifting(cardId) : undefined}
-                                {@attach session.cardFlights.handCard(cardId)}
+                                {@attach out ? lifting(cardId, placing) : undefined}
+                                {@attach session.handMotion.card(cardId, 'fan')}
                             >
                                 <HandCard
                                     {cardId}
@@ -644,11 +632,7 @@
                                         <div
                                             class="above"
                                             style:--tilt="{splayOf(extras.length - 1 - index)}deg"
-                                            in:receiveCard|global={{
-                                                key: above,
-                                                from: fromPile(above)
-                                            }}
-                                            out:sendCard|global={{ key: above }}
+                                            {@attach session.handMotion.card(above, 'above')}
                                         >
                                             <HandCard
                                                 cardId={above}
@@ -712,7 +696,6 @@
                     class="back"
                     class:live={deckLabel !== undefined}
                     style:background-image="url({cardBack})"
-                    bind:this={deck}
                     {@attach session.cardFlights.drawPile}
                     aria-disabled={deckLabel === undefined}
                     aria-label={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
@@ -722,17 +705,9 @@
                 <span class="caption">Draw</span>
             </div>
             <div class="pile discard-pile" class:offering>
-                <div
-                    class="empty-pile"
-                    bind:this={pile}
-                    {@attach session.cardFlights.discardPile}
-                ></div>
+                <div class="empty-pile" {@attach session.cardFlights.discardPile}></div>
                 {#each pileTop as cardId (cardId)}
-                    <div
-                        class="top"
-                        in:receiveCard={{ key: cardId }}
-                        out:sendCard={{ key: cardId }}
-                    >
+                    <div class="top" {@attach session.handMotion.card(cardId, 'pile')}>
                         <HandCard {cardId} plain={session.plainFaces} pipNames={session.pipNames} />
                     </div>
                 {/each}
@@ -917,6 +892,15 @@
     .slot.over {
         position: relative;
         z-index: 25;
+    }
+
+    /* While a change is shown or put on screen, nothing here eases by its own transition: the
+       change's motion moves it (animators/handMotion), or nothing should, as on a silent swap. A
+       drag let go, or a card in play moved clear of the cards offered, still eases. */
+    .instant .fan .slot,
+    .instant .lift,
+    .instant :global(.face) {
+        transition: none;
     }
 
     .lift {
