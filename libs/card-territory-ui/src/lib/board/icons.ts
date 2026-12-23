@@ -475,28 +475,113 @@ function tile(x: number, y: number, width: number, deep: number, fill: Paint = '
     }
 }
 
-// A zigzag of lightning from its top down to its tip, filled.
-const BOLT = 'M13.4 1.8 L8.6 9.6 H12 L8.4 16.4 L15.8 7.8 H12.4 L16.4 1.8 Z'
+// A rod turned over along its own length, its sprig on its other side: the rod as the stickers
+// draw it beside another, their leaves turned away from each other. The stick leans at about 55
+// degrees, down to the right, through 11.4, 12.2.
+const ROD_LEAN = 55
+function alongRod(drawing: IconDrawing): IconDrawing {
+    const flip =
+        `translate(11.4 12.2) rotate(${ROD_LEAN}) scale(1 -1) rotate(${-ROD_LEAN}) ` +
+        'translate(-11.4 -12.2)'
+    return drawing.map((part) => ({
+        ...part,
+        transform: part.transform ? `${flip} ${part.transform}` : flip
+    }))
+}
 
-// A mushroom cloud: the cap's billows, the column under it and the skirt where it meets the
-// ground.
+// One of Death's two swords, turned `angle` degrees about a point near its tip, so the two cross
+// high on their blades and their hilts spread wide apart at the foot, as the sticker crosses them.
+function crossedSword(angle: number): IconDrawing {
+    return turned(placed(SWORD_UPRIGHT, 0.8, 0, 0.8), angle, 12, 8)
+}
+
+// A drawing turned `angle` degrees about `x,y`.
+function turned(drawing: IconDrawing, angle: number, x: number, y: number): IconDrawing {
+    return drawing.map((part) => ({
+        ...part,
+        transform: `rotate(${angle} ${x} ${y})${part.transform ? ` ${part.transform}` : ''}`
+    }))
+}
+
+// Cards drawn off the draw pile, as the High Priestess's and the Star's stickers draw it: the
+// pile lying on the table, a card lifted off it, and how many.
+function drawnFromPile(count: number): IconPart[] {
+    return [
+        tile(7.4, 20.2, 10.4, 4.8),
+        tile(7.4, 19, 10.4, 4.8),
+        tile(7.4, 17.8, 10.4, 4.8),
+        { ...card(4.2, 4.6, 7.6, 10.4), transform: 'rotate(-16 8 9.8)' },
+        ...figure(count, 16.4, 8, 6, true)
+    ]
+}
+
+// A zigzag of lightning from its top down to its tip, filled.
+const BOLT = 'M12.8 3 L8.8 10 H11.6 L9.4 16.2 L15.2 8.6 H12.4 L15.6 3 Z'
+
+// Billows along part of an ellipse round `cx,cy`, from `from` to `to` degrees clockwise from
+// the right, `count` of them: each a scallop bulging out from the ellipse, as clouds are drawn.
+function billows(
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    from: number,
+    to: number,
+    count: number,
+    // How flat each billow is: its arc's radius against the distance it spans.
+    flatness = 0.56
+): string {
+    const points = Array.from({ length: count + 1 }, (_, index) => {
+        const angle = ((from + ((to - from) * index) / count) * Math.PI) / 180
+        return { x: round(cx + rx * Math.cos(angle)), y: round(cy + ry * Math.sin(angle)) }
+    })
+    const [first, ...rest] = points
+    if (!first) return ''
+    let path = `M${first.x} ${first.y}`
+    let last = first
+    for (const point of rest) {
+        const r = round(Math.hypot(point.x - last.x, point.y - last.y) * flatness)
+        path += ` A${r} ${r} 0 0 1 ${point.x} ${point.y}`
+        last = point
+    }
+    return path
+}
+
+// A ring of cloud round a column, flattened: billows all round it.
+const cloudRing = (cy: number, rx: number, ry: number, count: number): IconPart =>
+    outlined(`${billows(12, cy, rx, ry, 180, 540, count, 0.9)} Z`, 'paper', 0.6)
+
+// A mushroom cloud, as the Hanged Man's sticker draws it: a broad dome billowing over a skirt,
+// rings of cloud round the column, and the cloud spreading at its foot along the ground.
 const MUSHROOM: IconPart[] = [
-    outlined('M9.6 12.2 C9.8 15 9.4 17.4 8 19.2 H16 C14.6 17.4 14.2 15 14.4 12.2 Z', '#cfc4b0'),
+    // The column, its shaded side.
     outlined(
-        'M5.2 19.6 C6.2 18.4 8 18 9.6 18.4 C10.6 17.6 13.4 17.6 14.4 18.4 C16 18 17.8 18.4 18.8 19.6 ' +
-            'C18.4 20.6 16.6 21 15.4 20.6 C14 21.2 10 21.2 8.6 20.6 C7.4 21 5.6 20.6 5.2 19.6 Z',
-        'paper'
+        'M10.7 10.8 C10.9 13.4 10.6 15.8 10 18.4 H14 C13.4 15.8 13.1 13.4 13.3 10.8 Z',
+        '#e4dac6'
     ),
+    { d: 'M12.4 11.4 C12.5 13.6 12.4 15.8 12.9 18', stroke: 'ink', width: 0.4 },
+    cloudRing(13.6, 3.4, 0.75, 7),
+    cloudRing(16.1, 4.3, 0.85, 8),
+    // The foot, spreading along the ground.
+    outlined(`${billows(12, 20, 6.8, 2.8, 180, 360, 7)} Z`, 'paper', 0.7),
+    { d: 'M4.8 20 H19.2', stroke: 'ink', width: 0.8 },
+    // The skirt under the dome.
+    outlined(`${billows(12, 10.6, 4.4, 1.5, 0, 180, 6)} Z`, '#e4dac6', 0.7),
+    // The dome: billows over the top, its underside shaded.
     outlined(
-        'M5.4 9.2 C4.4 7.4 5.6 5.2 7.6 5.2 C8 3.4 10 2.4 11.8 3.2 C13.2 2 15.8 2.4 16.6 4.4 ' +
-            'C18.6 4.4 19.8 6.6 18.8 8.4 C20 9.8 19 12.2 17 12.2 C16.2 13.4 14 13.6 12.8 12.8 ' +
-            'C11.6 13.8 9.2 13.6 8.4 12.4 C6.4 12.8 4.6 11 5.4 9.2 Z',
+        `${billows(12, 8.6, 8, 5.4, 180, 360, 8)} ` +
+            'C20 10.6 17.8 11.2 15.8 10.8 C14.4 11.6 9.6 11.6 8.2 10.8 C6.2 11.2 4 10.6 4 8.6 Z',
         'paper'
     ),
     {
-        d: 'M8.2 8 C9.2 7.2 10.6 7.4 11.2 8.2 M13 6.4 C14 5.8 15.4 6.2 15.8 7.2',
+        d: 'M5.2 9.6 C7 10.2 8.6 9.8 9.6 9.2 C11 9.9 13 9.9 14.4 9.2 C15.4 9.8 17 10.2 18.8 9.6',
         stroke: 'ink',
-        width: 0.6
+        width: 0.45
+    },
+    {
+        d: 'M7.4 6 C8.4 6.2 9 6.8 9.2 7.6 M11.4 4.6 C12.4 5 12.8 5.8 12.8 6.6 M15.6 5.4 C15.4 6.2 15.6 7 16.2 7.6',
+        stroke: 'ink',
+        width: 0.45
     }
 ]
 
@@ -529,17 +614,22 @@ function turningSquare(x: number, y: number, size: number, from: number, to: num
 // A mirror's frame standing, with a figure's head and shoulders within it, facing `facing` (1
 // right, -1 left): the Doppelganger's two likenesses.
 function likeness(x: number, facing: 1 | -1): IconPart[] {
-    const head = `M${x} 7.6 C${round(x + 1.9 * facing)} 7.6 ${round(x + 2.6 * facing)} 8.8 ${round(x + 2.4 * facing)} 10.2 L${round(x + 3 * facing)} 11.2 L${round(x + 2.3 * facing)} 11.4 C${round(x + 2.2 * facing)} 12.6 ${round(x + 1.2 * facing)} 13.2 ${x} 13 C${round(x - 1.8 * facing)} 13 ${round(x - 2.4 * facing)} 11.4 ${round(x - 2.4 * facing)} 10.2 C${round(x - 2.4 * facing)} 8.8 ${round(x - 1.6 * facing)} 7.6 ${x} 7.6 Z`
+    const at = (dx: number) => round(x + dx * facing)
+    const head =
+        `M${x} 8 C${at(1.8)} 8 ${at(2.4)} 9.1 ${at(2.2)} 10.4 L${at(2.8)} 11.3 L${at(2.1)} 11.5 ` +
+        `C${at(2)} 12.6 ${at(1.1)} 13.2 ${x} 13 C${at(-1.7)} 13 ${at(-2.2)} 11.5 ${at(-2.2)} 10.4 ` +
+        `C${at(-2.2)} 9.1 ${at(-1.5)} 8 ${x} 8 Z`
     return [
         {
-            d: roundRect(round(x - 4.6), 3.6, 9.2, 16.8, 4.2),
+            d: roundRect(round(x - 3.6), 5.4, 7.2, 13.2, 3.4),
             fill: 'paper',
             stroke: 'ink',
             width: LINE
         },
         outlined(head, '#cfc4b0'),
         outlined(
-            `M${round(x - 3.8)} 19.2 C${round(x - 3.6)} 15.8 ${round(x - 2)} 14 ${x} 14 C${round(x + 2)} 14 ${round(x + 3.6)} 15.8 ${round(x + 3.8)} 19.2 Z`,
+            `M${round(x - 3.2)} 18.2 C${round(x - 3)} 15.4 ${round(x - 1.8)} 14 ${x} 14 ` +
+                `C${round(x + 1.8)} 14 ${round(x + 3)} 15.4 ${round(x + 3.2)} 18.2 Z`,
             '#cfc4b0'
         )
     ]
@@ -578,19 +668,25 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
     ],
     // The Hermit: a pyramid flying off on feathered wings, sent anywhere, tipped forward as it
     // goes.
-    relocate: [
-        { ...outlined(WING, 'paper'), transform: 'rotate(16 12 12)' },
-        {
-            ...outlined(WING, 'paper'),
-            transform: 'rotate(16 12 12) translate(24 0) scale(-1 1)'
-        },
-        {
-            ...outlined('M12.4 3.6 L16.6 18.2 L13.6 19.4 Z', '#cfc4b0'),
-            transform: 'rotate(16 12 12)'
-        },
-        { ...outlined('M12.4 3.6 L13.6 19.4 L7.6 18.4 Z', 'paper'), transform: 'rotate(16 12 12)' },
-        { d: 'M2.8 17.6 H6 M4.2 20.2 H7.4', stroke: 'ink', width: LINE }
-    ],
+    relocate: placed(
+        [
+            { ...outlined(WING, 'paper'), transform: 'rotate(16 12 12)' },
+            {
+                ...outlined(WING, 'paper'),
+                transform: 'rotate(16 12 12) translate(24 0) scale(-1 1)'
+            },
+            {
+                ...outlined('M12.4 3.6 L16.6 18.2 L13.6 19.4 Z', '#cfc4b0'),
+                transform: 'rotate(16 12 12)'
+            },
+            {
+                ...outlined('M12.4 3.6 L13.6 19.4 L7.6 18.4 Z', 'paper'),
+                transform: 'rotate(16 12 12)'
+            },
+            { d: 'M2.8 17.6 H6 M4.2 20.2 H7.4', stroke: 'ink', width: LINE }
+        ],
+        0.96
+    ),
     // Justice and the Hanged Man: two hands of cards changing places.
     trade: [
         ...fan(6.2, 10.4, 4, 5.6, 2, 5, -6, SMALL_HAND),
@@ -646,99 +742,103 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
     // Zarcana's Lovers: a pyramid of any size set down by a card, in the wasteland, marked by a
     // burst.
     wasteland: [
-        tile(2.6, 19.6, 10.4, 7.4),
-        standing(9.2, 15.2, 9.4, true),
-        burst(17.6, 12.6, 2.4, 5)
+        tile(4.2, 19, 9.6, 6.8),
+        standing(10, 14.8, 8.8, true),
+        burst(16.2, 13.2, 2.1, 4.1)
     ],
     // Zarcana's Hanged Man: the space destroyed, a mushroom cloud.
     destroySpace: MUSHROOM,
     swordFromDiscard: [...placed(SWORD_UPRIGHT, 0.64), ...DISCARD_RING],
     // The Fool: two cards turned over, unknown, played one after the other.
     playTwice: [
-        { ...card(3.2, 5.4, 8.8, 13.6), transform: 'rotate(-6 7.6 12.2)' },
+        { ...card(3.6, 5.6, 8.2, 12.8), transform: 'rotate(-6 7.7 12)' },
         ...QUESTION.map((part) => ({
             ...part,
-            transform: 'rotate(-6 7.6 12.2) translate(7.6 12.2) scale(0.6) translate(-12.3 -11.4)'
+            transform: 'rotate(-6 7.7 12) translate(7.7 12) scale(0.56) translate(-12.3 -11.4)'
         })),
-        { ...card(12, 5.4, 8.8, 13.6), transform: 'rotate(6 16.4 12.2)' },
+        { ...card(12.2, 5.6, 8.2, 12.8), transform: 'rotate(6 16.3 12)' },
         ...QUESTION.map((part) => ({
             ...part,
-            transform: 'rotate(6 16.4 12.2) translate(16.4 12.2) scale(0.6) translate(-12.3 -11.4)'
+            transform: 'rotate(6 16.3 12) translate(16.3 12) scale(0.56) translate(-12.3 -11.4)'
         }))
     ],
-    // The High Priestess: two cards drawn into the hand, and the turn again, round the foot.
-    drawAgain: [
-        ...fan(9.4, 11.6, 6.8, 9.8, 2, 8.4),
-        ...figure(2, 17.4, 6.4, 6.4, true),
-        ...arcArrow(12, 12, 9.2, 110, 245, 2.4)
-    ],
-    // The Star: four cards drawn into the hand.
-    drawFour: [...fan(9.4, 13.4, 7.4, 10.6, 3, 8.4), ...figure(4, 17.6, 7, 7, true)],
-    // The Emperor: a sword's attack, and cards demanded, up to three.
+    // The High Priestess: two cards drawn off the pile, and the turn again, round its foot.
+    drawAgain: [...drawnFromPile(2), ...arcArrow(12, 12, 9, 168, 236, 2.2)],
+    // The Star: four cards drawn off the pile.
+    drawFour: drawnFromPile(4),
+    // The Emperor: a sword's attack, and cards demanded, up to three: the card under the blade.
     swordDemand: [
-        { ...card(3.4, 3.4, 8.6, 12.4), transform: 'rotate(-14 7.7 9.6)' },
-        ...figure(3, 7.6, 9.6, 6.4).map((part) => ({
+        { ...card(5.2, 4.4, 7.2, 10.2), transform: 'rotate(-12 8.8 9.5)' },
+        ...figure(3, 8.8, 9.5, 5.4).map((part) => ({
             ...part,
-            transform: `rotate(-14 7.7 9.6) ${part.transform}`
+            transform: `rotate(-12 8.8 9.5) ${part.transform}`
         })),
-        ...placed(SWORD, 0.78, 3.2, 3)
+        ...placed(SWORD, 0.8, 2.2, 2.4)
     ],
-    // The Chariot: a rod twice.
-    rodTwice: [...placed(ROD, 0.78, -3.8, 0.4), ...placed(ROD, 0.78, 3.8, -0.4)],
+    // The Chariot: a rod twice, side by side, their leaves turned away from each other.
+    rodTwice: [
+        ...turned(placed(alongRod(ROD), 0.78, -3.4, 0.2), 18, 8.6, 12.2),
+        ...turned(placed(ROD, 0.78, 3.4, -0.2), 18, 15.4, 11.8)
+    ],
     // Strength: a cup twice.
     cupTwice: [...placed(CUP, 0.6, -4.6, 0.6), ...placed(CUP, 0.6, 4.6, 0.6)],
-    // Death: a sword twice, crossed.
-    swordTwice: [
-        ...placed(SWORD_UPRIGHT, 0.8).map((part) => ({
-            ...part,
-            transform: `rotate(-38 12 12) ${part.transform}`
-        })),
-        ...placed(SWORD_UPRIGHT, 0.8).map((part) => ({
-            ...part,
-            transform: `rotate(38 12 12) ${part.transform}`
-        }))
+    // Death: a sword twice, crossed high on their blades, their hilts spread at the foot.
+    swordTwice: [...crossedSword(33), ...crossedSword(-33)],
+    // Temperance: built where the limits would bar it: three pyramids on a card, the pentacle
+    // beside them, and the card laid under another's.
+    discUnlimited: [
+        tile(3.8, 15, 8.6, 4.4),
+        standing(6, 13.4, 4.8, true),
+        standing(8.6, 13.2, 4.8, true),
+        standing(11.2, 13, 4.8, true),
+        ...placed(DISC, 0.3, 4.8, -2.6),
+        tile(9, 20, 8.4, 4.4),
+        standing(14.6, 18.6, 5.6)
     ],
-    // Temperance: a disc among pyramids, built where the limits would bar it.
-    discUnlimited: [...placed(DISC, 0.56), ...AMONG_PYRAMIDS],
     // The Wheel of Fortune: a territory laid hidden, a question on it.
     hiddenTerritory: [
-        tile(2.4, 20, 14.4, 7.8),
-        standing(12.4, 17.6, 14.6),
-        ...questionOver(12.4, 12.6)
+        tile(4.6, 19, 11.4, 5.6),
+        standing(12.4, 17.2, 13.4),
+        ...questionOver(12.4, 12.8)
     ],
     // The Devil: the pyramids of a space and the four beside it, each turned any way.
     reorientNeighbours: [
-        ...turningSquare(12, 4.6, 6, 30, 300),
-        ...turningSquare(4.6, 12, 6, 210, 120),
-        ...turningSquare(12, 12, 6, 30, 300),
-        ...turningSquare(19.4, 12, 6, 30, 300),
-        ...turningSquare(12, 19.4, 6, 210, 120)
+        ...turningSquare(12, 5.4, 5.4, 30, 300),
+        ...turningSquare(5.4, 12, 5.4, 210, 120),
+        ...turningSquare(12, 12, 5.4, 30, 300),
+        ...turningSquare(18.6, 12, 5.4, 30, 300),
+        ...turningSquare(12, 18.6, 5.4, 210, 120)
     ],
-    // The Tower: a territory struck down, whoever stands on it.
+    // The Tower: a territory struck down by lightning, whoever stands on it.
     destroyTerritory: [
-        tile(2.4, 20.4, 14.6, 7.6),
-        standing(14.2, 17.6, 7.4, true),
-        standing(8.8, 18.2, 5.6),
+        tile(4.6, 19.4, 11.8, 6),
+        lying(5.8, 17.4, 4.6),
+        standing(15.2, 17.2, 6.6, true),
         { d: BOLT, fill: 'paper', stroke: 'ink', width: LINE }
     ],
-    // The Moon: a territory, with its pyramids, carried off to another space.
+    // The Moon: a territory, with its pyramids, carried off from among the others.
     transport: [
-        tile(1.6, 21, 7.4, 4.6),
-        tile(9.8, 21, 7.4, 4.6),
-        tile(5.6, 15.2, 7.4, 4.6),
-        tile(10.4, 9.4, 8.6, 5.4),
-        standing(16.4, 7.8, 6),
-        { d: 'M8.2 11.6 C7 9 8.6 6.4 11.4 5.6', stroke: 'ink', width: 1 },
-        { d: 'M10.6 4.2 L12.6 5.4 L10.8 7 Z', fill: 'ink', stroke: 'ink', width: 0.6 }
+        tile(5.4, 19.4, 4.2, 2.5),
+        tile(10.2, 19.4, 4.2, 2.5),
+        tile(4.4, 16, 4.2, 2.5),
+        tile(9.2, 16, 4.2, 2.5),
+        tile(5.8, 12.6, 4.2, 2.5),
+        tile(11.6, 11.6, 7, 4),
+        standing(16, 9.8, 6.2),
+        {
+            d: 'M7.4 9.4 C8.4 7.6 10.2 6.8 12 7 M8.4 11.4 C9.2 10.2 10.4 9.6 11.6 9.6',
+            stroke: 'ink',
+            width: 0.7
+        }
     ],
     // The Sun: a card from the hand laid as a territory.
     buildFromHand: [
         ...fan(7.6, 8.6, 5.6, 8, 2, 8.4),
-        tile(8.6, 21, 11.4, 6.4),
-        standing(15.8, 18.6, 7.4),
-        ...arcArrow(9, 14, 6.6, 95, 175, 2.2)
+        tile(8.4, 19.6, 9.4, 5.4),
+        standing(14.8, 17.8, 7),
+        ...arcArrow(9, 13.6, 6, 95, 172, 2.2)
     ],
     // The Doppelganger: a likeness in a mirror, the last card discarded taken on.
-    mimicDiscard: [...likeness(6.6, 1), ...likeness(17.4, -1)],
+    mimicDiscard: [...likeness(7.8, 1), ...likeness(16.2, -1)],
     discFromDiscard: [...placed(DISC, 0.6), ...DISCARD_RING]
 }

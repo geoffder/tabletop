@@ -10,7 +10,7 @@
     import { LOOK_URLS } from '../board/lookUrls.js'
     import { TILTED_VIEW } from '../board/view.js'
     import type { PyramidColor } from '../board/pyramid.js'
-    import cardBack from '../images/card-back.webp'
+    import { backBackground, backLook } from '../board/cardBacks.js'
     import { fanOutline, type FanCard } from './fanOutline.js'
 
     // One card per colour in turn order: its score, against the target where there is one, its
@@ -48,6 +48,9 @@
     } = $props()
 
     const session = getTableSession()
+    // The cards' backs: the tarot's, or white or black with the title's emblem by the minimal
+    // faces.
+    const backs = $derived(backLook(session.faces))
     const SIZES = [PyramidSize.Small, PyramidSize.Medium, PyramidSize.Large] as const
 
     // The stash's pyramids, standing, as the board draws them (its looks from the near side of
@@ -157,7 +160,8 @@
                         {#each FAN.slice(0, faction.handCount) as turn, index (index)}
                             <span
                                 class="back"
-                                style:background-image="url({cardBack})"
+                                class:dark-back={backs === 'dark'}
+                                style:background={backBackground(backs)}
                                 style:rotate="{turn}deg"
                             ></span>
                         {/each}
@@ -526,5 +530,11 @@
         margin: 6px -12px -10px -18px;
         overflow: hidden;
         border-radius: 0 0 9px 9px;
+    }
+
+    /* A black back's pale edge, as a dark face's. */
+    .dark-back {
+        outline: 1.5px solid #f6f2e7;
+        outline-offset: -3px;
     }
 </style>

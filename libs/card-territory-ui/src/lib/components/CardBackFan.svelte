@@ -1,11 +1,17 @@
 <script lang="ts">
     import backUrl from '../images/card-back.webp'
+    import { cardRules } from '../board/cardRules.js'
+    import { BACK_EDGE, BACK_PAPER, backLook } from '../board/cardBacks.js'
+    import { getTableSession } from '../model/tableContext.svelte.js'
 
     // A few cards face down, fanned as a hand is, for a button that hands over or takes that
     // many unseen: one card upright, or several turned about their feet.
     let { count, height = 24 }: { count: number; height?: number } = $props()
 
     const uid = $props.id()
+    const session = getTableSession()
+    // The backs as the table draws them: the tarot's, or white or black with the emblem.
+    const look = $derived(backLook(session.faces))
     const CARD = { width: 14, height: 24 }
     const STEP = 16
     const angles = $derived(
@@ -50,7 +56,7 @@
                 height={CARD.height}
                 rx="1.6"
                 fill="none"
-                stroke="#f3ead6"
+                stroke={look === 'light' ? 'rgb(0 0 0 / 0.45)' : BACK_EDGE}
                 stroke-width="1.1"
             ></rect>
         </g>
