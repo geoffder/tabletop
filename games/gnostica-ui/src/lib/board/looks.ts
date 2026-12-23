@@ -27,10 +27,10 @@ export const PYRAMID_COLORS: readonly PyramidColor[] = [
     Color.Black
 ]
 
-// Pixels per pyramid unit: some three times the largest the board draws one at its fitted scale
+// Pixels per pyramid unit: about 2.5 times the largest the board draws one at its fitted scale
 // (GameTable's maxFitScale 1.6, the tarot layout's pieceScale 1.07), for HiDPI screens and zoom.
 // Changing it means rendering the looks again.
-export const LOOK_SCALE = 4.96
+export const LOOK_SCALE = 4.3
 // Beyond the silhouette: half the widest edge stroke, and a little for anti-aliasing.
 const PAD = 2
 
