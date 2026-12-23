@@ -1,0 +1,150 @@
+import { assertExists, type GameConfig, type MachineContext } from '@tabletop/common'
+import { ChallengeOutcome, type HydratedEndTurn } from '../actions/endTurn.js'
+import { RollZodiac } from '../actions/rollZodiac.js'
+import { Repetition, repetitionFromConfig } from '../definition/config.js'
+import { MachineState } from '../definition/states.js'
+import { EndReason, HydratedGnosticaGameState } from '../model/gameState.js'
+import { positionKey } from '../model/position.js'
+import { segmentPower } from '../model/starWheel.js'
+import { newTurn } from '../model/turn.js'
+
+const REPETITIONS_TO_DRAW = 3
+
+export function turnHolder(state: HydratedGnosticaGameState): string {
+    return state.turnFaction().playerId
+}
+
+export function beginTurn(state: HydratedGnosticaGameState, factionId: number): MachineState {
+    const faction = state.faction(factionId)
+    state.turn = newTurn(factionId)
+    state.turnManager.startTurn(faction.playerId, state.actionCount)
+    if (state.challenge?.factionId === factionId) state.challenge.lastTurn = true
+    state.activePlayerIds = [faction.playerId]
+    if (state.refreshFor === factionId) return MachineState.RefreshingFirst
+    return afterRefresh(state)
+}
+
+export function afterRefresh(state: HydratedGnosticaGameState): MachineState {
+    state.refreshFor = undefined
+    return state.starWheel ? MachineState.MovingZodiac : MachineState.ChoosingOption
+}
+
+// Once a card's powers are used up, the Star Wheel may give one more before the turn ends.
+export function afterPowers(state: HydratedGnosticaGameState): MachineState {
+    const turn = state.currentTurn()
+    if (turn.frames.length > 0) return MachineState.UsingPowers
+    if (state.starWheel && turn.optionTaken && turn.bonusOffered !== true) {
+        turn.bonusOffered = true
+        const segment = state.turnFaction().zodiac
+        if (segment !== undefined) {
+            const power = segmentPower(segment)
+            const onBoard = turn.used[power].filter((pieceId) => state.isOnBoard(pieceId))
+            if (onBoard.length > 0) {
+                turn.frames.push({ bonus: { power, minionIds: onBoard } })
+                return MachineState.UsingPowers
+            }
+        }
+    }
+    return MachineState.FinishingTurn
+}
+
+// The position before the first turn counts towards repetition too.
+export function recordStartingPosition(
+    state: HydratedGnosticaGameState,
+    first: number,
+    config: GameConfig
+) {
+    if (repetitionFromConfig(config) === Repetition.Standard) return
+    state.positions.push(positionKey(state, first))
+}
+
+type TurnClose = { ended: true } | { ended: false; next: number; repeated: boolean }
+
+// A turn that ended the game, which its End turn records for the history.
+function ended(state: HydratedGnosticaGameState, action?: HydratedEndTurn): TurnClose {
+    if (action?.metadata) {
+        action.metadata.endReason = state.endReason
+        action.metadata.winningPlayerIds = [...state.winningPlayerIds]
+    }
+    return { ended: true }
+}
+
+// The end of a turn: the challenge it settles or calls, and the position it leaves.
+export function closeTurn(
+    state: HydratedGnosticaGameState,
+    challenge: boolean,
+    config: GameConfig,
+    action?: HydratedEndTurn
+): TurnClose {
+    const factionId = state.currentTurn().factionId
+    state.turnManager.endTurn(state.actionCount)
+    if (state.challenge?.factionId === factionId && state.challenge.lastTurn) {
+        state.challenge = undefined
+        if (state.scoreOf(factionId) >= state.target) {
+            if (action?.metadata) action.metadata.challengeOutcome = ChallengeOutcome.Won
+            state.declareTeamWinner(state.teamOf(factionId), EndReason.Challenge)
+            return ended(state, action)
+        }
+        const removed = state.eliminate(factionId)
+        if (action?.metadata) {
+            action.metadata.challengeOutcome = ChallengeOutcome.Failed
+            action.metadata.removed = removed
+        }
+        const team = state.lastTeamStanding()
+        if (team !== undefined) {
+            state.declareTeamWinner(team, EndReason.LastStanding)
+            return ended(state, action)
+        }
+    }
+    if (challenge) state.challenge = { factionId, lastTurn: false }
+    const next = state.nextFaction(factionId)
+    const repetition = repetitionFromConfig(config)
+    if (repetition === Repetition.Standard) return { ended: false, next, repeated: false }
+    const key = positionKey(state, next)
+    const seen = state.positions.filter((earlier) => earlier === key).length
+    state.positions.push(key)
+    if (action?.metadata && seen > 0) action.metadata.repeated = true
+    if (repetition === Repetition.Draw && seen + 1 >= REPETITIONS_TO_DRAW) {
+        state.declareDraw(EndReason.Repetition)
+        return ended(state, action)
+    }
+    if (repetition === Repetition.Refresh && seen > 0) state.refreshFor = next
+    return { ended: false, next, repeated: seen > 0 }
+}
+
+// Under "no repeats", whether ending the turn so would bring back an earlier position.
+export function wouldRepeat(
+    state: HydratedGnosticaGameState,
+    challenge: boolean,
+    config: GameConfig
+): boolean {
+    if (repetitionFromConfig(config) !== Repetition.Superko) return false
+    const trial = state.trialCopy()
+    const close = closeTurn(trial, challenge, config)
+    return !close.ended && close.repeated
+}
+
+export function endTurn(
+    action: HydratedEndTurn,
+    context: MachineContext<HydratedGnosticaGameState>
+): MachineState {
+    const { gameState: state } = context
+    const close = closeTurn(state, action.challenge, context.gameConfig, action)
+    if (close.ended) return MachineState.EndOfGame
+    const faction = state.turnFaction()
+    if (state.starWheel && faction.isActive()) {
+        context.addSystemAction(RollZodiac, {
+            factionId: faction.id,
+            revealsInfo: true
+        })
+        state.activePlayerIds = []
+        return MachineState.FinishingTurn
+    }
+    return beginTurn(state, close.next)
+}
+
+export function nextTurnAfterRoll(state: HydratedGnosticaGameState): MachineState {
+    const turn = state.turn
+    assertExists(turn, 'The rolled turn is still recorded')
+    return beginTurn(state, state.nextFaction(turn.factionId))
+}

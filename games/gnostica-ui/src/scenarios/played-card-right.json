@@ -1,0 +1,253 @@
+{
+    "game": {
+        "id": "scenario-played-card-right",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "gnostica",
+        "deleted": false,
+        "name": "Played card on the right",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bob",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {
+            "target": "9",
+            "sides": "FreeForAll",
+            "repetition": "Standard",
+            "starWheel": false,
+            "minorStartingBoard": false
+        },
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 622303373,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2026-12-23T03:23:22.656Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2026-12-23T03:23:22.657Z",
+        "protectedInformation": true
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "6HOslyf4q-67k8l2M_SRd",
+        "gameId": "scenario-played-card-right",
+        "seed": 622303373,
+        "prng": {
+            "seed": 622303373,
+            "invocations": 1
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "5cd2e0a5c48dec117c776eb883a9bae62e347b73dcbf2fe95a8f96bcf5554756",
+            "invocations": 77
+        },
+        "masterSeed": "5c3e1d2b4a69788796a5b4c3d2e1f001",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "red"
+            },
+            {
+                "playerId": "player-2",
+                "color": "blue"
+            }
+        ],
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-1",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2"],
+            "turnCounts": {
+                "player-1": 0,
+                "player-2": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "ChoosingOption",
+        "factions": [
+            {
+                "id": 0,
+                "playerId": "player-1",
+                "color": "red",
+                "team": 0,
+                "playerSeat": 0,
+                "hand": [23, 68, 61, 7, 17, 49],
+                "handCount": 6
+            },
+            {
+                "id": 1,
+                "playerId": "player-2",
+                "color": "blue",
+                "team": 1,
+                "playerSeat": 0,
+                "hand": [28, 65, 1, 52, 46],
+                "handCount": 5
+            }
+        ],
+        "board": {
+            "territories": [
+                {
+                    "x": -1,
+                    "y": -1,
+                    "cardId": 66
+                },
+                {
+                    "x": 0,
+                    "y": -1,
+                    "cardId": 6
+                },
+                {
+                    "x": 1,
+                    "y": -1,
+                    "cardId": 56
+                },
+                {
+                    "x": -1,
+                    "y": 0,
+                    "cardId": 34
+                },
+                {
+                    "x": 0,
+                    "y": 0,
+                    "cardId": 40
+                },
+                {
+                    "x": 1,
+                    "y": 0,
+                    "cardId": 13
+                },
+                {
+                    "x": -1,
+                    "y": 1,
+                    "cardId": 19
+                },
+                {
+                    "x": 0,
+                    "y": 1,
+                    "cardId": 59
+                },
+                {
+                    "x": 1,
+                    "y": 1,
+                    "cardId": 76
+                },
+                {
+                    "x": 2,
+                    "y": 0,
+                    "cardId": 25
+                },
+                {
+                    "x": -2,
+                    "y": -1,
+                    "cardId": 44
+                }
+            ],
+            "pyramids": [
+                {
+                    "id": 10,
+                    "x": 0,
+                    "y": 0,
+                    "facing": "east"
+                },
+                {
+                    "id": 0,
+                    "x": 0,
+                    "y": 0,
+                    "facing": "up"
+                },
+                {
+                    "id": 20,
+                    "x": 0,
+                    "y": 0,
+                    "facing": "west"
+                },
+                {
+                    "id": 5,
+                    "x": -1,
+                    "y": -1,
+                    "facing": "south"
+                },
+                {
+                    "id": 15,
+                    "x": 1,
+                    "y": 1,
+                    "facing": "north"
+                },
+                {
+                    "id": 25,
+                    "x": 1,
+                    "y": 0,
+                    "facing": "up"
+                },
+                {
+                    "id": 1,
+                    "x": 2,
+                    "y": 0,
+                    "facing": "west"
+                },
+                {
+                    "id": 16,
+                    "x": -1,
+                    "y": 1,
+                    "facing": "east"
+                },
+                {
+                    "id": 21,
+                    "x": -2,
+                    "y": -1,
+                    "facing": "up"
+                },
+                {
+                    "id": 11,
+                    "x": 0,
+                    "y": -1,
+                    "facing": "north"
+                }
+            ]
+        },
+        "deck": {
+            "items": [
+                0, 2, 3, 4, 5, 8, 9, 10, 11, 12, 14, 15, 16, 18, 20, 21, 22, 24, 26, 27, 29, 31, 32,
+                33, 35, 36, 37, 38, 39, 41, 42, 43, 45, 47, 48, 50, 51, 53, 54, 55, 57, 58, 60, 62,
+                63, 64, 67, 69, 70, 71, 72, 73, 75, 77
+            ],
+            "remaining": 54
+        },
+        "discard": [30, 74],
+        "bidPool": [],
+        "positions": [],
+        "target": 9,
+        "starWheel": false,
+        "turn": {
+            "factionId": 0,
+            "frames": [],
+            "minionIds": [],
+            "used": {
+                "cup": [],
+                "rod": [],
+                "disc": [],
+                "sword": []
+            }
+        }
+    },
+    "actions": []
+}

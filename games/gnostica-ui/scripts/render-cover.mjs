@@ -1,0 +1,88 @@
+/**
+ * Renders the catalog cover, src/lib/images/gnostica-cover.webp: Looney Labs' Gnostica emblem on
+ * the table's violet cloth, the title under it cut across the middle of its capitals in the
+ * emblem's two blade colours, yellow over orange.
+ *
+ * The emblem, scripts/cover-art/emblem.webp, is the publisher's, as BoardGameGeek shows it, trimmed
+ * to its ring. The font is Alegreya Bold (SIL Open Font License, cover-art/Alegreya-OFL.txt).
+ *
+ * Prerequisites: Playwright's Chromium is installed (pnpm exec playwright install chromium).
+ *
+ *     node games/gnostica-ui/scripts/render-cover.mjs [--out <file>]
+ */
+import { readFileSync, writeFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
+import { fileURLToPath } from 'node:url'
+import { chromium } from '@playwright/test'
+
+const packageRoot = new URL('..', import.meta.url)
+const art = (file) => readFileSync(new URL(`scripts/cover-art/${file}`, packageRoot))
+const dataUrl = (file, type) => `data:${type};base64,${art(file).toString('base64')}`
+
+const { values } = parseArgs({ options: { out: { type: 'string' } } })
+const coverFile =
+    values.out ?? fileURLToPath(new URL('src/lib/images/gnostica-cover.webp', packageRoot))
+
+const Size = 680
+const WebpQuality = 0.9
+
+// The table's cloth (src/app.css) and the emblem's blades.
+const Cloth = '#1c1430'
+const ClothGlow = '#2e2150'
+const BladeLight = '#fdd00e'
+const BladeDark = '#ffa600'
+
+// The title's box is trimmed to its capitals, so the cut at its middle is theirs; the padding
+// leaves room for the round letters' overshoot, evenly, so the middle stays put.
+const html = `<!doctype html>
+<html><head><style>
+    @font-face { font-family: 'Cover Alegreya'; font-weight: 700;
+        src: url(${dataUrl('Alegreya-Bold.woff2', 'font/woff2')}); }
+    html, body { margin: 0; }
+    body {
+        width: ${Size}px; height: ${Size}px; overflow: hidden;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 22px;
+        background: radial-gradient(circle at 50% 42%, ${ClothGlow} 0%, ${Cloth} 65%);
+    }
+    .emblem {
+        display: block; width: 520px; height: 520px;
+        filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.55));
+    }
+    .title {
+        padding: 8px 0;
+        font-family: 'Cover Alegreya'; font-weight: 700; font-size: 84px; line-height: 1;
+        text-box: trim-both cap alphabetic;
+        letter-spacing: 0.08em; margin-right: -0.08em;
+        background: linear-gradient(180deg, ${BladeLight} 50%, ${BladeDark} 50%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+</style></head><body>
+    <img class="emblem" src="${dataUrl('emblem.webp', 'image/webp')}" alt="" />
+    <div class="title">GNOSTICA</div>
+</body></html>`
+
+const browser = await chromium.launch()
+try {
+    const tab = await browser.newPage({ viewport: { width: Size, height: Size } })
+    await tab.setContent(html)
+    await tab.evaluate(async () => {
+        await document.fonts.ready
+        await Promise.all([...document.images].map((image) => image.decode()))
+    })
+    const png = await tab.screenshot({ clip: { x: 0, y: 0, width: Size, height: Size } })
+    const webp = await tab.evaluate(
+        async ({ bytes, quality, size }) => {
+            const image = await createImageBitmap(new Blob([new Uint8Array(bytes)]))
+            const canvas = new OffscreenCanvas(size, size)
+            canvas.getContext('2d').drawImage(image, 0, 0)
+            const blob = await canvas.convertToBlob({ type: 'image/webp', quality })
+            return [...new Uint8Array(await blob.arrayBuffer())]
+        },
+        { bytes: [...png], quality: WebpQuality, size: Size }
+    )
+    writeFileSync(coverFile, Uint8Array.from(webp))
+    console.log(`Wrote ${coverFile} (${webp.length} bytes)`)
+} finally {
+    await browser.close()
+}

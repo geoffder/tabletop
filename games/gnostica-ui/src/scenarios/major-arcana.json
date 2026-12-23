@@ -1,0 +1,224 @@
+{
+    "game": {
+        "id": "scenario-major-arcana",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "gnostica",
+        "deleted": false,
+        "name": "A hand of major arcana",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bob",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {
+            "target": "9",
+            "sides": "FreeForAll",
+            "repetition": "Standard",
+            "starWheel": false,
+            "minorStartingBoard": false
+        },
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 622303373,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2026-12-23T03:23:22.668Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2026-12-23T03:23:22.668Z",
+        "protectedInformation": true
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "CbfSTnlZkYAeynWO4Nl-9",
+        "gameId": "scenario-major-arcana",
+        "seed": 622303373,
+        "prng": {
+            "seed": 622303373,
+            "invocations": 1
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "5cd2e0a5c48dec117c776eb883a9bae62e347b73dcbf2fe95a8f96bcf5554756",
+            "invocations": 77
+        },
+        "masterSeed": "5c3e1d2b4a69788796a5b4c3d2e1f001",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "red"
+            },
+            {
+                "playerId": "player-2",
+                "color": "blue"
+            }
+        ],
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-1",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2"],
+            "turnCounts": {
+                "player-1": 0,
+                "player-2": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "ChoosingOption",
+        "factions": [
+            {
+                "id": 0,
+                "playerId": "player-1",
+                "color": "red",
+                "team": 0,
+                "playerSeat": 0,
+                "hand": [0, 9, 19, 7, 21, 11],
+                "handCount": 6
+            },
+            {
+                "id": 1,
+                "playerId": "player-2",
+                "color": "blue",
+                "team": 1,
+                "playerSeat": 0,
+                "hand": [25, 66],
+                "handCount": 2
+            }
+        ],
+        "board": {
+            "territories": [
+                {
+                    "x": -1,
+                    "y": -1,
+                    "cardId": 24
+                },
+                {
+                    "x": 0,
+                    "y": -1,
+                    "cardId": 13
+                },
+                {
+                    "x": 1,
+                    "y": -1,
+                    "cardId": 68
+                },
+                {
+                    "x": -1,
+                    "y": 0,
+                    "cardId": 15
+                },
+                {
+                    "x": 0,
+                    "y": 0,
+                    "cardId": 43
+                },
+                {
+                    "x": 1,
+                    "y": 0,
+                    "cardId": 52
+                },
+                {
+                    "x": -1,
+                    "y": 1,
+                    "cardId": 20
+                },
+                {
+                    "x": 0,
+                    "y": 1,
+                    "cardId": 34
+                },
+                {
+                    "x": 1,
+                    "y": 1,
+                    "cardId": 65
+                },
+                {
+                    "x": 2,
+                    "y": -1,
+                    "cardId": 47
+                }
+            ],
+            "pyramids": [
+                {
+                    "id": 10,
+                    "x": 0,
+                    "y": 0,
+                    "facing": "north"
+                },
+                {
+                    "id": 0,
+                    "x": -1,
+                    "y": 0,
+                    "facing": "east"
+                },
+                {
+                    "id": 5,
+                    "x": 1,
+                    "y": 1,
+                    "facing": "up"
+                },
+                {
+                    "id": 20,
+                    "x": 0,
+                    "y": -1,
+                    "facing": "south"
+                },
+                {
+                    "id": 15,
+                    "x": 1,
+                    "y": 0,
+                    "facing": "west"
+                },
+                {
+                    "id": 25,
+                    "x": -1,
+                    "y": 1,
+                    "facing": "up"
+                }
+            ]
+        },
+        "deck": {
+            "items": [
+                1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 22, 23, 26, 27, 28, 29, 30, 31, 32, 33, 35,
+                36, 37, 38, 39, 40, 41, 42, 44, 45, 48, 49, 50, 51, 53, 54, 55, 56, 57, 58, 59, 60,
+                61, 63, 64, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77
+            ],
+            "remaining": 57
+        },
+        "discard": [62, 46, 17],
+        "bidPool": [],
+        "positions": [],
+        "target": 9,
+        "starWheel": false,
+        "turn": {
+            "factionId": 0,
+            "frames": [],
+            "minionIds": [],
+            "used": {
+                "cup": [],
+                "rod": [],
+                "disc": [],
+                "sword": []
+            }
+        }
+    },
+    "actions": []
+}

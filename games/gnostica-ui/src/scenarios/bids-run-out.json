@@ -1,0 +1,166 @@
+{
+    "game": {
+        "id": "scenario-bids-run-out",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "gnostica",
+        "deleted": false,
+        "name": "Bids run out",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bob",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {
+            "target": "9",
+            "sides": "FreeForAll",
+            "repetition": "Standard",
+            "starWheel": false,
+            "minorStartingBoard": false
+        },
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 622303373,
+        "activePlayerIds": ["player-1", "player-2"],
+        "createdAt": "2026-12-23T03:23:22.680Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2026-12-23T03:23:22.680Z",
+        "protectedInformation": true
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "3Rs66va5hvNWE2iyQqTfa",
+        "gameId": "scenario-bids-run-out",
+        "seed": 622303373,
+        "prng": {
+            "seed": 622303373,
+            "invocations": 1
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "5cd2e0a5c48dec117c776eb883a9bae62e347b73dcbf2fe95a8f96bcf5554756",
+            "invocations": 77
+        },
+        "masterSeed": "5c3e1d2b4a69788796a5b4c3d2e1f001",
+        "activePlayerIds": ["player-1", "player-2"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "red"
+            },
+            {
+                "playerId": "player-2",
+                "color": "blue"
+            }
+        ],
+        "turnManager": {
+            "series": [],
+            "turnOrder": ["player-1", "player-2"],
+            "turnCounts": {
+                "player-1": 0,
+                "player-2": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "Bidding",
+        "factions": [
+            {
+                "id": 0,
+                "playerId": "player-1",
+                "color": "red",
+                "team": 0,
+                "playerSeat": 0,
+                "hand": [35],
+                "handCount": 1
+            },
+            {
+                "id": 1,
+                "playerId": "player-2",
+                "color": "blue",
+                "team": 1,
+                "playerSeat": 0,
+                "hand": [77],
+                "handCount": 1
+            }
+        ],
+        "board": {
+            "territories": [
+                {
+                    "x": -1,
+                    "y": -1,
+                    "cardId": 24
+                },
+                {
+                    "x": 0,
+                    "y": -1,
+                    "cardId": 71
+                },
+                {
+                    "x": 1,
+                    "y": -1,
+                    "cardId": 63
+                },
+                {
+                    "x": -1,
+                    "y": 0,
+                    "cardId": 37
+                },
+                {
+                    "x": 0,
+                    "y": 0,
+                    "cardId": 3
+                },
+                {
+                    "x": 1,
+                    "y": 0,
+                    "cardId": 67
+                },
+                {
+                    "x": -1,
+                    "y": 1,
+                    "cardId": 33
+                },
+                {
+                    "x": 0,
+                    "y": 1,
+                    "cardId": 54
+                },
+                {
+                    "x": 1,
+                    "y": 1,
+                    "cardId": 44
+                }
+            ],
+            "pyramids": []
+        },
+        "deck": {
+            "items": [
+                0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+                25, 26, 27, 28, 29, 30, 31, 32, 34, 36, 38, 39, 40, 41, 42, 43, 45, 46, 47, 48, 49,
+                50, 51, 52, 53, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65, 66, 68, 69, 70, 72, 73, 74,
+                75, 76
+            ],
+            "remaining": 67
+        },
+        "discard": [],
+        "bidPool": [],
+        "positions": [],
+        "target": 9,
+        "starWheel": false
+    },
+    "actions": []
+}
