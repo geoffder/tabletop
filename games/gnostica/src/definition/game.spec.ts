@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assert } from '@tabletop/common'
+import { assert, validateGameResult } from '@tabletop/common'
 import { isMajor } from '../model/cards.js'
 import { GnosticaGameStateValidator } from '../model/gameState.js'
 import { Repetition, Sides } from './config.js'
@@ -61,6 +61,7 @@ describe('random playouts', () => {
                 expect(state.machineState, `seed ${seed}`).toBe(MachineState.EndOfGame)
                 expect(state.result).toBeDefined()
                 assert(GnosticaGameStateValidator.Check(state), 'A finished game is valid')
+                expect(() => validateGameResult(state), `seed ${seed}`).not.toThrow()
             }
         }, 120_000)
     }
