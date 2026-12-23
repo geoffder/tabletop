@@ -114,6 +114,9 @@ function buildTriangles(): Triangle[] {
 
 export const TRIANGLES: readonly Triangle[] = buildTriangles()
 
+// A line's index is its id in stored games: sticks and Actions name their line by it. The
+// order is pinned in geometry.spec.ts, so a change to how the posts are walked cannot move a
+// stored stick onto another line.
 export const LINES: readonly Line[] = RAW_LINES.map((line, index) => ({
     index,
     ...line,
