@@ -1,15 +1,16 @@
-import { targetSpaceOf } from '@tabletop/card-territory'
-import { pieceTargetKey, spaceTargetKey } from '@tabletop/card-territory-ui'
+import { sizeName, targetSpaceOf } from '@tabletop/card-territory'
+import { CHOOSE, pieceTargetKey, spaceTargetKey } from '@tabletop/card-territory-ui'
 import {
     cardName,
     type HydratedZarcanaGameState,
     Power,
     type PowerUse,
     recallable,
+    STOCK,
     UseKind,
     usedPower
 } from '@tabletop/zarcana'
-import { cardInSentence, pieceName, sizeWord } from './names.js'
+import { cardInSentence, sizeWord } from './names.js'
 
 // A use of the power being used, as the player picks it: the pyramid using it, what it acts on
 // on the board (a pyramid or a space; none for a draw or a trade), and how it reads in the list
@@ -22,6 +23,8 @@ export type UseChoice = {
     label: string
 }
 
+// A choice's label, in the words Gnostica gives the same deeds (CHOOSE): the target the prompt
+// has named called "it".
 export function useChoice(
     state: HydratedZarcanaGameState,
     use: PowerUse,
@@ -30,43 +33,53 @@ export function useChoice(
     const key = JSON.stringify(use)
     if (use.kind === UseKind.Copy) {
         const cardId = state.board.faceUpCard(use)
-        const name = cardId === undefined ? 'a major' : cardName(cardId)
-        return { key, use, target: spaceTargetKey(use), label: `Copy ${name}` }
+        return {
+            key,
+            use,
+            target: spaceTargetKey(use),
+            label: CHOOSE.use(cardId === undefined ? undefined : cardName(cardId))
+        }
     }
     const minion = state.board.requirePyramid(use.minionId)
     const base = { key, use, minion: use.minionId }
     const target = targetSpaceOf(minion)
+    // A pyramid added is the player's own colour.
+    const color = state.faction(STOCK.factionOf(use.minionId)).color
+    const territory = () => {
+        const cardId = state.board.faceUpCard(target)
+        return cardId === undefined ? 'the territory' : cardInSentence(cardId)
+    }
     switch (use.kind) {
         case UseKind.Grow:
             return {
                 ...base,
                 target: pieceTargetKey(use.pieceId),
-                label: `Grow the ${pieceName(use.pieceId)}`
+                label: CHOOSE.growTo(sizeName(STOCK.sizeOf(use.pieceId) + 1))
             }
         case UseKind.Clone:
             return {
                 ...base,
                 target: spaceTargetKey(target),
-                label: `Clone a ${sizeWord(use.size)} pyramid`
+                label: CHOOSE.addPyramid(sizeWord(use.size), color)
             }
-        case UseKind.Move: {
-            const moving = usedPower(state.requireFrame().power, UseKind.Move)
-            const verb = moving === Power.Gateway ? 'Teleport here' : 'Move here'
-            return { ...base, target: spaceTargetKey(use), label: verb }
-        }
+        case UseKind.Move:
+            return { ...base, target: spaceTargetKey(use), label: CHOOSE.moveHere }
         case UseKind.Build: {
             const label =
                 use.cardId === undefined
-                    ? 'Build from the draw pile'
-                    : `Build ${cardInSentence(use.cardId)} from your hand`
+                    ? usedPower(state.requireFrame().power, UseKind.Build) === Power.WheelOfFortune
+                        ? `${CHOOSE.layTopCard} face down`
+                        : CHOOSE.layTopCard
+                    : CHOOSE.lay(cardInSentence(use.cardId))
             return { ...base, target: spaceTargetKey(target), label }
         }
         case UseKind.Attack: {
-            const label = use.combined
-                ? `Destroy the ${pieceName(use.pieceId)} with both attacks`
-                : use.demand
-                  ? `Attack and demand ${use.demand} card${use.demand > 1 ? 's' : ''}`
-                  : `Attack the ${pieceName(use.pieceId)}`
+            const size = STOCK.sizeOf(use.pieceId)
+            const shrinks = !use.combined && size > STOCK.sizeOf(use.minionId)
+            const blow = shrinks ? CHOOSE.shrinkTo(sizeName(size - 1)) : CHOOSE.destroy()
+            const label = use.demand
+                ? `${blow} and demand ${use.demand} card${use.demand > 1 ? 's' : ''}`
+                : blow
             return { ...base, target: pieceTargetKey(use.pieceId), label }
         }
         case UseKind.AttackCard:
@@ -74,40 +87,47 @@ export function useChoice(
                 ...base,
                 target: spaceTargetKey(target),
                 label: use.regardless
-                    ? 'Destroy the card, whoever stands on it'
-                    : 'Destroy the card'
+                    ? `${CHOOSE.destroyTerritory(territory())}, whoever stands on it`
+                    : CHOOSE.destroyTerritory(territory())
             }
-        case UseKind.Convert:
+        case UseKind.Convert: {
+            const same = use.size === STOCK.sizeOf(use.pieceId)
             return {
                 ...base,
                 target: pieceTargetKey(use.pieceId),
-                label: `Convert to your ${sizeWord(use.size)} pyramid`
+                label: CHOOSE.replace(same ? undefined : sizeWord(use.size))
             }
+        }
         case UseKind.DestroySpace:
-            return { ...base, target: spaceTargetKey(minion), label: 'Destroy this whole space' }
+            return {
+                ...base,
+                target: spaceTargetKey(minion),
+                label: `${CHOOSE.destroyTerritory(territory())} and every pyramid on it`
+            }
         case UseKind.PlaceInWasteland:
             return {
                 ...base,
                 target: spaceTargetKey(use),
-                label: `Place a ${sizeWord(use.size)} pyramid`
+                label: CHOOSE.addPyramid(sizeWord(use.size), color)
             }
         case UseKind.ReorientAround: {
             const [change] = use.facings
             return {
                 ...base,
                 target: change ? pieceTargetKey(change.pieceId) : undefined,
-                label: change ? `Point it ${change.facing}` : 'Turn pyramids'
+                label: CHOOSE.turnIt
             }
         }
         case UseKind.Trade:
-            return { ...base, label: `Trade hands with ${nameOf(use.factionId)}` }
+            return { ...base, label: CHOOSE.tradeHands(nameOf(use.factionId)) }
         case UseKind.Draw:
-            return { ...base, label: `Draw ${use.count} card${use.count === 1 ? '' : 's'}` }
-        case UseKind.Recall: {
-            const cards = recallable(state).slice(0, use.count).map(cardInSentence).join(', ')
-            return { ...base, label: `Take back ${cards}` }
-        }
+            return { ...base, label: `Draw ${use.count}` }
+        case UseKind.Recall:
+            return {
+                ...base,
+                label: CHOOSE.take(recallable(state).slice(0, use.count).map(cardName))
+            }
         case UseKind.Transport:
-            return { ...base, target: spaceTargetKey(use), label: 'Move the card here' }
+            return { ...base, target: spaceTargetKey(use), label: CHOOSE.send(territory()) }
     }
 }

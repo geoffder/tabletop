@@ -178,12 +178,14 @@
     {#each MAJORS as entry (entry.power)}{@render row(entry)}{/each}
     <h3>Extra cards</h3>
     {#each EXTRAS as entry (entry.power)}{@render row(entry)}{/each}
-    <h3>Choosing pyramids</h3>
+    <h3>Choosing minions</h3>
     <p class="note">
-        By default a power asks which of your pyramids uses it, then marks what that pyramid can
-        reach. With <strong>Auto-pick minions</strong> on (in the view menu), it marks everything any
-        of your pyramids can reach instead: tap the target and the pyramid is picked for you, the target
-        itself if it is yours, else the largest that reaches it. A move still asks which pyramid moves.
+        Your pyramids are your minions; a card on the table is a territory, and the empty spaces
+        round them the wasteland. By default a power asks which minion uses it, then marks what that
+        minion targets. With <strong>Auto-pick minions</strong> on (in the view menu), it marks everything
+        any of your minions can reach instead: tap the target and the minion is picked for you, the target
+        itself if it is your minion, else the largest that reaches it. A move still asks which minion
+        moves.
     </p>
 </div>
 

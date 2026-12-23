@@ -1,9 +1,21 @@
 <script lang="ts">
-    import { cardName } from '@tabletop/zarcana'
-    import { GameEnd, PowerCoin, PromptPanel } from '@tabletop/card-territory-ui'
+    import { cardName, STOCK, UseKind } from '@tabletop/zarcana'
+    import { PyramidSize, sizeName } from '@tabletop/card-territory'
+    import {
+        ASK,
+        asPyramidColor,
+        boardPrompt,
+        type ChoicePicture,
+        ChoiceButtons,
+        GameEnd,
+        PowerCoin,
+        PromptPanel,
+        withMinionFirst
+    } from '@tabletop/card-territory-ui'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { powerCoin } from '$lib/board/cardFaces.js'
-    import { powerDoes } from '$lib/model/names.js'
+    import { POWER_PROMPTS } from '$lib/model/powerPrompts.js'
+    import type { UseChoice } from '$lib/model/useChoices.js'
 
     const session = getGameSession()
     const state = $derived(session.gameState)
@@ -17,7 +29,67 @@
             .map((faction) => `${nameOf(faction.id)} ${state.scoreOf(faction.id)}`)
             .join(', ')
     )
+
+    // The pyramid a choice leaves, pictured on a phone in place of its words, as in Gnostica:
+    // what a sword leaves of the pyramid it attacks, or the one a cup or the Lovers add.
+    function pictureOf(choice: UseChoice): { picture: ChoicePicture } | undefined {
+        const use = choice.use
+        // Not where cards are demanded besides, which a picture leaves out.
+        if (use.kind === UseKind.Attack && use.demand === undefined) {
+            const size = STOCK.sizeOf(use.pieceId)
+            const destroyed = !choice.label.startsWith('Shrink')
+            return {
+                picture: {
+                    color: session.pieceColorOf(state, use.pieceId),
+                    size: destroyed ? size : size - 1,
+                    destroyed
+                }
+            }
+        }
+        if (use.kind === UseKind.Clone || use.kind === UseKind.PlaceInWasteland) {
+            const faction = state.faction(STOCK.factionOf(use.minionId))
+            return {
+                picture: {
+                    color: asPyramidColor(faction.color),
+                    size: use.size,
+                    destroyed: false,
+                    words: `${sizeName(use.size)} ${faction.color}`
+                }
+            }
+        }
+        return undefined
+    }
+
+    // Several pyramids added, offered in one sentence.
+    const creating = $derived(
+        session.listedChoices.length > 1 &&
+            session.listedChoices.every(
+                (choice) =>
+                    choice.use.kind === UseKind.Clone ||
+                    choice.use.kind === UseKind.PlaceInWasteland
+            )
+    )
+
+    // What the board marks, before a target is tapped: pyramids, and territories; a sword's
+    // pyramids said as destroyed where every blow destroys.
+    const marked = $derived.by(() => {
+        const pieces = [...session.pieceTargets]
+        const attacks = session.choices.filter((choice) => choice.use.kind === UseKind.Attack)
+        return {
+            pyramids: pieces.length > 0,
+            territories: session.spaceTargets.size > 0,
+            lowestPyramids:
+                pieces.length > 0 &&
+                (pieces.every((pieceId) => STOCK.sizeOf(pieceId) === PyramidSize.Small) ||
+                    (attacks.length > 0 &&
+                        attacks.every((choice) => choice.label.startsWith('Destroy'))))
+        }
+    })
 </script>
+
+{#snippet noUndo()}
+    <em class="note">(can't be undone)</em>
+{/snippet}
 
 {#snippet button(label: string, onclick: () => void, quiet = false)}
     <button type="button" class="inline" class:quiet {onclick}>{label}</button>
@@ -37,8 +109,8 @@
         {@const [picked] = session.picks}
         <span
             >{state.mandatoryBids
-                ? 'Bid again: choose a card for first place'
-                : 'Choose a card to bid for first place, or'}
+                ? 'Bid again: choose a card to bid for turn order'
+                : 'Choose a card to bid for turn order, or'}
             {#if picked !== undefined}{@render button(`Bid ${cardName(picked)}`, () =>
                     session.bid(false)
                 )}{/if}
@@ -66,62 +138,86 @@
     {:else if session.reorienting}
         {@const count = session.newFacings.length}
         <span
-            >Tap your pyramids to point them anew
+            >{session.facingFor ? 'Which way should it point?' : 'Tap a minion to turn it'}
             {#if count > 0}{@render button(`Turn ${count}`, () => session.sendReorient())}{/if}
             {@render button('Cancel', () => session.cancelMode(), true)}</span
         >
-    {:else if session.canStart || session.isChoosingOption}
+    {:else if session.canStart}
+        <span>Place a small pyramid on any territory</span>
+    {:else if session.isChoosingOption}
         <span
-            >{session.canStart
-                ? 'Stand a small pyramid on any card, or'
-                : 'Play a card from your hand, use a card you stand on, or'}
-            {#if drawCounts.length > 0}draw {#each drawCounts as count (count)}{@render button(
-                        String(count),
-                        () => session.draw(count)
-                    )}{/each}{/if}
-            {#if session.canReorient}{@render button('Reorient', () =>
+            >Activate a card you stand on, play one from your hand,
+            {#if session.canReorient}{@render button('Turn pyramids', () =>
                     session.startReorient()
                 )}{/if}
+            or {#if drawCounts.length > 0}draw {#each drawCounts as count (count)}{@render button(
+                        String(count),
+                        () => session.draw(count)
+                    )}{/each}{:else}{@render button('Pass', () => session.pass(), true)}{/if}
             {#if session.canWild}{@render button('Discard two for wild', () =>
                     session.startWild()
                 )}{/if}
             {#if session.canCallEnd}{@render button('Call the end', () => session.callEnd())}{/if}
-            {@render button('Pass', () => session.pass(), true)}
+            {#if drawCounts.length > 0}{@render button('Pass', () => session.pass(), true)}{/if}
             {#if state.turn && state.turn.extraTurns > 0}<em class="note">(another turn to come)</em
                 >{/if}</span
         >
     {:else if frame}
         {@const coin = powerCoin(frame.power)}
+        {@const asks = withMinionFirst(POWER_PROMPTS[frame.power], !session.targetFirst)}
         <span class="step">
             <strong class="name">{cardName(frame.cardId)}</strong>
             {#if coin}<svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
                     ><PowerCoin kind={coin} /></svg
                 >{/if}
             {#if frame.copied !== undefined}as {cardName(frame.copied)}:{/if}
-            {powerDoes(frame.power)}{frame.used > 0 ? ', again if you like' : ''}.
+            <!-- While a choice made is sent and plays out, and taps go unheard, only the power's
+                 name: its prompt and choices would flash up and go again. -->
             {#if !session.choosing}
-                <!-- Nothing to ask while a choice made plays out. -->
+                <!-- Nothing to ask. -->
             {:else if session.canTurnOver}
+                {ASK.turnOver}
                 {@render button('Turn over a card', () => session.turnOver())}
+                {@render noUndo()}
             {:else if session.choices.length === 0}
-                Nothing can use it here.
+                {ASK.nothing}
             {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
-                Which pyramid uses it?
-            {:else if session.listedChoices.length === 0}
-                What does it act on?
+                {asks.minion}
+            {:else if session.facingFor}
+                {ASK.facing}
+            {:else if session.selectedTarget === undefined}
+                {session.listedChoices.length > 0 && !marked.pyramids && !marked.territories
+                    ? asks.target
+                    : boardPrompt(asks, marked)}
+            {:else if session.listedChoices.length !== 1}
+                {asks.how}
             {/if}
         </span>
-        {#if session.choosing && (session.listedChoices.length > 0 || session.canSkip)}
+        <!-- The choices and the button to pass on share a line, after the prompt and beside it
+             where there is room. -->
+        {@const listing = !session.facingFor && session.listedChoices.length > 0}
+        {#if session.choosing && (listing || session.canSkip)}
             <span class="choices">
-                {#each session.listedChoices as choice (choice.key)}
-                    {@render button(choice.label, () => session.chooseUse(choice))}
-                {/each}
+                {#if listing}
+                    <ChoiceButtons
+                        choices={session.listedChoices.map((choice) => ({
+                            key: choice.key,
+                            label: choice.label,
+                            ...pictureOf(choice)
+                        }))}
+                        {creating}
+                        onchoose={(key) => {
+                            const choice = session.listedChoices.find((each) => each.key === key)
+                            if (choice) session.chooseUse(choice)
+                        }}
+                    />
+                    <!-- A trade shows the other hand, so it is never taken back. -->
+                    {#if session.listedChoices.some((choice) => choice.use.kind === UseKind.Trade)}
+                        {@render noUndo()}
+                    {/if}
+                {/if}
                 {#if session.canSkip}
-                    {@render button(
-                        frame.used > 0 ? 'Done' : 'Skip',
-                        () => session.skipPower(),
-                        true
-                    )}
+                    {@render button('Skip', () => session.skipPower(), true)}
                 {/if}
             </span>
         {/if}

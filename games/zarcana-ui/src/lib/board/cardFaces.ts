@@ -1,5 +1,11 @@
-import { suitOf } from '@tabletop/card-territory'
-import { CARD_URLS, type CoinFace, setCardRules, suitIcon } from '@tabletop/card-territory-ui'
+import { isRoyalty, suitOf } from '@tabletop/card-territory'
+import {
+    CARD_URLS,
+    type CoinFace,
+    type CoinPlace,
+    setCardRules,
+    suitIcon
+} from '@tabletop/card-territory-ui'
 import { cardName, cardPower, GATEWAY, isExtraCard, Power } from '@tabletop/zarcana'
 import { extraArtUrl } from './extraArt.js'
 
@@ -15,42 +21,44 @@ export function isFaceDownKey(cardId: number): boolean {
     return cardId >= FACE_DOWN
 }
 
-// The coin a major or an extra card shows: one, as every card in Zarcana has one action, the
-// nearest of the shared powers' coins to what it does.
+// The coin a major or an extra card shows: one, as every card in Zarcana has one action, as the
+// rulebook's stickers draw it; the shared coin where another title's power does the same (the
+// Magician's wild, the Empress's and Hermit's limits ignored, the Hierophant's replacing, the
+// Gateway's winged pyramid, Justice's trade, Judgement's cards back, the World's chameleon).
 const MAJOR_FACES: Partial<Record<Power, CoinFace>> = {
-    [Power.Fool]: 'reveal',
+    [Power.Fool]: 'playTwice',
     [Power.Wild]: 'any',
-    [Power.HighPriestess]: 'refresh',
+    [Power.HighPriestess]: 'drawAgain',
     [Power.Empress]: 'cupUnlimited',
-    [Power.Emperor]: 'sword',
+    [Power.Emperor]: 'swordDemand',
     [Power.Hierophant]: 'replace',
     [Power.Lovers]: 'wasteland',
-    [Power.Chariot]: 'rod',
-    [Power.Strength]: 'cup',
-    [Power.Hermit]: 'relocate',
-    [Power.WheelOfFortune]: 'discFortune',
+    [Power.Chariot]: 'rodTwice',
+    [Power.Strength]: 'cupTwice',
+    [Power.Hermit]: 'rodUnlimited',
+    [Power.WheelOfFortune]: 'hiddenTerritory',
     [Power.Justice]: 'trade',
     [Power.HangedMan]: 'destroySpace',
-    [Power.Death]: 'sword',
-    [Power.Temperance]: 'disc',
-    [Power.Devil]: 'orientTarget',
-    [Power.Tower]: 'sword',
-    [Power.Star]: 'refresh',
-    [Power.Moon]: 'relocate',
-    [Power.Sun]: 'disc',
+    [Power.Death]: 'swordTwice',
+    [Power.Temperance]: 'discUnlimited',
+    [Power.Devil]: 'reorientNeighbours',
+    [Power.Tower]: 'destroyTerritory',
+    [Power.Star]: 'drawFour',
+    [Power.Moon]: 'transport',
+    [Power.Sun]: 'buildFromHand',
     [Power.Judgement]: 'recall',
     [Power.World]: 'copy',
-    [Power.Gateway]: 'rod',
-    [Power.Doppelganger]: 'copy'
+    [Power.Gateway]: 'relocate',
+    [Power.Doppelganger]: 'mimicDiscard'
 }
 
-// The coin a card shows: its suit's power on a minor card, royalty included (wild only from the
-// hand, which its coin leaves unsaid, as on the board it has its suit's power alone); a major's
-// or an extra card's own.
-export function zarcanaCoinFaces(cardId: number): readonly CoinFace[] {
+// The coin a card shows: its suit's power on a minor card; royalty's wild coin in the hand, where
+// it is wild, and its suit's on the board, where it has its suit's power alone, as when it is
+// about to be laid there; a major's or an extra card's own.
+export function zarcanaCoinFaces(cardId: number, place: CoinPlace): readonly CoinFace[] {
     if (isFaceDownKey(cardId)) return []
     const suit = suitOf(cardId)
-    if (suit !== undefined) return [suitIcon(suit)]
+    if (suit !== undefined) return [place === 'hand' && isRoyalty(cardId) ? 'any' : suitIcon(suit)]
     const face = MAJOR_FACES[cardPower(cardId)]
     return face ? [face] : []
 }
