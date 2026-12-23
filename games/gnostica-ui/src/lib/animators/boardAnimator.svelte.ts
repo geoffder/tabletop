@@ -9,7 +9,7 @@ import type {
     TransitionKind,
     TransitionStep
 } from '@tabletop/frontend-components'
-import type { Point } from '@tabletop/common'
+import type { GameAction, Point } from '@tabletop/common'
 import {
     Facing,
     type HydratedGnosticaGameState,
@@ -32,7 +32,6 @@ import {
     type PlacedPiece
 } from '$lib/board/placement.js'
 import { destinationOf } from '$lib/model/useChoices.js'
-import { handOff } from '$lib/components/handFlight.js'
 import { type SpotOf, TAROT_SHAPE } from './cardFlights.svelte.js'
 import type { PyramidPose } from '$lib/board/pyramid.js'
 import { plasticColor, PYRAMID_BASE, PYRAMID_HEIGHT } from '$lib/board/pyramid.js'
@@ -99,8 +98,8 @@ type CardFlight = {
     arriving: boolean
     // Too small to show at its start, it fades in as it leaves.
     fadeIn: boolean
-    // The face in the hand it leaves, hidden as it goes.
-    face?: HTMLElement
+    // Leaving the hand shown, which the hand's own motion leaves to it.
+    fromHand: boolean
 }
 
 // Moves the board from one state to the next: the incoming state is drawn at once, and each
@@ -135,7 +134,7 @@ export class BoardAnimator {
     readonly airborne = new SvelteSet<number>()
 
     // The board's fit, eased on this animator's timeline as a move grows or shrinks the board.
-    readonly fit = new BoardFit()
+    readonly fit = new BoardFit(() => this.session.handMotion.boardSettled())
 
     // The flavour of the power a step used, played over the board as it moves.
     readonly effects = new PowerEffects()
@@ -148,7 +147,6 @@ export class BoardAnimator {
     private readonly listener = (step: Step) => this.onGameStateChange(step)
     private running: gsap.core.Timeline | undefined
     private touched: SVGGElement[] = []
-    private hiddenFaces: HTMLElement[] = []
     private container: HTMLElement | undefined
 
     constructor(private readonly session: GnosticaGameSession) {}
@@ -220,6 +218,9 @@ export class BoardAnimator {
         const fromCards = new Map(from.board.territories.map((t) => [t.cardId, t]))
         const toCards = new Map(to.board.territories.map((t) => [t.cardId, t]))
 
+        // The cards by the hand, where they show now, before anything changes.
+        const hand = this.session.handMotion
+        hand.look()
         // The board's new fit, if it brings one, eases on this move's timeline.
         this.fit.expect(to)
         this.shown = to
@@ -245,11 +246,27 @@ export class BoardAnimator {
             })
             .map((territory) => ({ territory, at: cardAt(territory) }))
         const flights = quick ? [] : this.planFlights(from, to, fromCards, toCards)
-        this.session.cardFlights.flying = flights.map(({ cardId }) => ({
-            key: String(cardId),
-            cardId,
-            shape: TAROT_SHAPE
-        }))
+        const fromActions = hand.shown?.actions ?? this.session.actions
+        const toActions = actionsReaching(from, to, fromActions, action)
+        const handFlights = hand.prepare({
+            from,
+            fromActions,
+            to,
+            toActions,
+            action,
+            quick,
+            factionId: this.session.shownHandFaction?.id,
+            boardFlown: new Set(flights.filter((flight) => flight.fromHand).map((f) => f.cardId))
+        })
+        hand.show({ state: to, actions: toActions })
+        this.session.cardFlights.flying = [
+            ...flights.map(({ cardId }) => ({
+                key: String(cardId),
+                cardId,
+                shape: TAROT_SHAPE
+            })),
+            ...handFlights
+        ]
         // Pyramids standing on a space whose card flies off or on, as they were: they rise off it
         // while it changes.
         const changing = new Set(flights.map(({ territory }) => spaceKeyOf(territory)))
@@ -365,7 +382,13 @@ export class BoardAnimator {
             } else this.sinkOut(timeline, node, quick ? QUICK : SINK)
         }
         const landings = new Map<number, number>()
-        const flown = this.flyCards(timeline, flights, hovering, landings)
+        // When each card flying off the board to the discard pile lands there.
+        const toPile = new Map<number, number>()
+        const flown = this.flyCards(timeline, flights, hovering, landings, toPile)
+        hand.play(timeline, toPile, (cardId) => {
+            const territory = fromCards.get(cardId)
+            return territory ? this.boardSpot(territory) : undefined
+        })
         for (const [cardId, territory] of toCards) {
             const node = this.cardNodes.get(cardId)
             if (!node || flown.has(cardId)) continue
@@ -425,12 +448,14 @@ export class BoardAnimator {
                 from: this.boardSpot(territory),
                 to: pile,
                 arriving: false,
-                fadeIn: true
+                fadeIn: true,
+                fromHand: false
             })
         }
         for (const [cardId, territory] of toCards) {
             if (fromCards.has(cardId)) continue
-            const hand = places.fromHand(cardId)
+            const seen = this.session.handMotion.spotBefore(cardId)
+            const hand: SpotOf | undefined = seen ? () => seen : undefined
             const discarded = from.discard.includes(cardId) ? places.discardPileSpot() : undefined
             const drawn =
                 to.deck.remaining < from.deck.remaining ? places.drawPileSpot() : undefined
@@ -445,7 +470,7 @@ export class BoardAnimator {
                 to: this.boardSpot(territory),
                 arriving: true,
                 fadeIn: start === panel,
-                face: hand ? places.handFace(cardId) : undefined
+                fromHand: start === hand
             })
         }
         return flights
@@ -455,7 +480,8 @@ export class BoardAnimator {
         timeline: gsap.core.Timeline,
         flights: CardFlight[],
         hovering: Map<string, { placed: PlacedPiece; was: PlacedPiece }[]>,
-        landings: Map<number, number>
+        landings: Map<number, number>,
+        toPile: Map<number, number>
     ): Set<number> {
         const flown = new Set<number>()
         const places = this.session.cardFlights
@@ -463,13 +489,11 @@ export class BoardAnimator {
         const fade = FLY * 0.2
         for (const [key, pieces] of hovering) {
             const here = flights.filter((flight) => spaceKeyOf(flight.territory) === key)
-            this.changeUnder(timeline, here, pieces, flown, landings)
+            this.changeUnder(timeline, here, pieces, flown, landings, toPile)
         }
         for (const flight of flights) {
             if (hovering.has(spaceKeyOf(flight.territory))) continue
-            // A card leaving the hand waits for the cards in its way to start parting.
-            const lead = flight.face ? places.handLead(flight.cardId) : 0
-            const at = (flight.arriving && leaving ? 0.12 : 0) + lead
+            const at = flight.arriving && leaving ? 0.12 : 0
             const flyer = places.fly(timeline, String(flight.cardId), flight.from, flight.to, {
                 at,
                 time: FLY,
@@ -479,14 +503,6 @@ export class BoardAnimator {
             flown.add(flight.cardId)
             if (flight.arriving) {
                 landings.set(flight.cardId, at + FLY)
-                if (flight.face) {
-                    places.partHand(timeline, flight.cardId, flight.from, flight.to, {
-                        at,
-                        time: FLY,
-                        lead
-                    })
-                    this.hideAt(timeline, flight.face, at)
-                }
                 const node = this.cardNodes.get(flight.cardId)
                 if (node) {
                     this.touched.push(node)
@@ -500,8 +516,7 @@ export class BoardAnimator {
                     this.touched.push(node)
                     timeline.to(node, { opacity: 0, duration: fade, ease: 'none' }, at)
                 }
-                const cardId = flight.cardId
-                timeline.call(() => handOff(cardId, places.landed(flyer)), [], at + FLY)
+                toPile.set(flight.cardId, at + FLY)
             }
         }
         return flown
@@ -516,7 +531,8 @@ export class BoardAnimator {
         flights: CardFlight[],
         pieces: { placed: PlacedPiece; was: PlacedPiece }[],
         flown: Set<number>,
-        landings: Map<number, number>
+        landings: Map<number, number>,
+        toPile: Map<number, number>
     ) {
         const places = this.session.cardFlights
         const nodes = pieces.flatMap(({ placed, was }) => {
@@ -553,8 +569,7 @@ export class BoardAnimator {
                 )
                 timeline.to(poseOf(node), { ...away, duration: UNDER, ease: 'power1.in' }, cursor)
                 timeline.set(node, { opacity: 0 }, cursor + UNDER)
-                const cardId = old.cardId
-                timeline.call(() => handOff(cardId, places.landed(flyer)), [], cursor + UNDER + FLY)
+                toPile.set(old.cardId, cursor + UNDER + FLY)
                 cursor += UNDER
             }
         }
@@ -572,14 +587,6 @@ export class BoardAnimator {
             const card = this.cardNodes.get(next.cardId)
             if (flyer && node && card) {
                 flown.add(next.cardId)
-                if (next.face) {
-                    places.partHand(timeline, next.cardId, next.from, land, {
-                        at: start,
-                        time: FLY,
-                        lead: Math.min(start, places.handLead(next.cardId))
-                    })
-                    this.hideAt(timeline, next.face, start)
-                }
                 this.touched.push(node, card)
                 gsap.set(card, { opacity: 0 })
                 setPose(node, beside)
@@ -617,13 +624,6 @@ export class BoardAnimator {
             timeline.to(poseOf(node), { x: 0, duration: LAND, ease: 'power2.inOut' }, cursor)
             this.land(timeline, node, cursor, LAND)
         }
-    }
-
-    // A card's face in the hand, hidden as its flight takes over from it at `at`.
-    private hideAt(timeline: gsap.core.Timeline, face: HTMLElement, at: number) {
-        this.hiddenFaces.push(face)
-        if (at <= 0) face.style.visibility = 'hidden'
-        else timeline.call(() => (face.style.visibility = 'hidden'), [], at)
     }
 
     // How far a card slides on the board, towards a spot it flies from or to, to be clear of
@@ -1401,18 +1401,14 @@ export class BoardAnimator {
         this.turning.clear()
         this.airborne.clear()
         this.running = undefined
-        // A face hidden in the hand as its card flew off stays hidden: the hand lets the card go
-        // as the change is shown.
-        this.hiddenFaces = []
         this.session.cardFlights.flying = []
-        this.session.cardFlights.closeHand()
+        this.session.handMotion.settle()
         this.effects.clear()
     }
 
     private stop() {
         this.running?.kill()
         this.fit.finish()
-        for (const face of this.hiddenFaces) face.style.visibility = ''
         this.settle()
     }
 }
@@ -1439,4 +1435,18 @@ function clockwise(from: Facing, to: Facing): boolean {
     const b = compass.indexOf(to)
     if (a < 0 || b < 0) return true
     return (b - a + 4) % 4 !== 3
+}
+
+// The actions that lead to `to`: those that led to `from` and the action taking it on, or, as
+// Undo or History takes the table back, those before it.
+function actionsReaching(
+    from: HydratedGnosticaGameState,
+    to: HydratedGnosticaGameState,
+    actions: readonly GameAction[],
+    action: GameAction | undefined
+): readonly GameAction[] {
+    if (action)
+        return actions.some((each) => each.id === action.id) ? actions : [...actions, action]
+    const back = from.actionCount - to.actionCount
+    return back > 0 ? actions.slice(0, Math.max(0, actions.length - back)) : actions
 }

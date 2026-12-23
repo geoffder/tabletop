@@ -35,6 +35,9 @@ export class BoardFit {
     // The state a move is about to show, whose fit the move plays.
     private expected: object | undefined
 
+    // `settled` is told each time the board comes to rest at a new fit.
+    constructor(private readonly settled: () => void = () => {}) {}
+
     readonly attach: Attachment<SVGSVGElement> = (svg) => {
         this.svg = svg
         svg.style.transformOrigin = '0 0'
@@ -114,11 +117,13 @@ export class BoardFit {
 
     // Ends any easing at once, the board shown at its fit.
     finish() {
+        const easing = this.from !== undefined
         this.local?.kill()
         this.local = undefined
         this.waiting = false
         this.expected = undefined
         this.clear()
+        if (easing) this.settled()
     }
 
     private clear() {
