@@ -1,6 +1,7 @@
 import type { Attachment } from 'svelte/attachments'
 import { gsap } from 'gsap'
-import { CARD_LONG, CARD_SHORT, SQUARE_SIDE, squareness } from '@tabletop/card-territory-ui'
+import { CARD_SHORT, SQUARE_SIDE, squareness } from '../board/geometry.js'
+import { cardRules } from '../board/cardRules.js'
 
 // Where a card shows on screen: its centre, its size standing upright, the turn it is drawn at
 // and how far a board tilted away squashes it, as the board draws its cards.
@@ -24,13 +25,17 @@ export type FlyingShape = { width: number; height: number; turn: number; tilt: n
 
 export type Flight = { key: string; cardId: number; shape: FlyingShape }
 
-export const TAROT_SHAPE: FlyingShape = { width: CARD_SHORT, height: CARD_LONG, turn: 0, tilt: 1 }
+// A tall card's shape (a tarot card's, unless the title's deck is another, cardRules.tallLong).
+export function tallShape(): FlyingShape {
+    return { width: CARD_SHORT, height: cardRules.tallLong, turn: 0, tilt: 1 }
+}
 
 // The width a flying card is drawn at, scaled to each spot it passes.
 export const FLYER_WIDTH = 120
 
 // How tall a card is for its width, `square` of the way from a tarot card to a square tile.
-const tallness = (square: number) => CARD_LONG / CARD_SHORT + (1 - CARD_LONG / CARD_SHORT) * square
+const tallness = (square: number) =>
+    cardRules.tallLong / CARD_SHORT + (1 - cardRules.tallLong / CARD_SHORT) * square
 // How far a flying card has changed shape `t` of the way: once it is off, and done before it
 // lands, so it is the shape of where it leaves and where it lands as it crosses over to them.
 function reshaped(t: number): number {
@@ -94,12 +99,12 @@ export class CardFlights {
         if (!node || node.offsetWidth === 0) return undefined
         return () => {
             const box = node.getBoundingClientRect()
-            const width = Math.min(box.height * 0.9 * (140 / 240), 40)
+            const width = Math.min(box.height * 0.9 * (140 / cardRules.tallLong), 40)
             return {
                 x: box.left + box.width / 2,
                 y: box.top + box.height / 2,
                 width,
-                height: (width * 240) / 140,
+                height: (width * cardRules.tallLong) / 140,
                 turn: 0,
                 squash: 1
             }
@@ -270,14 +275,15 @@ function register<K>(nodes: Map<K, HTMLElement>, key: K, node: HTMLElement) {
 }
 
 // The spot a place in the hand or the piles shows a card at: its centre, as it is turned, and the
-// card's own size inside the margin round it (HandCard: 140 by 240 in 144 by 244).
+// card's own size inside the margin round it (HandCard: 140 by 240 in 144 by 244, a tarot card;
+// as long as the title's tall card, cardRules.tallLong).
 function spotOf(node: HTMLElement, turn = 0): Spot {
     const box = node.getBoundingClientRect()
     return {
         x: box.left + box.width / 2,
         y: box.top + box.height / 2,
         width: (node.offsetWidth * 140) / 144,
-        height: (node.offsetHeight * 240) / 244,
+        height: (node.offsetHeight * cardRules.tallLong) / (cardRules.tallLong + 4),
         turn,
         squash: 1
     }
@@ -292,13 +298,14 @@ export function spotOfFace(element: HTMLElement): Spot | undefined {
     if (box.width <= 0 || box.height <= 0) return undefined
     const turn = parseFloat(getComputedStyle(face).getPropertyValue('--tilt')) || 0
     const angle = (turn * Math.PI) / 180
-    const across = box.width / (Math.abs(Math.cos(angle)) + (244 / 144) * Math.abs(Math.sin(angle)))
+    const place = (cardRules.tallLong + 4) / 144
+    const across = box.width / (Math.abs(Math.cos(angle)) + place * Math.abs(Math.sin(angle)))
     const width = (across * 140) / 144
     return {
         x: box.left + box.width / 2,
         y: box.top + box.height / 2,
         width,
-        height: (width * 240) / 140,
+        height: (width * cardRules.tallLong) / 140,
         turn,
         squash: 1
     }

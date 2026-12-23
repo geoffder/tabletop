@@ -338,4 +338,6 @@ export abstract class CardTableSession<
     abstract readonly cardSpaces: ReadonlyMap<string, string>
     // While a card in play is swapped for another, between the two.
     abstract readonly swapping: boolean
+    // The spaces that won the game, marked on the board, such as a power block.
+    readonly wonSpaces: ReadonlySet<string> = new Set()
 }

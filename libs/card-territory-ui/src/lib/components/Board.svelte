@@ -748,8 +748,9 @@
             {@const box = cardBox(layout, space)}
             {@const target = isTargetSpace(space)}
             {@const chosen = marking && session.selectedSpace === spaceKey(space)}
+            {@const won = marking && session.wonSpaces.has(spaceKey(space))}
             <g transform="translate({centre.x} {centre.y}) scale(1 {view.tilt}) rotate({box.turn})">
-                {#if target || chosen}
+                {#if target || chosen || won}
                     <rect
                         class="space-mark-band"
                         x={-box.width / 2 - 3}
@@ -761,6 +762,7 @@
                     <rect
                         class="space-mark"
                         class:chosen
+                        class:won
                         x={-box.width / 2 - 3}
                         y={-box.height / 2 - 3}
                         width={box.width + 6}
@@ -1042,6 +1044,12 @@
     .space-mark.chosen {
         stroke: var(--ct-target);
         fill: rgb(255 182 72 / 0.1);
+    }
+
+    /* The spaces that won the game, such as a power block. */
+    .space-mark.won {
+        stroke: var(--ct-gold);
+        fill: rgb(214 181 104 / 0.14);
     }
 
     /* The turns since yours: a loop in the colour over a light wash of it, dashed where things

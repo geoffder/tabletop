@@ -1,8 +1,9 @@
 import { Suit, suitName, suitOf } from '@tabletop/card-territory'
 import { type SuitIcon, suitIcon } from '../board/icons.js'
+import { cardRules } from '../board/cardRules.js'
 
 export type PileGroup = {
-    key: 'major' | Suit
+    key: string
     label: string
     // The suit's power, for its coin; none for the major arcana.
     power?: SuitIcon
@@ -15,6 +16,7 @@ const SUIT_ORDER = [Suit.Cups, Suit.Rods, Suit.Discs, Suit.Swords] as const
 // Cards laid out to read: the major arcana by number, then each suit ace to king, leaving out
 // the groups with no cards. Card ids already run in that order within each group.
 export function pileGroups(cardIds: readonly number[]): PileGroup[] {
+    if (cardRules.pileGroups) return cardRules.pileGroups(cardIds)
     const sorted = [...cardIds].sort((a, b) => a - b)
     const groups: PileGroup[] = [
         {

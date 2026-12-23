@@ -5,6 +5,7 @@
     import { flip } from 'svelte/animate'
     import { prefersReducedMotion } from 'svelte/motion'
     import HandCard from './HandCard.svelte'
+    import { cardRules } from '../board/cardRules.js'
     import { PILE_SHOWN } from '../animators/handMotion.svelte.js'
     import { handDrag, noTextSelection } from './handDrag.js'
     import { moved } from '../model/handOrder.js'
@@ -485,6 +486,7 @@
 <div
     class="fit"
     class:instant
+    style:--ct-place-long={cardRules.tallLong + 4}
     role="presentation"
     onclick={tapOff}
     bind:this={fit}
@@ -820,7 +822,7 @@
         display: flex;
         align-items: flex-end;
         gap: 5px;
-        min-height: calc(var(--ct-card-width) * 244 / 144);
+        min-height: calc(var(--ct-card-width) * var(--ct-place-long, 244) / 144);
     }
 
     /* Each card covers the right half of the one before, leaning out from a point below. The
@@ -953,7 +955,7 @@
     .sizer {
         position: absolute;
         width: var(--ct-card-width);
-        aspect-ratio: 144 / 244;
+        aspect-ratio: 144 / var(--ct-place-long, 244);
         visibility: hidden;
     }
 
@@ -1076,7 +1078,7 @@
     .back,
     .empty-pile {
         width: var(--ct-card-width);
-        aspect-ratio: 144 / 244;
+        aspect-ratio: 144 / var(--ct-place-long, 244);
         border-radius: 6px;
     }
 
@@ -1106,7 +1108,7 @@
         left: 0;
         z-index: 7;
         width: var(--ct-card-width);
-        aspect-ratio: 144 / 244;
+        aspect-ratio: 144 / var(--ct-place-long, 244);
         padding: 0;
         border: none;
         border-radius: 6px;

@@ -332,6 +332,8 @@
 
 {#if cardRules.faceDown(cardId)}
     <CardBack {width} {height} />
+{:else if cardRules.face}
+    <cardRules.face {cardId} {width} {height} {plain} dark={look.negative} />
 {:else}
     <defs>
         <pattern

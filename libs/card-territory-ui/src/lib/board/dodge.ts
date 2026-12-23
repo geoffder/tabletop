@@ -3,6 +3,7 @@ import { suitIcon } from './icons.js'
 import type { Point } from '@tabletop/common'
 import { type FaceBox, emblemBoxes, emblemPlace } from './emblems.js'
 import { cardArt } from './squareCut.js'
+import { cardRules } from './cardRules.js'
 import {
     type DodgeCircle,
     MINIMAL_MAJOR_DODGE,
@@ -24,6 +25,7 @@ export type FaceCircle = { x: number; y: number; r: number; weight: number }
 // Which circles a card's face dodges: the tarot art's its own; a minimal face's its major's, or
 // its suit's pips' or royalty's, shared by every pip or every royal card of the suit.
 export function dodgeSet(cardId: number, plain: boolean): readonly DodgeCircle[] {
+    if (cardRules.dodge) return cardRules.dodge(cardId, plain)
     if (!plain) return TAROT_DODGE[cardId] ?? []
     if (isMajor(cardId)) return MINIMAL_MAJOR_DODGE[cardId] ?? []
     const suit = suitOf(cardId)
