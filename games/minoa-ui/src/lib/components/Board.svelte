@@ -181,7 +181,7 @@
         <path {@attach animator.mark} d={lineSegment(line)} class="forbidden"></path>
     {/each}
 
-    <LastMove layer="board" />
+    <LastMove />
 
     {#each sticks as { stick, look } (key(stick))}
         <g transform="translate({look.at.x} {look.at.y})" class="stick-shadow">
@@ -204,8 +204,6 @@
             </g>
         </g>
     {/each}
-
-    <LastMove layer="top" />
 
     {#if preview}
         <g

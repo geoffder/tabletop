@@ -1,22 +1,16 @@
 <script lang="ts">
     import { stickLook } from '$lib/board/sticks.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import type { SeatColor } from '@tabletop/minoa'
 
-    // Under the sticks, a halo round the foot of each stick the last move put down; over them,
-    // nothing yet. Gone while a move plays: the move draws its own.
-    let { layer }: { layer: 'board' | 'top' } = $props()
+    // Under the sticks, a halo round the foot of each stick the last move put down. Gone while a
+    // move plays: the move draws its own.
 
     const session = getGameSession()
     const view = $derived(session.view)
     const move = $derived(session.moving ? undefined : session.lastMove)
-
-    function footOf(line: number, color: SeatColor) {
-        return stickLook(line, color, view)
-    }
 </script>
 
-{#if move && layer === 'board'}
+{#if move}
     {@const placed = stickLook(move.line, move.mover, view)}
     <g
         class="last-move tone-{move.mover.toLowerCase()}"
@@ -28,7 +22,7 @@
     {#if move.filled}
         {@const color = move.filled.color}
         {#each move.filled.lines as line (line)}
-            {@const look = footOf(line, color)}
+            {@const look = stickLook(line, color, view)}
             <g
                 class="last-move tone-{color.toLowerCase()}"
                 transform="translate({look.at.x} {look.at.y})"
