@@ -25,26 +25,27 @@
             "target": "9",
             "sides": "FreeForAll",
             "repetition": "Standard",
-            "starWheel": false
+            "starWheel": false,
+            "minorStartingBoard": false
         },
         "hotseat": false,
         "winningPlayerIds": [],
         "seed": 622303373,
         "activePlayerIds": ["player-1"],
-        "createdAt": "2026-12-15T05:11:05.292Z",
+        "createdAt": "2026-12-23T03:23:22.668Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-15T05:11:05.293Z",
+        "startedAt": "2026-12-23T03:23:22.668Z",
         "protectedInformation": true
     },
     "state": {
         "systemVersion": 3,
-        "id": "MEKgZ1NV9Nh8c-4kuhroZ",
+        "id": "CbfSTnlZkYAeynWO4Nl-9",
         "gameId": "scenario-major-arcana",
         "seed": 622303373,
         "prng": {
             "seed": 622303373,
-            "invocations": 2
+            "invocations": 1
         },
         "protectedPrng": {
             "algorithm": "chacha20-v1",
@@ -88,6 +89,7 @@
                 "playerId": "player-1",
                 "color": "red",
                 "team": 0,
+                "playerSeat": 0,
                 "hand": [0, 9, 19, 7, 21, 11],
                 "handCount": 6
             },
@@ -96,11 +98,11 @@
                 "playerId": "player-2",
                 "color": "blue",
                 "team": 1,
+                "playerSeat": 0,
                 "hand": [25, 66],
                 "handCount": 2
             }
         ],
-        "seats": [0, 1],
         "board": {
             "territories": [
                 {

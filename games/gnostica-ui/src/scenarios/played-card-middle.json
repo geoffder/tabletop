@@ -25,26 +25,27 @@
             "target": "9",
             "sides": "FreeForAll",
             "repetition": "Standard",
-            "starWheel": false
+            "starWheel": false,
+            "minorStartingBoard": false
         },
         "hotseat": false,
         "winningPlayerIds": [],
         "seed": 622303373,
         "activePlayerIds": ["player-1"],
-        "createdAt": "2026-12-16T06:14:22.928Z",
+        "createdAt": "2026-12-23T03:23:22.659Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-16T06:14:22.928Z",
+        "startedAt": "2026-12-23T03:23:22.659Z",
         "protectedInformation": true
     },
     "state": {
         "systemVersion": 3,
-        "id": "v48b1FRqrIJXDm6qB_Owe",
+        "id": "nbjONdy1VdjhnjcAieOZZ",
         "gameId": "scenario-played-card-middle",
         "seed": 622303373,
         "prng": {
             "seed": 622303373,
-            "invocations": 2
+            "invocations": 1
         },
         "protectedPrng": {
             "algorithm": "chacha20-v1",
@@ -88,6 +89,7 @@
                 "playerId": "player-1",
                 "color": "red",
                 "team": 0,
+                "playerSeat": 0,
                 "hand": [23, 68, 7, 49, 17, 61],
                 "handCount": 6
             },
@@ -96,11 +98,11 @@
                 "playerId": "player-2",
                 "color": "blue",
                 "team": 1,
+                "playerSeat": 0,
                 "hand": [28, 65, 1, 52, 46],
                 "handCount": 5
             }
         ],
-        "seats": [0, 1],
         "board": {
             "territories": [
                 {

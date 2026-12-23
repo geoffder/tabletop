@@ -15,6 +15,9 @@ export const Faction = Type.Object({
     color: Type.Enum(Color),
     // Colours on one team win together; without teams each colour is its own.
     team: Type.Integer({ minimum: 0, maximum: MAX_FACTIONS - 1 }),
+    // Which of its player's seats the colour takes: 1 for the colour a two-colour player moves
+    // second, after every player's first.
+    playerSeat: Type.Integer({ minimum: 0, maximum: 1 }),
     hand: Visibility.protect(Type.Array(CardId, { maxItems: HAND_LIMIT }), {
         policy: Visibility.Policy.Owner
     }),
@@ -39,6 +42,7 @@ export class HydratedFaction
     declare playerId: string
     declare color: Color
     declare team: number
+    declare playerSeat: number
     declare hand?: number[]
     declare handCount: number
     declare bid?: number

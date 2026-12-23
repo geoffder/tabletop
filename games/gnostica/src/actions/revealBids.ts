@@ -65,6 +65,6 @@ export class HydratedRevealBids extends HydratableAction<typeof RevealBids> impl
             tie: outcome.tie,
             ...(outcome.tie ? {} : { seats: outcome.seats })
         }
-        if (!outcome.tie) state.seats = outcome.seats
+        if (!outcome.tie) state.reseat(outcome.seats)
     }
 }

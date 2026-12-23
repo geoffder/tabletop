@@ -53,8 +53,6 @@ export const GnosticaGameState = Type.Object({
     players: Type.Array(PlayerState, { minItems: 2, maxItems: 6 }),
     machineState: Type.Enum(MachineState),
     factions: Type.Array(Faction, { minItems: 2, maxItems: 6 }),
-    // Colour ids in turn order.
-    seats: Type.Array(FactionId, { minItems: 2, maxItems: 6 }),
     board: Board,
     deck: DECK_SCHEMA,
     discard: Type.Array(CardId),
@@ -102,7 +100,6 @@ export class HydratedGnosticaGameState
     declare result?: GameResult
     declare winningPlayerIds: string[]
     declare factions: HydratedFaction[]
-    declare seats: number[]
     declare board: HydratedBoard
     declare deck: HydratedDeck
     declare discard: number[]
@@ -326,6 +323,33 @@ export class HydratedGnosticaGameState
 
     activeFactions(): HydratedFaction[] {
         return this.factions.filter((faction) => faction.isActive())
+    }
+
+    // Colour ids in turn order: every player's first colour in the turn manager's order, then a
+    // two-colour player's second ones in the same order.
+    get seats(): number[] {
+        const colourIn = (playerSeat: number) => (playerId: string) =>
+            this.factions
+                .filter(
+                    (faction) => faction.playerId === playerId && faction.playerSeat === playerSeat
+                )
+                .map((faction) => faction.id)
+        const order = this.turnManager.turnOrder
+        return [...order.flatMap(colourIn(0)), ...order.flatMap(colourIn(1))]
+    }
+
+    // The bids re-sort the colours, so the turn order takes the players in their colours' new
+    // order. No turn manager operation re-sorts the order freely, so this sets it.
+    reseat(seats: readonly number[]) {
+        const playerIds = [...new Set(seats.map((factionId) => this.faction(factionId).playerId))]
+        this.turnManager.turnOrder = playerIds
+        for (const [index, factionId] of seats.entries()) {
+            this.faction(factionId).playerSeat = Math.floor(index / playerIds.length)
+        }
+        assert(
+            this.seats.every((factionId, index) => factionId === seats[index]),
+            'Each round of seats holds one colour of every player'
+        )
     }
 
     nextFaction(after: number): number {

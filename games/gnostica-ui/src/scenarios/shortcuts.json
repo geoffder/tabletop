@@ -25,26 +25,27 @@
             "target": "9",
             "sides": "FreeForAll",
             "repetition": "Standard",
-            "starWheel": false
+            "starWheel": false,
+            "minorStartingBoard": false
         },
         "hotseat": false,
         "winningPlayerIds": [],
         "seed": 622303373,
         "activePlayerIds": ["player-1"],
-        "createdAt": "2026-12-15T05:11:05.294Z",
+        "createdAt": "2026-12-23T03:23:22.671Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-15T05:11:05.294Z",
+        "startedAt": "2026-12-23T03:23:22.671Z",
         "protectedInformation": true
     },
     "state": {
         "systemVersion": 3,
-        "id": "31LYOxxcgE1WdQrHiX5V5",
+        "id": "FQoFaYivEoXrbf-kL0pz8",
         "gameId": "scenario-shortcuts",
         "seed": 622303373,
         "prng": {
             "seed": 622303373,
-            "invocations": 2
+            "invocations": 1
         },
         "protectedPrng": {
             "algorithm": "chacha20-v1",
@@ -88,6 +89,7 @@
                 "playerId": "player-1",
                 "color": "red",
                 "team": 0,
+                "playerSeat": 0,
                 "hand": [7, 13],
                 "handCount": 2
             },
@@ -96,11 +98,11 @@
                 "playerId": "player-2",
                 "color": "blue",
                 "team": 1,
+                "playerSeat": 0,
                 "hand": [30],
                 "handCount": 1
             }
         ],
-        "seats": [0, 1],
         "board": {
             "territories": [
                 {

@@ -31,26 +31,27 @@
             "target": "9",
             "sides": "FreeForAll",
             "repetition": "Standard",
-            "starWheel": true
+            "starWheel": true,
+            "minorStartingBoard": false
         },
         "hotseat": false,
         "winningPlayerIds": [],
         "seed": 622303373,
         "activePlayerIds": ["player-3"],
-        "createdAt": "2026-12-15T05:11:05.291Z",
+        "createdAt": "2026-12-23T03:23:22.666Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-15T05:11:05.291Z",
+        "startedAt": "2026-12-23T03:23:22.666Z",
         "protectedInformation": true
     },
     "state": {
         "systemVersion": 3,
-        "id": "5XH2sbe218RQWD7ryEwu_",
+        "id": "CcIgsm3yEDhCTSfVq4OTi",
         "gameId": "scenario-star-wheel",
         "seed": 622303373,
         "prng": {
             "seed": 622303373,
-            "invocations": 4
+            "invocations": 2
         },
         "protectedPrng": {
             "algorithm": "chacha20-v1",
@@ -86,9 +87,9 @@
             ],
             "turnOrder": ["player-3", "player-1", "player-2"],
             "turnCounts": {
-                "player-3": 0,
                 "player-1": 0,
-                "player-2": 0
+                "player-2": 0,
+                "player-3": 0
             },
             "seriesKeeps": "latest"
         },
@@ -99,6 +100,7 @@
                 "playerId": "player-3",
                 "color": "red",
                 "team": 0,
+                "playerSeat": 0,
                 "hand": [73, 26, 60],
                 "handCount": 3
             },
@@ -107,6 +109,7 @@
                 "playerId": "player-1",
                 "color": "blue",
                 "team": 1,
+                "playerSeat": 0,
                 "hand": [41, 7],
                 "handCount": 2
             },
@@ -115,11 +118,11 @@
                 "playerId": "player-2",
                 "color": "yellow",
                 "team": 2,
+                "playerSeat": 0,
                 "hand": [29, 55],
                 "handCount": 2
             }
         ],
-        "seats": [0, 1, 2],
         "board": {
             "territories": [
                 {
