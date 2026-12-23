@@ -157,8 +157,12 @@ export class PowerEffects {
         }
     }
 
-    shard(key: number): Attachment<SVGPolygonElement> {
+    // A shard or chip, placed where it lies before it is thrown and hidden until then: the effect
+    // is the only writer of its transform and opacity.
+    shard({ key, x, y }: Shard): Attachment<SVGPolygonElement> {
         return (node) => {
+            node.setAttribute('transform', `translate(${x} ${y})`)
+            node.setAttribute('opacity', '0')
             this.shardNodes.set(key, node)
             return () => {
                 if (this.shardNodes.get(key) === node) this.shardNodes.delete(key)
