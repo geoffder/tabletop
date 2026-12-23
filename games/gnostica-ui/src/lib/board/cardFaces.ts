@@ -1,6 +1,11 @@
 import backEmblem from '$lib/images/back-emblem.webp'
 import { cardPowers, isMajor, PowerKind, type PowerStep, rankOf } from '@tabletop/gnostica'
-import { type BackDesign, type CoinFace, faceTint, setCardRules } from '@tabletop/card-territory-ui'
+import {
+    type CoinFace,
+    faceTint,
+    setCardRules,
+    SLASHED_GOLD_BACK
+} from '@tabletop/card-territory-ui'
 
 const POWER_FACES: Record<PowerKind, CoinFace> = {
     [PowerKind.Cup]: 'cup',
