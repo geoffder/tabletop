@@ -5,7 +5,7 @@ import { boardOutline, MAT_SIDE, type BoardView, type Frame } from './geometry.j
 // controls in the bottom-left: in a row, or failing that a column. Where neither clears the board
 // as it fits, the surface keeps room below or to the right of the board for them, as little as
 // clears it, and the board shrinks to fit beside them.
-// Room is kept below the board in the same way for the zoom controls. As Tak's.
+// Room is kept below the board in the same way for the zoom controls.
 export type ToggleLayout = 'row' | 'column'
 
 export type TogglePlace = {

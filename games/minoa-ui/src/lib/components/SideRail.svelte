@@ -1,6 +1,6 @@
 <script lang="ts">
     // The side column folded to a rail: one icon per tab that opens the column at that tab, then the
-    // history controls, which scroll on a phone held sideways. As Tak's, tabs first.
+    // history controls, which scroll on a phone held sideways. Tabs first.
     import { HistoryControls, type DefaultTab } from '@tabletop/frontend-components'
     import { UserCircleSolid, ClockSolid, AnnotationSolid } from 'flowbite-svelte-icons'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
@@ -31,10 +31,10 @@
     <span class="minoa-rail-rule"></span>
     <HistoryControls
         orientation="vertical"
-        enabledColor="text-[#2a2519]"
-        disabledColor="text-[#bdb4a0]"
-        borderClass="rounded-lg border-2 border-[#cfc7b4]"
-        bgClass="rounded-lg bg-[#fbf9f3] shadow-sm"
+        enabledColor="text-[#2c2118]"
+        disabledColor="text-[#c2b294]"
+        borderClass="rounded-lg border-2 border-[#c9b48e]"
+        bgClass="rounded-lg bg-[#fbf6ea] shadow-sm"
     />
 </div>
 
@@ -68,7 +68,7 @@
     }
 
     .minoa-rail-tab:hover {
-        border-color: #b4ac98;
+        border-color: #b89f76;
     }
 
     .minoa-rail-unread {

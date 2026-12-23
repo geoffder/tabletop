@@ -156,10 +156,10 @@
     <DefaultTableLayout bind:sideFolded={() => sideFolded, foldSide}>
         {#snippet mobileControlsContent()}
             <HistoryControls
-                enabledColor="text-[#2a2519]"
-                disabledColor="text-[#bdb4a0]"
-                borderClass="border-[#cfc7b4] border-b-2"
-                bgClass="bg-[#fbf9f3]"
+                enabledColor="text-[#2c2118]"
+                disabledColor="text-[#c2b294]"
+                borderClass="border-[#c9b48e] border-b-2"
+                bgClass="bg-[#fbf6ea]"
             />
         {/snippet}
         {#snippet foldedSideContent()}
@@ -168,16 +168,16 @@
         {#snippet sideContent()}
             <div class="max-sm:hidden">
                 <HistoryControls
-                    enabledColor="text-[#2a2519]"
-                    disabledColor="text-[#bdb4a0]"
-                    borderClass="rounded-lg border-2 border-[#cfc7b4]"
-                    bgClass="rounded-lg bg-[#fbf9f3] shadow-sm"
+                    enabledColor="text-[#2c2118]"
+                    disabledColor="text-[#c2b294]"
+                    borderClass="rounded-lg border-2 border-[#c9b48e]"
+                    bgClass="rounded-lg bg-[#fbf6ea] shadow-sm"
                 />
             </div>
             <DefaultTabs
                 bind:selectedTab={sideTab}
-                activeTabClass="py-1 px-3 bg-[#fbf9f3] border-2 border-transparent rounded-lg text-[#2a2519] shadow-sm"
-                inactiveTabClass="text-(--minoa-table-ink) py-1 px-3 rounded-lg border-2 border-transparent hover:border-[#b4ac98]"
+                activeTabClass="py-1 px-3 bg-[#fbf6ea] border-2 border-transparent rounded-lg text-[#2c2118] shadow-sm"
+                inactiveTabClass="text-(--minoa-table-ink) py-1 px-3 rounded-lg border-2 border-transparent hover:border-[#b89f76]"
             >
                 {#snippet playersPanel()}
                     <PlayersPanel />
@@ -191,10 +191,10 @@
                         messageTextColor="text-(--minoa-ink)"
                         composerTextColor="text-(--minoa-ink)"
                         messageHoverColor="hover:bg-(--minoa-panel-hover)"
-                        bgColor="bg-[#fbf9f3]"
-                        inputBgColor="bg-[#fbf9f3]"
-                        inputBorderColor="border-[#cfc7b4]"
-                        borderColor="border-[#cfc7b4]"
+                        bgColor="bg-[#fbf6ea]"
+                        inputBgColor="bg-[#fbf6ea]"
+                        inputBorderColor="border-[#c9b48e]"
+                        borderColor="border-[#c9b48e]"
                     />
                 {/snippet}
             </DefaultTabs>
