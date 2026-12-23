@@ -42,6 +42,7 @@ import {
     PlayCard,
     PowerKind,
     type PowerUse,
+    revealsCards,
     type Space,
     type Territory,
     segmentPower,
@@ -1426,14 +1427,11 @@ export class GnosticaGameSession extends GameSession<
         if (!faction) return
         const use = this.useWithFacing(this.credited(choice), facing)
         if (!use || !isLegalUse(this.gameState, use)) return
-        const revealsInfo =
-            use.kind === UseKind.Trade ||
-            (use.kind === UseKind.CreateTerritory && use.fromDrawPile === true)
         this.act(
             this.createPlayerAction(UsePower, {
                 factionId: faction.id,
                 use,
-                ...(revealsInfo ? { revealsInfo: true } : {})
+                ...(revealsCards(use) ? { revealsInfo: true } : {})
             })
         )
     }

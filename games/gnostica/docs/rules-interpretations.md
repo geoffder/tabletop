@@ -42,6 +42,7 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 ## Draw pile
 
 - Cards are drawn from the top of the draw pile. When it is empty, the discard pile is shuffled to make a new one. When both are empty, nothing is drawn.
+- A draw of one card or more, a hand traded for and a card the Wheel of Fortune turns over show a player cards they did not know. Their actions must say they reveal information, so Undo cannot take them back; an action that leaves this out is refused.
 
 ## Winning
 

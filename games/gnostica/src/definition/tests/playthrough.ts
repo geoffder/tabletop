@@ -14,7 +14,7 @@ import { MachineState } from '../states.js'
 import { ActionType } from '../actions.js'
 import { type GnosticaProjectedState, HydratedGnosticaGameState } from '../../model/gameState.js'
 import { candidateUses, mayTurn, spacesInPlay } from '../../model/candidates.js'
-import { isLegalUse, type PowerUse, UseKind } from '../../model/uses.js'
+import { isLegalUse, type PowerUse, revealsCards, UseKind } from '../../model/uses.js'
 import { zodiacChoices } from '../../model/starWheel.js'
 import { FACINGS, Facing } from '../../model/pyramids.js'
 import { HydratedPlacePyramid } from '../../actions/placePyramid.js'
@@ -175,7 +175,8 @@ function drawAction(state: HydratedGnosticaGameState, base: Base, random: () => 
         type: ActionType.DrawCards,
         factionId: faction.id,
         discards,
-        drawCount
+        drawCount,
+        revealsInfo: drawCount > 0
     })
 }
 
@@ -282,14 +283,12 @@ function powerAction(state: HydratedGnosticaGameState, base: Base, random: () =>
         return skip
     }
     const use = withFacing(state, uses[Math.floor(random() * uses.length)] as PowerUse, random)
-    const revealsInfo =
-        use.kind === 'trade' || (use.kind === 'createTerritory' && use.fromDrawPile === true)
     return {
         ...base,
         type: ActionType.UsePower,
         factionId: faction.id,
         use,
-        ...(revealsInfo ? { revealsInfo: true } : {})
+        ...(revealsCards(use) ? { revealsInfo: true } : {})
     }
 }
 
