@@ -7,7 +7,9 @@
         edgeCorners,
         lineEndsOnPlane,
         lineHitArea,
+        MAT_SIDE,
         planeOf,
+        SHADE_DEPTH,
         PRINT_WIDTH,
         round,
         type PlanePoint
@@ -22,17 +24,19 @@
     const animator = new BoardAnimator(session)
 
     const view = $derived(session.view)
-    const frame = $derived(view.frame())
+    const frame = $derived(
+        view.frame(session.showCoordinates ? session.notation.labels.map((label) => label.at) : [])
+    )
     const outline = $derived(boardOutline())
     const face = $derived(view.path(outline))
     // The mat's near edge: its outline less the outline moved down by its thickness.
-    const MAT = { thickness: 5 }
+    const MAT = { thickness: MAT_SIDE }
     const matSide = $derived(
         `${shifted(outline, view.height(MAT.thickness))} ${shifted(outline, 0)}`
     )
     // The board's shadow on the table past its near edges: three crisp, evenly spaced bands of
     // flat tone reaching 18 units down, together darkening the table by 36%.
-    const SHADE = { depth: 18, strength: 0.36, bands: 3 }
+    const SHADE = { depth: SHADE_DEPTH, strength: 0.36, bands: 3 }
     const shadeOpacity = 1 - Math.pow(1 - SHADE.strength, 1 / SHADE.bands)
     const shadeSteps = Array.from(
         { length: SHADE.bands },

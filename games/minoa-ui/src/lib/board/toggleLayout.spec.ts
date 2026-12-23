@@ -16,7 +16,7 @@ const MAX_FIT = 2.5
 function setup(turned: boolean, labelled: boolean) {
     const view = viewOf(turned)
     const labels = labelled ? boardNotation(view).labels.map((label) => label.at) : []
-    return { frame: view.frame(), outline: drawnOutline(view, labels) }
+    return { frame: view.frame(labels), outline: drawnOutline(view, labels) }
 }
 
 function place(surface: Surface, turned = false, labelled = true) {

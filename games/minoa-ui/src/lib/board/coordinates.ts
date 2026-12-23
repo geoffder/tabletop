@@ -17,7 +17,7 @@ export type CoordinateLabel = {
 }
 
 // From an outer post to its label, beyond the coloured pieces on the edge.
-const LABEL_REACH = SPACING * 0.92
+const LABEL_REACH = SPACING * 0.8
 
 export function rowLetter(coords: AxialCoordinates): string {
     return String.fromCharCode(65 + BOARD_RADIUS - coords.r)

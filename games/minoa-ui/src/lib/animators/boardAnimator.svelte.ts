@@ -15,6 +15,7 @@ import {
 import type { MinoaGameSession, MoveInterrupter } from '$lib/model/session.svelte.js'
 import { StickPose, type StickPart } from './stickPose.js'
 import { DROP, QUICK, TINT } from './motion.js'
+import { lineMiddle } from '$lib/board/geometry.js'
 
 // A page load, a sync with the server or a switch of view shows the board as it is, unmoved.
 const ANIMATED_KINDS: ReadonlySet<TransitionKind> = new Set<TransitionKind>([
@@ -216,9 +217,13 @@ export class BoardAnimator implements MoveInterrupter {
             landsAt = QUICK
         } else if (isPlaceStick(action)) {
             const filled = new Set(action.metadata?.filledStickIds ?? [])
-            let next = 0
+            const order = this.roundTheBoard(
+                action.line,
+                appeared.filter((stick) => filled.has(stick.id))
+            )
             for (const stick of appeared) {
-                const at = filled.has(stick.id) ? FILL.start + FILL.gap * next++ : 0
+                const rank = order.indexOf(stick.id)
+                const at = rank < 0 ? 0 : FILL.start + FILL.gap * rank
                 landsAt = Math.max(landsAt, this.drop(stick.id, at, motion))
             }
         }
@@ -262,6 +267,17 @@ export class BoardAnimator implements MoveInterrupter {
             if (this.marksWaitFor === land) this.showMarks()
             else land('ended')
         })
+    }
+
+    // The sticks filling the edge, clockwise round the board from the line the move placed on.
+    private roundTheBoard(start: number, sticks: readonly Stick[]): number[] {
+        const angle = (line: number) => {
+            const middle = lineMiddle(line)
+            return Math.atan2(middle.y, middle.x)
+        }
+        const from = angle(start)
+        const turn = (line: number) => (angle(line) - from + 4 * Math.PI) % (2 * Math.PI)
+        return sticks.toSorted((a, b) => turn(a.line) - turn(b.line)).map((stick) => stick.id)
     }
 
     // A placed stick drops in from above and bounces as it lands; returns when it has settled.

@@ -21,9 +21,13 @@ export const WEDGE = {
     trim: SPACING * 0.1
 }
 // The white board reaches this far beyond the edge line.
-const BOARD_MARGIN = SPACING * 0.46
-const FRAME_MARGIN = SPACING * 0.1
-const LABEL_ROOM = SPACING * 0.5
+const BOARD_MARGIN = SPACING * 0.36
+const FRAME_MARGIN = SPACING * 0.06
+// A coordinate label's reach either side of where it stands.
+const LABEL_HALF = { x: 11, y: 10 }
+// The mat's near edge, and its shade on the table below that.
+export const MAT_SIDE = 5
+export const SHADE_DEPTH = 18
 
 // The board seen from the near side of the table: depth shrinks to TILT of its length, and
 // heights show at the matching fraction.
@@ -83,20 +87,30 @@ export class BoardView {
         )
     }
 
-    frame(): Frame {
-        const outline = boardOutline().map((point) => this.project(point))
-        const xs = outline.map((point) => point.x)
-        const ys = outline.map((point) => point.y)
-        const halfWidth = Math.max(...xs.map(Math.abs)) + LABEL_ROOM + FRAME_MARGIN
-        // The board is the same shape half a turn round, so the frame is the same either way.
-        const top = Math.min(...ys) - LABEL_ROOM - FRAME_MARGIN
-        const bottom = Math.max(...ys) + LABEL_ROOM + FRAME_MARGIN
+    // The board's box: the mat, its near edge and its shade on the table, and the coordinate
+    // labels when they show, each side fitted to what lies on that side.
+    frame(labels: readonly Point[] = []): Frame {
+        const mat = boardOutline().map((point) => this.project(point))
+        const below = MAT_SIDE + SHADE_DEPTH
+        const points = [
+            ...mat.map((point) => ({ x: point.x, y: point.y + below })),
+            ...mat,
+            ...labels.flatMap((at) => [
+                { x: at.x - LABEL_HALF.x, y: at.y - LABEL_HALF.y },
+                { x: at.x + LABEL_HALF.x, y: at.y + LABEL_HALF.y }
+            ])
+        ]
+        const left = Math.min(...points.map((point) => point.x)) - FRAME_MARGIN
+        const right = Math.max(...points.map((point) => point.x)) + FRAME_MARGIN
+        const top = Math.min(...points.map((point) => point.y)) - FRAME_MARGIN
+        const bottom = Math.max(...points.map((point) => point.y)) + FRAME_MARGIN
+        const width = right - left
         const height = bottom - top
         return {
-            viewBox: `${round(-halfWidth)} ${round(top)} ${round(halfWidth * 2)} ${round(height)}`,
-            x: -halfWidth,
+            viewBox: `${round(left)} ${round(top)} ${round(width)} ${round(height)}`,
+            x: left,
             y: top,
-            width: halfWidth * 2,
+            width,
             height
         }
     }

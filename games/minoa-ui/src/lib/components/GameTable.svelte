@@ -96,7 +96,7 @@
             height: surfaceSize.height - 2 * surfacePad,
             centred: expanded
         }
-        return placeToggles(surface, view.frame(), drawnOutline(view, labels), MAX_FIT)
+        return placeToggles(surface, view.frame(labels), drawnOutline(view, labels), MAX_FIT)
     })
 </script>
 

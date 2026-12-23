@@ -1,5 +1,5 @@
 import type { Point } from '@tabletop/common'
-import { boardOutline, type BoardView, type Frame } from './geometry.js'
+import { boardOutline, MAT_SIDE, type BoardView, type Frame } from './geometry.js'
 
 // The view toggles stand in the bottom-right corner of the board's surface, across from the zoom
 // controls in the bottom-left: in a row, or failing that a column. Where neither clears the board
@@ -46,8 +46,6 @@ const SHAPES: {
 
 // A coordinate label's reach either side of its centre, at the board's label size.
 const LABEL_REACH = { x: 18, y: 10 }
-// The mat's near edge shows this far below its face.
-const MAT_SIDE = 7
 
 // What the board draws, in board units: the mat, its near edge, and the coordinate labels if
 // they show. Convex, in order round it.
