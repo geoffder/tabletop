@@ -1,6 +1,7 @@
 import { GameVisibility, TitleTag, type GameInfo } from '@tabletop/common'
 import { GAME_VERSION } from './version.js'
 import { ZarcanaConfigurator } from './config.js'
+import { ZarcanaPreferenceDefinition } from './preferences.js'
 
 export const ZarcanaInfo: GameInfo = {
     id: 'zarcana',
@@ -21,5 +22,6 @@ export const ZarcanaInfo: GameInfo = {
         beta: true,
         visibility: GameVisibility.Alpha
     },
-    configurator: new ZarcanaConfigurator()
+    configurator: new ZarcanaConfigurator(),
+    preferences: ZarcanaPreferenceDefinition
 }
