@@ -5,7 +5,7 @@ import type { Pyramid, Territory } from '../../model/board.js'
 import type { GnosticaProjectedState } from '../../model/gameState.js'
 import { newTurn } from '../../model/turn.js'
 import { recordStartingPosition } from '../../stateHandlers/flow.js'
-import type { PowerUse } from '../../model/uses.js'
+import { type PowerUse, revealsCards } from '../../model/uses.js'
 import { minorCard, Suit } from '../../model/cards.js'
 import { Facing } from '../../model/pyramids.js'
 import {
@@ -132,7 +132,11 @@ export class Table {
     }
 
     use(use: PowerUse) {
-        return this.act({ type: ActionType.UsePower, use })
+        return this.act({
+            type: ActionType.UsePower,
+            use,
+            ...(revealsCards(use) ? { revealsInfo: true } : {})
+        })
     }
 
     skip(rest = false) {
@@ -148,7 +152,12 @@ export class Table {
     }
 
     draw(discards: number[], drawCount: number) {
-        return this.act({ type: ActionType.DrawCards, discards, drawCount })
+        return this.act({
+            type: ActionType.DrawCards,
+            discards,
+            drawCount,
+            revealsInfo: drawCount > 0
+        })
     }
 
     orient(pieceId: number, facing: Facing) {
