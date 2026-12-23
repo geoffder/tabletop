@@ -16,7 +16,7 @@ export const RevealBidsMetadata = Type.Object({
     tie: Type.Boolean(),
     // The new seating, best bid first, when the bidding was decided.
     seats: Type.Optional(Type.Array(FactionId)),
-    // The bids tied with a hand left empty, so nobody can bid again: the game ends with no winner.
+    // The bids tied with a hand left empty, so nobody can bid again: the game ends, all losing.
     exhausted: Type.Optional(Type.Boolean())
 })
 

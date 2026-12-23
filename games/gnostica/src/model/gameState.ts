@@ -34,7 +34,8 @@ export enum EndReason {
     Challenge = 'Challenge',
     LastStanding = 'LastStanding',
     Repetition = 'Repetition',
-    // The bidding tied until nobody had a card left to bid: everyone loses.
+    // The bidding tied until nobody had a card left to bid: everyone loses (FAQ #15), though
+    // the result is recorded as a draw that every player shares.
     BiddingExhausted = 'BiddingExhausted'
 }
 
@@ -382,22 +383,22 @@ export class HydratedGnosticaGameState
     }
 
     declareTeamWinner(team: number, reason: EndReason) {
-        this.endReason = reason
-        this.result = GameResult.Win
-        const winners = new Set(
-            this.factions.filter((faction) => faction.team === team).map((f) => f.playerId)
-        )
-        this.winningPlayerIds = [...winners]
-        this.turn = undefined
-        this.challenge = undefined
-        this.refreshFor = undefined
-        this.activePlayerIds = []
+        this.finish(reason, GameResult.Win, [team])
     }
 
+    // Every team with a colour still in play shares the draw.
     declareDraw(reason: EndReason) {
+        const teams = new Set(this.activeFactions().map((faction) => faction.team))
+        this.finish(reason, GameResult.Draw, [...teams])
+    }
+
+    private finish(reason: EndReason, result: GameResult, teams: readonly number[]) {
         this.endReason = reason
-        this.result = GameResult.Draw
-        this.winningPlayerIds = []
+        this.result = result
+        const winners = this.factions
+            .filter((faction) => teams.includes(faction.team))
+            .map((faction) => faction.playerId)
+        this.winningPlayerIds = [...new Set(winners)]
         this.turn = undefined
         this.challenge = undefined
         this.refreshFor = undefined
