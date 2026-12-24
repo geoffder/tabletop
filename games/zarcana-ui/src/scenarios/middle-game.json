@@ -29,15 +29,15 @@
         "winningPlayerIds": [],
         "seed": 1756679064,
         "activePlayerIds": ["player-2"],
-        "createdAt": "2026-12-23T16:28:01.649Z",
+        "createdAt": "2026-12-24T08:10:46.337Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-23T16:28:01.650Z",
+        "startedAt": "2026-12-24T08:10:46.337Z",
         "protectedInformation": true
     },
     "state": {
         "systemVersion": 3,
-        "id": "UZvhaTc2Oa7v_A1JbcamO",
+        "id": "ZE06T9oiecO3-oJ0IXWhW",
         "gameId": "scenario-middle-game",
         "seed": 1756679064,
         "prng": {

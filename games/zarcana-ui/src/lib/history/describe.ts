@@ -8,6 +8,7 @@ import {
     isCallEnd,
     isDiscardForWild,
     isDrawCards,
+    isEndTurn,
     isPass,
     isPayTribute,
     isPlayCard,
@@ -86,7 +87,8 @@ function describeOwnStep(action: GameAction, names: Describer): string | undefin
         }
         return `turned ${action.facings.length} of their pyramids`
     }
-    if (isDrawCards(action)) return DID.drew(action.metadata?.drawnCount ?? action.count)
+    if (isDrawCards(action)) return DID.drew(action.metadata?.drawnCount ?? 1)
+    if (isEndTurn(action)) return 'drew no more'
     if (isPass(action)) return DID.passed
     if (isCallEnd(action)) return 'called the end: one last turn each'
     if (isTurnOverCard(action)) {

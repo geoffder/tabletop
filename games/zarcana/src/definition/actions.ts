@@ -7,6 +7,7 @@ export enum ActionType {
     DiscardForWild = 'discardForWild',
     Reorient = 'reorient',
     DrawCards = 'drawCards',
+    EndTurn = 'endTurn',
     Pass = 'pass',
     CallEnd = 'callEnd',
     UsePower = 'usePower',

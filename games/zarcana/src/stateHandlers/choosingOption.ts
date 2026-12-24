@@ -3,7 +3,7 @@ import { carriesPlay } from '@tabletop/card-territory'
 import { HydratedActivateTerritory, isActivateTerritory } from '../actions/activateTerritory.js'
 import { HydratedCallEnd, isCallEnd } from '../actions/callEnd.js'
 import { HydratedDiscardForWild, isDiscardForWild } from '../actions/discardForWild.js'
-import { DRAW_OPTION, HydratedDrawCards, isDrawCards } from '../actions/drawCards.js'
+import { drawsLeft, HydratedDrawCards, isDrawCards } from '../actions/drawCards.js'
 import { HydratedPass, isPass } from '../actions/pass.js'
 import { canPlayFromHand, HydratedPlayCard, isPlayCard, playFromHand } from '../actions/playCard.js'
 import { HydratedReorient, isReorient } from '../actions/reorient.js'
@@ -91,9 +91,7 @@ export class ChoosingOptionStateHandler implements MachineStateHandler<
             if (hasDouble(faction.knownHand())) actions.push(ActionType.DiscardForWild)
             actions.push(ActionType.Reorient)
         }
-        if (Math.min(DRAW_OPTION, state.handRoom(faction.id), state.drawableCount()) > 0) {
-            actions.push(ActionType.DrawCards)
-        }
+        if (drawsLeft(state, faction.id) > 0) actions.push(ActionType.DrawCards)
         actions.push(ActionType.Pass)
         if (state.mayCallEnd()) actions.push(ActionType.CallEnd)
         return actions

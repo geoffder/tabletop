@@ -4,6 +4,7 @@ import {
     isCallEnd,
     isDiscardForWild,
     isDrawCards,
+    isEndTurn,
     isPass,
     isPlayCard,
     isReorient,
@@ -23,8 +24,8 @@ const OFF_BOARD: ReadonlySet<UseKind> = new Set([
     UseKind.Copy
 ])
 
-// Zarcana's turns: the actions a colour takes on its turn. There is no End turn: a turn ends
-// where the next colour acts. Bids, the first pyramids, tribute handed to the Emperor and the
+// Zarcana's turns: the actions a colour takes on its turn. A turn ends where the next colour
+// acts; End turn only stops drawing short of the three cards it may. Bids, the first pyramids, tribute handed to the Emperor and the
 // final scores stand alone.
 export function zarcanaHistory(toPlay: number | undefined): HistoryRules {
     return {
@@ -34,6 +35,7 @@ export function zarcanaHistory(toPlay: number | undefined): HistoryRules {
             isDiscardForWild(action) ||
             isReorient(action) ||
             isDrawCards(action) ||
+            isEndTurn(action) ||
             isPass(action) ||
             isCallEnd(action) ||
             isUsePower(action) ||

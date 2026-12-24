@@ -40,7 +40,8 @@ const ATTACK: PowerPrompts = {
     territory: 'destroy an empty territory'
 }
 
-const DRAW: PowerPrompts = { ...GENERIC_PROMPTS, minion: 'draw with which minion?' }
+// Nothing to aim at: the Draw button says it all.
+const DRAW: PowerPrompts = { ...GENERIC_PROMPTS, minion: 'draw with which minion?', target: '' }
 
 export const POWER_PROMPTS: Record<Power, PowerPrompts> = {
     [Power.Cup]: GROW_OR_CLONE,

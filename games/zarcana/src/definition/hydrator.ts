@@ -8,6 +8,7 @@ import { HydratedActivateTerritory, isActivateTerritory } from '../actions/activ
 import { HydratedDiscardForWild, isDiscardForWild } from '../actions/discardForWild.js'
 import { HydratedReorient, isReorient } from '../actions/reorient.js'
 import { HydratedDrawCards, isDrawCards } from '../actions/drawCards.js'
+import { HydratedEndTurn, isEndTurn } from '../actions/endTurn.js'
 import { HydratedPass, isPass } from '../actions/pass.js'
 import { HydratedCallEnd, isCallEnd } from '../actions/callEnd.js'
 import { HydratedUsePower, isUsePower } from '../actions/usePower.js'
@@ -38,6 +39,8 @@ export class ZarcanaHydrator implements GameHydrator<
                 return new HydratedReorient(data)
             case isDrawCards(data):
                 return new HydratedDrawCards(data)
+            case isEndTurn(data):
+                return new HydratedEndTurn(data)
             case isPass(data):
                 return new HydratedPass(data)
             case isCallEnd(data):

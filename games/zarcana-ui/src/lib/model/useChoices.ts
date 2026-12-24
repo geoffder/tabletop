@@ -120,8 +120,15 @@ export function useChoice(
         }
         case UseKind.Trade:
             return { ...base, label: CHOOSE.tradeHands(nameOf(use.factionId)) }
+        // The High Priestess's cards are drawn one at a time: the panel says how many.
         case UseKind.Draw:
-            return { ...base, label: `Draw ${use.count}` }
+            return {
+                ...base,
+                label:
+                    state.requireFrame().power === Power.HighPriestess
+                        ? 'Draw'
+                        : `Draw ${use.count}`
+            }
         case UseKind.Recall:
             return {
                 ...base,

@@ -545,8 +545,15 @@ export function drawLimit(state: HydratedZarcanaGameState, drawing: Power): numb
     return Math.min(most, room, state.drawableCount())
 }
 
+// The cards a draw takes at once: the Star's four together, the High Priestess's one at a
+// time (drawing.ts).
+export function drawAtOnce(state: HydratedZarcanaGameState, drawing: Power): number {
+    const limit = drawLimit(state, drawing)
+    return drawing === Power.HighPriestess ? Math.min(1, limit) : limit
+}
+
 function checkDraw(state: HydratedZarcanaGameState, use: UseOf<UseKind.Draw>): Check {
-    if (use.count > drawLimit(state, power(state))) return 'You cannot draw that many'
+    if (use.count > drawAtOnce(state, power(state))) return 'You cannot draw that many'
     return undefined
 }
 
@@ -615,6 +622,8 @@ export function applyUse(state: HydratedZarcanaGameState, use: PowerUse): UseRes
         const turn = state.currentTurn()
         turn.extraTurns += 1
         turn.barred.push(state.requireFrame().cardId)
+        // Drawn one at a time: the rest are drawn after the power is used (drawing.ts).
+        turn.drawing = { drawn: result.drawnCount ?? 0, most: 2, priestess: true }
     }
     state.finishUse(state.board.pyramid(minionAfter) ? minionAfter : undefined)
     return result

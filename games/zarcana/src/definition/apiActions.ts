@@ -7,6 +7,7 @@ import { ActivateTerritory } from '../actions/activateTerritory.js'
 import { DiscardForWild } from '../actions/discardForWild.js'
 import { Reorient } from '../actions/reorient.js'
 import { DrawCards } from '../actions/drawCards.js'
+import { EndTurn } from '../actions/endTurn.js'
 import { Pass } from '../actions/pass.js'
 import { CallEnd } from '../actions/callEnd.js'
 import { UsePower } from '../actions/usePower.js'
@@ -24,6 +25,7 @@ export const ZarcanaApiActions = {
     [ActionType.DiscardForWild]: DiscardForWild,
     [ActionType.Reorient]: Reorient,
     [ActionType.DrawCards]: DrawCards,
+    [ActionType.EndTurn]: EndTurn,
     [ActionType.Pass]: Pass,
     [ActionType.CallEnd]: CallEnd,
     [ActionType.UsePower]: UsePower,

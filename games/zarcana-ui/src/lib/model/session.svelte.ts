@@ -26,8 +26,9 @@ import {
     Bid,
     CallEnd,
     DiscardForWild,
-    DRAW_OPTION,
     DrawCards,
+    drawsLeft,
+    EndTurn,
     type HydratedFaction,
     HydratedActivateTerritory,
     type HydratedZarcanaGameState,
@@ -154,6 +155,7 @@ export class ZarcanaGameSession extends CardTableSession<
     canWild = $derived(this.canAct(ActionType.DiscardForWild))
     canReorient = $derived(this.canAct(ActionType.Reorient))
     canDraw = $derived(this.canAct(ActionType.DrawCards))
+    canEndTurn = $derived(this.canAct(ActionType.EndTurn))
     canPass = $derived(this.canAct(ActionType.Pass))
     canCallEnd = $derived(this.canAct(ActionType.CallEnd))
     canUsePower = $derived(this.canAct(ActionType.UsePower))
@@ -274,22 +276,24 @@ export class ZarcanaGameSession extends CardTableSession<
 
     // ---- Simple options ----
 
+    // How many more cards may be drawn this turn, one at a time.
     drawRoom: number = $derived.by(() => {
         const faction = this.myFaction
-        if (!faction) return 0
-        return Math.min(
-            DRAW_OPTION,
-            this.turnState.handRoom(faction.id),
-            this.turnState.drawableCount()
-        )
+        return faction ? drawsLeft(this.turnState, faction.id) : 0
     })
 
-    draw(count: number) {
+    // Draws one card.
+    draw() {
         const faction = this.myFaction
         if (!faction || !this.canDraw) return
-        this.act(
-            this.createPlayerAction(DrawCards, { factionId: faction.id, count, revealsInfo: true })
-        )
+        this.act(this.createPlayerAction(DrawCards, { factionId: faction.id, revealsInfo: true }))
+    }
+
+    // Draws no more.
+    endTurn() {
+        const faction = this.myFaction
+        if (faction && this.canEndTurn)
+            this.act(this.createPlayerAction(EndTurn, { factionId: faction.id }))
     }
 
     pass() {
@@ -659,6 +663,9 @@ export class ZarcanaGameSession extends CardTableSession<
         this.turnState.machineState === MachineState.ChoosingOption
     )
 
+    // Cards drawn one at a time as the turn's option, with more that may be drawn.
+    isDrawing: boolean = $derived(this.turnState.machineState === MachineState.Drawing)
+
     ownsPiece(pieceId: number): boolean {
         return this.myFaction !== undefined && STOCK.factionOf(pieceId) === this.myFaction.id
     }
@@ -723,7 +730,7 @@ export class ZarcanaGameSession extends CardTableSession<
 
     tapDeck() {
         if (this.deckAction === 'turnOver') this.turnOver()
-        else if (this.deckAction === 'draw') this.draw(this.drawRoom)
+        else if (this.deckAction === 'draw') this.draw()
     }
 
     cardLetter(_cardId: number, _fromDiscard?: boolean): string | undefined {

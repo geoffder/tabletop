@@ -29,6 +29,15 @@ export function isFromHand(frame: Frame): boolean {
     return frame.x === undefined || frame.y === undefined
 }
 
+// Cards being drawn one at a time, each seen before the next: as the turn's option, up to
+// three, or by the High Priestess, up to two before the turn she grants.
+export type Drawing = Type.Static<typeof Drawing>
+export const Drawing = Type.Object({
+    drawn: Type.Integer({ minimum: 0 }),
+    most: Type.Integer({ minimum: 1 }),
+    priestess: Type.Boolean()
+})
+
 export type Turn = Type.Static<typeof Turn>
 export const Turn = Type.Object({
     factionId: FactionId,
@@ -38,7 +47,9 @@ export const Turn = Type.Object({
     // Cards that gave the High Priestess's extra turn, which cannot be used again this turn.
     barred: Type.Array(CardId),
     // The turn's option is taken; it ends once its powers are used.
-    optionTaken: Type.Boolean()
+    optionTaken: Type.Boolean(),
+    // Cards being drawn one at a time.
+    drawing: Type.Optional(Drawing)
 })
 
 export function newTurn(factionId: number): Turn {
