@@ -49,6 +49,10 @@ const PASS_GAP = 0.07
 const DRAW_START = 0.14
 const DRAW_GAP = 0.09
 const EASE = 'power2.inOut'
+// The coins of two cards played together fall away, and one is laid on both.
+const SHED = 0.42
+const SHED_GAP = 0.06
+const LAY = 0.3
 
 type Seen = { spot: Spot; element: HTMLElement; place: HandPlace }
 
@@ -89,7 +93,7 @@ export class HandMotion<U extends TableState = TableState> {
 
     private readonly cards = new Map<number, { element: HTMLElement; place: HandPlace }>()
     private plan: Plan | undefined
-    private touched: HTMLElement[] = []
+    private touched: (HTMLElement | SVGElement)[] = []
     private hidden: HTMLElement[] = []
 
     constructor(private readonly session: HandMotionHost<U>) {}
@@ -104,7 +108,54 @@ export class HandMotion<U extends TableState = TableState> {
         }
     }
 
-    // A card staged or put back (the session's stagedCard) changes the hand without a change of
+    // Two cards played together lose their own coins (HandCard's `shed`), one coin taking their
+    // place where they overlap: at rest the shed coins are gone and the one coin lies there.
+    private readonly shedCoins = new Set<HTMLElement | SVGElement>()
+    private joinedCoin: HTMLElement | SVGElement | undefined
+
+    readonly shedCoin: Attachment<HTMLElement | SVGElement> = (coin) => {
+        this.shedCoins.add(coin)
+        return () => this.shedCoins.delete(coin)
+    }
+
+    readonly coinOfJoined: Attachment<HTMLElement | SVGElement> = (coin) => {
+        this.joinedCoin = coin
+        return () => {
+            if (this.joinedCoin === coin) this.joinedCoin = undefined
+        }
+    }
+
+    // Once the two cards lie together, their coins fall away and the one coin is laid on them.
+    private joinCoins(timeline: gsap.core.Timeline) {
+        const start = timeline.duration()
+        const coins = [...this.shedCoins]
+        coins.forEach((coin, index) => {
+            const at = start + index * SHED_GAP
+            const side = index % 2 === 0 ? -1 : 1
+            this.touched.push(coin)
+            gsap.set(coin, { opacity: 1 })
+            timeline.to(
+                coin,
+                { yPercent: 95, xPercent: side * 14, rotation: side * 80, duration: SHED },
+                at
+            )
+            timeline.to(coin, { opacity: 0, duration: SHED * 0.35, ease: 'none' }, at + SHED * 0.65)
+        })
+        const coin = this.joinedCoin
+        if (!coin) return
+        this.touched.push(coin)
+        gsap.set(coin, { opacity: 0 })
+        const at = start + SHED * 0.6
+        timeline.to(coin, { opacity: 1, duration: LAY * 0.4, ease: 'none' }, at)
+        timeline.fromTo(
+            coin,
+            { scale: 1.9, yPercent: -16 },
+            { scale: 1, yPercent: 0, duration: LAY, ease: 'power2.in' },
+            at
+        )
+    }
+
+    // A card staged or put back (the session's stagedCards) changes the hand without a change of
     // state: it moves on a timeline of its own, which a change shown finishes first.
     private local: gsap.core.Timeline | undefined
     // The restage waiting for its change to render, if any.
@@ -139,6 +190,12 @@ export class HandMotion<U extends TableState = TableState> {
             })
             const timeline = gsap.timeline({ paused: true })
             this.play(timeline, new Map(), () => undefined)
+            const joined = (state: U, actions: readonly GameAction[]) =>
+                this.session.inPlayOf(state, actions).joined !== undefined
+            const { turnState, turnActions } = this.session
+            if (joined(turnState, turnActions) && !joined(from, fromActions)) {
+                this.joinCoins(timeline)
+            }
             this.local = timeline
             if (timeline.duration() === 0) {
                 this.endLocal()

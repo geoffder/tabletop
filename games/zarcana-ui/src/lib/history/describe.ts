@@ -3,6 +3,7 @@ import { carriesPlay, sizeName } from '@tabletop/card-territory'
 import { andList, DID, type Describer, facingWords, pieceWords } from '@tabletop/card-territory-ui'
 import {
     cardName,
+    carriesWildPair,
     isActivateTerritory,
     isBid,
     isCallEnd,
@@ -103,9 +104,17 @@ export function describeTurnStep(
 // An action that carries the card it was played with names the play first.
 export function describeStep(action: GameAction, names: Describer): string | undefined {
     const step = describeOwnStep(action, names)
-    if (!carriesPlay(action)) return step
-    const played = DID.played(cardName(action.play))
+    const played = carriesPlay(action)
+        ? DID.played(cardName(action.play))
+        : carriesWildPair(action)
+          ? discardedForWild(action.wildPair)
+          : undefined
+    if (played === undefined) return step
     return step === undefined ? played : `${played} and ${step}`
+}
+
+function discardedForWild(cardIds: readonly number[]): string {
+    return `discarded ${andList(cardIds.map(cardName))} for a wild power`
 }
 
 function describeOwnStep(action: GameAction, names: Describer): string | undefined {
@@ -115,7 +124,7 @@ function describeOwnStep(action: GameAction, names: Describer): string | undefin
         return DID.activated(cardId === undefined ? undefined : cardName(cardId))
     }
     if (isDiscardForWild(action)) {
-        return `discarded ${andList(action.cardIds.map(cardName))} for a wild power`
+        return discardedForWild(action.cardIds)
     }
     if (isReorient(action)) {
         const [only, ...more] = action.facings

@@ -1,7 +1,6 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
 import { GameAction, HydratableAction } from '@tabletop/common'
-import { carriedPlayFields, carriesPlay } from '@tabletop/card-territory'
 import { ActionType } from '../definition/actions.js'
 import type { HydratedZarcanaGameState } from '../model/gameState.js'
 import { FactionId } from '../model/board.js'
@@ -49,13 +48,6 @@ export class HydratedPlayCard extends HydratableAction<typeof PlayCard> implemen
     }
 }
 
-// The card played from the hand may instead ride on the first use of its power, or its skip, or
-// the Fool's first turn-over (@tabletop/card-territory's carriedPlayFields): the action is taken
-// as if the card had been played just before it.
-export const CarriedPlay = Type.Object(carriedPlayFields(CardId))
-
-export type PlayCarrier = GameAction & { playerId: string; factionId: number; play?: number }
-
 export function canPlayFromHand(
     state: HydratedZarcanaGameState,
     playerId: string,
@@ -71,13 +63,4 @@ export function playFromHand(state: HydratedZarcanaGameState, factionId: number,
     state.discard.push(cardId)
     state.currentTurn().optionTaken = true
     state.pushCard(cardId, { wildRoyalty: true })
-}
-
-// Plays the card an action carries, before the action's own step.
-export function playCarried(state: HydratedZarcanaGameState, action: PlayCarrier) {
-    if (!carriesPlay(action)) return
-    if (!canPlayFromHand(state, action.playerId, action.factionId, action.play)) {
-        throw Error('Invalid carried play')
-    }
-    playFromHand(state, action.factionId, action.play)
 }

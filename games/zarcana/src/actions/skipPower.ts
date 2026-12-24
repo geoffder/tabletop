@@ -7,7 +7,7 @@ import { FactionId } from '../model/board.js'
 import { hasLegalUse } from '../model/candidates.js'
 import { Power } from '../model/powers.js'
 import { isTurnFaction } from './acting.js'
-import { CarriedPlay, playCarried } from './playCard.js'
+import { CarriedPlay, playCarried } from './carriedPlay.js'
 
 // The power of the card being used left unused, or its second use. A card the Fool turned over
 // must be used if it can be, and the Fool's own turn-overs cannot be skipped.
@@ -35,6 +35,7 @@ export class HydratedSkipPower extends HydratableAction<typeof SkipPower> implem
     declare playerId: string
     declare factionId: number
     declare play?: number
+    declare wildPair?: number[]
 
     constructor(data: SkipPower) {
         super(data, SkipPowerValidator)

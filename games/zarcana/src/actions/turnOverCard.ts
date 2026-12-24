@@ -7,7 +7,7 @@ import { FactionId } from '../model/board.js'
 import { CardId } from '../model/cards.js'
 import { Power } from '../model/powers.js'
 import { isTurnFaction } from './acting.js'
-import { CarriedPlay, playCarried } from './playCard.js'
+import { CarriedPlay, playCarried } from './carriedPlay.js'
 
 export type TurnOverCardMetadata = Type.Static<typeof TurnOverCardMetadata>
 export const TurnOverCardMetadata = Type.Object({ cardId: Type.Optional(CardId) })
@@ -45,6 +45,7 @@ export class HydratedTurnOverCard
     declare revealsInfo: true
     declare metadata?: TurnOverCardMetadata
     declare play?: number
+    declare wildPair?: number[]
 
     constructor(data: TurnOverCard) {
         super(data, TurnOverCardValidator)

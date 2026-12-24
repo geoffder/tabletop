@@ -1,11 +1,11 @@
 import { type HydratedAction, type MachineStateHandler, MachineContext } from '@tabletop/common'
-import { carriesPlay } from '@tabletop/card-territory'
 import { HydratedActivateTerritory, isActivateTerritory } from '../actions/activateTerritory.js'
 import { HydratedCallEnd, isCallEnd } from '../actions/callEnd.js'
+import { canPlayCarried, carriesFromHand, playCarried } from '../actions/carriedPlay.js'
 import { HydratedDiscardForWild, isDiscardForWild } from '../actions/discardForWild.js'
 import { drawsLeft, HydratedDrawCards, isDrawCards } from '../actions/drawCards.js'
 import { HydratedPass, isPass } from '../actions/pass.js'
-import { canPlayFromHand, HydratedPlayCard, isPlayCard, playFromHand } from '../actions/playCard.js'
+import { HydratedPlayCard, isPlayCard } from '../actions/playCard.js'
 import { HydratedReorient, isReorient } from '../actions/reorient.js'
 import { HydratedSkipPower, isSkipPower } from '../actions/skipPower.js'
 import { HydratedStart, isStart } from '../actions/start.js'
@@ -18,14 +18,15 @@ import { HydratedZarcanaGameState } from '../model/gameState.js'
 import { afterOption, turnHolder } from './flow.js'
 import { UsingPowersStateHandler } from './usingPowers.js'
 
-// What the player does first with a card played from the hand, carrying the play (playCard.ts).
+// What the player does first with cards from the hand, carrying them (carriedPlay.ts).
 type CarrierAction = HydratedUsePower | HydratedSkipPower | HydratedTurnOverCard
 
 const usingPowers = new UsingPowersStateHandler()
 
-function isCarrier(action: HydratedAction): action is CarrierAction & { play: number } {
+function isCarrier(action: HydratedAction): action is CarrierAction {
     return (
-        carriesPlay(action) && (isUsePower(action) || isSkipPower(action) || isTurnOverCard(action))
+        carriesFromHand(action) &&
+        (isUsePower(action) || isSkipPower(action) || isTurnOverCard(action))
     )
 }
 
@@ -50,12 +51,11 @@ export class ChoosingOptionStateHandler implements MachineStateHandler<
         context: MachineContext<HydratedZarcanaGameState>
     ): action is OptionAction {
         if (isCarrier(action)) {
-            // Valid where the play leads, as if the card had been played just before
+            // Valid where the cards lead, as if they had left the hand just before
             const state = context.gameState
-            if (!canPlayFromHand(state, action.playerId, action.factionId, action.play))
-                return false
+            if (!canPlayCarried(state, action)) return false
             const trial = state.trialCopy(action.factionId)
-            playFromHand(trial, action.factionId, action.play)
+            playCarried(trial, action)
             const after = new MachineContext({ gameConfig: context.gameConfig, gameState: trial })
             if (afterOption(trial, after) !== MachineState.UsingPowers) return false
             return usingPowers.acceptsStep(action, after)

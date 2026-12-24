@@ -132,9 +132,6 @@
     {:else if session.pickMode === 'wild'}
         <span
             >Discard 2 cards of one suit for a wild power
-            {#if session.picks.length === 2}{@render button('Discard them', () =>
-                    session.discardForWild()
-                )}{/if}
             {@render button('Cancel', () => session.cancelMode(), true)}</span
         >
     {:else if session.reorienting}
@@ -177,10 +174,12 @@
             )}</span
         >
     {:else if frame}
-        {@const coin = powerCoin(frame.power)}
+        {@const coin = session.usingWildPair ? 'any' : powerCoin(frame.power)}
         {@const asks = withMinionFirst(POWER_PROMPTS[frame.power], !session.targetFirst)}
         <span class="step">
-            <strong class="name">{cardName(frame.cardId)}</strong>
+            <strong class="name"
+                >{session.usingWildPair ? 'Wild power' : cardName(frame.cardId)}</strong
+            >
             {#if coin}<svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
                     ><PowerCoin kind={coin} /></svg
                 >{/if}
