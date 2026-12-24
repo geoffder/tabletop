@@ -5,7 +5,7 @@ import { historyEntries } from './historyEntries.js'
 import { entrySegments, type Segment } from './entryText.js'
 
 let counter = 0
-function action(fields: Record<string, unknown>): GameAction {
+function action(fields: { type: string } & Record<string, unknown>): GameAction {
     counter += 1
     return { id: `a${counter}`, gameId: 'g', source: ActionSource.User, ...fields }
 }
