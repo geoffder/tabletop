@@ -20,6 +20,7 @@
         session.stagedTower === undefined
             ? undefined
             : {
+                  id: session.stagedTower,
                   guild: structure(session.stagedTower).guild,
                   lot: session.gameState.board.lotOf(session.stagedTower)
               }
@@ -76,7 +77,7 @@
         <span class="line"
             >Cap the {@render piece(StructureKind.Tower, stagedTower.guild)} on
             <b>{lotName(stagedTower.lot)}</b>
-            <button type="button" class="inline" onclick={() => session.cap(session.stagedTower!)}
+            <button type="button" class="inline" onclick={() => session.cap(stagedTower.id)}
                 >Cap</button
             >
             or

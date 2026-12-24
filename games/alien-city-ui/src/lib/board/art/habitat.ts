@@ -35,6 +35,8 @@ export type HabitatStyle = {
     shell: number
     // The collar's anodised colour.
     collars: Record<GlassColor, string>
+    // Whether buildings stand under the glass.
+    buildings: boolean
 }
 
 export const HABITAT_STYLES: Record<string, HabitatStyle> = {
@@ -43,7 +45,16 @@ export const HABITAT_STYLES: Record<string, HabitatStyle> = {
         tints: { red: '#ff6a5a', blue: '#6c8cff', green: '#5fe08a', black: '#6e6a78' },
         reference: 0.07,
         shell: 0.014,
-        collars: { red: '#d5261d', blue: '#2a45d0', green: '#169a3e', black: '#1c1b21' }
+        collars: { red: '#d5261d', blue: '#2a45d0', green: '#169a3e', black: '#1c1b21' },
+        buildings: true
+    },
+    bubble: {
+        label: 'Empty dome',
+        tints: { red: '#ff5a4a', blue: '#5f7cff', green: '#4fd97c', black: '#5e5a68' },
+        reference: 0.06,
+        shell: 0.014,
+        collars: { red: '#d5261d', blue: '#2a45d0', green: '#169a3e', black: '#1c1b21' },
+        buildings: false
     }
 }
 
@@ -51,7 +62,7 @@ export const HABITAT_STYLE = HABITAT_STYLES.habitat
 
 const IOR = 1.52
 // Nearly a hemisphere, so it reads as a dome from the side.
-const HABITAT_HEIGHT = 0.28
+const HABITAT_HEIGHT = 0.31
 const DOME_SPHERE = (DOME_RADIUS ** 2 + HABITAT_HEIGHT ** 2) / (2 * HABITAT_HEIGHT)
 const CENTRE_Z = HABITAT_HEIGHT - DOME_SPHERE
 const COLLAR_INNER = DOME_RADIUS - 0.01
@@ -192,13 +203,13 @@ function hitCollar(o: Vec3, d: Vec3): { t: number; normal: Vec3 } | undefined {
     return best
 }
 
-function nearest(o: Vec3, d: Vec3): Hit | undefined {
+function nearest(o: Vec3, d: Vec3, buildings: boolean): Hit | undefined {
     let best: Hit | undefined
     const consider = (t: number, normal: Vec3, what: Hit['what']) => {
         if (t > 1e-7 && (best === undefined || t < best.t)) best = { t, normal, what }
     }
     if (d[2] < 0) consider(-o[2] / d[2], [0, 0, 1], 'ground')
-    for (const block of BLOCKS) {
+    for (const block of buildings ? BLOCKS : []) {
         const hit = hitBlock(o, d, block)
         if (hit) consider(hit.t, hit.normal, 'block')
     }
@@ -211,7 +222,7 @@ type Scene = { view: BoardView; guild: Guild; tint: Rgb; collar: Rgb; style: Hab
 
 // The sunlight reaching a point: blocked by the buildings and the collar, tinted by the shell.
 function sunAt(scene: Scene, p: Vec3): Rgb {
-    const hit = nearest(p, LIGHT)
+    const hit = nearest(p, LIGHT, scene.style.buildings)
     if (hit && hit.what !== 'ground') return [0, 0, 0]
     const length = shellLength(p, LIGHT, 0, 10, scene.style.shell)
     if (length <= 0) return [1, 1, 1]
@@ -254,6 +265,7 @@ function shade(scene: Scene, o: Vec3, d: Vec3, hit: Hit): Rgb {
             base[2] * 0.75 + mirrored[2] * scene.collar[2] * 0.5
         ]
     }
+    // The paving lit as the board's tiles light it, its sunlight and sheen through the glass.
     const normal = groundNormal(p[0] + 0.5, p[1] + 0.5)
     const albedo = glazeAt(
         scene.guild,
@@ -261,7 +273,14 @@ function shade(scene: Scene, o: Vec3, d: Vec3, hit: Hit): Rgb {
         p[1] + 0.5,
         -groundHeight(p[0] + 0.5, p[1] + 0.5)
     )
-    return lit(scene, p, normal, albedo, 0)
+    const sky = lightGlaze(scene.view, albedo, normal, 0)
+    const full = lightGlaze(scene.view, albedo, normal)
+    const sun = sunAt(scene, p)
+    const skyTint: Rgb = insideShell(p)
+        ? absorbed(scene.tint, scene.style.shell * 1.4, scene.style.reference)
+        : [1, 1, 1]
+    const channel = (c: number) => sky[c] * skyTint[c] + (full[c] - sky[c]) * sun[c]
+    return [channel(0), channel(1), channel(2)]
 }
 
 function plainGround(scene: Scene, p: Vec3): Rgb {
@@ -279,7 +298,7 @@ function sample(scene: Scene, sx: number, sy: number): Sample {
     const { origin, d } = viewRay(scene.view, sx, sy)
     const groundT = -origin[2] / d[2]
     const plain = plainGround(scene, add(origin, times(d, groundT)))
-    const hit = nearest(origin, d)
+    const hit = nearest(origin, d, scene.style.buildings)
     if (hit === undefined) return { color: [0, 0, 0], plain, opaque: false }
     const color = shade(scene, origin, d, hit)
     const outer = sphereSpan(origin, d, DOME_SPHERE)

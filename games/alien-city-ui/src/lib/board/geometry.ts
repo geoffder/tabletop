@@ -33,7 +33,7 @@ export const CAP_SEAT =
 export const STANDING_YAW = 0.42
 
 // A dome is a cap of a glass sphere, `DOME_RADIUS` across its foot and `DOME_HEIGHT` high.
-export const DOME_RADIUS = 0.31
+export const DOME_RADIUS = 0.34
 export const DOME_HEIGHT = 0.24
 export const DOME_SPHERE = (DOME_RADIUS ** 2 + DOME_HEIGHT ** 2) / (2 * DOME_HEIGHT)
 
