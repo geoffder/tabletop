@@ -145,9 +145,9 @@
     <p class="text">
         By default a power asks which minion uses it, then marks what that minion targets. With
         <strong>Auto-pick minions</strong> on (in the view menu), it marks everything any of your minions
-        can reach instead: tap the target and the minion is picked for you, the target itself if it is
-        your minion, else the largest that reaches it. Where the Star Wheel's bonus would follow the minion,
-        you are asked which one did it.
+        can reach instead: select the target and the minion is picked for you, the target itself if it
+        is your minion, else the largest that reaches it. Where the Star Wheel's bonus would follow the
+        minion, you are asked which one did it.
     </p>
 </div>
 

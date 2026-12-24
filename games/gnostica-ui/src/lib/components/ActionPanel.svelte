@@ -13,7 +13,7 @@
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { coinFace } from '$lib/board/cardFaces.js'
     import { promptsFor } from '$lib/model/powerPrompts.js'
-    import { boardPrompt, type Marked, orCard } from '@tabletop/card-territory-ui'
+    import { ASK, boardPrompt, type Marked, orCard } from '@tabletop/card-territory-ui'
     import { ChoiceButtons, PowerCoin, PromptPanel } from '@tabletop/card-territory-ui'
     import GameEnd from './GameEnd.svelte'
     import { pyramidColor } from '$lib/board/placement.js'
@@ -171,7 +171,7 @@
             <span>{factionNote}Place a small pyramid on an empty space</span>
         {:else}
             <span
-                >{factionNote}Activate a card you're on, play from hand, turn a pyramid, or {@render button(
+                >{factionNote}Play or activate a card, turn a pyramid, or {@render button(
                     'Draw',
                     () => session.openDraw()
                 )}</span
@@ -192,7 +192,7 @@
             {:else if game.currentTurn().moonSpace}
                 thin the space the Moon filled
             {:else if session.deckAction === 'turnOver'}
-                turn over and play from the draw pile {@render noUndo()}
+                {ASK.turnOver} {@render noUndo()}
             {:else if session.recallLimit > 0}
                 draw from the discards
                 {#if session.picks.length > 0}{@render button(`Take ${session.picks.length}`, () =>
@@ -203,9 +203,9 @@
             {:else if session.selectedHalf}
                 {session.selectedHalf.label}; the next power finishes it:
                 {session.awaitingCredit
-                    ? 'which minion did the deed?'
+                    ? 'which minion earns the bonus?'
                     : session.selectedPartner === undefined && session.partnerChoices.length > 0
-                      ? 'which minion?'
+                      ? ASK.which
                       : session.facingFor
                         ? 'which way should it point?'
                         : session.destinationChoices.size > 0 && session.listedChoices.length === 0
@@ -234,7 +234,7 @@
                 {boardPrompt(asks, marked([...session.spaceTargets]))}
             {:else if session.awaitingCredit}
                 <!-- Asked only where the Star Wheel's bonus would follow the minion credited. -->
-                which minion did the deed?
+                which minion earns the bonus?
             {:else if session.facingFor}
                 which way should it point?
             {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
@@ -278,8 +278,8 @@
                     {/if}
                     {#if session.deckAction === 'lay'}
                         <span
-                            >{session.listedChoices.length > 0 ? 'or tap' : 'Tap'} the draw pile to lay
-                            its top card {@render noUndo()}</span
+                            >{session.listedChoices.length > 0 ? 'or lay' : 'Lay'} from the draw pile
+                            {@render noUndo()}</span
                         >
                     {/if}
                 {/if}
