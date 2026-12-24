@@ -34,15 +34,15 @@
   "activePlayerIds": [
    "player-1"
   ],
-  "createdAt": "2026-12-23T16:43:42.665Z",
+  "createdAt": "2026-12-24T18:35:57.416Z",
   "storage": "remote",
   "category": "standard",
-  "startedAt": "2026-12-23T16:43:42.665Z",
+  "startedAt": "2026-12-24T18:35:57.416Z",
   "protectedInformation": true
  },
  "state": {
   "systemVersion": 3,
-  "id": "5BWy2moHXsVm9p3eO8rmL",
+  "id": "Alt-9cCnoqsTK0FE7-0tR",
   "gameId": "scenario-crowded-card",
   "seed": 1078774217,
   "prng": {
@@ -106,8 +106,7 @@
      49,
      50
     ],
-    "handCount": 3,
-    "shown": []
+    "handCount": 3
    },
    {
     "id": 1,
@@ -116,8 +115,7 @@
     "hand": [
      31
     ],
-    "handCount": 1,
-    "shown": []
+    "handCount": 1
    },
    {
     "id": 2,
@@ -126,8 +124,7 @@
     "hand": [
      3
     ],
-    "handCount": 1,
-    "shown": []
+    "handCount": 1
    }
   ],
   "board": {
@@ -254,7 +251,6 @@
    "remaining": 57
   },
   "discard": [],
-  "bidders": [],
   "toPlace": [],
   "turn": {
    "factionId": 0,

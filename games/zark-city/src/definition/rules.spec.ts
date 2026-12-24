@@ -64,7 +64,7 @@ describe('setting up', () => {
     })
 })
 
-describe('first place', () => {
+describe('bidding for turn order', () => {
     function bidding(hands: number[][]) {
         const { game, state } = startGame(createGame({}, playerIdsFor(hands.length)))
         state.factions.forEach((faction, index) => {
@@ -91,32 +91,22 @@ describe('first place', () => {
         expect(hydrate(state).currentTurn().factionId).toBe(0)
     })
 
-    it('has tied players choose again from the number cards they have not shown', () => {
-        const { game, state: start } = bidding([
-            [card(Hearts, 9), card(Clubs, 2)],
-            [card(Stars, 9), card(Stars, 5)],
-            [card(Clubs, 3)]
+    it('seats everyone by number, level ones in the order they sat', () => {
+        const numbers = [card(Clubs, 3), card(Hearts, 9), card(Stars, 5), card(Stars, 9)]
+        const { game, state: start } = bidding(numbers.map((cardId) => [cardId, card(Clubs, 2)]))
+        let state = start
+        numbers.forEach((cardId, index) => {
+            state = act(game, state, { type: ActionType.Bid, cardId }, index)
+        })
+        expect(hydrate(state).seats).toEqual([1, 3, 2, 0])
+        expect(state.board.territories).toEqual([{ x: 0, y: 0, cardId: card(Hearts, 9) }])
+        expect(state.toPlace).toEqual([3, 2, 0])
+        expect(state.factions.map((faction) => faction.starter)).toEqual([
+            card(Clubs, 3),
+            undefined,
+            card(Stars, 5),
+            card(Stars, 9)
         ])
-        let state = act(game, start, { type: ActionType.Bid, cardId: card(Hearts, 9) }, 0)
-        state = act(game, state, { type: ActionType.Bid, cardId: card(Stars, 9) }, 1)
-        state = act(game, state, { type: ActionType.Bid, cardId: card(Clubs, 3) }, 2)
-        expect(state.machineState).toBe(MachineState.Bidding)
-        expect(state.bidders).toEqual([0, 1])
-        fails(() => act(game, state, { type: ActionType.Bid, cardId: card(Hearts, 9) }, 0))
-        state = act(game, state, { type: ActionType.Bid, cardId: card(Clubs, 2) }, 0)
-        state = act(game, state, { type: ActionType.Bid, cardId: card(Stars, 5) }, 1)
-        expect(state.board.territories).toEqual([{ x: 0, y: 0, cardId: card(Stars, 5) }])
-        expect(state.toPlace).toEqual([2, 0])
-    })
-
-    it('lets a tied player with no other number card drop out of the tie', () => {
-        const { game, state: start } = bidding([
-            [card(Hearts, 9)],
-            [card(Stars, 9), card(Stars, 5)]
-        ])
-        let state = act(game, start, { type: ActionType.Bid, cardId: card(Hearts, 9) }, 0)
-        state = act(game, state, { type: ActionType.Bid, cardId: card(Stars, 9) }, 1)
-        expect(state.board.territories).toEqual([{ x: 0, y: 0, cardId: card(Stars, 9) }])
     })
 })
 

@@ -13,9 +13,9 @@ Rules base: Andrew Looney's _Zark City_, version 2, as Looney Labs prints it for
 
 ## Who starts
 
-- Everyone chooses a number card face down; once all have chosen, the cards are shown. The highest number goes first.
-- **Ties** (the user's choice: the family's convention, never who chose first, since play is asynchronous): the tied players choose again, each from the number cards they have not yet shown. A tied player with none left drops out of the tie; if every tied player is out of number cards, the first player is drawn at random among them (our reading).
-- The card a player last showed is their starting card; earlier ones stay in the hand.
+- Everyone bids a number card face down; once all have, the bids are shown. The card bid is the player's starting card.
+- **Seats** (the user's choice, 2026-12-24, as fixed seats mean nothing online; the rules go clockwise from the first player): the bids set the whole turn order, highest number first.
+- **Ties** (the user's choice, 2026-12-24): equal numbers keep the order the players already sat in, dealt at random. The rules give a tie to whoever chose first, but play is asynchronous, so nothing depends on timing; and no one bids again, as that would cost them the starting card they chose.
 - **First round:** the first player's starting card is laid in the middle of the table with a small pyramid on it. Then, in turn order, each other player lays theirs beside any card on the table with a small pyramid on it. Normal turns then begin with the first player.
 
 ## Turn

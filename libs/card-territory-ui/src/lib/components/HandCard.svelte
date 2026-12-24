@@ -1,9 +1,12 @@
 <script lang="ts">
     import { cardRules } from '../board/cardRules.js'
-    import { coinSlots, coinSpots } from '../board/coins.js'
+    import { coinRadius, coinSlots, coinSpots } from '../board/coins.js'
+    import { coinLook } from '../board/coinLook.svelte.js'
     import type { CoinPlace } from '../board/cardRules.js'
     import type { CornerNumbers } from '../board/indexFigures.js'
+    import type { Attachment } from 'svelte/attachments'
     import CardDrawing from './CardDrawing.svelte'
+    import PowerCoin from './PowerCoin.svelte'
     import SpaceLetter from './SpaceLetter.svelte'
 
     // A card held or shown in a strip: a tarot card upright, raised when chosen. Its coins run
@@ -22,6 +25,7 @@
         lifted = false,
         letter,
         place = 'hand',
+        shed,
         onclick
     }: {
         cardId: number
@@ -43,13 +47,17 @@
         letter?: string
         // Where the card counts as being, for its coins: in the hand, or as laid on the board.
         place?: CoinPlace
+        // Its coins gone, given way to the one laid over it and the card played with it: each coin
+        // given this as it falls away.
+        shed?: Attachment<SVGElement>
         onclick?: () => void
     } = $props()
 
     // A tarot card, 140 by 240, or the title's own tall card, as long as it is.
     const long = cardRules.tallLong
     // Where and as large as on the table.
-    const coins = $derived(coinSpots({ width: 140, height: long }, coinSlots(cardId, place).length))
+    const slots = $derived(coinSlots(cardId, place))
+    const coins = $derived(coinSpots({ width: 140, height: long }, slots.length))
 </script>
 
 <!-- The face lifts on hover while the hit area stays where the card sits, so the pointer moves
@@ -76,11 +84,32 @@
                 {indices}
                 {coins}
                 {place}
+                drawCoins={shed === undefined}
             />
         </svg>
+        {#if shed}
+            {#each slots as kind, index (index)}
+                {@const at = coins[index] ?? { x: 0, y: 0 }}
+                <svg
+                    class="over shed"
+                    viewBox="-70 {-long / 2} 140 {long}"
+                    style:transform-origin="{((at.x + 70) / 140) * 100}% {(at.y / long + 0.5) *
+                        100}%"
+                    {@attach shed}
+                >
+                    <PowerCoin
+                        {kind}
+                        x={at.x}
+                        y={at.y}
+                        r={coinRadius()}
+                        thickness={coinLook.thickness}
+                    />
+                </svg>
+            {/each}
+        {/if}
         <!-- Over the card's outline, which would otherwise draw over the part of it on the card. -->
         {#if letter}
-            <svg class="letter" viewBox="-70 {-long / 2} 140 {long}">
+            <svg class="over letter" viewBox="-70 {-long / 2} 140 {long}">
                 <SpaceLetter {letter} width={140} height={long} edge="left" r={24} />
             </svg>
         {/if}
@@ -141,12 +170,17 @@
         outline: none;
     }
 
-    .hand-card .face svg.letter {
+    .hand-card .face svg.over {
         position: absolute;
         inset: var(--ct-card-inset);
         outline: none;
         box-shadow: none;
         pointer-events: none;
+    }
+
+    /* Seen only as they fall away (animators/handMotion). */
+    .face svg.shed {
+        opacity: 0;
     }
 
     /* Firefox samples a turned image coarsely, blurring the art of every tilted card, unless

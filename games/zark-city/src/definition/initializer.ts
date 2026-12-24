@@ -55,7 +55,7 @@ export class ZarkCityGameInitializer
             const color = FACTION_COLORS[id]
             assertExists(color, 'Every seat has a colour')
             const hand = cards.splice(0, STARTING_HAND)
-            return { id, playerId, color, hand, handCount: hand.length, shown: [] }
+            return { id, playerId, color, hand, handCount: hand.length }
         })
         // A hand of nothing but aces and face cards is shown, and every player draws again
         // until each holds a number card.
@@ -77,7 +77,6 @@ export class ZarkCityGameInitializer
             board: { territories: [], pyramids: [] },
             deck: { items: cards, remaining: cards.length },
             discard: [],
-            bidders: factions.map((faction) => faction.id),
             toPlace: []
         })
         return new HydratedZarkCityGameState(gameState)

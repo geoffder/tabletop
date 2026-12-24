@@ -7,8 +7,7 @@ import { CardId, isNumberCard } from '../model/cards.js'
 import type { HydratedZarkCityGameState } from '../model/gameState.js'
 import type { HydratedFaction } from '../model/faction.js'
 
-// A number card chosen face down for first place; nobody else knows which until everyone has
-// chosen. It stays in the hand: it is the card the colour lays first.
+// A number card bid face down for turn order; nobody else knows which until everyone has bid. It stays in the hand: it is the card the colour lays first.
 export type Bid = Type.Static<typeof Bid>
 export const Bid = Type.Evaluate(
     Type.Intersect([
@@ -28,11 +27,8 @@ export function isBid(action?: GameAction): action is Bid {
     return action?.type === ActionType.Bid
 }
 
-// The number cards a colour may still choose: those it has not shown already.
 export function biddable(faction: HydratedFaction): number[] {
-    return faction
-        .knownHand()
-        .filter((cardId) => isNumberCard(cardId) && !faction.shown.includes(cardId))
+    return faction.knownHand().filter(isNumberCard)
 }
 
 export class HydratedBid extends HydratableAction<typeof Bid> implements Bid {
@@ -48,7 +44,7 @@ export class HydratedBid extends HydratableAction<typeof Bid> implements Bid {
     isValid(state: HydratedZarkCityGameState): boolean {
         const faction = state.factions.find((candidate) => candidate.id === this.factionId)
         if (faction === undefined || faction.playerId !== this.playerId) return false
-        if (!state.bidders.includes(this.factionId) || faction.hasBid === true) return false
+        if (faction.hasBid === true) return false
         return biddable(faction).includes(this.cardId)
     }
 

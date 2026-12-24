@@ -2,7 +2,7 @@
     import type { Attachment } from 'svelte/attachments'
     import type { Point } from '@tabletop/common'
     import { isMajor, rankOf } from '@tabletop/card-territory'
-    import { cardRules, type CoinPlace } from '../board/cardRules.js'
+    import { cardRules, type CoinPlace, drawnAsMajor } from '../board/cardRules.js'
     import bannerGroundUrl from '../images/banner-ground.webp'
     import { BANNER_FONT, loadBannerFont } from '../fonts/fonts.js'
     import { coinRadius, coinSlots } from '../board/coins.js'
@@ -79,7 +79,9 @@
     // one like it on the other pips if asked.
     const rank = $derived(rankOf(cardId) ?? 0)
     const printedBanner = $derived(isMajor(cardId) || rank === 1 || rank > 10)
-    const drawnBanner = $derived(printedBanner ? shape > 0 : pipNames)
+    // A title's extra card's art leaves its banner blank, and it is always named.
+    const extra = $derived(cardRules.extraCard(cardId))
+    const drawnBanner = $derived(printedBanner ? shape > 0 : extra !== undefined || pipNames)
     // Changing shape, a drawn banner in place of the art's own comes in as the art's goes.
     const bannerShown = $derived(printedBanner ? shape : 1)
     // The drawn banner is the art's own, measured on its scans in the art's pixels (400 across):
@@ -135,12 +137,12 @@
     const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX']
     const roman = (value: number) =>
         value === 0 ? '0' : ['', 'X', 'XX'][Math.floor(value / 10)] + (ROMAN[value % 10] ?? '')
-    const numeralShown = $derived(isMajor(cardId) && shape > 0)
-    const numeralText = $derived(roman(cardId))
+    const numeralShown = $derived(drawnAsMajor(cardId) && shape > 0)
+    const numeralText = $derived(extra?.mark ?? roman(cardId))
     // The Fool's 0 as the art letters it: an upright oval as tall as the capitals, heavy at its
     // sides, lettered as a capital O narrowed, as an old-style figure would sit low and small.
-    const numeralGlyph = $derived(cardId === 0 ? 'O' : numeralText)
-    const numeralSqueeze = $derived(cardId === 0 ? 0.8 : 1)
+    const numeralGlyph = $derived(numeralText === '0' ? 'O' : numeralText)
+    const numeralSqueeze = $derived(numeralText === '0' ? 0.8 : 1)
     // At the banner's left, a column as wide as the numeral as drawn, with a small, even margin
     // either side of it.
     let numeralDrawn = $state(0)

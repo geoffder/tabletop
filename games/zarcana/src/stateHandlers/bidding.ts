@@ -48,11 +48,7 @@ export class BiddingStateHandler implements MachineStateHandler<
     ): MachineState {
         const { gameState: state } = context
         if (isBid(action)) return MachineState.Bidding
-        const firstId = action.metadata?.firstId
-        if (firstId === undefined) return MachineState.Bidding
-        state.bidders = []
-        state.mandatoryBids = false
-        state.turnManager.newFirstPlayer(state.faction(firstId).playerId)
-        return beginTurn(state, firstId)
+        const [first] = action.metadata?.seats ?? []
+        return first === undefined ? MachineState.Bidding : beginTurn(state, first)
     }
 }

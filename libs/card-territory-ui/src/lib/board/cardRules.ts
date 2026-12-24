@@ -1,9 +1,10 @@
 import type { Component } from 'svelte'
-import { tarotCardName } from '@tabletop/card-territory'
+import { isMajor, tarotCardName } from '@tabletop/card-territory'
 import { CARD_URLS } from '../images/cardUrls.generated.js'
 import type { CoinFace } from './icons.js'
 import type { BackDesign } from './cardBacks.js'
 import type { DodgeCircle } from './dodgeZones.js'
+import type { Emblem } from './emblems.js'
 import type { PileGroup } from '../model/pileGroups.js'
 
 // A title's own drawing of a card's face, upright and centred on 0,0, `width` by `height`: plain
@@ -14,6 +15,20 @@ export type FaceProps = {
     height: number
     plain: boolean
     dark: boolean
+}
+
+// A card a title adds to the tarot's 78, drawn as a major is: what the library keeps for the
+// tarot's own cards by their ids (emblems.ts, squareFocus.ts, dodgeZones.ts).
+export type ExtraCard = {
+    // What stands for its numeral.
+    mark: string
+    // Its minimal face's emblem, and how much larger than drawn it is shown (MAJOR_SCALE).
+    emblem: Emblem
+    emblemScale?: number
+    // The centre of its square tile, as shares of its art's width and height.
+    square: { across: number; focus: number }
+    // What a lone pyramid stands aside from, on its art and on its minimal face.
+    dodge: { art: readonly DodgeCircle[]; minimal: readonly DodgeCircle[] }
 }
 
 // What a title tells the shared card drawing about its cards: the coins each card shows, its
@@ -30,6 +45,8 @@ export type CardRules = {
     coinFaces: (cardId: number, place: CoinPlace) => readonly (CoinFace | undefined)[]
     cardName: (cardId: number) => string
     artUrl: (cardId: number) => string | undefined
+    // A card of the title's own beside the tarot's.
+    extraCard: (cardId: number) => ExtraCard | undefined
     // A card on the board laid face down, drawn by its back.
     faceDown: (cardId: number) => boolean
     // The title's emblem, drawn on its cards' backs with the minimal faces, on a white back or a
@@ -61,8 +78,14 @@ export const cardRules: CardRules = {
     coinFaces: () => [],
     cardName: tarotCardName,
     artUrl: (cardId) => CARD_URLS[cardId],
+    extraCard: () => undefined,
     faceDown: () => false,
     tallLong: 240
+}
+
+// Whether a card is drawn as the majors are: numbered over its art and named on every face.
+export function drawnAsMajor(cardId: number): boolean {
+    return isMajor(cardId) || cardRules.extraCard(cardId) !== undefined
 }
 
 export function setCardRules(rules: Partial<CardRules>) {

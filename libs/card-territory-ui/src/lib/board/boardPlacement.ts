@@ -1,6 +1,6 @@
-import { isMajor, type PyramidSize } from '@tabletop/card-territory'
+import type { PyramidSize } from '@tabletop/card-territory'
 import { coinEdge, coinSlots, coinZone } from './coins.js'
-import { cardRules } from './cardRules.js'
+import { cardRules, drawnAsMajor } from './cardRules.js'
 import { coinLook } from './coinLook.svelte.js'
 import { faceDodgeBoxes } from './dodge.js'
 import type { DodgeCircle } from './dodgeZones.js'
@@ -42,7 +42,7 @@ export function placeBoard(
                     ),
                     // A minimal face names only the majors.
                     ...((cardRules.named?.(territory.cardId, layout.plain ?? false) ??
-                    (!layout.plain || isMajor(territory.cardId)))
+                    (!layout.plain || drawnAsMajor(territory.cardId)))
                         ? { spare: nameZone(card) }
                         : {}),
                     ...(layout.dodge

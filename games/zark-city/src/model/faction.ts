@@ -9,11 +9,11 @@ import { CardId } from './cards.js'
 export type Faction = Type.Static<typeof Faction>
 export const Faction = Type.Object({
     ...factionFields(STOCK, CardId),
-    // The number card chosen face down for first place, until the choices are shown.
+    // The number card bid face down for turn order, until the bids are shown.
     bid: Visibility.protect(Type.Optional(CardId), { policy: Visibility.Policy.Owner }),
     hasBid: Type.Optional(Type.Boolean()),
-    // The cards shown for first place so far: the last is the starting card.
-    shown: Type.Array(CardId)
+    // The card bid, once shown, until it is laid to start.
+    starter: Type.Optional(CardId)
 })
 
 export const ProjectedFaction = Visibility.createProjectionSchema(Faction)
@@ -26,14 +26,9 @@ export class HydratedFaction
 {
     declare bid?: number
     declare hasBid?: boolean
-    declare shown: number[]
+    declare starter?: number
 
     constructor(data: ProjectedFaction) {
         super(data, ProjectedFactionValidator)
-    }
-
-    // The card the colour lays first: the last it showed for first place.
-    get starter(): number | undefined {
-        return this.shown.at(-1)
     }
 }

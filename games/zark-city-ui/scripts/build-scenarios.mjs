@@ -55,14 +55,13 @@ function position({ players = 2, territories, pyramids, hands, turn = 0 }) {
     state.factions.forEach((faction, index) => {
         faction.hand = [...(hands[index] ?? [])]
         faction.handCount = faction.hand.length
-        faction.shown = []
         delete faction.bid
+        delete faction.starter
         delete faction.hasBid
     })
     state.discard = []
     const deck = ALL_CARDS.filter((id) => !used.has(id))
     state.deck = { items: deck, remaining: deck.length }
-    state.bidders = []
     state.toPlace = []
     const faction = state.factions[turn]
     const order = state.turnManager.turnOrder

@@ -13,6 +13,7 @@
     import { evenRows, pileGroups } from '../model/pileGroups.js'
     import { MediaQuery } from 'svelte/reactivity'
     import { visualClientRect } from '@tabletop/frontend-components'
+    import { coinLook } from '../board/coinLook.svelte.js'
     import { backLook, tarotBackground } from '../board/cardBacks.js'
     import BackPicture from './BackPicture.svelte'
 
@@ -101,17 +102,34 @@
     // Each card's place is its place in the fan as drawn, the card out included, so a card staged
     // in place of another takes its own place rather than one beside it.
     const slots = $derived.by(() => {
-        const held = order.map((cardId) => ({ cardId, out: false }))
-        const out = shownInPlay.played
-        if (out !== undefined && game.turn?.factionId === faction?.id && !order.includes(out)) {
+        const held = order.map((cardId) => ({ cardId, out: false, away: false }))
+        const { played, joined, cards } = shownInPlay
+        const ours = game.turn?.factionId === faction?.id
+        const gone = (joined ? cards : played === undefined ? [] : [played])
+            .filter((cardId) => ours && !order.includes(cardId))
             // A card played before the hand was shown, as after a page load, has no place known:
             // it takes the middle of the fan, and keeps it while it is out.
-            const home = homes.get(out) ?? Math.floor(held.length / 2)
-            held.splice(Math.min(home, held.length), 0, { cardId: out, out: true })
+            .map((cardId) => ({ cardId, home: homes.get(cardId) ?? Math.floor(held.length / 2) }))
+            .toSorted((a, b) => a.home - b.home)
+        for (const { cardId, home } of gone) {
+            const out = cardId === played
+            held.splice(Math.min(home, held.length), 0, { cardId, out, away: !out })
         }
         held.forEach(({ cardId }, index) => homes.set(cardId, index))
         return held
     })
+    // Two cards played together lie fanned across each other, the one from further left leaning
+    // left, wide enough that both show and the coin laid on them lies on both.
+    const JOINED_LEAN = 13
+    const joinedLean = $derived.by(() => {
+        if (!shownInPlay.joined) return 0
+        const at = (cardId: number | undefined) => slots.findIndex((slot) => slot.cardId === cardId)
+        const partner = shownInPlay.cards.find((cardId) => cardId !== shownInPlay.played)
+        return at(shownInPlay.played) < at(partner) ? -JOINED_LEAN : JOINED_LEAN
+    })
+    // The radius of the coin laid on them, in the units of a card 140 wide.
+    const JOINED_COIN = 40
+    const shed = $derived(shownInPlay.joined ? session.handMotion.shedCoin : undefined)
     const arcOf = (offset: number) => (offset * offset - ((slots.length - 1) / 2) ** 2) * DROP
     // Cards in play that did not come from the hand, turned over or copied. They lie upright on
     // the card played from the hand, the cards under them splayed out to the left, SPLAY degrees
@@ -304,12 +322,21 @@
         const height = sizer.offsetHeight
         const from = slot.offsetLeft + slot.offsetWidth / 2
         // How far the cards splayed under the top one reach past its sides.
-        const spread = height * Math.sin((SPLAY * extras.length * Math.PI) / 180)
+        const lean = shownInPlay.joined ? JOINED_LEAN : SPLAY * extras.length
+        const spread = height * Math.sin((lean * Math.PI) / 180)
+        // How far below its foot the corners of two cards leaning across each other dip, and how tall
+        // the two stand together.
+        const turn = shownInPlay.joined ? (JOINED_LEAN * Math.PI) / 180 : 0
+        const dip = (width / 2) * Math.sin(turn)
+        const tall = height * Math.cos(turn) + 2 * dip
         const half = width / 2 + spread + EDGE
         const across = fit.clientWidth
-        let centre = across < 2 * half ? across / 2 : Math.min(Math.max(from, half), across - half)
+        // Two cards played together stand midway between their places.
+        const other = fit.querySelector<HTMLElement>('.fan .slot.away')
+        const over = other ? (from + other.offsetLeft + other.offsetWidth / 2) / 2 : from
+        let centre = across < 2 * half ? across / 2 : Math.min(Math.max(over, half), across - half)
         const found = blockers()
-        let { bottom, scale } = roomAbove(centre, width + 2 * spread, height, found)
+        let { bottom, scale } = roomAbove(centre, width + 2 * spread, tall, found)
         const offered = [...fit.querySelectorAll<HTMLElement>('.fan .slot[data-offered]')]
         const shownBottom = (y: number) => slot.offsetTop + slot.offsetHeight + y
         const yOf = (at: number) => fit!.clientHeight - at - (slot.offsetTop + slot.offsetHeight)
@@ -332,13 +359,13 @@
         let nextOver = false
         if (handOffering && covers) {
             const clear = clearOfOffered(from, shownHalf, slot, offered, (at) =>
-                roomAbove(at, width + 2 * spread, height, found)
+                roomAbove(at, width + 2 * spread, tall, found)
             )
             centre = clear.centre
             nextParted = { left: clear.left, right: clear.right }
             // Any corner left under it, as a leaning card reaches past what was measured, shows.
             nextOver = true
-            ;({ bottom, scale } = roomAbove(centre, width + 2 * spread, height, found))
+            ;({ bottom, scale } = roomAbove(centre, width + 2 * spread, tall, found))
         }
         if (nextParted.left !== parted.left || nextParted.right !== parted.right) {
             parted = nextParted
@@ -347,7 +374,7 @@
         const next = {
             cardId,
             x: centre - from,
-            y: yOf(bottom),
+            y: yOf(bottom + dip * scale),
             scale: (width / slot.offsetWidth) * scale
         }
         if (
@@ -555,7 +582,7 @@
                     </div>
                 {/if}
                 <div class="cards fan">
-                    {#each slots as { cardId, out }, index (cardId)}
+                    {#each slots as { cardId, out, away }, index (cardId)}
                         {@const offset = index - (slots.length - 1) / 2}
                         {@const spread =
                             out || slots.findIndex((slot) => slot.out) < 0
@@ -566,11 +593,14 @@
                         <div
                             class="slot"
                             class:out
+                            class:away
                             class:over={drawOver && session.offeredHand.has(cardId)}
                             class:dragged={dragged?.cardId === cardId}
                             data-offered={!out && session.offeredHand.has(cardId) ? '' : undefined}
                             style:translate={spread === 0 ? undefined : `${spread}px 0`}
-                            style:--tilt="{out ? splayOf(extras.length) : offset * LEAN}deg"
+                            style:--tilt="{out
+                                ? joinedLean || splayOf(extras.length)
+                                : offset * LEAN}deg"
                             style:--drop="{out ? 0 : arcOf(offset)}px"
                             animate:flip={{
                                 duration:
@@ -581,73 +611,95 @@
                                         ? 0
                                         : 220
                             }}
-                            {@attach out ? undefined : dragAlong(cardId)}
+                            {@attach out || away ? undefined : dragAlong(cardId)}
                         >
-                            <div
-                                class="lift"
-                                class:held={dragged?.cardId === cardId}
-                                style:transform={lift.cardId === cardId
-                                    ? `translate(${lift.x}px, ${lift.y}px) scale(${lift.scale})`
-                                    : dragged?.cardId === cardId
-                                      ? `translate(${dragged.x}px, ${dragged.y}px)`
-                                      : undefined}
-                                {@attach out ? lifting(cardId, placing) : undefined}
-                                {@attach session.handMotion.card(cardId, 'fan')}
-                            >
-                                <HandCard
-                                    {cardId}
-                                    plain={session.plainFaces}
-                                    pipNames={session.pipNames}
-                                    indices={session.cornerNumbers}
-                                    place={session.coinPlaceInHand(cardId, false)}
-                                    choosable={out
-                                        ? offeredInPlay(cardId)
-                                        : acting && session.playableCards.has(cardId)}
-                                    chosen={!out &&
-                                        ((acting &&
-                                            (session.picks.includes(cardId) ||
-                                                session.pickedCard === cardId)) ||
-                                            (dragged?.cardId === cardId &&
-                                                dragged.up &&
-                                                playsOnDrop(cardId)))}
-                                    offered={out
-                                        ? offeredInPlay(cardId)
-                                        : acting && session.offeredHand.has(cardId)}
-                                    dimmed={session.lookingAtOtherHand ||
-                                        (!out &&
-                                            acting &&
-                                            session.offeredHand.size > 0 &&
-                                            !session.offeredHand.has(cardId))}
-                                    liftable={!dragged &&
-                                        (session.cardsInPlay.length === 0 ||
-                                            session.offeredHand.has(cardId))}
-                                    letter={out || !acting ? undefined : session.cardLetter(cardId)}
-                                    onclick={() => {
-                                        if (session.lookingAtOtherHand) return
-                                        if (out) session.tapDiscard(cardId)
-                                        else session.tapHandCard(cardId)
-                                    }}
-                                />
-                                {#if out}
-                                    {#each extras as above, index (above)}
-                                        <div
-                                            class="above"
-                                            style:--tilt="{splayOf(extras.length - 1 - index)}deg"
-                                            {@attach session.handMotion.card(above, 'above')}
-                                        >
-                                            <HandCard
-                                                cardId={above}
-                                                plain={session.plainFaces}
-                                                pipNames={session.pipNames}
-                                                indices={session.cornerNumbers}
-                                                choosable={offeredInPlay(above)}
-                                                offered={offeredInPlay(above)}
-                                                onclick={() => session.tapDiscard(above)}
-                                            />
-                                        </div>
-                                    {/each}
-                                {/if}
-                            </div>
+                            {#if !away}
+                                <div
+                                    class="lift"
+                                    class:held={dragged?.cardId === cardId}
+                                    style:transform={lift.cardId === cardId
+                                        ? `translate(${lift.x}px, ${lift.y}px) scale(${lift.scale})`
+                                        : dragged?.cardId === cardId
+                                          ? `translate(${dragged.x}px, ${dragged.y}px)`
+                                          : undefined}
+                                    {@attach out ? lifting(cardId, placing) : undefined}
+                                    {@attach session.handMotion.card(cardId, 'fan')}
+                                >
+                                    <HandCard
+                                        {cardId}
+                                        plain={session.plainFaces}
+                                        pipNames={session.pipNames}
+                                        indices={session.cornerNumbers}
+                                        place={session.coinPlaceInHand(cardId, false)}
+                                        choosable={out
+                                            ? offeredInPlay(cardId)
+                                            : acting && session.playableCards.has(cardId)}
+                                        chosen={!out &&
+                                            ((acting &&
+                                                (session.picks.includes(cardId) ||
+                                                    session.pickedCard === cardId)) ||
+                                                (dragged?.cardId === cardId &&
+                                                    dragged.up &&
+                                                    playsOnDrop(cardId)))}
+                                        offered={out
+                                            ? offeredInPlay(cardId)
+                                            : acting && session.offeredHand.has(cardId)}
+                                        dimmed={session.lookingAtOtherHand ||
+                                            (!out &&
+                                                acting &&
+                                                session.offeredHand.size > 0 &&
+                                                !session.offeredHand.has(cardId))}
+                                        liftable={!dragged &&
+                                            (session.cardsInPlay.length === 0 ||
+                                                session.offeredHand.has(cardId))}
+                                        letter={out || !acting
+                                            ? undefined
+                                            : session.cardLetter(cardId)}
+                                        shed={out ? shed : undefined}
+                                        onclick={() => {
+                                            if (session.lookingAtOtherHand) return
+                                            if (out) session.tapDiscard(cardId)
+                                            else session.tapHandCard(cardId)
+                                        }}
+                                    />
+                                    {#if out}
+                                        {#each extras as above, index (above)}
+                                            <div
+                                                class="above"
+                                                style:--tilt="{-joinedLean ||
+                                                    splayOf(extras.length - 1 - index)}deg"
+                                                {@attach session.handMotion.card(above, 'above')}
+                                            >
+                                                <HandCard
+                                                    cardId={above}
+                                                    plain={session.plainFaces}
+                                                    pipNames={session.pipNames}
+                                                    indices={session.cornerNumbers}
+                                                    choosable={offeredInPlay(above)}
+                                                    offered={offeredInPlay(above)}
+                                                    {shed}
+                                                    onclick={() => session.tapDiscard(above)}
+                                                />
+                                            </div>
+                                        {/each}
+                                        {#if shownInPlay.joined}
+                                            <svg
+                                                class="joined-coin"
+                                                viewBox="{-JOINED_COIN} {-JOINED_COIN} {2 *
+                                                    JOINED_COIN} {2 * JOINED_COIN}"
+                                                aria-hidden="true"
+                                                {@attach session.handMotion.coinOfJoined}
+                                            >
+                                                <PowerCoin
+                                                    kind={shownInPlay.joined}
+                                                    r={JOINED_COIN}
+                                                    thickness={coinLook.thickness * 0.6}
+                                                />
+                                            </svg>
+                                        {/if}
+                                    {/if}
+                                </div>
+                            {/if}
                         </div>
                     {/each}
                     {#if hand.length === 0}
@@ -929,6 +981,22 @@
     .above {
         position: absolute;
         inset: 0;
+    }
+
+    /* The place in the fan of the second of two cards played together. */
+    .slot.away {
+        width: var(--ct-card-width);
+        pointer-events: none;
+    }
+
+    /* Laid where the two cards overlap, about the middle of each. */
+    .joined-coin {
+        position: absolute;
+        top: 46%;
+        left: 50%;
+        width: calc(100% * 80 / 144);
+        translate: -50% -50%;
+        overflow: visible;
     }
 
     .discards {

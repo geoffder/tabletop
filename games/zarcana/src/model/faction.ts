@@ -12,7 +12,9 @@ export const Faction = Type.Object({
     // The card held out for first place, until the bids are shown; none when holding back.
     bid: Visibility.protect(Type.Optional(CardId), { policy: Visibility.Policy.Owner }),
     // Whether the colour has chosen its bid, or to hold back.
-    hasBid: Type.Optional(Type.Boolean())
+    hasBid: Type.Optional(Type.Boolean()),
+    // What its cards shown so far in the bidding were worth, until the seats are settled.
+    bidValues: Type.Optional(Type.Array(Type.Integer()))
 })
 
 export const ProjectedFaction = Visibility.createProjectionSchema(Faction)
@@ -25,6 +27,7 @@ export class HydratedFaction
 {
     declare bid?: number
     declare hasBid?: boolean
+    declare bidValues?: number[]
 
     constructor(data: ProjectedFaction) {
         super(data, ProjectedFactionValidator)

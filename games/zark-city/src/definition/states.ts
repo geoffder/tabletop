@@ -1,5 +1,5 @@
 export enum MachineState {
-    // Every colour chooses a number card face down for first place.
+    // Every colour bids a number card face down for turn order.
     Bidding = 'Bidding',
     // In turn order after the first, each colour lays its starting card.
     PlacingStarters = 'PlacingStarters',

@@ -1,5 +1,6 @@
-import { isMajor, isRoyalty, Major, majorOf, suitOf } from '@tabletop/card-territory'
+import { isRoyalty, Major, majorOf, suitOf } from '@tabletop/card-territory'
 import { type SuitIcon, suitIcon } from './icons.js'
+import { drawnAsMajor } from './cardRules.js'
 import { squareness } from './geometry.js'
 
 // The minimal faces' emblems: bold flat silhouettes, as a print-and-play deck draws its cards,
@@ -585,7 +586,7 @@ export function emblemBoxes(width: number, height: number, cardId: number, keys 
         { left: -middle, right: middle, top: y - middle, bottom: y + middle, weight: 1 },
         ...(keys ? emblemKeyBoxes(width, height, cardId) : [])
     ]
-    if (!isMajor(cardId)) {
+    if (!drawnAsMajor(cardId)) {
         boxes.push(
             {
                 left: width / 2 - 34,

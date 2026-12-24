@@ -33,12 +33,11 @@ export function position(setup: PositionSetup = {}): {
         faction.handCount = hand.length
         faction.bid = undefined
         faction.hasBid = undefined
-        faction.shown = []
+        faction.starter = undefined
     })
     state.discard = []
     const deck = setup.deck ?? ALL_CARDS.filter((cardId) => !used.has(cardId))
     state.deck = { items: [...deck], remaining: deck.length }
-    state.bidders = []
     state.toPlace = []
     const factionId = setup.turn ?? 0
     const playerId = state.factions[factionId]?.playerId ?? ''

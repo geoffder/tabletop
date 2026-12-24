@@ -18,7 +18,6 @@ import {
 import {
     carriesPlay,
     type Facing,
-    isMajor,
     isRoyalty,
     type MinionValues,
     type PyramidSize,
@@ -31,7 +30,8 @@ import { CardFlights } from '../animators/cardFlights.svelte.js'
 import { HandMotion } from '../animators/handMotion.svelte.js'
 import { cardLayout, type CardLayout, tableFacing } from '../board/geometry.js'
 import type { Describer } from '../words/describer.js'
-import type { CoinPlace } from '../board/cardRules.js'
+import { type CoinPlace, drawnAsMajor } from '../board/cardRules.js'
+import type { CoinFace } from '../board/icons.js'
 import { LayoutMemory } from '../board/placement.js'
 import { boardView, type BoardView } from '../board/view.js'
 import { coinLook } from '../board/coinLook.svelte.js'
@@ -85,8 +85,9 @@ export type TwoLegStop = { pieceId: number; board: TableBoard }
 export type FacingChoice = { pieceId?: number; space: Space; required: boolean }
 
 // Cards in play, shown over the hand: the card played from the hand, if one was, and every card
-// in play stacked in the order it came.
-export type InPlay = { cards: number[]; played?: number }
+// in play stacked in the order it came. Two cards of the hand played together for one power
+// (`cards`, one of them `played`) are joined: their own coins give way to the power's, `joined`.
+export type InPlay = { cards: number[]; played?: number; joined?: CoinFace }
 
 // A pool of cards beside the hand to take from, such as bid cards waiting to be taken back.
 export type CardPool = { label: string; cards: number[] }
@@ -108,9 +109,11 @@ export type CardFaces = 'tarot' | 'light' | 'dark'
 const NO_SPACES: ReadonlySet<string> = new Set()
 const NO_FACINGS: ReadonlyMap<number, Facing> = new Map()
 
-// A card of the hand staged to play (CardTableSession.stagedCard): by whom, for which colour, and
-// the state it was staged in, by its action count.
-type Stage = { playerId: string; factionId: number; cardId: number; at: number }
+const NO_CARDS: readonly number[] = []
+
+// Cards of the hand staged to play (CardTableSession.stagedCards): by whom, for which colour, and
+// the state they were staged in, by its action count.
+type Stage = { playerId: string; factionId: number; cardIds: readonly number[]; at: number }
 
 // A title's colour, as its own state has it.
 export type FactionOf<U extends TableState> = U['factions'][number]
@@ -439,7 +442,7 @@ export abstract class CardTableSession<
         const board = this.boardOf(this.gameState)
         const pyramid = board.pyramids.find((each) => each.id === minion)
         const card = pyramid && territoryOn(board, pyramid)
-        const worth = card ? (isMajor(card.cardId) ? 3 : isRoyalty(card.cardId) ? 2 : 1) : 0
+        const worth = card ? (drawnAsMajor(card.cardId) ? 3 : isRoyalty(card.cardId) ? 2 : 1) : 0
         return [this.pieceSizeOf(minion), worth, -minion]
     }
 
@@ -540,13 +543,13 @@ export abstract class CardTableSession<
     choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
 
     // Sends a choice, the player waiting until it is on its way. The first thing done with a
-    // staged card carries it (stagedCard).
+    // staged card carries it (stagedCards).
     protected act(action: Parameters<typeof this.applyAction>[0]) {
         this.sending = true
-        const staged = this.stagedCard
+        const staged = this.stagedCards
         const carried =
-            staged !== undefined && this.carrierTypes.has(action.type)
-                ? { ...action, play: staged }
+            staged.length > 0 && this.carrierTypes.has(action.type)
+                ? { ...action, ...this.carriedFields(staged) }
                 : action
         void this.applyAction(carried).finally(() => {
             this.sending = false
@@ -563,6 +566,20 @@ export abstract class CardTableSession<
     protected playAction(_factionId: number, _cardId: number): GameAction {
         throw Error('This title plays no card from the hand')
     }
+    // A title that plays cards of the hand together, as Zarcana's pair discarded for a wild power,
+    // says how besides: the action playing them, the fields of the first thing done with them that
+    // carry them, and the cards an action carries.
+    protected playTogether(factionId: number, cardIds: readonly number[]): GameAction {
+        const [cardId, ...more] = cardIds
+        if (cardId === undefined || more.length > 0) throw Error('This title plays one card')
+        return this.playAction(factionId, cardId)
+    }
+    protected carriedFields(cardIds: readonly number[]): Record<string, unknown> {
+        return { play: cardIds[0] }
+    }
+    protected carriedCards(action: GameAction): readonly number[] | undefined {
+        return carriesPlay(action) ? [action.play] : undefined
+    }
     // The action types that may carry the play of the card staged (@tabletop/card-territory's
     // carriedPlayFields): what may be done first with a card played from the hand.
     protected readonly carrierTypes: ReadonlySet<string> = new Set()
@@ -575,43 +592,53 @@ export abstract class CardTableSession<
 
     // ---- The card staged to play ----
 
-    // A card of the hand tapped to play: it rises out of the hand and its powers are offered, but
-    // it is sent only with the first thing done with it (carrierTypes), which carries it as
-    // `play`. Other players never see a card tried and put back. It holds only in the state it
+    // A card of the hand tapped to play, or several played together (playTogether): it rises out
+    // of the hand and its powers are offered, but it is sent only with the first thing done with it
+    // (carrierTypes), which carries it (carriedFields). Other players never see a card tried and put back. It holds only in the state it
     // was staged in, for the player who staged it.
     private staged: Stage | undefined = $state()
 
-    stagedCard: number | undefined = $derived.by(() => {
+    stagedCards: readonly number[] = $derived.by(() => {
         const staged = this.staged
         const state = this.gameState
         if (!staged || this.isViewingHistory || staged.playerId !== this.myPlayer?.id) {
-            return undefined
+            return NO_CARDS
         }
         if (staged.at !== state.actionCount || state.turn?.factionId !== staged.factionId) {
-            return undefined
+            return NO_CARDS
         }
-        if (!this.playsFrom(state)) return undefined
+        if (!this.playsFrom(state)) return NO_CARDS
         const hand = state.faction(staged.factionId).hand ?? []
-        return hand.includes(staged.cardId) ? staged.cardId : undefined
+        return staged.cardIds.every((cardId) => hand.includes(cardId)) ? staged.cardIds : NO_CARDS
     })
+
+    // The card staged on its own, if one is.
+    stagedCard: number | undefined = $derived(
+        this.stagedCards.length === 1 ? this.stagedCards[0] : undefined
+    )
 
     private readonly previewEngine = new GameEngine(this.runtime)
 
     // The shown state with the staged card played, and the actions that led there.
     private playPreview = $derived.by(() => {
-        const cardId = this.stagedCard
+        const cardIds = this.stagedCards
         const staged = this.staged
-        if (cardId === undefined || !staged) return undefined
-        return this.withPlay(this.gameState, this.actions, staged.factionId, cardId)
+        if (cardIds.length === 0 || !staged) return undefined
+        return this.withPlay(this.gameState, this.actions, staged.factionId, cardIds)
     })
 
     // A state and its actions with a card of the hand played, worked out here by the engine as
     // the player's own client applies an action (on the state projected for them, where hosted).
-    private withPlay(state: U, actions: readonly GameAction[], factionId: number, cardId: number) {
+    private withPlay(
+        state: U,
+        actions: readonly GameAction[],
+        factionId: number,
+        cardIds: readonly number[]
+    ) {
         const { game, perspective } = this.actionTarget
         try {
             const { processedActions, updatedState } = this.previewEngine.execute({
-                action: this.playAction(factionId, cardId),
+                action: this.playTogether(factionId, cardIds),
                 state: state.dehydrate(),
                 game,
                 perspective
@@ -659,18 +686,26 @@ export abstract class CardTableSession<
             this.validActionTypes.includes(this.playType)
     )
 
-    // Stages a card of the hand, or another in place of the one staged.
-    protected stage(cardId: number) {
+    // Stages a card of the hand, or cards played together, in place of any staged.
+    protected stage(...cardIds: number[]) {
         const faction = this.actingFaction
         const player = this.myPlayer
-        if (!faction || !player || !this.canStage || cardId === this.stagedCard) return
-        if (!(this.gameState.faction(faction.id).hand ?? []).includes(cardId)) return
+        if (!faction || !player || !this.canStage) return
+        const staged = this.stagedCards
+        if (
+            staged.length === cardIds.length &&
+            cardIds.every((cardId) => staged.includes(cardId))
+        ) {
+            return
+        }
+        const hand = this.gameState.faction(faction.id).hand ?? []
+        if (!cardIds.every((cardId) => hand.includes(cardId))) return
         this.clearPlay()
         this.handMotion.restage(() => {
             this.staged = {
                 playerId: player.id,
                 factionId: faction.id,
-                cardId,
+                cardIds,
                 at: this.gameState.actionCount
             }
         })
@@ -686,9 +721,9 @@ export abstract class CardTableSession<
     // Undo puts a staged card back, once nothing chosen for it is left to take back: it gives way
     // to the title's own choices (ownSelection), whichever was registered first.
     private readonly stagedSelection = this.registered({
-        hasManual: () => this.stagedCard !== undefined,
+        hasManual: () => this.stagedCards.length > 0,
         undo: () => {
-            if (this.stagedCard === undefined) return false
+            if (this.stagedCards.length === 0) return false
             if (this.titleChoices.some((manual) => manual())) return false
             this.unstage()
             return true
@@ -712,13 +747,13 @@ export abstract class CardTableSession<
         const putDown = this.putDownOnUndo
         this.putDownOnUndo = false
         this.restaging = undefined
-        if (putDown || !carriesPlay(action) || action.index === undefined || !action.playerId)
-            return
+        const cardIds = this.carriedCards(action)
+        if (putDown || !cardIds || action.index === undefined || !action.playerId) return
         if (!('factionId' in action) || typeof action.factionId !== 'number') return
         this.restaging = {
             playerId: action.playerId,
             factionId: action.factionId,
-            cardId: action.play,
+            cardIds,
             at: action.index
         }
     }
@@ -742,14 +777,14 @@ export abstract class CardTableSession<
     // so it stays where it is rather than sinking and rising again.
     handTarget(kind: string, to: U, toActions: readonly GameAction[]) {
         const stage = this.stageFor(kind, to)
-        const staged = stage && this.withPlay(to, toActions, stage.factionId, stage.cardId)
+        const staged = stage && this.withPlay(to, toActions, stage.factionId, stage.cardIds)
         return staged
             ? { state: staged.state, actions: staged.actions }
             : { state: to, actions: [...toActions] }
     }
 
     // Whether the card out of the hand may be put back: it is staged, none of its powers used.
-    canTakeBackPlay: boolean = $derived(this.stagedCard !== undefined)
+    canTakeBackPlay: boolean = $derived(this.stagedCards.length > 0)
 
     // Hand cards the viewer may tap now: the title's, or, while a card is staged, every one, to
     // stage in its place.
@@ -767,14 +802,16 @@ export abstract class CardTableSession<
     // The action that took up the card whose powers are being used, if Undo can reach it.
     protected cardTaken: GameAction | undefined = $derived.by(() => {
         if (!this.usingCardPowers) return undefined
-        return this.undoableTargets.find((action) => this.takesCard(action) || carriesPlay(action))
+        return this.undoableTargets.find(
+            (action) => this.takesCard(action) || this.carriedCards(action) !== undefined
+        )
     })
 
     // A tap away from every choice puts a staged card back; with none, it puts down the card
     // whose powers are being used, undoing back to before it was played or activated, so long as
     // Undo can still reach that far. Whether it did either.
     protected putDownTakenCard(): boolean {
-        if (this.stagedCard !== undefined) {
+        if (this.stagedCards.length > 0) {
             this.unstage()
             return true
         }

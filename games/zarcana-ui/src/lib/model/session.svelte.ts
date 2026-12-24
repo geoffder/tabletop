@@ -34,6 +34,8 @@ import {
     type HydratedZarcanaGameState,
     isFaceDown,
     isPayTribute,
+    carriesWildPair,
+    isDiscardForWild,
     isRevealBids,
     isBid,
     isActivateTerritory,
@@ -209,8 +211,10 @@ export class ZarcanaGameSession extends CardTableSession<
         if (!this.pickMode) return false
         if (this.picks.includes(cardId)) return true
         if (this.picks.length >= this.pickCount) return false
-        const [first] = this.picks
-        return this.pickMode !== 'wild' || first === undefined || sameSuit(first, cardId)
+        if (this.pickMode !== 'wild') return true
+        // Only cards that make a pair: with the one picked, or with any other in the hand.
+        const partners = this.picks.length > 0 ? this.picks : (this.myFaction?.hand ?? [])
+        return partners.some((other) => other !== cardId && sameSuit(other, cardId))
     }
 
     startWild() {
@@ -229,36 +233,39 @@ export class ZarcanaGameSession extends CardTableSession<
 
     tapHandCard(cardId: number) {
         if (!this.choosing) return
+        // Choosing the card is the bid.
+        if (this.pickMode === 'bid') {
+            this.bid(cardId)
+            return
+        }
         if (this.pickMode) {
             const picks = this.picks.includes(cardId)
                 ? this.picks.filter((pick) => pick !== cardId)
                 : this.pickable(cardId)
                   ? [...this.picks, cardId]
                   : this.picks
+            // The pair is staged as a card played is, sent with the first use of its wild power.
+            if (this.pickMode === 'wild' && picks.length === this.pickCount) {
+                this.clearSelections()
+                this.stage(...picks)
+                return
+            }
             this.pickSelection.set(withPicks(this.pickSelection.current, picks))
             return
         }
-        // Staged, not sent: the first use, skip or turn-over carries it (stagedCard)
+        // Staged, not sent: the first use, skip or turn-over carries it (stagedCards)
         if (this.canTakeBackPlay || this.canPlay) this.stage(cardId)
     }
 
-    bid(holdBack: boolean) {
+    // A card bid, or none to hold back.
+    bid(cardId?: number) {
         const faction = this.myFaction
-        const [cardId] = this.picks
         if (!faction || !this.canBid) return
         this.act(
             this.createPlayerAction(Bid, {
                 factionId: faction.id,
-                ...(holdBack || cardId === undefined ? {} : { cardId })
+                ...(cardId === undefined ? {} : { cardId })
             })
-        )
-    }
-
-    discardForWild() {
-        const faction = this.myFaction
-        if (!faction || this.picks.length !== 2) return
-        this.act(
-            this.createPlayerAction(DiscardForWild, { factionId: faction.id, cardIds: this.picks })
         )
     }
 
@@ -633,6 +640,21 @@ export class ZarcanaGameSession extends CardTableSession<
         return this.createPlayerAction(PlayCard, { factionId, cardId })
     }
 
+    // Two cards played together are discarded for a wild power.
+    protected override playTogether(factionId: number, cardIds: readonly number[]): GameAction {
+        return cardIds.length === 2
+            ? this.createPlayerAction(DiscardForWild, { factionId, cardIds: [...cardIds] })
+            : super.playTogether(factionId, cardIds)
+    }
+
+    protected override carriedFields(cardIds: readonly number[]): Record<string, unknown> {
+        return cardIds.length === 2 ? { wildPair: cardIds } : super.carriedFields(cardIds)
+    }
+
+    protected override carriedCards(action: GameAction): readonly number[] | undefined {
+        return carriesWildPair(action) ? action.wildPair : super.carriedCards(action)
+    }
+
     protected override playsFrom(state: HydratedZarcanaGameState): boolean {
         return state.machineState === MachineState.ChoosingOption
     }
@@ -649,7 +671,7 @@ export class ZarcanaGameSession extends CardTableSession<
     }
 
     protected takesCard(action: GameAction): boolean {
-        return isPlayCard(action) || isActivateTerritory(action)
+        return isPlayCard(action) || isDiscardForWild(action) || isActivateTerritory(action)
     }
 
     protected get usingCardPowers(): boolean {
@@ -675,6 +697,9 @@ export class ZarcanaGameSession extends CardTableSession<
     inPlayOf(state: HydratedZarcanaGameState, actions: readonly GameAction[]): InPlay {
         return inPlayOf(state, actions)
     }
+
+    // Whether the power being used is the wild one two cards were discarded for.
+    usingWildPair: boolean = $derived.by(() => this.inPlay.joined !== undefined)
 
     private inPlay: InPlay = $derived(this.inPlayOf(this.turnState, this.turnActions))
 

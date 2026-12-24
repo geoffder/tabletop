@@ -106,6 +106,39 @@ describe('a play carried by the step after it', () => {
     })
 })
 
+// Two rods discarded for a wild power, used as a rod.
+const wildPair = [ROD + 1, ROD + 2]
+const doubles: PositionSetup = { ...rods, hands: [[...wildPair, CUP + 1], [CUP + 2]] }
+
+describe('a pair discarded for a wild power, carried by the step after it', () => {
+    it('discards the pair and uses the power in one action, or skips it', () => {
+        const { game, state } = position(doubles)
+        const discard = { type: ActionType.DiscardForWild, cardIds: wildPair }
+        const discarded = onHost(game, state, discard).updatedState
+        const steps: Fields[] = [
+            { type: ActionType.UsePower, use: move },
+            { type: ActionType.SkipPower }
+        ]
+        for (const step of steps) {
+            const separate = onHost(game, discarded, step).updatedState
+            const carried = onHost(game, state, { ...step, wildPair }).updatedState
+            expect(outcome(carried)).toEqual(outcome(separate))
+            expect(carried.discard).toEqual(wildPair)
+        }
+    })
+
+    it('is refused for cards of two suits, a card not held, or beside a card played', () => {
+        const { game, state } = position(doubles)
+        const refused = (fields: Record<string, unknown>) =>
+            expect(() =>
+                onHost(game, state, { type: ActionType.UsePower, use: move, ...fields })
+            ).toThrow()
+        refused({ wildPair: [ROD + 1, CUP + 1] })
+        refused({ wildPair: [ROD + 1, ROD + 3] })
+        refused({ wildPair, play: CUP + 1 })
+    })
+})
+
 // A step taken both as the host takes it and as the player's own client applies it ahead of the
 // host: on the state projected for them, under the projected execution guard. The client's result
 // is the host's, as that player sees it; an action the host refuses, the client refuses too,
@@ -144,6 +177,10 @@ describe("a player's own client applying a carried play ahead of the host", () =
 
     it('plays a card with its power skipped', () => {
         onBothSides(rods, { type: ActionType.SkipPower, play: ROD + 1 }).same()
+    })
+
+    it('discards a pair with its wild power used', () => {
+        onBothSides(doubles, { type: ActionType.UsePower, use: move, wildPair }).same()
     })
 
     it('refuses a play carried by a step the card does not lead to', () => {
