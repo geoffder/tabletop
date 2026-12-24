@@ -122,7 +122,7 @@
                 (session.isViewingHistory ? 'The game begins' : 'Bidding for first place')}</span
         >
     {:else if machineState === MachineState.Bidding}
-        <span>{factionNote}Choose a card to bid for turn order</span>
+        <span>{factionNote}Blind bid a card for turn order</span>
     {:else if machineState === MachineState.TakingBidCards}
         {@const room = session.actingFaction?.room() ?? 0}
         <span
