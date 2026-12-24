@@ -186,8 +186,10 @@ describe('a pyramid grown on a crowded card', () => {
     const card = cardFootprint(layout, { x: 0, y: 0 })
     const facings = [Facing.North, Facing.Up, Facing.South]
     const poses = facings.map((facing) => poseOfFacing(facing))
+    // The coins at their smallest, where a layout made afresh swaps the small and the large.
+    const coinSize = COIN_SIZE_RANGE.min
     const keepOff: KeepOff = {
-        clear: coinZone(card, 3, coinEdge(TILTED_VIEW.tilt, 1), 1),
+        clear: coinZone(card, 3, coinEdge(TILTED_VIEW.tilt, coinSize), coinSize),
         spare: nameZone(card),
         rises: poses.map((pose) => (pose.kind === 'star' ? 1.3 : 0.45)),
         tips: poses.map((pose) =>

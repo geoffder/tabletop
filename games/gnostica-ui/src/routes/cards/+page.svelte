@@ -23,8 +23,14 @@
             (cardId) => !pips || indexMark(cardId) !== undefined
         )
     )
-    // The corner numbers (?indices=1).
-    const indices = $derived(params.get('indices') === '1')
+    // The corner numbers, as figures (?indices=1) or Roman numerals (?indices=roman).
+    const indices = $derived(
+        params.get('indices') === '1'
+            ? 'figures'
+            : params.get('indices') === 'roman'
+              ? 'numerals'
+              : undefined
+    )
     const size = $derived(
         square ? { width: SQUARE_SIDE, height: SQUARE_SIDE } : { width: 140, height: 240 }
     )
@@ -44,7 +50,7 @@
     })
     const pipNames = $derived(params.get('pipNames') !== '0')
     // The tarot art in place of the minimal faces (?faces=tarot), and the coins' size and
-    // thickness (?coinSize=1.45&coinThickness=0.28).
+    // thickness (?coinSize=1.2&coinThickness=0.28).
     const plain = $derived(params.get('faces') !== 'tarot')
     afterNavigate(({ to }) => {
         const given = to?.url.searchParams
