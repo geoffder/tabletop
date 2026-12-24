@@ -1,4 +1,5 @@
 import type { MachineContext } from '@tabletop/common'
+import { drawsLeft } from '../actions/drawCards.js'
 import { ScoreGame } from '../actions/scoreGame.js'
 import { MachineState } from '../definition/states.js'
 import type { HydratedZarcanaGameState } from '../model/gameState.js'
@@ -16,18 +17,23 @@ export function beginTurn(state: HydratedZarcanaGameState, factionId: number): M
     return MachineState.ChoosingOption
 }
 
-// Once the option's powers are used: the Emperor's tribute, the next power, the High
-// Priestess's extra turn, or the next colour's turn.
+// Once the option or a power is done: the Emperor's tribute, another card drawn one at a time,
+// the next power, the High Priestess's extra turn, or the next colour's turn.
 export function afterOption(
     state: HydratedZarcanaGameState,
     context: MachineContext<HydratedZarcanaGameState>
 ): MachineState {
     const turn = state.currentTurn()
     if (state.tribute) return MachineState.PayingTribute
+    if (turn.drawing) {
+        if (drawsLeft(state, turn.factionId) > 0) return MachineState.Drawing
+        turn.drawing = undefined
+    }
     if (turn.frames.length > 0) return MachineState.UsingPowers
     if (turn.extraTurns > 0) {
         turn.extraTurns -= 1
         turn.optionTaken = false
+        turn.drawing = undefined
         return MachineState.ChoosingOption
     }
     return endTurn(state, context)

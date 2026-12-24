@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { assert, type GameAction, GameResult } from '@tabletop/common'
 import { Facing, Major, minorCard, PAGE, PyramidSize, Suit } from '@tabletop/card-territory'
+import { drawsLeft } from '../actions/drawCards.js'
 import { ActionType } from './actions.js'
 import { Length } from './config.js'
 import { ZarcanaRuntime } from './runtime.js'
@@ -173,15 +174,37 @@ describe('the turn', () => {
         fails(() => act(busy.game, busy.state, { type: ActionType.Start, x: 0, y: 0 }))
     })
 
-    it('draws up to three, never past six in the hand', () => {
+    it('draws one card at a time, up to three, never past six in the hand', () => {
+        const draw = { type: ActionType.DrawCards, revealsInfo: true }
         const { game, state } = position({
             territories: square([CUP]),
             hands: [[1, 2, 3, 4], []]
         })
-        fails(() => act(game, state, { type: ActionType.DrawCards, count: 3, revealsInfo: true }))
-        const after = act(game, state, { type: ActionType.DrawCards, count: 2, revealsInfo: true })
-        expect(after.factions[0]?.handCount).toBe(6)
-        expect(hydrate(after).currentTurn().factionId).toBe(1)
+        fails(() => act(game, state, { type: ActionType.DrawCards }))
+        const one = act(game, state, draw)
+        expect(one.factions[0]?.handCount).toBe(5)
+        expect(one.machineState).toBe(MachineState.Drawing)
+        // Once drawing, nothing else may be done.
+        fails(() => act(game, one, { type: ActionType.Pass }))
+        fails(() => act(game, one, { type: ActionType.Reorient, facings: [] }))
+        // The sixth card fills the hand and ends the turn.
+        const two = act(game, one, draw)
+        expect(two.factions[0]?.handCount).toBe(6)
+        expect(hydrate(two).currentTurn().factionId).toBe(1)
+        expect(two.machineState).toBe(MachineState.ChoosingOption)
+    })
+
+    it('ends the turn after three cards drawn, or when the player stops', () => {
+        const draw = { type: ActionType.DrawCards, revealsInfo: true }
+        const { game, state } = position({ territories: square([CUP]), hands: [[], []] })
+        fails(() => act(game, state, { type: ActionType.EndTurn }))
+        const one = act(game, state, draw)
+        const stopped = act(game, one, { type: ActionType.EndTurn })
+        expect(stopped.factions[0]?.handCount).toBe(1)
+        expect(hydrate(stopped).currentTurn().factionId).toBe(1)
+        const three = act(game, act(game, one, draw), draw)
+        expect(three.factions[0]?.handCount).toBe(3)
+        expect(hydrate(three).currentTurn().factionId).toBe(1)
     })
 
     it('discards two of a suit, or two trumps, for a wild power', () => {
@@ -457,23 +480,35 @@ describe('major arcana', () => {
         expect(hydrate(paid).currentTurn().factionId).toBe(1)
     })
 
-    it('gives the High Priestess two cards and another turn, without herself', () => {
+    it('gives the High Priestess two cards, one at a time, and another turn, without herself', () => {
         const { game, state } = position({
             territories: square([Major.HighPriestess, CUP]),
             pyramids: [pyramid(small(0), 0, 0)],
             hands: [[], []]
         })
         const activated = act(game, state, { type: ActionType.ActivateTerritory, x: 0, y: 0 })
-        const drawn = use(
-            game,
-            activated,
-            { kind: UseKind.Draw, minionId: small(0), count: 2 },
-            true
-        )
+        const draw = (count: number): PowerUse => ({
+            kind: UseKind.Draw,
+            minionId: small(0),
+            count
+        })
+        fails(() => use(game, activated, draw(2), true))
+        const one = use(game, activated, draw(1), true)
+        expect(one.machineState).toBe(MachineState.Drawing)
+        expect(one.factions[0]?.handCount).toBe(1)
+        fails(() => act(game, one, { type: ActionType.Pass }))
+        const drawn = act(game, one, { type: ActionType.DrawCards, revealsInfo: true })
         expect(drawn.machineState).toBe(MachineState.ChoosingOption)
         expect(hydrate(drawn).currentTurn().factionId).toBe(0)
         expect(drawn.factions[0]?.handCount).toBe(2)
         fails(() => act(game, drawn, { type: ActionType.ActivateTerritory, x: 0, y: 0 }))
+        // Stopping after one card still gives the turn, which may draw three of its own.
+        const stopped = act(game, one, { type: ActionType.EndTurn })
+        expect(stopped.machineState).toBe(MachineState.ChoosingOption)
+        expect(hydrate(stopped).currentTurn().factionId).toBe(0)
+        const option = act(game, stopped, { type: ActionType.DrawCards, revealsInfo: true })
+        expect(option.machineState).toBe(MachineState.Drawing)
+        expect(drawsLeft(hydrate(option), 0)).toBe(2)
     })
 
     it('has the Fool play two cards from the draw pile, which must be used if they can', () => {

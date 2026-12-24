@@ -3,6 +3,8 @@ export enum MachineState {
     Bidding = 'Bidding',
     // The turn's one option.
     ChoosingOption = 'ChoosingOption',
+    // Cards drawn one at a time: another, or the turn ends.
+    Drawing = 'Drawing',
     // The power of the card being used.
     UsingPowers = 'UsingPowers',
     // The colour the Emperor attacked chooses the cards it hands over.

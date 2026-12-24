@@ -13,7 +13,7 @@ import { Power } from './powers.js'
 import {
     copyable,
     devilSpaces,
-    drawLimit,
+    drawAtOnce,
     isLegalUse,
     type PowerUse,
     recallLimit,
@@ -119,7 +119,7 @@ function* usesBy(
             }
             return
         case UseKind.Draw:
-            yield { kind, minionId, count: drawLimit(state, power) }
+            yield { kind, minionId, count: drawAtOnce(state, power) }
             return
         case UseKind.Recall:
             for (let count = recallLimit(state); count >= 1; count--) {

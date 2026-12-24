@@ -14,7 +14,7 @@ import { ZarcanaRuntime } from '../runtime.js'
 import { ZarcanaInfo } from '../info.js'
 import { MachineState } from '../states.js'
 import { ActionType } from '../actions.js'
-import { DRAW_OPTION } from '../../actions/drawCards.js'
+import { drawsLeft } from '../../actions/drawCards.js'
 import { HydratedActivateTerritory } from '../../actions/activateTerritory.js'
 import { type ZarcanaProjectedState, HydratedZarcanaGameState } from '../../model/gameState.js'
 import { legalUses } from '../../model/candidates.js'
@@ -127,6 +127,11 @@ export function chooseAction(
         }
         case MachineState.ChoosingOption:
             return optionAction(state, base, random)
+        // Drawing on, one card at a time, mostly to the most it may.
+        case MachineState.Drawing:
+            return drawsLeft(state, faction.id) > 0 && random() < 0.8
+                ? userAction({ ...base, type: ActionType.DrawCards, revealsInfo: true })
+                : userAction({ ...base, type: ActionType.EndTurn })
         default:
             return undefined
     }
@@ -157,15 +162,9 @@ function optionAction(
     if (state.mayCallEnd() && (leading ? random() < 0.5 : random() < 0.05)) {
         return userAction({ ...base, type: ActionType.CallEnd })
     }
-    const drawCount = Math.min(DRAW_OPTION, state.handRoom(faction.id), state.drawableCount())
     const draw = () =>
-        drawCount > 0
-            ? userAction({
-                  ...base,
-                  type: ActionType.DrawCards,
-                  count: drawCount,
-                  revealsInfo: true
-              })
+        drawsLeft(state, faction.id) > 0
+            ? userAction({ ...base, type: ActionType.DrawCards, revealsInfo: true })
             : userAction({ ...base, type: ActionType.Pass })
     if (!state.hasPyramids(faction.id)) {
         const territory = pick(state.board.territories)

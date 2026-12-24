@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { cardName, STOCK, UseKind } from '@tabletop/zarcana'
+    import { cardName, drawLimit, Power, STOCK, UseKind } from '@tabletop/zarcana'
     import { PyramidSize, sizeName } from '@tabletop/card-territory'
     import {
         ASK,
@@ -22,7 +22,6 @@
     // The turn as the player decides it: with a card staged to play, its power's prompts.
     const state = $derived(session.turnState)
     const frame = $derived(state.currentFrame())
-    const drawCounts = $derived(Array.from({ length: session.drawRoom }, (_, index) => index + 1))
     const nameOf = (factionId: number) => session.factionLabel(factionId)
     // The final scores, the winners' first.
     const scores = $derived(
@@ -153,10 +152,8 @@
         <span>Place a small pyramid on any territory</span>
     {:else if session.isChoosingOption}
         <span
-            >Activate a card you're on, play from hand, or {#if drawCounts.length > 0}draw
-                {#each drawCounts as count (count)}{@render button(String(count), () =>
-                        session.draw(count)
-                    )}{/each}{:else}{@render button('Pass', () => session.pass(), true)}{/if}
+            >Activate a card you're on, play from hand, or
+            {#if session.canDraw}{@render button('Draw', () => session.draw())}{/if}
             {#if session.canReorient}{@render button('Turn pyramids', () =>
                     session.startReorient()
                 )}{/if}
@@ -164,9 +161,20 @@
                     session.startWild()
                 )}{/if}
             {#if session.canCallEnd}{@render button('Call the end', () => session.callEnd())}{/if}
-            {#if drawCounts.length > 0}{@render button('Pass', () => session.pass(), true)}{/if}
+            {@render button('Pass', () => session.pass(), true)}
             {#if state.turn && state.turn.extraTurns > 0}<em class="note">(another turn to come)</em
                 >{/if}</span
+        >
+    {:else if session.isDrawing}
+        <!-- After the High Priestess's cards comes the turn she grants, so not End turn. -->
+        <span
+            >You may {@render button('Draw', () => session.draw())}
+            {session.drawRoom === 1 ? 'one' : 'two'} more
+            {@render button(
+                state.turn?.drawing?.priestess ? 'Done' : 'End turn',
+                () => session.endTurn(),
+                true
+            )}</span
         >
     {:else if frame}
         {@const coin = powerCoin(frame.power)}
@@ -238,6 +246,8 @@
                             if (choice) session.chooseUse(choice)
                         }}
                     />
+                    {#if frame.power === Power.HighPriestess && session.listedChoices.some((choice) => choice.use.kind === UseKind.Draw)}up
+                        to {drawLimit(state, Power.HighPriestess)}{/if}
                     <!-- A trade shows the other hand, so it is never taken back. -->
                     {#if session.listedChoices.some((choice) => choice.use.kind === UseKind.Trade)}
                         {@render noUndo()}
