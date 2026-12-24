@@ -483,7 +483,7 @@ function checkMove(state: HydratedGnosticaGameState, use: UseOf<UseKind.Move>): 
 
 // The Moon's rod may fill a space past three when its sword can then destroy a pyramid there.
 function moonCanThin(state: HydratedGnosticaGameState, use: UseOf<UseKind.Move>, end: Space) {
-    const trial = state.trialCopy()
+    const trial = state.trialCopy(state.currentTurn().factionId)
     applyMove(trial, use)
     trial.advance(1)
     return trial.minionIds().some((minionId) =>

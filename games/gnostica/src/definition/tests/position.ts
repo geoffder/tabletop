@@ -21,6 +21,19 @@ import {
 
 export const SPOT = (suit: Suit, rank = 2) => minorCard(suit, rank)
 
+// A 3×3 board of spot cards with `centre` in the middle.
+export function grid(centre: number = SPOT(Suit.Cups, 9)) {
+    const fillers = [3, 4, 5, 6, 7, 8, 10, 3].map((rank, index) =>
+        minorCard([Suit.Discs, Suit.Swords][index % 2] ?? Suit.Discs, rank)
+    )
+    const cards = [...fillers.slice(0, 4), centre, ...fillers.slice(4)]
+    return cards.map((cardId, index) => ({
+        x: (index % 3) - 1,
+        y: Math.floor(index / 3) - 1,
+        cardId
+    }))
+}
+
 export type PositionSetup = {
     players?: number
     config?: GameConfig

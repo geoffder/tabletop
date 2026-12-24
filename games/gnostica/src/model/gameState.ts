@@ -405,9 +405,33 @@ export class HydratedGnosticaGameState
         this.activePlayerIds = []
     }
 
-    // A copy to try a use on without touching this state.
-    trialCopy(): HydratedGnosticaGameState {
-        return new HydratedGnosticaGameState(this.dehydrate())
+    // A copy to try a step on without touching this state. It holds only what a step may read
+    // wherever it runs, so a player's own client can try it too when it applies an action ahead
+    // of the host, on the state projected for that player (docs/hidden-information.md, "Local
+    // execution"): the public state, and the hand and bid of `actor`, the colour acting, whose
+    // player knows them. It leaves out the draw pile's cards, the other colours' hands and bids
+    // and the protected randomness, so a trial never draws or rolls; reading another colour's
+    // hand in one throws (HydratedFaction.knownHand). Each field is read by name: a state guarded
+    // for projected execution will not list its fields where a protected one may be left out.
+    trialCopy(actor: number): HydratedGnosticaGameState {
+        const data = {
+            ...picked<HydratedGnosticaGameState, TrialField>(this, TRIAL_FIELDS),
+            turnManager: this.turnManager.dehydrate(),
+            board: this.board.dehydrate(),
+            deck: { items: [], remaining: this.deck.remaining },
+            factions: this.factions.map((faction) => ({
+                ...picked(faction, FACTION_FIELDS),
+                // Spread, as the guard gives a protected value it permits as a view that cannot
+                // be cloned.
+                ...(faction.id === actor
+                    ? { hand: [...faction.knownHand()], ...picked(faction, ['bid']) }
+                    : {})
+            }))
+        }
+        if (!GnosticaProjectedStateValidator.Check(data)) {
+            throw Error('A trial copy holds a whole state')
+        }
+        return new HydratedGnosticaGameState(data)
     }
 
     handRoom(factionId: number): number {
@@ -418,4 +442,54 @@ export class HydratedGnosticaGameState
         const pyramid = this.board.requirePyramid(pieceId)
         return { x: pyramid.x, y: pyramid.y }
     }
+}
+
+// What a trial copy takes of the state as it is (HydratedGnosticaGameState.trialCopy): all but
+// the turn manager and board, which it dehydrates, the draw pile, the colours and the secrets.
+const TRIAL_FIELDS = [
+    'systemVersion',
+    'id',
+    'gameId',
+    'players',
+    'activePlayerIds',
+    'actionCount',
+    'actionChecksum',
+    'prng',
+    'machineState',
+    'result',
+    'canContinue',
+    'winningPlayerIds',
+    'discard',
+    'bidPool',
+    'turn',
+    'challenge',
+    'positions',
+    'refreshFor',
+    'target',
+    'starWheel',
+    'endReason'
+] as const satisfies readonly (keyof HydratedGnosticaGameState)[]
+type TrialField = (typeof TRIAL_FIELDS)[number]
+
+// What a trial copy takes of each colour; of the colour acting, its hand and bid as well.
+const FACTION_FIELDS = [
+    'id',
+    'playerId',
+    'color',
+    'team',
+    'playerSeat',
+    'handCount',
+    'hasBid',
+    'eliminated',
+    'zodiac'
+] as const satisfies readonly (keyof HydratedFaction)[]
+
+// The named fields of `source` that are set, each read by name.
+function picked<T extends object, K extends keyof T>(source: T, keys: readonly K[]) {
+    const fields: Partial<Pick<T, K>> = {}
+    for (const key of keys) {
+        const value = source[key]
+        if (value !== undefined) fields[key] = value
+    }
+    return fields
 }

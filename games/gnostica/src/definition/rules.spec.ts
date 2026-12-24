@@ -12,7 +12,7 @@ import { MachineState } from './states.js'
 import { ActionType } from './actions.js'
 import type { PowerUse } from '../model/uses.js'
 import { Repetition, Sides } from './config.js'
-import { pyramid, SPOT, Table } from './tests/position.js'
+import { grid, pyramid, SPOT, Table } from './tests/position.js'
 import {
     actionBase,
     createGame,
@@ -40,19 +40,6 @@ const CUPS = (rank = 2) => minorCard(Suit.Cups, rank)
 const RODS = (rank = 2) => minorCard(Suit.Rods, rank)
 const DISCS = (rank = 2) => minorCard(Suit.Discs, rank)
 const SWORDS = (rank = 2) => minorCard(Suit.Swords, rank)
-
-// A 3×3 board of spot cards with `centre` in the middle.
-function grid(centre: number = SPOT(Suit.Cups, 9)) {
-    const fillers = [3, 4, 5, 6, 7, 8, 10, 3].map((rank, index) =>
-        minorCard([Suit.Discs, Suit.Swords][index % 2] ?? Suit.Discs, rank)
-    )
-    const cards = [...fillers.slice(0, 4), centre, ...fillers.slice(4)]
-    return cards.map((cardId, index) => ({
-        x: (index % 3) - 1,
-        y: Math.floor(index / 3) - 1,
-        cardId
-    }))
-}
 
 describe('the table', () => {
     it('counts only orthogonal neighbours of a territory as wasteland', () => {
