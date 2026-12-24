@@ -73,3 +73,7 @@ Permission granted by Cole Wehrle to Justin Waugh for non-commercial use of Pax 
 ### Mexica
 
 Permission granted by Wolfgang Kramer to Geoff deRosenroll on 2026-12-03 for a non-commercial online implementation of Mexica
+
+### Streetcar Suburb
+
+Permission granted by Drew Edwards to Geoff deRosenroll on 2026-12-19 for non-commercial use of Streetcar Suburb when hosted on https://boardtogether.games
