@@ -134,7 +134,9 @@
 
     async function drawCompare() {
         const styles = { ...GLASS_STYLES, ...HABITAT_STYLES }
-        for (const style of Object.keys(styles).filter((key) => key !== 'crystal')) {
+        for (const style of Object.keys(styles).filter(
+            (key) => key === 'deep' || key in HABITAT_STYLES
+        )) {
             for (const view of [TILTED_VIEW, FLAT_VIEW]) {
                 for (const guild of GUILDS) {
                     const url = composed(view, guild, style)

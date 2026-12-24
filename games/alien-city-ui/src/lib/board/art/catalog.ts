@@ -18,7 +18,7 @@ import {
 import type { Raster } from './noise.js'
 import { drawPyramid, paintPyramid, pyramidShadow, type PyramidColor } from './pyramid.js'
 import { domeRaster } from './glass.js'
-import { habitatRaster } from './habitat.js'
+import { habitatRaster, HABITAT_STYLES } from './habitat.js'
 import { emblemRaster, faceRaster, frameRaster, shadowRaster, tileRaster } from './city.js'
 import { FRAME_PIXELS, PIECE_PIXELS, TILE_PIXELS } from './light.js'
 import type { Point } from '@tabletop/common'
@@ -146,16 +146,25 @@ export function* pieceLooks(): Generator<Look> {
     }
 }
 
-// How the domes are drawn: as glass habitats over a cluster of buildings, or as solid glass.
-const DOME_DESIGN: 'habitat' | 'solid' = 'habitat'
+// How the domes are drawn: a shell of glass in a coloured collar, empty or over a cluster of
+// buildings, or solid glass.
+const DOME_DESIGN: 'bubble' | 'habitat' | 'solid' = 'bubble'
 
 export function* domeLooks(view: BoardView): Generator<Look> {
-    const draw = DOME_DESIGN === 'habitat' ? habitatRaster : domeRaster
     for (const color of DOME_COLORS) {
         for (const ground of GUILDS) {
             yield {
                 name: domeLook(color, ground, view),
-                raster: draw(view, color, ground, PIECE_PIXELS)
+                raster:
+                    DOME_DESIGN === 'solid'
+                        ? domeRaster(view, color, ground, PIECE_PIXELS)
+                        : habitatRaster(
+                              view,
+                              color,
+                              ground,
+                              PIECE_PIXELS,
+                              HABITAT_STYLES[DOME_DESIGN]
+                          )
             }
         }
     }
