@@ -1,4 +1,5 @@
 import { type HydratedAction, type MachineStateHandler, MachineContext } from '@tabletop/common'
+import { carriesPlay } from '@tabletop/card-territory'
 import { HydratedSkipPower, isSkipPower } from '../actions/skipPower.js'
 import { HydratedTurnOverCard, isTurnOverCard } from '../actions/turnOverCard.js'
 import { HydratedUsePower, isUsePower } from '../actions/usePower.js'
@@ -16,6 +17,15 @@ export class UsingPowersStateHandler implements MachineStateHandler<
     HydratedZarcanaGameState
 > {
     isValidAction(
+        action: HydratedAction,
+        context: MachineContext<HydratedZarcanaGameState>
+    ): action is PowerAction {
+        // A card is played only as the turn's option
+        return !carriesPlay(action) && this.acceptsStep(action, context)
+    }
+
+    // Whether the action takes the step the power is at, whatever card it carries.
+    acceptsStep(
         action: HydratedAction,
         context: MachineContext<HydratedZarcanaGameState>
     ): action is PowerAction {

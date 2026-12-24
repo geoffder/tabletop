@@ -7,6 +7,7 @@ import { FactionId } from '../model/board.js'
 import { CardId } from '../model/cards.js'
 import { Power } from '../model/powers.js'
 import { isTurnFaction } from './acting.js'
+import { CarriedPlay, playCarried } from './playCard.js'
 
 export type TurnOverCardMetadata = Type.Static<typeof TurnOverCardMetadata>
 export const TurnOverCardMetadata = Type.Object({ cardId: Type.Optional(CardId) })
@@ -23,7 +24,8 @@ export const TurnOverCard = Type.Evaluate(
             factionId: FactionId,
             revealsInfo: Type.Literal(true),
             metadata: Type.Optional(TurnOverCardMetadata)
-        })
+        }),
+        CarriedPlay
     ])
 )
 
@@ -42,6 +44,7 @@ export class HydratedTurnOverCard
     declare factionId: number
     declare revealsInfo: true
     declare metadata?: TurnOverCardMetadata
+    declare play?: number
 
     constructor(data: TurnOverCard) {
         super(data, TurnOverCardValidator)
@@ -53,6 +56,7 @@ export class HydratedTurnOverCard
     }
 
     apply(state: HydratedZarcanaGameState) {
+        playCarried(state, this)
         if (!this.isValid(state)) throw Error('Invalid TurnOverCard action')
         const [cardId] = state.drawCards(1)
         state.finishUse(undefined)
