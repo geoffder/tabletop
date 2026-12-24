@@ -1,0 +1,221 @@
+{
+    "game": {
+        "id": "scenario-green-bonus",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "alien-city",
+        "deleted": false,
+        "name": "Green bonus",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "userId": "owner",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bob",
+                "userId": "other",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {
+            "blackPlayer": "Creator"
+        },
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 3367980177,
+        "activePlayerIds": ["player-2"],
+        "createdAt": "2026-12-24T06:39:31.681Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2026-12-24T06:39:31.681Z",
+        "progress": {
+            "fraction": 0,
+            "label": "0 of 38 built"
+        }
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "0alG3mFcrMQIhBOU71Hdd",
+        "gameId": "scenario-green-bonus",
+        "seed": 3367980177,
+        "prng": {
+            "seed": 3367980177,
+            "invocations": 40
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "033aacbe6212a2c9bee0cb5c71682e564dd13d1188be676e6f5a533a83f821c3",
+            "invocations": 0
+        },
+        "masterSeed": "0123456789abcdef0123456789abcdef",
+        "activePlayerIds": ["player-2"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "black"
+            },
+            {
+                "playerId": "player-2",
+                "color": "white"
+            }
+        ],
+        "machineState": "Building",
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-2",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2"],
+            "turnCounts": {
+                "player-1": 4,
+                "player-2": 3
+            },
+            "seriesKeeps": "latest"
+        },
+        "board": {
+            "tiles": [
+                {
+                    "guild": "blue",
+                    "icon": 3
+                },
+                {
+                    "guild": "black",
+                    "icon": 0
+                },
+                {
+                    "guild": "black",
+                    "icon": 1
+                },
+                {
+                    "guild": "black",
+                    "icon": 1
+                },
+                {
+                    "guild": "blue",
+                    "icon": 2
+                },
+                {
+                    "guild": "red",
+                    "icon": 2
+                },
+                {
+                    "guild": "green",
+                    "icon": 0
+                },
+                {
+                    "guild": "green",
+                    "icon": 1
+                },
+                {
+                    "guild": "blue",
+                    "icon": 3
+                },
+                {
+                    "guild": "blue",
+                    "icon": 3
+                },
+                {
+                    "guild": "red",
+                    "icon": 3
+                },
+                {
+                    "guild": "red",
+                    "icon": 1
+                },
+                {
+                    "guild": "black",
+                    "icon": 3
+                },
+                {
+                    "guild": "green",
+                    "icon": 0
+                },
+                {
+                    "guild": "green",
+                    "icon": 2
+                },
+                {
+                    "guild": "red",
+                    "icon": 2
+                },
+                {
+                    "guild": "black",
+                    "icon": 0
+                },
+                {
+                    "guild": "blue",
+                    "icon": 1
+                },
+                {
+                    "guild": "red",
+                    "icon": 3
+                },
+                {
+                    "guild": "green",
+                    "icon": 1
+                }
+            ],
+            "buildings": [
+                {
+                    "id": 24,
+                    "lot": 51
+                },
+                {
+                    "id": 0,
+                    "lot": 55
+                },
+                {
+                    "id": 19,
+                    "lot": 4
+                },
+                {
+                    "id": 1,
+                    "lot": 54
+                },
+                {
+                    "id": 29,
+                    "lot": 74
+                },
+                {
+                    "id": 5,
+                    "lot": 59
+                },
+                {
+                    "id": 25,
+                    "lot": 12
+                }
+            ],
+            "caps": [
+                {
+                    "id": 3,
+                    "towerId": 24
+                },
+                {
+                    "id": 0,
+                    "towerId": 0
+                },
+                {
+                    "id": 1,
+                    "towerId": 19
+                },
+                {
+                    "id": 4,
+                    "towerId": 5
+                }
+            ]
+        }
+    },
+    "actions": []
+}
