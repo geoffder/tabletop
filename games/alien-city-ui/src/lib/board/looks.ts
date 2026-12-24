@@ -1,6 +1,6 @@
 import { Guild, type Side } from '@tabletop/alien-city'
 import type { BoardView } from './view.js'
-import type { GlassColor } from './art/glass.js'
+import type { DomeGround, GlassColor } from './art/glass.js'
 
 // The names the pre-rendered looks are saved under, a set for each view.
 
@@ -27,7 +27,7 @@ export function capShadowLook(view: BoardView): string {
     return `shadow-cap${suffix(view)}`
 }
 
-export function domeLook(color: GlassColor | Guild, ground: Guild, view: BoardView): string {
+export function domeLook(color: GlassColor | Guild, ground: DomeGround, view: BoardView): string {
     return `dome-${color}-on-${ground}${suffix(view)}`
 }
 

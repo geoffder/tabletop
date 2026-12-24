@@ -3,7 +3,7 @@
     import type { HistoryEntry } from '$lib/history/historyEntries.js'
     import { entrySegments } from '$lib/history/entryText.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import StructureIcon from './StructureIcon.svelte'
+    import PieceIcon from './PieceIcon.svelte'
 
     let { entry, brief = false }: { entry: HistoryEntry; brief?: boolean } = $props()
 
@@ -22,10 +22,10 @@
                     class="lot">{segment.lot}</span
                 >{:else if segment.kind === 'player'}<span class="name"
                     >{nameOf(segment.playerId)}</span
-                >{:else}<StructureIcon
+                >{:else}<PieceIcon
                     kind={segment.structure}
                     color={segment.guild}
-                    size={brief ? 15 : 14}
+                    height={brief ? 21 : 18}
                 />{/if}{/each}</span
     >{/if}
 
