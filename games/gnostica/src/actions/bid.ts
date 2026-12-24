@@ -46,7 +46,6 @@ export class HydratedBid extends HydratableAction<typeof Bid> implements Bid {
         if (!this.isValid(state)) throw Error('Invalid Bid action')
         const faction = state.faction(this.factionId)
         faction.takeFromHand([this.cardId])
-        faction.bid = this.cardId
-        faction.hasBid = true
+        faction.sealBid(this.cardId)
     }
 }

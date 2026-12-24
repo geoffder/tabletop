@@ -21,6 +21,8 @@ import {
     isLegalUse,
     isUsePower,
     legalUses,
+    bidStrength,
+    isRevealBids,
     MachineState,
     mayTurn,
     MoveZodiac,
@@ -71,7 +73,8 @@ import {
     turnedPiece,
     withFacing
 } from './useChoices.js'
-import { pieceTargetKey, spaceTargetKey } from '@tabletop/card-territory-ui'
+import { strongestBidders } from '@tabletop/card-territory'
+import { type BidsShown, pieceTargetKey, spaceTargetKey } from '@tabletop/card-territory-ui'
 import {
     chosenChoice,
     chosenCard,
@@ -242,6 +245,19 @@ export class GnosticaGameSession extends CardTableSession<
     protected awaits(faction: HydratedFaction): boolean {
         if (this.turnState.machineState === MachineState.Bidding) return faction.hasBid !== true
         return faction.id === this.turnFaction?.id
+    }
+
+    get bidding(): boolean {
+        return this.gameState.machineState === MachineState.Bidding
+    }
+
+    // Teams tie as teams, so only colours each for itself are named as tied.
+    protected bidsShownBy(action: GameAction): BidsShown | undefined {
+        if (!isRevealBids(action) || !action.metadata) return undefined
+        const { bids, seats } = action.metadata
+        if (seats || this.gameState.teamed) return { bids, seats }
+        const tied = strongestBidders(bids, (bid) => bidStrength(bid.cardId))
+        return { bids, tied: tied.map((bid) => bid.factionId) }
     }
 
     protected override inGame(faction: HydratedFaction): boolean {
@@ -1205,7 +1221,13 @@ export class GnosticaGameSession extends CardTableSession<
         } else if (this.offeredHand.has(cardId)) {
             this.pickCard(cardId)
         } else if (this.canBid) {
-            this.act(this.createPlayerAction(Bid, { factionId: faction.id, cardId }))
+            this.act(
+                this.createPlayerAction(Bid, {
+                    factionId: faction.id,
+                    cardId,
+                    simultaneousGroupId: this.bidRoundId
+                })
+            )
         } else if (this.canTakeBackPlay || (this.canPlay && this.isChoosingOption)) {
             // Staged, not sent: the first thing done with it carries it (stagedCard)
             this.stage(cardId)

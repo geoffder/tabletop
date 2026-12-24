@@ -306,6 +306,10 @@ export class HydratedGnosticaGameState
         return this.factions.filter((faction) => faction.isActive())
     }
 
+    get teamed(): boolean {
+        return new Set(this.factions.map((faction) => faction.team)).size < this.factions.length
+    }
+
     // Colour ids in turn order: every player's first colour in the turn manager's order, then a
     // two-colour player's second ones in the same order.
     get seats(): number[] {
@@ -450,7 +454,6 @@ const FACTION_FIELDS = [
     ...PUBLIC_FACTION_FIELDS,
     'team',
     'playerSeat',
-    'hasBid',
     'eliminated',
     'zodiac'
 ] as const satisfies readonly (keyof HydratedFaction)[]

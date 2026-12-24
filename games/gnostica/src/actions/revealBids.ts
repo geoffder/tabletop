@@ -1,18 +1,16 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
-import { assertExists, GameAction, HydratableAction } from '@tabletop/common'
+import { GameAction, HydratableAction } from '@tabletop/common'
+import { openBids } from '@tabletop/card-territory'
 import { ActionType } from '../definition/actions.js'
 import { bidOutcome } from '../model/bidding.js'
 import { CardId } from '../model/cards.js'
 import type { HydratedGnosticaGameState } from '../model/gameState.js'
 import { FactionId } from '../model/pyramids.js'
 
-export type RevealedBid = Type.Static<typeof RevealedBid>
-export const RevealedBid = Type.Object({ factionId: FactionId, cardId: CardId })
-
 export type RevealBidsMetadata = Type.Static<typeof RevealBidsMetadata>
 export const RevealBidsMetadata = Type.Object({
-    bids: Type.Array(RevealedBid),
+    bids: Type.Array(Type.Object({ factionId: FactionId, cardId: CardId })),
     tie: Type.Boolean(),
     // The new seating, best bid first, when the bidding was decided.
     seats: Type.Optional(Type.Array(FactionId)),
@@ -48,20 +46,15 @@ export class HydratedRevealBids extends HydratableAction<typeof RevealBids> impl
     }
 
     apply(state: HydratedGnosticaGameState) {
-        const bids = state.seats.map((factionId) => {
-            const faction = state.faction(factionId)
-            const cardId = faction.bid
-            assertExists(cardId, `Colour ${factionId} has bid`)
-            faction.bid = undefined
-            faction.hasBid = undefined
-            return { factionId, cardId, team: faction.team }
-        })
+        const { bids } = openBids(state.seats.map((factionId) => state.faction(factionId)))
         state.bidPool.push(...bids.map((bid) => bid.cardId))
-        const teamed =
-            new Set(state.factions.map((faction) => faction.team)).size < state.factions.length
-        const outcome = bidOutcome(bids, state.seats, teamed)
+        const outcome = bidOutcome(
+            bids.map((bid) => ({ ...bid, team: state.faction(bid.factionId).team })),
+            state.seats,
+            state.teamed
+        )
         this.metadata = {
-            bids: bids.map(({ factionId, cardId }) => ({ factionId, cardId })),
+            bids,
             tie: outcome.tie,
             ...(outcome.tie ? {} : { seats: outcome.seats })
         }

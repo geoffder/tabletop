@@ -10,9 +10,6 @@
     const session = getGameSession()
     const state = $derived(session.gameState)
     const factions = $derived(state.seats.map((factionId) => state.faction(factionId)))
-    const teamed = $derived(
-        new Set(state.factions.map((faction) => faction.team)).size < state.factions.length
-    )
 </script>
 
 <PlayersPanel
@@ -34,7 +31,7 @@
                     ><path d={zodiacGlyph(faction.zodiac)}></path></svg
                 >{signName(faction.zodiac)}</span
             >{/if}
-        {#if teamed}<span class="aside caps">Team {faction.team + 1}</span>{/if}
+        {#if state.teamed}<span class="aside caps">Team {faction.team + 1}</span>{/if}
         {#if faction.eliminated}<span class="aside caps">Out</span>{/if}
     {/snippet}
     {#snippet foot(factionId: number)}

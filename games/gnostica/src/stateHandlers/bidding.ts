@@ -1,4 +1,5 @@
 import { type HydratedAction, type MachineStateHandler, MachineContext } from '@tabletop/common'
+import { awaitBids } from '@tabletop/card-territory'
 import { HydratedBid, isBid } from '../actions/bid.js'
 import { HydratedRevealBids, isRevealBids, RevealBids } from '../actions/revealBids.js'
 import { ActionType } from '../definition/actions.js'
@@ -32,9 +33,9 @@ export class BiddingStateHandler implements MachineStateHandler<
 
     enter(context: MachineContext<HydratedGnosticaGameState>) {
         const { gameState: state } = context
-        const waiting = state.factions.filter((faction) => faction.hasBid !== true)
-        state.activePlayerIds = [...new Set(waiting.map((faction) => faction.playerId))]
-        if (waiting.length === 0) context.addSystemAction(RevealBids, { revealsInfo: true })
+        if (!awaitBids(state, state.factions)) {
+            context.addSystemAction(RevealBids, { revealsInfo: true })
+        }
     }
 
     onAction(

@@ -17,9 +17,6 @@ export const Faction = Type.Object({
     // Which of its player's seats the colour takes: 1 for the colour a two-colour player moves
     // second, after every player's first.
     playerSeat: Type.Integer({ minimum: 0, maximum: 1 }),
-    // The card bid face down for first place, until the bids are revealed.
-    bid: Visibility.protect(Type.Optional(CardId), { policy: Visibility.Policy.Owner }),
-    hasBid: Type.Optional(Type.Boolean()),
     eliminated: Type.Optional(Type.Boolean()),
     // The Star Wheel segment the colour's zodiac pyramid stands on.
     zodiac: Type.Optional(ZodiacSegment)
@@ -35,8 +32,6 @@ export class HydratedFaction
 {
     declare team: number
     declare playerSeat: number
-    declare bid?: number
-    declare hasBid?: boolean
     declare eliminated?: boolean
     declare zodiac?: number
 

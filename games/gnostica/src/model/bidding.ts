@@ -1,44 +1,31 @@
 import { assertExists } from '@tabletop/common'
+import {
+    compareStrengths,
+    type RevealedBid,
+    seatsByBid,
+    strongestBidders
+} from '@tabletop/card-territory'
 import { bidStrength } from './cards.js'
 
-export type BidEntry = { factionId: number; cardId: number; team: number }
+export type BidEntry = RevealedBid & { team: number }
 
 export type BidOutcome = { tie: true } | { tie: false; seats: number[] }
 
-function compareStrengths(a: readonly number[], b: readonly number[]): number {
-    for (let index = 0; index < Math.max(a.length, b.length); index++) {
-        const difference = (a[index] ?? -1) - (b[index] ?? -1)
-        if (difference !== 0) return difference
-    }
-    return 0
-}
-
-// `startingSeats` in clockwise order: a tie among losing bids goes to whoever sits first to
-// the left of (after) the winner.
+// Every colour by its bid after the winner, a tie among losing bids going to whoever sits first
+// to the left of (after) the winner.
 function byBid(
     bids: readonly BidEntry[],
     startingSeats: readonly number[],
     winner: number
 ): number[] {
-    const winnerSeat = startingSeats.indexOf(winner)
-    const distance = (factionId: number) =>
-        (startingSeats.indexOf(factionId) - winnerSeat + startingSeats.length) %
-        startingSeats.length
-    return [...bids]
-        .sort(
-            (a, b) =>
-                bidStrength(b.cardId) - bidStrength(a.cardId) ||
-                distance(a.factionId) - distance(b.factionId)
-        )
-        .map((bid) => bid.factionId)
+    const strengths = new Map(bids.map((bid) => [bid.factionId, [bidStrength(bid.cardId)]]))
+    return seatsByBid(startingSeats, winner, (factionId) => strengths.get(factionId) ?? [])
 }
 
 // Every colour for itself: the highest bid goes first and the rest follow by bid.
 function soloOutcome(bids: readonly BidEntry[], startingSeats: readonly number[]): BidOutcome {
-    const best = Math.max(...bids.map((bid) => bidStrength(bid.cardId)))
-    const top = bids.filter((bid) => bidStrength(bid.cardId) === best)
-    if (top.length > 1) return { tie: true }
-    const [winner] = top
+    const [winner, tied] = strongestBidders(bids, (bid) => bidStrength(bid.cardId))
+    if (tied) return { tie: true }
     assertExists(winner, 'A winning bid')
     return { tie: false, seats: byBid(bids, startingSeats, winner.factionId) }
 }
@@ -58,7 +45,10 @@ function teamOutcome(bids: readonly BidEntry[], startingSeats: readonly number[]
     const leader = first.members.reduce((best, bid) =>
         bidStrength(bid.cardId) > bidStrength(best.cardId) ? bid : best
     )
-    const orders = teams.map((team) => byBid(team.members, startingSeats, leader.factionId))
+    const order = byBid(bids, startingSeats, leader.factionId)
+    const orders = teams.map(({ members }) =>
+        order.filter((factionId) => members.some((bid) => bid.factionId === factionId))
+    )
     const seats: number[] = []
     const rounds = Math.max(...orders.map((order) => order.length))
     for (let round = 0; round < rounds; round++) {

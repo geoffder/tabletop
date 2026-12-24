@@ -117,12 +117,9 @@
     {#if session.ended}
         <GameEnd />
     {:else if !session.acting}
-        <span
-            >{session.lastLine ??
-                (session.isViewingHistory ? 'The game begins' : 'Bidding for first place')}</span
-        >
+        <span>{session.waitingLine}</span>
     {:else if machineState === MachineState.Bidding}
-        <span>{factionNote}Blind bid a card for turn order</span>
+        <span>{factionNote}{session.bidPrompt}</span>
     {:else if machineState === MachineState.TakingBidCards}
         {@const room = session.actingFaction?.room() ?? 0}
         <span

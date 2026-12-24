@@ -31,11 +31,13 @@ import {
 import {
     actionFaction,
     andList,
+    bidsShownWords,
     spacesWord,
     DID,
     type Describer,
     facingWords,
-    pieceWords
+    pieceWords,
+    tiedBidsWords
 } from '@tabletop/card-territory-ui'
 
 export type { Describer }
@@ -210,12 +212,14 @@ function describeEndTurn(action: EndTurn, names: Describer): string | undefined 
 // One line for an action, from its input and metadata; undefined for one history skips.
 export function describeAction(action: GameAction, names: Describer): string | undefined {
     const who = (factionId: number) => names.factionName(factionId)
-    if (isBid(action)) return `${who(action.factionId)} bid a card`
+    // Sealed until all are in, and told together then.
+    if (isBid(action)) return undefined
     if (isRevealBids(action)) {
-        const bids = action.metadata?.bids ?? []
-        const list = bids.map((bid) => `${who(bid.factionId)} ${cardName(bid.cardId)}`).join(', ')
-        if (action.metadata?.exhausted) return `Bids tied (${list}) with a hand empty: nobody wins`
-        return action.metadata?.tie ? `Bids tied (${list}): bid again` : `Bids: ${list}`
+        const meta = action.metadata
+        if (!meta) return undefined
+        return meta.exhausted
+            ? `${tiedBidsWords(meta, who)} with a hand empty: nobody wins`
+            : bidsShownWords(meta, who)
     }
     if (isTakeBidCards(action)) {
         return `${who(action.factionId)} took ${andList(action.cardIds.map(cardName))}`
