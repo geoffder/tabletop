@@ -194,6 +194,8 @@
                 {session.chosenBlow.label}; {asks.how}
             {:else if session.facingFor}
                 {ASK.facing}
+            {:else if session.devilTurning}
+                {session.newFacings.length > 0 ? 'turn more, or' : asks.target}
             {:else if session.selectedTarget === undefined}
                 {session.listedChoices.length > 0 && !marked.pyramids && !marked.territories
                     ? asks.target
@@ -204,7 +206,8 @@
         </span>
         <!-- The choices and the button to pass on share a line, after the prompt and beside it
              where there is room. -->
-        {@const listing = !session.facingFor && session.listedChoices.length > 0}
+        {@const listing =
+            !session.facingFor && !session.devilTurning && session.listedChoices.length > 0}
         {@const demanding = session.demandChoices.length > 0}
         {#if session.choosing && (listing || demanding || session.canSkip)}
             <span class="choices">
@@ -246,7 +249,9 @@
                         {@render noUndo()}
                     {/if}
                 {/if}
-                {#if session.canSkip}
+                {#if session.devilTurning && session.newFacings.length > 0}
+                    {@render button('Done', () => session.turnAround())}
+                {:else if session.canSkip}
                     {@render button('Skip', () => session.skipPower(), true)}
                 {/if}
             </span>

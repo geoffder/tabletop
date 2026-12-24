@@ -89,8 +89,8 @@ export const POWER_PROMPTS: Record<Power, PowerPrompts> = {
     },
     [Power.Devil]: {
         ...GENERIC_PROMPTS,
-        target: 'turn a pyramid by a minion',
-        minionFirst: { target: 'turn a pyramid by your minion' }
+        target: 'turn any pyramids by a minion',
+        minionFirst: { target: 'turn any pyramids by your minion' }
     },
     [Power.Tower]: {
         ...ATTACK,

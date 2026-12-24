@@ -1,4 +1,5 @@
 import {
+    clearStagedSelectionAtOrAfter,
     getStagedSelectionValue,
     pushStagedSelectionValue,
     setStagedSelectionValue,
@@ -78,6 +79,11 @@ export function chosenFacings(selection: TurnSelection): { pieceId: number; faci
 
 export function withPiece(selection: TurnSelection, piece: number): TurnSelection {
     return setStagedSelectionValue(selection, TurnStageOrder, 'piece', piece, 'manual')
+}
+
+// The turns made so far, with no pyramid in hand.
+export function withoutPiece(selection: TurnSelection): TurnSelection {
+    return clearStagedSelectionAtOrAfter(selection, TurnStageOrder, 'piece')
 }
 
 export function withFacings(

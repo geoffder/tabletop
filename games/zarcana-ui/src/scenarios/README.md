@@ -23,7 +23,8 @@ and Judgement.
 The extra cards in play: the Gateway on the board, the Doppelganger in hand with the Devil last
 discarded, the Wheel of Fortune and the World on the board.
 
-- Play the Doppelganger: it is the Devil, turning pyramids nearby.
+- Play the Doppelganger: it is the Devil. Choose the minion, then turn as many pyramids on its space
+  and the four beside it as you like, then Done; Undo takes back one turn at a time.
 - Use the Gateway: teleport to any other territory.
 - Use the World: copy the Wheel of Fortune, and build face down.
 
