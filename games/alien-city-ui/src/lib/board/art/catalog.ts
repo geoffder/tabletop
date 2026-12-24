@@ -17,8 +17,7 @@ import {
 } from '../looks.js'
 import type { Raster } from './noise.js'
 import { drawPyramid, paintPyramid, pyramidShadow, type PyramidColor } from './pyramid.js'
-import { domeRaster } from './glass.js'
-import { habitatRaster, HABITAT_STYLES } from './habitat.js'
+import { domeRaster, type DomeGround } from './glass.js'
 import { emblemRaster, faceRaster, frameRaster, shadowRaster, tileRaster } from './city.js'
 import { FRAME_PIXELS, PIECE_PIXELS, TILE_PIXELS } from './light.js'
 import type { Point } from '@tabletop/common'
@@ -146,25 +145,15 @@ export function* pieceLooks(): Generator<Look> {
     }
 }
 
-// How the domes are drawn: a shell of glass in a coloured collar, empty or over a cluster of
-// buildings, or solid glass.
-const DOME_DESIGN: 'bubble' | 'habitat' | 'solid' = 'solid'
-
+// On each guild's paving for the board, and, seen tilted, on the panels' ceramic for the cards
+// and the action panel.
 export function* domeLooks(view: BoardView): Generator<Look> {
+    const grounds: DomeGround[] = view.flat ? [...GUILDS] : [...GUILDS, 'panel']
     for (const color of DOME_COLORS) {
-        for (const ground of GUILDS) {
+        for (const ground of grounds) {
             yield {
                 name: domeLook(color, ground, view),
-                raster:
-                    DOME_DESIGN === 'solid'
-                        ? domeRaster(view, color, ground, PIECE_PIXELS)
-                        : habitatRaster(
-                              view,
-                              color,
-                              ground,
-                              PIECE_PIXELS,
-                              HABITAT_STYLES[DOME_DESIGN]
-                          )
+                raster: domeRaster(view, color, ground, PIECE_PIXELS)
             }
         }
     }

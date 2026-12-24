@@ -2,7 +2,7 @@
     import { GUILDS, StructureKind, TOWER_GUILDS } from '@tabletop/alien-city'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { structureKey } from '$lib/model/session.svelte.js'
-    import StructureIcon from './StructureIcon.svelte'
+    import PieceIcon from './PieceIcon.svelte'
 
     // The supply of the builder seen from: yours, or the builder to act's when you watch. On your
     // turn to build, each kind left is a choice; one that fits no lot now is shown spent.
@@ -45,7 +45,7 @@
             aria-pressed={session.chosen?.key === item.key}
             onclick={() => session.chooseStructure(item.key)}
         >
-            <StructureIcon kind={item.kind} color={item.guild} size={22} />
+            <PieceIcon kind={item.kind} color={item.guild} height={28} />
             <span class="count">{item.left}</span>
         </button>
         {#if item.kind === StructureKind.Tower && item.guild === 'green'}
@@ -55,7 +55,7 @@
     {#if side}
         <span class="rule"></span>
         <span class="caps" aria-label="{capsLeft} caps left">
-            <StructureIcon kind="cap" color={side} size={20} />
+            <PieceIcon kind="cap" color={side} height={28} />
             <span class="count">{capsLeft}</span>
         </span>
     {/if}

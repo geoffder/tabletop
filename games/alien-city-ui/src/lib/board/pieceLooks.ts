@@ -2,7 +2,7 @@
 // them at once. Sizes and places are in the sheet's pixels, perSquare to a square.
 import sheetUrl from '../images/looks/pieces.webp'
 
-export const LOOK_SHEET = { url: sheetUrl, width: 2004, height: 645, perSquare: 160 }
+export const LOOK_SHEET = { url: sheetUrl, width: 2022, height: 725, perSquare: 160 }
 
 export type LookSheet = { url: string; width: number; height: number; perSquare: number }
 
@@ -79,32 +79,32 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -25.509960629311006,
         width: 43,
         height: 51,
-        sheetX: 1592,
-        sheetY: 523
+        sheetX: 235,
+        sheetY: 655
     },
     'emblem-blue': {
         x: -31.32,
         y: -23.509960629311006,
         width: 63,
         height: 47,
-        sheetX: 1647,
-        sheetY: 523
+        sheetX: 290,
+        sheetY: 655
     },
     'emblem-green': {
         x: -33.32,
         y: -24.509960629311006,
         width: 67,
         height: 47,
-        sheetX: 1722,
-        sheetY: 523
+        sheetX: 365,
+        sheetY: 655
     },
     'emblem-black': {
         x: -31.32,
         y: -25.509960629311006,
         width: 63,
         height: 43,
-        sheetX: 1801,
-        sheetY: 523
+        sheetX: 444,
+        sheetY: 655
     },
     'tower-red-flat': {
         x: -83.33230204035323,
@@ -135,16 +135,16 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -47.789445636891784,
         width: 96,
         height: 96,
-        sheetX: 1092,
-        sheetY: 523
+        sheetX: 1757,
+        sheetY: 525
     },
     'cap-black-flat': {
         x: -47.789445636891784,
         y: -47.789445636891784,
         width: 96,
         height: 96,
-        sheetX: 1200,
-        sheetY: 523
+        sheetX: 1865,
+        sheetY: 525
     },
     'shadow-tower-flat': {
         x: -92.53230204035323,
@@ -162,10 +162,10 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 799,
         sheetY: 6
     },
-    'emblem-red-flat': { x: -21.32, y: -34.32, width: 43, height: 69, sheetX: 1308, sheetY: 523 },
-    'emblem-blue-flat': { x: -31.32, y: -31.32, width: 63, height: 63, sheetX: 1442, sheetY: 523 },
-    'emblem-green-flat': { x: -33.32, y: -33.32, width: 67, height: 64, sheetX: 1363, sheetY: 523 },
-    'emblem-black-flat': { x: -31.32, y: -33.32, width: 63, height: 56, sheetX: 1517, sheetY: 523 },
+    'emblem-red-flat': { x: -21.32, y: -34.32, width: 43, height: 69, sheetX: 1973, sheetY: 525 },
+    'emblem-blue-flat': { x: -31.32, y: -31.32, width: 63, height: 63, sheetX: 85, sheetY: 655 },
+    'emblem-green-flat': { x: -33.32, y: -33.32, width: 67, height: 64, sheetX: 6, sheetY: 655 },
+    'emblem-black-flat': { x: -31.32, y: -33.32, width: 63, height: 56, sheetX: 160, sheetY: 655 },
     'dome-red-on-red': {
         x: -72,
         y: -74.94901573277508,
@@ -198,7 +198,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 901,
         sheetY: 227
     },
-    'dome-blue-on-red': {
+    'dome-red-on-panel': {
         x: -72,
         y: -74.94901573277508,
         width: 136,
@@ -206,7 +206,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 1049,
         sheetY: 227
     },
-    'dome-blue-on-blue': {
+    'dome-blue-on-red': {
         x: -72,
         y: -74.94901573277508,
         width: 136,
@@ -214,7 +214,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 1197,
         sheetY: 227
     },
-    'dome-blue-on-green': {
+    'dome-blue-on-blue': {
         x: -72,
         y: -74.94901573277508,
         width: 136,
@@ -222,7 +222,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 1345,
         sheetY: 227
     },
-    'dome-blue-on-black': {
+    'dome-blue-on-green': {
         x: -72,
         y: -74.94901573277508,
         width: 136,
@@ -230,95 +230,103 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 1493,
         sheetY: 227
     },
+    'dome-blue-on-black': {
+        x: -72,
+        y: -74.94901573277508,
+        width: 136,
+        height: 120,
+        sheetX: 1641,
+        sheetY: 227
+    },
+    'dome-blue-on-panel': {
+        x: -72,
+        y: -74.94901573277508,
+        width: 136,
+        height: 120,
+        sheetX: 1789,
+        sheetY: 227
+    },
     'dome-green-on-red': {
         x: -62,
         y: -51.94901573277508,
         width: 126,
         height: 97,
-        sheetX: 430,
-        sheetY: 523
+        sheetX: 964,
+        sheetY: 525
     },
     'dome-green-on-blue': {
         x: -72,
         y: -68.94901573277508,
         width: 136,
         height: 114,
-        sheetX: 137,
-        sheetY: 523
+        sheetX: 671,
+        sheetY: 525
     },
     'dome-green-on-green': {
         x: -72,
         y: -72.94901573277508,
         width: 136,
         height: 118,
-        sheetX: 1641,
-        sheetY: 227
+        sheetX: 154,
+        sheetY: 393
     },
     'dome-green-on-black': {
         x: -69,
         y: -60.94901573277508,
         width: 133,
         height: 106,
-        sheetX: 285,
-        sheetY: 523
+        sheetX: 819,
+        sheetY: 525
+    },
+    'dome-green-on-panel': {
+        x: -72,
+        y: -74.94901573277508,
+        width: 136,
+        height: 120,
+        sheetX: 6,
+        sheetY: 393
     },
     'dome-black-on-red': {
         x: -55,
         y: -51.94901573277508,
         width: 119,
         height: 97,
-        sheetX: 568,
-        sheetY: 523
+        sheetX: 1102,
+        sheetY: 525
     },
     'dome-black-on-blue': {
         x: -55,
         y: -51.94901573277508,
         width: 119,
         height: 97,
-        sheetX: 699,
-        sheetY: 523
+        sheetX: 1233,
+        sheetY: 525
     },
     'dome-black-on-green': {
         x: -55,
         y: -51.94901573277508,
         width: 119,
         height: 97,
-        sheetX: 830,
-        sheetY: 523
+        sheetX: 1364,
+        sheetY: 525
     },
     'dome-black-on-black': {
         x: -55,
         y: -51.94901573277508,
         width: 119,
         height: 97,
-        sheetX: 961,
-        sheetY: 523
+        sheetX: 1495,
+        sheetY: 525
+    },
+    'dome-black-on-panel': {
+        x: -55,
+        y: -51.94901573277508,
+        width: 119,
+        height: 97,
+        sheetX: 1626,
+        sheetY: 525
     },
     'dome-red-on-red-flat': {
-        x: -72,
-        y: -57.599999999999994,
-        width: 136,
-        height: 118,
-        sheetX: 1789,
-        sheetY: 227
-    },
-    'dome-red-on-blue-flat': {
-        x: -72,
-        y: -57.599999999999994,
-        width: 136,
-        height: 118,
-        sheetX: 6,
-        sheetY: 393
-    },
-    'dome-red-on-green-flat': {
-        x: -72,
-        y: -57.599999999999994,
-        width: 136,
-        height: 118,
-        sheetX: 154,
-        sheetY: 393
-    },
-    'dome-red-on-black-flat': {
         x: -72,
         y: -57.599999999999994,
         width: 136,
@@ -326,7 +334,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 302,
         sheetY: 393
     },
-    'dome-blue-on-red-flat': {
+    'dome-red-on-blue-flat': {
         x: -72,
         y: -57.599999999999994,
         width: 136,
@@ -334,7 +342,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 450,
         sheetY: 393
     },
-    'dome-blue-on-blue-flat': {
+    'dome-red-on-green-flat': {
         x: -72,
         y: -57.599999999999994,
         width: 136,
@@ -342,7 +350,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 598,
         sheetY: 393
     },
-    'dome-blue-on-green-flat': {
+    'dome-red-on-black-flat': {
         x: -72,
         y: -57.599999999999994,
         width: 136,
@@ -350,7 +358,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 746,
         sheetY: 393
     },
-    'dome-blue-on-black-flat': {
+    'dome-blue-on-red-flat': {
         x: -72,
         y: -57.599999999999994,
         width: 136,
@@ -358,12 +366,36 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 894,
         sheetY: 393
     },
+    'dome-blue-on-blue-flat': {
+        x: -72,
+        y: -57.599999999999994,
+        width: 136,
+        height: 118,
+        sheetX: 1042,
+        sheetY: 393
+    },
+    'dome-blue-on-green-flat': {
+        x: -72,
+        y: -57.599999999999994,
+        width: 136,
+        height: 118,
+        sheetX: 1190,
+        sheetY: 393
+    },
+    'dome-blue-on-black-flat': {
+        x: -72,
+        y: -57.599999999999994,
+        width: 136,
+        height: 118,
+        sheetX: 1338,
+        sheetY: 393
+    },
     'dome-green-on-red-flat': {
         x: -62,
         y: -57.599999999999994,
         width: 126,
         height: 118,
-        sheetX: 1042,
+        sheetX: 1486,
         sheetY: 393
     },
     'dome-green-on-blue-flat': {
@@ -371,7 +403,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -57.599999999999994,
         width: 136,
         height: 118,
-        sheetX: 1180,
+        sheetX: 1624,
         sheetY: 393
     },
     'dome-green-on-green-flat': {
@@ -379,7 +411,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -57.599999999999994,
         width: 136,
         height: 118,
-        sheetX: 1328,
+        sheetX: 1772,
         sheetY: 393
     },
     'dome-green-on-black-flat': {
@@ -387,39 +419,39 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -57.599999999999994,
         width: 129,
         height: 118,
-        sheetX: 1476,
-        sheetY: 393
+        sheetX: 6,
+        sheetY: 525
     },
     'dome-black-on-red-flat': {
         x: -55,
         y: -55.599999999999994,
         width: 119,
         height: 116,
-        sheetX: 1617,
-        sheetY: 393
+        sheetX: 147,
+        sheetY: 525
     },
     'dome-black-on-blue-flat': {
         x: -55,
         y: -55.599999999999994,
         width: 119,
         height: 116,
-        sheetX: 1748,
-        sheetY: 393
+        sheetX: 278,
+        sheetY: 525
     },
     'dome-black-on-green-flat': {
         x: -55,
         y: -55.599999999999994,
         width: 119,
         height: 116,
-        sheetX: 1879,
-        sheetY: 393
+        sheetX: 409,
+        sheetY: 525
     },
     'dome-black-on-black-flat': {
         x: -55,
         y: -55.599999999999994,
         width: 119,
         height: 116,
-        sheetX: 6,
-        sheetY: 523
+        sheetX: 540,
+        sheetY: 525
     }
 }

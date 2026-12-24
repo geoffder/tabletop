@@ -220,14 +220,42 @@ function causticAt(caustic: Caustic, x: number, y: number): Rgb {
     return [channel(0), channel(1), channel(2)]
 }
 
-type Scene = { view: BoardView; guild: Guild; tint: Rgb; reference: number; caustic: Caustic }
+// What a bead rests on: a guild's paving, or the ceramic of the panels, where the cards and the
+// action panel show the domes.
+export type DomeGround = Guild | 'panel'
+
+type Scene = {
+    view: BoardView
+    ground: DomeGround
+    panel: Rgb
+    tint: Rgb
+    reference: number
+    caustic: Caustic
+}
+
+const PANEL = '#e8e6e1'
+const UP: Vec3 = [0, 0, 1]
+
+// The colour that, lit as the paving is, the look shows as the panels' `PANEL`.
+function panelAlbedo(view: BoardView): Rgb {
+    const shine = lightGlaze(view, [0, 0, 0], UP)
+    const light = lightGlaze(view, [1, 1, 1], UP)
+    const toned = (t: number) => (t < 0.8 ? t : 0.8 - 0.2 * Math.log(1 - (t - 0.8) / 0.2))
+    const target = linear(PANEL)
+    const channel = (c: number) => (toned(target[c]) - shine[c]) / (light[c] - shine[c])
+    return [channel(0), channel(1), channel(2)]
+}
 
 // The paving at a point of the lot, lit as it is with the bead there, and as the board's tiles
 // draw it without one: its open sunlight where the bead does not stand in the way, and what the
 // bead lets through.
 function ground(scene: Scene, x: number, y: number): { lit: Rgb; plain: Rgb } {
-    const normal = groundNormal(x + 0.5, y + 0.5)
-    const albedo = glazeAt(scene.guild, x + 0.5, y + 0.5, -groundHeight(x + 0.5, y + 0.5))
+    const onPanel = scene.ground === 'panel'
+    const normal = onPanel ? UP : groundNormal(x + 0.5, y + 0.5)
+    const albedo =
+        scene.ground === 'panel'
+            ? scene.panel
+            : glazeAt(scene.ground, x + 0.5, y + 0.5, -groundHeight(x + 0.5, y + 0.5))
     const full = lightGlaze(scene.view, albedo, normal)
     const sky = lightGlaze(scene.view, albedo, normal, 0)
     const p: Vec3 = [x, y, 0.0005]
@@ -312,14 +340,15 @@ function sample(scene: Scene, sx: number, sy: number): Sample {
 export function domeRaster(
     view: BoardView,
     color: GlassColor,
-    guild: Guild,
+    ground: DomeGround,
     pixels: number,
     style: GlassStyle = GLASS_STYLE
 ): Raster {
     const tint = linear(style.tints[color])
     const scene: Scene = {
         view,
-        guild,
+        ground,
+        panel: panelAlbedo(view),
         tint,
         reference: style.reference,
         caustic: traceCaustic(tint, style.reference, style.gain)

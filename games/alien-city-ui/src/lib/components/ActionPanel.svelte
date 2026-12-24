@@ -5,7 +5,7 @@
     import HistoryEntryLine from './HistoryEntryLine.svelte'
     import { holdTallest } from './holdTallest.js'
     import GameEndPanel from './GameEndPanel.svelte'
-    import StructureIcon from './StructureIcon.svelte'
+    import PieceIcon from './PieceIcon.svelte'
 
     const session = getGameSession()
 
@@ -32,10 +32,10 @@
     )
 </script>
 
-{#snippet piece(kind: StructureKind, guild: Guild)}<StructureIcon
+{#snippet piece(kind: StructureKind, guild: Guild)}<PieceIcon
         {kind}
         color={guild}
-        size={18}
+        height={24}
     /><span class="guild">{guild} {kind}</span>{/snippet}
 
 <!-- One row: the last turn while you wait, the prompt on your turn, the result at the end. -->
@@ -115,6 +115,7 @@
     }
 
     .guild {
+        margin-left: 3px;
         font-weight: 600;
     }
 
