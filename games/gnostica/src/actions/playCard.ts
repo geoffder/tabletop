@@ -1,6 +1,7 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
 import { GameAction, HydratableAction } from '@tabletop/common'
+import { carriedPlayFields, carriesPlay } from '@tabletop/card-territory'
 import { ActionType } from '../definition/actions.js'
 import { CardId } from '../model/cards.js'
 import type { HydratedGnosticaGameState } from '../model/gameState.js'
@@ -38,15 +39,46 @@ export class HydratedPlayCard extends HydratableAction<typeof PlayCard> implemen
     }
 
     isValid(state: HydratedGnosticaGameState): boolean {
-        if (!isTurnFaction(state, this.playerId, this.factionId)) return false
-        return state.hasPyramids(this.factionId) && state.faction(this.factionId).holds(this.cardId)
+        return canPlayFromHand(state, this.playerId, this.factionId, this.cardId)
     }
 
     apply(state: HydratedGnosticaGameState) {
         if (!this.isValid(state)) throw Error('Invalid PlayCard action')
-        state.faction(this.factionId).takeFromHand([this.cardId])
-        state.discard.push(this.cardId)
-        state.currentTurn().optionTaken = true
-        state.pushCard(this.cardId, true)
+        playFromHand(state, this.factionId, this.cardId)
     }
+}
+
+// The card a player plays from the hand may instead ride on what they do with it next: a power
+// use, a skip (as for a card with nothing to use), the Fool's turn-over or the High Priestess's
+// draw. Other players then see the card only once it is acted on, never one tried and put back.
+// The action is taken as if the card had been played just before it (@tabletop/card-territory's
+// carriedPlayFields).
+export const CarriedPlay = Type.Object(carriedPlayFields(CardId))
+
+export type PlayCarrier = GameAction & { playerId: string; factionId: number; play?: number }
+
+export function canPlayFromHand(
+    state: HydratedGnosticaGameState,
+    playerId: string,
+    factionId: number,
+    cardId: number
+): boolean {
+    if (!isTurnFaction(state, playerId, factionId)) return false
+    return state.hasPyramids(factionId) && state.faction(factionId).holds(cardId)
+}
+
+export function playFromHand(state: HydratedGnosticaGameState, factionId: number, cardId: number) {
+    state.faction(factionId).takeFromHand([cardId])
+    state.discard.push(cardId)
+    state.currentTurn().optionTaken = true
+    state.pushCard(cardId, true)
+}
+
+// Plays the card an action carries, before the action's own step.
+export function playCarried(state: HydratedGnosticaGameState, action: PlayCarrier) {
+    if (!carriesPlay(action)) return
+    if (!canPlayFromHand(state, action.playerId, action.factionId, action.play)) {
+        throw Error('Invalid carried play')
+    }
+    playFromHand(state, action.factionId, action.play)
 }

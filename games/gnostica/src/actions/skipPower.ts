@@ -5,6 +5,7 @@ import { ActionType } from '../definition/actions.js'
 import type { HydratedGnosticaGameState } from '../model/gameState.js'
 import { FactionId } from '../model/pyramids.js'
 import { isTurnFaction } from './acting.js'
+import { CarriedPlay, playCarried } from './playCard.js'
 
 // Leave the current power unused, or every power left; also declines a free refresh.
 export type SkipPower = Type.Static<typeof SkipPower>
@@ -16,7 +17,8 @@ export const SkipPower = Type.Evaluate(
             playerId: Type.String(),
             factionId: FactionId,
             rest: Type.Boolean()
-        })
+        }),
+        CarriedPlay
     ])
 )
 
@@ -31,6 +33,7 @@ export class HydratedSkipPower extends HydratableAction<typeof SkipPower> implem
     declare playerId: string
     declare factionId: number
     declare rest: boolean
+    declare play?: number
 
     constructor(data: SkipPower) {
         super(data, SkipPowerValidator)
@@ -42,6 +45,7 @@ export class HydratedSkipPower extends HydratableAction<typeof SkipPower> implem
     }
 
     apply(state: HydratedGnosticaGameState) {
+        playCarried(state, this)
         if (!this.isValid(state)) throw Error('Invalid SkipPower action')
         const turn = state.currentTurn()
         if (turn.frames.length === 0) return

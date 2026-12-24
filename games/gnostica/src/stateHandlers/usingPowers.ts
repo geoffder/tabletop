@@ -7,6 +7,7 @@ import { ActionType } from '../definition/actions.js'
 import { MachineState } from '../definition/states.js'
 import { HydratedGnosticaGameState } from '../model/gameState.js'
 import { PowerKind } from '../model/powers.js'
+import { carriesPlay } from '@tabletop/card-territory'
 import { afterPowers, turnHolder } from './flow.js'
 
 type PowerAction = HydratedUsePower | HydratedSkipPower | HydratedDrawCards | HydratedTurnOverCard
@@ -18,6 +19,15 @@ export class UsingPowersStateHandler implements MachineStateHandler<
     HydratedGnosticaGameState
 > {
     isValidAction(
+        action: HydratedAction,
+        context: MachineContext<HydratedGnosticaGameState>
+    ): action is PowerAction {
+        // A card is played only as the turn's option
+        return !carriesPlay(action) && this.acceptsStep(action, context)
+    }
+
+    // Whether the action takes the step the powers are at, whatever card it carries.
+    acceptsStep(
         action: HydratedAction,
         context: MachineContext<HydratedGnosticaGameState>
     ): action is PowerAction {

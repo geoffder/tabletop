@@ -37,6 +37,7 @@ import {
 import { PyramidColorizer } from '@tabletop/card-territory-ui'
 import { UiDefinition } from '$lib/definitions/definition.js'
 import { GnosticaGameSession } from './session.svelte.js'
+import { inPlayOf } from './inPlay.js'
 
 const HARNESS_USER = 'harness-user'
 
@@ -160,6 +161,103 @@ async function landed(session: GnosticaGameSession, count: number) {
     await settled()
 }
 
+// A card of the hand tapped to play: staged, nothing sent until the first thing done with it,
+// which carries it.
+async function staged(session: GnosticaGameSession, cardId: number) {
+    session.tapHandCard(cardId)
+    flushSync()
+    expect(session.stagedCard).toBe(cardId)
+    await settled()
+}
+
+describe('staging a card to play', () => {
+    async function withHand() {
+        const session = await sessionFor(scenario('middle-game'))
+        const [first, second] = session.actingFaction?.hand ?? []
+        if (first === undefined || second === undefined) throw Error('A hand to play from')
+        return { session, first, second }
+    }
+
+    it('sends nothing until the first thing done with the card, which carries it', async () => {
+        const { session, first } = await withHand()
+        await staged(session, first)
+        expect(session.gameState.actionCount).toBe(0)
+        expect(session.gameState.faction(0).holds(first)).toBe(true)
+        expect(session.playedFromHand).toBe(first)
+        expect(session.turnState.machineState).toBe(MachineState.UsingPowers)
+        expect(session.canSkip).toBe(true)
+        session.skipPower()
+        await landed(session, 1)
+        const sent = session.actions.at(-1)
+        expect(sent?.type).toBe(ActionType.SkipPower)
+        expect(sent && 'play' in sent ? sent.play : undefined).toBe(first)
+        expect(session.stagedCard).toBeUndefined()
+        expect(session.gameState.discard).toContain(first)
+    })
+
+    it('stages another card tapped in place of the one out, sending nothing', async () => {
+        const { session, first, second } = await withHand()
+        await staged(session, first)
+        await staged(session, second)
+        expect(session.playedFromHand).toBe(second)
+        expect(session.turnState.faction(0).holds(first)).toBe(true)
+        expect(session.gameState.actionCount).toBe(0)
+    })
+
+    it('puts the staged card back on Undo, and on a tap off', async () => {
+        const { session, first } = await withHand()
+        await staged(session, first)
+        expect(session.canTakeBackPlay).toBe(true)
+        await settled(session.undo())
+        expect(session.stagedCard).toBeUndefined()
+        expect(session.playedFromHand).toBeUndefined()
+        await staged(session, first)
+        session.letGo()
+        flushSync()
+        expect(session.stagedCard).toBeUndefined()
+        expect(session.gameState.actionCount).toBe(0)
+    })
+
+    it('takes back what was done with the card on Undo, leaving it staged, then the card', async () => {
+        const { session, first } = await withHand()
+        await staged(session, first)
+        session.skipPower()
+        await landed(session, 1)
+        await settled(session.undo())
+        await landed(session, 0)
+        expect(session.gameState.faction(0).holds(first)).toBe(true)
+        expect(session.stagedCard).toBe(first)
+        expect(session.playedFromHand).toBe(first)
+        expect(session.turnState.machineState).toBe(MachineState.UsingPowers)
+        await settled(session.undo())
+        expect(session.stagedCard).toBeUndefined()
+        expect(session.turnState.machineState).toBe(MachineState.ChoosingOption)
+    })
+
+    it('keeps the card out through a reconciliation of the position it was staged in', async () => {
+        const { session, first } = await withHand()
+        await staged(session, first)
+        const out = (kind: string) => {
+            const shown = session.handTarget(kind, session.gameState, session.actions)
+            return inPlayOf(shown.state, shown.actions).played
+        }
+        expect(out('reconciliation')).toBe(first)
+        expect(out('other-action')).toBeUndefined()
+        expect(out('history')).toBeUndefined()
+    })
+
+    it('puts the card down on a tap off once something was done with it', async () => {
+        const { session, first } = await withHand()
+        await staged(session, first)
+        session.skipPower()
+        await landed(session, 1)
+        session.letGo()
+        await landed(session, 0)
+        expect(session.stagedCard).toBeUndefined()
+        expect(session.gameState.faction(0).holds(first)).toBe(true)
+    })
+})
+
 describe('choosing an option', () => {
     it('activates the card under a pyramid picked to turn', async () => {
         const session = await sessionFor(scenario('middle-game'))
@@ -169,7 +267,7 @@ describe('choosing an option', () => {
         expect(session.selectedPieceCard).toBeDefined()
         session.activateUnderSelected()
         await landed(session, 1)
-        expect(session.gameState.machineState).toBe(MachineState.UsingPowers)
+        expect(session.turnState.machineState).toBe(MachineState.UsingPowers)
     })
 
     it('lets go of a pyramid picked on a tap off', async () => {
@@ -201,8 +299,8 @@ describe('choosing an option', () => {
         session.tapPiece(11)
         session.chooseFacing(Facing.West)
         await landed(session, 1)
-        expect(session.gameState.board.pyramid(11)?.facing).toBe(Facing.West)
-        expect(session.gameState.machineState).toBe(MachineState.FinishingTurn)
+        expect(session.turnState.board.pyramid(11)?.facing).toBe(Facing.West)
+        expect(session.turnState.machineState).toBe(MachineState.FinishingTurn)
     })
 })
 
@@ -226,13 +324,12 @@ describe('using a power', () => {
         expect(session.facingFor?.required).toBe(false)
         session.chooseFacing(undefined)
         await landed(session, 2)
-        expect(session.gameState.board.pyramid(11)).toMatchObject({ x: 0, y: -2 })
+        expect(session.turnState.board.pyramid(11)).toMatchObject({ x: 0, y: -2 })
     })
 
     it('offers what the Hermit can send at once, its minion only lending its reach', async () => {
         const session = await autoPicking(scenario('major-arcana'))
-        session.tapHandCard(Major.Hermit)
-        await landed(session, 1)
+        await staged(session, Major.Hermit)
         // No minion to choose: the minions and what they target are marked together.
         expect(session.minionChoices).toEqual([])
         expect([...session.targetChoices]).toEqual(
@@ -244,7 +341,7 @@ describe('using a power', () => {
         session.tapSpace({ x: 2, y: 0 })
         flushSync()
         if (session.facingFor) session.chooseFacing(undefined)
-        await landed(session, 2)
+        await landed(session, 1)
         // Sent by the one minion targeting it.
         const sent = session.actions.at(-1)
         expect(sent && 'use' in sent ? sent.use : undefined).toMatchObject({
@@ -252,23 +349,22 @@ describe('using a power', () => {
             minionId: 10,
             pieceId: 20
         })
-        expect(session.gameState.board.pyramid(20)).toMatchObject({ x: 2, y: 0 })
+        expect(session.turnState.board.pyramid(20)).toMatchObject({ x: 2, y: 0 })
     })
 
     it('takes back cards for Judgement with its strongest minion, none chosen', async () => {
         const session = await autoPicking(scenario('more-major-arcana'))
-        session.tapHandCard(Major.Judgement)
-        await landed(session, 1)
+        await staged(session, Major.Judgement)
         expect(session.minionChoices).toEqual([])
         // The large pyramid's three pips, held to the two the hand has room for.
         expect(session.recallLimit).toBe(2)
-        const [first, second] = session.gameState.discard
+        const [first, second] = session.turnState.discard
         if (first === undefined || second === undefined) throw Error('Cards discarded')
         session.tapDiscard(first)
         session.tapDiscard(second)
         flushSync()
         session.recall()
-        await landed(session, 2)
+        await landed(session, 1)
         const taken = session.actions.at(-1)
         expect(taken && 'use' in taken ? taken.use : undefined).toMatchObject({
             kind: UseKind.Recall,
@@ -279,8 +375,7 @@ describe('using a power', () => {
 
     it('asks for the minion first with Auto-pick minions off', async () => {
         const session = await sessionFor(scenario('major-arcana'))
-        session.tapHandCard(Major.Hermit)
-        await landed(session, 1)
+        await staged(session, Major.Hermit)
         flushSync()
         expect(session.autoMinions).toBe(false)
         expect(session.minionChoices.length).toBeGreaterThan(1)
@@ -294,7 +389,7 @@ describe('using a power', () => {
         session.tapSpace({ x: 2, y: 0 })
         flushSync()
         if (session.facingFor) session.chooseFacing(undefined)
-        await landed(session, 2)
+        await landed(session, 1)
         const sent = session.actions.at(-1)
         expect(sent && 'use' in sent ? sent.use : undefined).toMatchObject({
             kind: UseKind.RelocatePyramid,
@@ -305,8 +400,7 @@ describe('using a power', () => {
 
     it('takes back cards for Judgement with the minion chosen, auto-picking off', async () => {
         const session = await sessionFor(scenario('more-major-arcana'))
-        session.tapHandCard(Major.Judgement)
-        await landed(session, 1)
+        await staged(session, Major.Judgement)
         flushSync()
         expect(session.minionChoices.toSorted((a, b) => a - b)).toEqual([0, 5, 10])
         expect(session.recallLimit).toBe(0)
@@ -314,12 +408,12 @@ describe('using a power', () => {
         session.tapPiece(0)
         flushSync()
         expect(session.recallLimit).toBe(1)
-        const [first] = session.gameState.discard
+        const [first] = session.turnState.discard
         if (first === undefined) throw Error('Cards discarded')
         session.tapDiscard(first)
         flushSync()
         session.recall()
-        await landed(session, 2)
+        await landed(session, 1)
         const taken = session.actions.at(-1)
         expect(taken && 'use' in taken ? taken.use : undefined).toMatchObject({
             kind: UseKind.Recall,
@@ -346,7 +440,7 @@ describe('using a power', () => {
         flushSync()
         expect(session.selectedMinion).toBeUndefined()
         await settled(session.undo())
-        expect(session.gameState.machineState).toBe(MachineState.ChoosingOption)
+        expect(session.turnState.machineState).toBe(MachineState.ChoosingOption)
     })
 
     it('puts the card down on a tap off, after one of its powers is used', async () => {
@@ -358,11 +452,11 @@ describe('using a power', () => {
         session.tapSpace({ x: 0, y: -2 })
         session.chooseFacing(undefined)
         await landed(session, 2)
-        expect(session.gameState.machineState).toBe(MachineState.UsingPowers)
+        expect(session.turnState.machineState).toBe(MachineState.UsingPowers)
         session.letGo()
         await landed(session, 0)
-        expect(session.gameState.machineState).toBe(MachineState.ChoosingOption)
-        expect(session.gameState.board.pyramid(11)).not.toMatchObject({ x: 0, y: -2 })
+        expect(session.turnState.machineState).toBe(MachineState.ChoosingOption)
+        expect(session.turnState.board.pyramid(11)).not.toMatchObject({ x: 0, y: -2 })
     })
 })
 
@@ -381,33 +475,31 @@ describe('drawing', () => {
         expect(session.deckAction).toBe('draw')
         session.tapDeck()
         await landed(session, 1)
-        expect(session.gameState.discard).toEqual(expect.arrayContaining([first, second]))
-        expect(session.gameState.machineState).toBe(MachineState.FinishingTurn)
+        expect(session.turnState.discard).toEqual(expect.arrayContaining([first, second]))
+        expect(session.turnState.machineState).toBe(MachineState.FinishingTurn)
     })
 
     it('waits for a tap on the draw pile to turn over a card for the Fool', async () => {
         const session = await sessionFor(scenario('major-arcana'))
-        session.tapHandCard(Major.Fool)
-        await landed(session, 1)
+        await staged(session, Major.Fool)
         expect(session.deckAction).toBe('turnOver')
-        expect(session.gameState.activePlayerIds).toHaveLength(1)
+        expect(session.turnState.activePlayerIds).toHaveLength(1)
         session.tapDeck()
-        await landed(session, 2)
+        await landed(session, 1)
         const turned = session.actions.at(-1)
         expect(turned?.type).toBe(ActionType.TurnOverCard)
     })
 
     it('stacks the cards the Fool turns over on it until the last is spent', async () => {
         const session = await sessionFor(scenario('major-arcana'))
-        session.tapHandCard(Major.Fool)
-        await landed(session, 1)
+        await staged(session, Major.Fool)
         session.tapDeck()
-        await landed(session, 2)
-        const first = session.gameState.currentFrame()
+        await landed(session, 1)
+        const first = session.turnState.currentFrame()
         if (!first || !isCardFrame(first)) throw Error('A card turned over')
         expect(session.cardsInPlay).toEqual([Major.Fool, first.cardId])
         // The first card spent, power by power, it stays on the Fool, which stays in play.
-        let count = 2
+        let count = 1
         while (session.deckAction !== 'turnOver') {
             session.skipPower()
             await landed(session, ++count)
@@ -415,13 +507,13 @@ describe('drawing', () => {
         expect(session.cardsInPlay).toEqual([Major.Fool, first.cardId])
         session.tapDeck()
         await landed(session, ++count)
-        const second = session.gameState.currentFrame()
+        const second = session.turnState.currentFrame()
         if (!second || !isCardFrame(second)) throw Error('A second card turned over')
         expect(session.cardsInPlay).toEqual([Major.Fool, first.cardId, second.cardId])
         expect(session.playedFromHand).toBe(Major.Fool)
         expect(session.shownDiscard).not.toContain(first.cardId)
         // All go to the discard pile together once the last is spent.
-        while (session.gameState.currentFrame() !== undefined) {
+        while (session.turnState.currentFrame() !== undefined) {
             session.skipPower()
             await landed(session, ++count)
         }
@@ -472,8 +564,7 @@ describe('cards from the hand a use takes', () => {
                 ]
             )
         )
-        session.tapHandCard(disc)
-        await landed(session, 1)
+        await staged(session, disc)
         session.tapPiece(0)
         flushSync()
         // The minion chosen, its one territory goes unchosen: the cards are offered with it.
@@ -486,8 +577,8 @@ describe('cards from the hand a use takes', () => {
         expect(session.cardLetter(king)).toBeUndefined()
         expect(session.pieceTargets.has(0)).toBe(true)
         session.tapHandCard(king)
-        await landed(session, 2)
-        expect(session.gameState.board.territoryAt({ x: 1, y: 0 })?.cardId).toBe(king)
+        await landed(session, 1)
+        expect(session.turnState.board.territoryAt({ x: 1, y: 0 })?.cardId).toBe(king)
     })
 
     it('offers the cards the Star may grow a territory into from the discards', async () => {
@@ -502,8 +593,7 @@ describe('cards from the hand a use takes', () => {
         )
         prepared.state.discard = [spot, knight]
         const session = await sessionFor(prepared)
-        session.tapHandCard(Major.Star)
-        await landed(session, 1)
+        await staged(session, Major.Star)
         session.tapPiece(0)
         flushSync()
         // Its first power turns the minion: the minion is its own target, with no second tap,
@@ -511,7 +601,7 @@ describe('cards from the hand a use takes', () => {
         expect(session.facingFor?.pieceId).toBe(0)
         expect(session.facingOptional).toBe(true)
         session.chooseFacing(undefined)
-        await landed(session, 2)
+        await landed(session, 1)
         // Each power asks for its minion.
         session.tapPiece(0)
         flushSync()
@@ -519,8 +609,8 @@ describe('cards from the hand a use takes', () => {
         expect([...session.discardChoices.keys()]).toEqual([knight])
         expect(session.spaceTargets.has('1,0')).toBe(true)
         session.tapDiscard(knight)
-        await landed(session, 3)
-        expect(session.gameState.board.territoryAt({ x: 1, y: 0 })?.cardId).toBe(knight)
+        await landed(session, 2)
+        expect(session.turnState.board.territoryAt({ x: 1, y: 0 })?.cardId).toBe(knight)
     })
 
     it('letters the territories the cards go to, and each card as its territory', async () => {
@@ -535,8 +625,7 @@ describe('cards from the hand a use takes', () => {
                 ]
             )
         )
-        session.tapHandCard(disc)
-        await landed(session, 1)
+        await staged(session, disc)
         flushSync()
         // A court card grows the Five of Rods, a major arcana the Page of Swords: lettered top to
         // bottom.
@@ -564,8 +653,7 @@ describe('cards from the hand a use takes', () => {
                 ]
             )
         )
-        session.tapHandCard(disc)
-        await landed(session, 1)
+        await staged(session, disc)
         flushSync()
         // Either court card grows either pip territory: offered, unlettered, and no card a tap uses.
         expect(session.handChoices.size).toBe(0)
@@ -592,8 +680,8 @@ describe('cards from the hand a use takes', () => {
         session.tapHandCard(king)
         flushSync()
         session.tapSpace({ x: 0, y: -1 })
-        await landed(session, 2)
-        expect(session.gameState.board.territoryAt({ x: 0, y: -1 })?.cardId).toBe(king)
+        await landed(session, 1)
+        expect(session.turnState.board.territoryAt({ x: 0, y: -1 })?.cardId).toBe(king)
     })
 
     it('keeps a territory a target while it has more to choose than a card', async () => {
@@ -608,8 +696,7 @@ describe('cards from the hand a use takes', () => {
                 ]
             )
         )
-        session.tapHandCard(sword)
-        await landed(session, 1)
+        await staged(session, sword)
         session.tapPiece(5)
         flushSync()
         expect([...session.handChoices.keys()]).toEqual([spot])
@@ -621,8 +708,8 @@ describe('cards from the hand a use takes', () => {
         ])
         expect([...session.handChoices.keys()]).toEqual([spot])
         session.tapHandCard(spot)
-        await landed(session, 2)
-        expect(session.gameState.board.territoryAt({ x: 1, y: 0 })?.cardId).toBe(spot)
+        await landed(session, 1)
+        expect(session.turnState.board.territoryAt({ x: 1, y: 0 })?.cardId).toBe(spot)
     })
 })
 
@@ -635,19 +722,18 @@ describe('laying a territory from the draw pile', () => {
                 [{ x: 0, y: 0, cardId: 25 }]
             )
         )
-        session.tapHandCard(Major.WheelOfFortune)
-        await landed(session, 1)
+        await staged(session, Major.WheelOfFortune)
         session.tapPiece(0)
         session.tapSpace({ x: 1, y: 0 })
         flushSync()
         expect(session.listedChoices.map((choice) => choice.label)).toEqual([
-            `Add a small ${session.gameState.faction(session.gameState.currentTurn().factionId).color} pyramid`
+            `Add a small ${session.turnState.faction(session.turnState.currentTurn().factionId).color} pyramid`
         ])
         expect(session.selectedChoice).toBeUndefined()
         expect(session.deckAction).toBe('lay')
         session.tapDeck()
-        await landed(session, 2)
-        expect(session.gameState.board.territoryAt({ x: 1, y: 0 })).toBeDefined()
+        await landed(session, 1)
+        expect(session.turnState.board.territoryAt({ x: 1, y: 0 })).toBeDefined()
     })
 })
 
@@ -662,8 +748,7 @@ describe('swords', () => {
             (cardId) => cardName(cardId) === 'Knight of Swords'
         )
         if (knight === undefined) throw Error('The Knight of Swords in hand')
-        session.tapHandCard(knight)
-        await landed(session, 1)
+        await staged(session, knight)
         session.tapPiece(5)
         session.tapPiece(1)
         flushSync()
@@ -678,8 +763,7 @@ describe('swords', () => {
         const session = await sessionFor(
             arranged([at(5, 0, 0, Facing.South), at(15, 0, 1)], [sword])
         )
-        session.tapHandCard(sword)
-        await landed(session, 1)
+        await staged(session, sword)
         // Asked for even alone, with Auto-pick minions off, and marked once chosen.
         expect(session.selectedMinion).toBeUndefined()
         expect([...session.pieceTargets]).toEqual([5])
@@ -694,9 +778,9 @@ describe('swords', () => {
         ])
         // The pyramid it points at instead: a small, which the sword can only destroy.
         session.tapPiece(15)
-        await landed(session, 2)
-        expect(session.gameState.board.pyramid(15)).toBeUndefined()
-        expect(session.gameState.board.pyramid(5)).toBeDefined()
+        await landed(session, 1)
+        expect(session.turnState.board.pyramid(15)).toBeUndefined()
+        expect(session.turnState.board.pyramid(5)).toBeDefined()
     })
 })
 
@@ -712,8 +796,7 @@ describe('shortcuts, one power at a time', () => {
                 ]
             )
         )
-        session.tapHandCard(Major.Death)
-        await landed(session, 1)
+        await staged(session, Major.Death)
         session.tapPiece(10)
         session.tapSpace({ x: 1, y: 0 })
         flushSync()
@@ -726,8 +809,7 @@ describe('shortcuts, one power at a time', () => {
         const session = await sessionFor(
             arranged([at(0, 0, 0, Facing.South), at(20, 0, 1), ...enemySmalls], [Major.Death])
         )
-        session.tapHandCard(Major.Death)
-        await landed(session, 1)
+        await staged(session, Major.Death)
         session.tapPiece(0)
         session.tapPiece(20)
         flushSync()
@@ -737,9 +819,9 @@ describe('shortcuts, one power at a time', () => {
         const [destroy] = session.listedChoices
         if (!destroy) throw Error('A way to finish')
         session.chooseChoice(destroy.key)
-        await landed(session, 2)
-        expect(session.gameState.board.pyramid(20)).toBeUndefined()
-        expect(session.gameState.machineState).toBe(MachineState.FinishingTurn)
+        await landed(session, 1)
+        expect(session.turnState.board.pyramid(20)).toBeUndefined()
+        expect(session.turnState.machineState).toBe(MachineState.FinishingTurn)
     })
 
     it('lets the second sword come from another minion', async () => {
@@ -756,8 +838,7 @@ describe('shortcuts, one power at a time', () => {
                 [Major.Death]
             )
         )
-        session.tapHandCard(Major.Death)
-        await landed(session, 1)
+        await staged(session, Major.Death)
         session.tapPiece(0)
         session.tapPiece(20)
         flushSync()
@@ -768,8 +849,8 @@ describe('shortcuts, one power at a time', () => {
         const [destroy] = session.listedChoices
         if (!destroy) throw Error('A way to finish')
         session.chooseChoice(destroy.key)
-        await landed(session, 2)
-        expect(session.gameState.board.pyramid(20)).toBeUndefined()
+        await landed(session, 1)
+        expect(session.turnState.board.pyramid(20)).toBeUndefined()
     })
 
     it('lets the Chariot stop a pyramid in the void when the second rod moves it on', async () => {
@@ -783,8 +864,7 @@ describe('shortcuts, one power at a time', () => {
                 ]
             )
         )
-        session.tapHandCard(Major.Chariot)
-        await landed(session, 1)
+        await staged(session, Major.Chariot)
         session.tapPiece(5)
         flushSync()
         expect([...session.destinationChoices.keys()].toSorted()).toEqual(['0,1', '0,2'])
@@ -801,8 +881,8 @@ describe('shortcuts, one power at a time', () => {
         session.tapSpace({ x: 0, y: 3 })
         flushSync()
         session.chooseFacing(undefined)
-        await landed(session, 2)
-        expect(session.gameState.board.pyramid(5)).toMatchObject({ x: 0, y: 3 })
+        await landed(session, 1)
+        expect(session.turnState.board.pyramid(5)).toMatchObject({ x: 0, y: 3 })
     })
 
     it('lets the Chariot turn a pyramid moving itself at a stop in the void', async () => {
@@ -816,8 +896,7 @@ describe('shortcuts, one power at a time', () => {
                 ]
             )
         )
-        session.tapHandCard(Major.Chariot)
-        await landed(session, 1)
+        await staged(session, Major.Chariot)
         session.tapPiece(5)
         flushSync()
         session.tapSpace({ x: 0, y: 2 })
@@ -826,8 +905,8 @@ describe('shortcuts, one power at a time', () => {
         session.tapSpace({ x: 0, y: 1 })
         flushSync()
         session.chooseFacing(undefined)
-        await landed(session, 2)
-        expect(session.gameState.board.pyramid(5)).toMatchObject({
+        await landed(session, 1)
+        expect(session.turnState.board.pyramid(5)).toMatchObject({
             x: 0,
             y: 1,
             facing: Facing.North
@@ -839,18 +918,17 @@ describe('shortcuts, one power at a time', () => {
         const session = await sessionFor(
             arranged([at(10, 0, 0, Facing.East), ...ownSmalls], [Major.Sun])
         )
-        session.tapHandCard(Major.Sun)
-        await landed(session, 1)
+        await staged(session, Major.Sun)
         session.tapPiece(10)
         session.tapSpace({ x: 1, y: 0 })
         flushSync()
         expect(session.selectedHalf?.label).toBe(
-            `Add a small ${session.gameState.faction(session.gameState.currentTurn().factionId).color} pyramid`
+            `Add a small ${session.turnState.faction(session.turnState.currentTurn().factionId).color} pyramid`
         )
         expect(session.facingFor?.required).toBe(true)
         session.chooseFacing(Facing.North)
-        await landed(session, 2)
-        expect(session.gameState.board.pyramid(5)).toMatchObject({
+        await landed(session, 1)
+        expect(session.turnState.board.pyramid(5)).toMatchObject({
             x: 1,
             y: 0,
             facing: Facing.North
@@ -881,8 +959,7 @@ describe('shortcuts with Auto-pick minions', () => {
 
     it('lets the Chariot pass a full space, a different minion pushing it on', async () => {
         const session = await autoPicking(chariot())
-        session.tapHandCard(Major.Chariot)
-        await landed(session, 1)
+        await staged(session, Major.Chariot)
         flushSync()
         expect(session.minionChoices).toEqual([])
         // The small moves itself into the full space: legal only as the first rod.
@@ -899,7 +976,7 @@ describe('shortcuts with Auto-pick minions', () => {
         session.tapSpace({ x: 1, y: -2 })
         flushSync()
         if (session.facingFor) session.chooseFacing(undefined)
-        await landed(session, 2)
+        await landed(session, 1)
         const moved = session.actions.at(-1)
         expect(moved && 'use' in moved ? moved.use : undefined).toMatchObject({
             kind: UseKind.Move,
@@ -920,8 +997,7 @@ describe('shortcuts with Auto-pick minions', () => {
         // Aries, a rod segment.
         mover.zodiac = 1
         const session = await autoPicking({ ...prepared, state })
-        session.tapHandCard(Major.Chariot)
-        await landed(session, 1)
+        await staged(session, Major.Chariot)
         session.tapPiece(0)
         flushSync()
         session.tapSpace({ x: 1, y: 0 })
@@ -935,7 +1011,7 @@ describe('shortcuts with Auto-pick minions', () => {
         session.tapPiece(10)
         flushSync()
         if (session.facingFor) session.chooseFacing(undefined)
-        await landed(session, 2)
+        await landed(session, 1)
         const moved = session.actions.at(-1)
         expect(moved && 'use' in moved ? moved.use : undefined).toMatchObject({
             pieceId: 0,
@@ -957,8 +1033,7 @@ describe('shortcuts with Auto-pick minions', () => {
                 [Major.Death]
             )
         )
-        session.tapHandCard(Major.Death)
-        await landed(session, 1)
+        await staged(session, Major.Death)
         flushSync()
         expect(session.minionChoices).toEqual([])
         // Bob has no small left, so shrinking his medium by one waits for the second sword.
@@ -970,8 +1045,8 @@ describe('shortcuts with Auto-pick minions', () => {
         if (!destroy) throw Error('A way to finish')
         expect(more).toEqual([])
         session.chooseChoice(destroy.key)
-        await landed(session, 2)
-        expect(session.gameState.board.pyramid(20)).toBeUndefined()
+        await landed(session, 1)
+        expect(session.turnState.board.pyramid(20)).toBeUndefined()
     })
 })
 
@@ -1006,22 +1081,20 @@ describe('suit powers, targets first', () => {
 
     it("offers every minion's way to move a pyramid, the way tapped choosing the minion", async () => {
         const session = await autoPicking(minions())
-        session.tapHandCard(rod)
-        await landed(session, 1)
+        await staged(session, rod)
         expect(session.minionChoices).toEqual([])
         session.tapPiece(20)
         flushSync()
         // East as the small pushes it, north as the medium does.
         expect([...session.destinationChoices.keys()].sort()).toEqual(['1,-1', '1,-2', '2,0'])
         session.tapSpace({ x: 1, y: -1 })
-        await landed(session, 2)
+        await landed(session, 1)
         expect(sent(session)).toMatchObject({ pieceId: 20, legs: [{ minionId: 5, distance: 1 }] })
     })
 
     it('moves a minion itself where it can, rather than with another pushing it', async () => {
         const session = await autoPicking(minions())
-        session.tapHandCard(rod)
-        await landed(session, 1)
+        await staged(session, rod)
         session.tapPiece(0)
         flushSync()
         // One space it can go by itself; further, only the large can push it.
@@ -1035,15 +1108,14 @@ describe('suit powers, targets first', () => {
         flushSync()
         expect(session.awaitingCredit).toBe(false)
         session.chooseFacing(undefined)
-        await landed(session, 2)
+        await landed(session, 1)
         expect(sent(session)).toMatchObject({ pieceId: 0, legs: [{ minionId: 0 }] })
     })
 
     it('asks which minion did the deed only where the Star Wheel follows it', async () => {
         // Aries, a rod segment: the bonus would follow the minion credited.
         const session = await autoPicking(onWheel(1))
-        session.tapHandCard(rod)
-        await landed(session, 1)
+        await staged(session, rod)
         session.tapPiece(0)
         session.tapSpace({ x: 1, y: 0 })
         flushSync()
@@ -1055,15 +1127,14 @@ describe('suit powers, targets first', () => {
         flushSync()
         expect(session.facingFor).toBeDefined()
         session.chooseFacing(undefined)
-        await landed(session, 2)
+        await landed(session, 1)
         expect(sent(session)).toMatchObject({ pieceId: 0, legs: [{ minionId: 10, distance: 1 }] })
     })
 
     it('does not ask on a segment of another suit', async () => {
         // Taurus, a disc segment.
         const session = await autoPicking(onWheel(2))
-        session.tapHandCard(rod)
-        await landed(session, 1)
+        await staged(session, rod)
         session.tapPiece(0)
         session.tapSpace({ x: 1, y: 0 })
         flushSync()
@@ -1085,12 +1156,11 @@ describe('a cup on an enemy pyramid', () => {
                 ]
             )
         )
-        session.tapHandCard(seven)
-        await landed(session, 1)
+        await staged(session, seven)
         session.tapPiece(15)
         flushSync()
-        const mine = session.gameState.faction(session.gameState.currentTurn().factionId).color
-        const theirs = session.gameState.faction(pieceFaction(15)).color
+        const mine = session.turnState.faction(session.turnState.currentTurn().factionId).color
+        const theirs = session.turnState.faction(pieceFaction(15)).color
         expect(mine).not.toBe(theirs)
         expect(session.listedChoices.map((choice) => choice.label)).toEqual([
             `Add a small ${theirs} pyramid`,

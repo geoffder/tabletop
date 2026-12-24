@@ -4,6 +4,7 @@ import {
     type EndTurn,
     ChallengeOutcome,
     EndReason,
+    carriesPlay,
     isActivateCard,
     isBid,
     isDrawCards,
@@ -149,8 +150,16 @@ export function describePowerUse(action: GameAction, names: Describer): string |
     )
 }
 
-// What an action within a turn did, without who did it; undefined for one history skips.
+// What an action within a turn did, without who did it; undefined for one history skips. An
+// action that carries the card it was played with names the play first.
 export function describeStep(action: GameAction, names: Describer): string | undefined {
+    const step = describeOwnStep(action, names)
+    if (!carriesPlay(action)) return step
+    const played = `played ${cardName(action.play)}`
+    return step === undefined ? played : `${played} and ${step}`
+}
+
+function describeOwnStep(action: GameAction, names: Describer): string | undefined {
     if (isUsePower(action)) return describePowerUse(action, names)
     if (isMoveZodiac(action)) return `moved to ${signName(action.segment)}`
     if (isActivateCard(action)) {
@@ -212,8 +221,8 @@ export function describeAction(action: GameAction, names: Describer): string | u
         return `${who(action.factionId)} took ${andList(action.cardIds.map(cardName))}`
     }
     if (isPlacePyramid(action)) return `${who(action.factionId)} placed a small pyramid`
-    if (isSkipPower(action)) return undefined
-    if (isTurnOverCard(action)) {
+    if (isSkipPower(action) && !carriesPlay(action)) return undefined
+    if (isTurnOverCard(action) && !carriesPlay(action)) {
         const card = action.metadata?.cardId
         return card === undefined
             ? 'The Fool found no card'

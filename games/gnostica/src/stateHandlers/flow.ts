@@ -119,7 +119,7 @@ export function wouldRepeat(
     config: GameConfig
 ): boolean {
     if (repetitionFromConfig(config) !== Repetition.Superko) return false
-    const trial = state.trialCopy()
+    const trial = state.trialCopy(state.currentTurn().factionId)
     const close = closeTurn(trial, challenge, config)
     return !close.ended && close.repeated
 }

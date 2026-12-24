@@ -11,7 +11,14 @@ import {
     Visibility
 } from '@tabletop/common'
 import * as Type from 'typebox'
-import { drawWithReshuffle, HydratedDeck, takeCards } from '@tabletop/card-territory'
+import {
+    copiedHand,
+    drawWithReshuffle,
+    HydratedDeck,
+    picked,
+    PUBLIC_FACTION_FIELDS,
+    takeCards
+} from '@tabletop/card-territory'
 import { Compile } from 'typebox/compile'
 import { MachineState } from '../definition/states.js'
 import { Board, HydratedBoard, type Pyramid, type Space } from './board.js'
@@ -378,9 +385,27 @@ export class HydratedGnosticaGameState
         this.activePlayerIds = []
     }
 
-    // A copy to try a use on without touching this state.
-    trialCopy(): HydratedGnosticaGameState {
-        return new HydratedGnosticaGameState(this.dehydrate())
+    // A copy to try a step on without touching this state, wherever it runs, a player's own
+    // client included (@tabletop/card-territory's trial.ts): the public state, and the hand and
+    // bid of `actor`, the colour acting, whose player knows them. Reading another colour's hand in
+    // it throws (HydratedCardFaction.knownHand).
+    trialCopy(actor: number): HydratedGnosticaGameState {
+        const data = {
+            ...picked<HydratedGnosticaGameState, TrialField>(this, TRIAL_FIELDS),
+            turnManager: this.turnManager.dehydrate(),
+            board: this.board.dehydrate(),
+            deck: { items: [], remaining: this.deck.remaining },
+            factions: this.factions.map((faction) => ({
+                ...picked(faction, FACTION_FIELDS),
+                ...(faction.id === actor
+                    ? { hand: copiedHand(faction), ...picked(faction, ['bid']) }
+                    : {})
+            }))
+        }
+        if (!GnosticaProjectedStateValidator.Check(data)) {
+            throw Error('A trial copy holds a whole state')
+        }
+        return new HydratedGnosticaGameState(data)
     }
 
     handRoom(factionId: number): number {
@@ -392,3 +417,40 @@ export class HydratedGnosticaGameState
         return { x: pyramid.x, y: pyramid.y }
     }
 }
+
+// What a trial copy takes of the state as it is (HydratedGnosticaGameState.trialCopy): all but
+// the turn manager and board, which it dehydrates, the draw pile, the colours and the secrets.
+const TRIAL_FIELDS = [
+    'systemVersion',
+    'id',
+    'gameId',
+    'players',
+    'activePlayerIds',
+    'actionCount',
+    'actionChecksum',
+    'prng',
+    'machineState',
+    'result',
+    'canContinue',
+    'winningPlayerIds',
+    'discard',
+    'bidPool',
+    'turn',
+    'challenge',
+    'positions',
+    'refreshFor',
+    'target',
+    'starWheel',
+    'endReason'
+] as const satisfies readonly (keyof HydratedGnosticaGameState)[]
+type TrialField = (typeof TRIAL_FIELDS)[number]
+
+// What a trial copy takes of each colour; of the colour acting, its hand and bid as well.
+const FACTION_FIELDS = [
+    ...PUBLIC_FACTION_FIELDS,
+    'team',
+    'playerSeat',
+    'hasBid',
+    'eliminated',
+    'zodiac'
+] as const satisfies readonly (keyof HydratedFaction)[]
