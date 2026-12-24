@@ -397,6 +397,45 @@ describe('The colour rules', () => {
     })
 })
 
+describe('Weighing a build', () => {
+    it('shows the city with the structure built, leaving the city itself as it was', () => {
+        const state = position(createGame(), ALL_BLACK, [[Color.Black, Tower, Red, 'C3']])
+        const board = boardOf(state)
+        const dome = supply(Color.White).find(
+            (candidate) => candidate.kind === Dome && candidate.guild === Black
+        )
+        assert(dome !== undefined, 'White has a black dome')
+        const after = board.withBuilding(dome.id, lot('D3'))
+        expect(after.occupantOf(lot('D3'))).toBe(dome.id)
+        expect(board.isEmpty(lot('D3'))).toBe(true)
+        expect(after.towerScore(idAt(state, 'C3')).customerIds).toEqual([dome.id])
+    })
+
+    it('refuses a structure already built', () => {
+        const state = position(createGame(), ALL_BLACK, [[Color.Black, Tower, Red, 'C3']])
+        expect(() => boardOf(state).withBuilding(idAt(state, 'C3'), lot('D3'))).toThrow()
+    })
+})
+
+describe('A walk over the streets', () => {
+    it('crosses the empty lots of a shortest way, in order', () => {
+        const state = position(createGame(), ALL_BLACK, [
+            [Color.Black, Tower, Red, 'C3'],
+            [Color.Black, Dome, Black, 'D3'],
+            [Color.Black, Tower, Red, 'E3']
+        ])
+        const board = boardOf(state)
+        const path = board.streetPath(idAt(state, 'C3'), idAt(state, 'E3'))
+        expect(path.length).toBe(board.distancesFrom(idAt(state, 'C3')).get(idAt(state, 'E3')))
+        expect(path.every((step) => board.isEmpty(step))).toBe(true)
+        for (let index = 1; index < path.length; index += 1) {
+            expect(neighborsOf(path[index - 1])).toContain(path[index])
+        }
+        expect(neighborsOf(lot('C3'))).toContain(path[0])
+        expect(neighborsOf(lot('E3'))).toContain(path.at(-1))
+    })
+})
+
 describe('Scoring', () => {
     it('counts the empty lots crossed: two towers side by side on one street are 2 apart', () => {
         const state = position(createGame(), ALL_BLACK, [

@@ -226,6 +226,49 @@ export class HydratedAlienCityBoard
         this.caps.push({ id, towerId })
     }
 
+    // The city as it would stand with `id` built on `lot`, for weighing a build before making it.
+    withBuilding(id: StructureId, lot: Lot): HydratedAlienCityBoard {
+        const { kind, guild } = structure(id)
+        assert(!this.isBuilt(id), `Structure ${id} is already built`)
+        assert(this.canHold(kind, guild, lot), `A ${guild} ${kind} cannot be built on lot ${lot}`)
+        return new HydratedAlienCityBoard({
+            tiles: this.tiles,
+            buildings: [...this.buildings, { id, lot }],
+            caps: this.caps
+        })
+    }
+
+    // The empty lots of a shortest walk over the streets from one structure to another, in order.
+    streetPath(fromId: StructureId, toId: StructureId): Lot[] {
+        const start = this.lotOf(fromId)
+        const goal = new Set(neighborsOf(this.lotOf(toId)))
+        const cameFrom = new Map<Lot, Lot | undefined>()
+        const queue: Lot[] = []
+        for (const lot of neighborsOf(start)) {
+            if (this.isEmpty(lot) && !cameFrom.has(lot)) {
+                cameFrom.set(lot, undefined)
+                queue.push(lot)
+            }
+        }
+        for (let head = 0; head < queue.length; head += 1) {
+            const lot = queue[head]
+            if (goal.has(lot)) {
+                const path: Lot[] = []
+                for (let at: Lot | undefined = lot; at !== undefined; at = cameFrom.get(at)) {
+                    path.push(at)
+                }
+                return path.reverse()
+            }
+            for (const neighbor of neighborsOf(lot)) {
+                if (this.isEmpty(neighbor) && !cameFrom.has(neighbor)) {
+                    cameFrom.set(neighbor, lot)
+                    queue.push(neighbor)
+                }
+            }
+        }
+        throw Error(`No street joins structures ${fromId} and ${toId}`)
+    }
+
     // How many empty lots a walk over the streets crosses from `id` to each structure.
     distancesFrom(id: StructureId): Map<StructureId, number> {
         const start = this.lotOf(id)

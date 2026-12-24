@@ -17,7 +17,7 @@ export const AlienCityPreferenceDefinition = {
         defaults: {
             showCoordinates: true,
             flatBoard: false,
-            showStreets: true,
+            showStreets: false,
             showValues: true
         },
         version: 1
