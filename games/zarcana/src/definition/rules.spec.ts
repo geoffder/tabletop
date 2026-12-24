@@ -108,6 +108,32 @@ describe('setting up', () => {
 })
 
 describe('bidding for first place', () => {
+    it('takes bids sent at the same moment, in one simultaneous group', () => {
+        const { game, state: start } = startGame(createGame({}, playerIdsFor(2)))
+        start.factions.forEach((faction, index) => {
+            faction.hand = [
+                [minorCard(Suit.Cups, 9), SWORD, ROD],
+                [minorCard(Suit.Rods, 4), CUP, DISC]
+            ][index]
+        })
+        const first = {
+            type: ActionType.Bid,
+            cardId: minorCard(Suit.Cups, 9),
+            index: start.actionCount
+        }
+        const second = {
+            type: ActionType.Bid,
+            cardId: minorCard(Suit.Rods, 4),
+            index: start.actionCount
+        }
+        const group = { simultaneousGroupId: 'bids' }
+        const state = act(game, start, { ...first, ...group }, 0)
+        fails(() => act(game, state, second, 1))
+        expect(act(game, state, { ...second, ...group }, 1).machineState).not.toBe(
+            MachineState.Bidding
+        )
+    })
+
     it('lets the highest value go first and discards every card shown', () => {
         const { game, state: start } = startGame(createGame({}, playerIdsFor(2)))
         const [a, b] = start.factions

@@ -1,6 +1,14 @@
 import type { GameAction } from '@tabletop/common'
 import { carriesPlay, sizeName } from '@tabletop/card-territory'
-import { andList, DID, type Describer, facingWords, pieceWords } from '@tabletop/card-territory-ui'
+import {
+    andList,
+    type BidsShown,
+    bidsShownWords,
+    DID,
+    type Describer,
+    facingWords,
+    pieceWords
+} from '@tabletop/card-territory-ui'
 import {
     cardName,
     carriesWildPair,
@@ -28,19 +36,22 @@ import {
 
 const PIECES = { factionOf: STOCK.factionOf, sizeOf: STOCK.sizeOf }
 
+// The bids turned up, and the colours tied for first with them if any were.
+export function bidsShownBy(action: GameAction): BidsShown | undefined {
+    if (!isRevealBids(action) || !action.metadata) return undefined
+    const { bids, seats, again } = action.metadata
+    return { bids, seats, tied: again }
+}
+
 // What an action did, in a line starting from who did it, read from its input and its metadata
 // alone, in the words Gnostica uses for the same deeds: the history lists the bids, the first
 // pyramids, tribute and the final scores by it, and the panel the last thing that happened.
 export function describeAction(action: GameAction, names: Describer): string | undefined {
     const who = (factionId: number) => names.factionName(factionId)
-    if (isRevealBids(action)) {
-        const meta = action.metadata
-        if (!meta) return undefined
-        if (meta.bids.length === 0) return 'Everyone held back: bid again'
-        const list = meta.bids.map((bid) => `${who(bid.factionId)} ${cardName(bid.cardId)}`)
-        if (!meta.seats) return `Bids tied (${list.join(', ')}): bid again`
-        const random = meta.random ? ' (first drawn at random)' : ''
-        return `Bids: ${list.join(', ')}; turn order: ${meta.seats.map(who).join(', ')}${random}`
+    const shown = bidsShownBy(action)
+    if (shown) {
+        const random = isRevealBids(action) && action.metadata?.random
+        return `${bidsShownWords(shown, who)}${random ? ' (first drawn at random)' : ''}`
     }
     if (isScoreGame(action)) {
         const scores = action.metadata?.scores
@@ -49,7 +60,8 @@ export function describeAction(action: GameAction, names: Describer): string | u
         return scores ? `Final scores: ${scores}` : undefined
     }
     if (!('factionId' in action) || typeof action.factionId !== 'number') return undefined
-    if (isBid(action)) return `${who(action.factionId)} bid a card`
+    // Sealed until all are in, and told together then.
+    if (isBid(action)) return undefined
     if (isStart(action)) return `${who(action.factionId)} placed a small pyramid`
     if (isPayTribute(action)) {
         const count = action.metadata?.count ?? action.cardIds.length

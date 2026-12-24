@@ -102,6 +102,11 @@ export function dot(x: number, y: number, r: number): string {
     return `M${round(x - r)} ${round(y)}a${round(r)} ${round(r)} 0 1 0 ${round(r * 2)} 0a${round(r)} ${round(r)} 0 1 0 ${round(-r * 2)} 0`
 }
 
+// A circle, to be stroked.
+export function loopOf(centre: Point, r: number): string {
+    return `M${round(centre.x - r)} ${round(centre.y)}a${round(r)} ${round(r)} 0 1 0 ${round(r * 2)} 0a${round(r)} ${round(r)} 0 1 0 ${round(-r * 2)} 0`
+}
+
 // The outline of a piece or card on the table, spread out by `grow`.
 export function loop(centre: Point, outline: Outline, view: BoardView, grow: number): string {
     if (outline.kind === 'round') {

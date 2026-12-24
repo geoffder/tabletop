@@ -18,7 +18,8 @@ import {
     spaceTargetKey,
     targetPiece,
     targetSpace,
-    type TableBoard
+    type TableBoard,
+    type BidsShown
 } from '@tabletop/card-territory-ui'
 import {
     ActionType,
@@ -65,7 +66,7 @@ import {
 import { faceDownKey } from '$lib/board/cardFaces.js'
 import { powerShowOf } from '$lib/board/powerShow.js'
 import { inPlayOf } from './inPlay.js'
-import { describeAction } from '$lib/history/describe.js'
+import { bidsShownBy, describeAction } from '$lib/history/describe.js'
 import { type UseChoice, useChoice } from './useChoices.js'
 import {
     chosenFacings,
@@ -144,6 +145,14 @@ export class ZarcanaGameSession extends CardTableSession<
     // The game waits on a colour for its turn, its bid, or its tribute to pay.
     protected awaits(faction: HydratedFaction): boolean {
         return this.turnState.activePlayerIds.includes(faction.playerId)
+    }
+
+    get bidding(): boolean {
+        return this.gameState.machineState === MachineState.Bidding
+    }
+
+    protected bidsShownBy(action: GameAction): BidsShown | undefined {
+        return bidsShownBy(action)
     }
 
     protected describeAction(action: GameAction): string | undefined {
@@ -264,6 +273,7 @@ export class ZarcanaGameSession extends CardTableSession<
         this.act(
             this.createPlayerAction(Bid, {
                 factionId: faction.id,
+                simultaneousGroupId: this.bidRoundId,
                 ...(cardId === undefined ? {} : { cardId })
             })
         )

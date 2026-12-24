@@ -24,7 +24,8 @@ import {
     type InPlay,
     type PowerScene,
     type PowerShow,
-    type TableBoard
+    type TableBoard,
+    type BidsShown
 } from '@tabletop/card-territory-ui'
 import {
     ActionType,
@@ -32,6 +33,7 @@ import {
     attackPoints,
     Bid,
     biddable,
+    MachineState,
     Build,
     Discard,
     DrawCard,
@@ -97,6 +99,18 @@ export class ZarkCityGameSession extends CardTableSession<
     // The game waits on a colour for its bid, its starting card, or its turn.
     protected awaits(faction: HydratedFaction): boolean {
         return this.gameState.activePlayerIds.includes(faction.playerId)
+    }
+
+    get bidding(): boolean {
+        return this.gameState.machineState === MachineState.Bidding
+    }
+
+    protected override get biddableWords(): string {
+        return 'a number card'
+    }
+
+    protected bidsShownBy(action: GameAction): BidsShown | undefined {
+        return isRevealBids(action) ? action.metadata : undefined
     }
 
     protected describeAction(action: GameAction): string | undefined {
@@ -414,7 +428,13 @@ export class ZarkCityGameSession extends CardTableSession<
     bid(cardId: number) {
         const faction = this.myFaction
         if (faction && this.canBid) {
-            this.act(this.createPlayerAction(Bid, { factionId: faction.id, cardId }))
+            this.act(
+                this.createPlayerAction(Bid, {
+                    factionId: faction.id,
+                    cardId,
+                    simultaneousGroupId: this.bidRoundId
+                })
+            )
         }
     }
 

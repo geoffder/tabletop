@@ -1,16 +1,34 @@
 import type { GameAction } from '@tabletop/common'
 import { type Space, targetSpaceOf } from '@tabletop/card-territory'
 import {
+    asPyramidColor,
     clockwise,
     FLY_TIME as FLY,
     MAJOR_TINTS,
     MOVE_TIME as MOVE,
+    plasticColor,
     PYRAMID_BASE,
+    STRIKE,
     POWER_TINTS,
     type PowerScene,
     type PowerShow,
     TURN_TIME as TURN
 } from '@tabletop/card-territory-ui'
+import {
+    gateway,
+    hangedMan,
+    highPriestess,
+    justice,
+    levy,
+    lovers,
+    moon,
+    scythe,
+    star,
+    sun,
+    temperance,
+    tower,
+    wheel
+} from './flavours.js'
 import { type HydratedZarcanaGameState, isUsePower, Power, STOCK, UseKind } from '@tabletop/zarcana'
 
 type Scene = PowerScene<HydratedZarcanaGameState>
@@ -22,30 +40,37 @@ function tintOf(power: Power): string {
         case Power.Cup:
         case Power.Empress:
         case Power.Strength:
-        case Power.Lovers:
             return POWER_TINTS.cup
         case Power.Rod:
         case Power.Chariot:
-        case Power.Gateway:
             return POWER_TINTS.rod
         case Power.Disc:
         case Power.WheelOfFortune:
-        case Power.Temperance:
         case Power.Sun:
+        case Power.Star:
             return POWER_TINTS.disc
         case Power.Sword:
         case Power.Death:
         case Power.Emperor:
         case Power.Tower:
-        case Power.HangedMan:
             return POWER_TINTS.sword
         case Power.Devil:
             return MAJOR_TINTS.devil
         case Power.Hierophant:
             return MAJOR_TINTS.hierophant
         case Power.Hermit:
-        case Power.Moon:
             return MAJOR_TINTS.hermit
+        case Power.Lovers:
+            return '#f0476f'
+        case Power.Gateway:
+            return '#1f9e96'
+        case Power.Temperance:
+        case Power.HighPriestess:
+            return '#4c9fe6'
+        case Power.Moon:
+            return '#7f9fe0'
+        case Power.HangedMan:
+            return '#7a5fd0'
         case Power.Justice:
             return MAJOR_TINTS.trade
         case Power.Judgement:
@@ -111,10 +136,13 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
                 charges
             }
         }
-        case UseKind.Clone:
-        case UseKind.PlaceInWasteland: {
+        case UseKind.PlaceInWasteland:
+        case UseKind.Clone: {
             const placed = result?.added === undefined ? undefined : after.get(result.added)
             if (!placed) return { charges }
+            if (use.kind === UseKind.PlaceInWasteland) {
+                return { effect: lovers(placed.at, round(placed), height(placed)), charges }
+            }
             return {
                 effect: {
                     kind: 'splash',
@@ -130,6 +158,13 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
             const start = before.get(use.minionId)
             const end = after.get(use.minionId)
             if (!start || !end) return { charges }
+            if (result?.power === Power.Gateway) {
+                return {
+                    effect: gateway(start.at, end.at, round(start), round(end)),
+                    charges,
+                    gated: use.minionId
+                }
+            }
             return {
                 effect: {
                     kind: 'trail',
@@ -145,16 +180,32 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
         case UseKind.Build: {
             const territory = cardAt(scene.to, aimed())
             if (!territory) return { charges }
+            const landing = territory.cardId
+            const centre = centreOf(territory)
+            const minion = before.get(use.minionId)
+            switch (result?.power) {
+                case Power.WheelOfFortune:
+                    return { effect: wheel(centre, card(territory)), charges, landing }
+                case Power.Sun:
+                    return { effect: sun(centre, card(territory)), charges, landing }
+                case Power.Temperance:
+                    if (!minion) return { charges }
+                    return {
+                        effect: temperance(tip(minion), centre, card(territory)),
+                        charges,
+                        landing
+                    }
+            }
             return {
                 effect: {
                     kind: 'glint',
-                    at: centreOf(territory),
+                    at: centre,
                     outline: card(territory),
                     height: 40,
                     when: FLY
                 },
                 charges,
-                landing: territory.cardId
+                landing
             }
         }
         case UseKind.Attack: {
@@ -164,6 +215,12 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
             const shatter =
                 result?.swapped === undefined &&
                 (result?.removed ?? []).some((pyramid) => pyramid.id === use.pieceId)
+            const extra =
+                use.demand !== undefined && minion
+                    ? levy(body(target), tip(minion), use.demand, STRIKE)
+                    : use.combined
+                      ? scythe(body(target), STRIKE)
+                      : undefined
             return {
                 effect: {
                     kind: 'strike',
@@ -181,12 +238,25 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
                     }
                 },
                 charges,
+                extra,
                 ...(shatter ? { shattered: use.pieceId } : {})
             }
         }
-        case UseKind.AttackCard:
-        case UseKind.DestroySpace:
-            return struck()
+        case UseKind.AttackCard: {
+            const territory = cardAt(scene.from, aimed())
+            if (result?.power !== Power.Tower || !territory) return struck()
+            return { effect: tower(centreOf(territory), card(territory)), charges }
+        }
+        case UseKind.DestroySpace: {
+            const minion = before.get(use.minionId)
+            const space = scene.from.board.pyramid(use.minionId)
+            if (!minion || !space) return { charges }
+            const territory = cardAt(scene.from, space)
+            return {
+                effect: hangedMan(centreOf(space), territory ? card(territory) : round(minion)),
+                charges
+            }
+        }
         case UseKind.Convert: {
             const target = before.get(use.pieceId)
             if (!target) return { charges }
@@ -201,36 +271,36 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
             }
         }
         case UseKind.ReorientAround: {
-            const [first] = use.facings
-            const target = first && before.get(first.pieceId)
-            const was = first && scene.from.board.pyramid(first.pieceId)
             const minion = before.get(use.minionId)
-            if (!first || !target || !was) return { charges }
-            return {
-                effect: {
-                    kind: 'compel',
+            const [first, ...others] = use.facings.flatMap(({ pieceId, facing }) => {
+                const target = before.get(pieceId)
+                const was = scene.from.board.pyramid(pieceId)
+                if (!target || !was) return []
+                const corded = minion && pieceId !== use.minionId
+                return {
                     at: target.at,
                     outline: round(target),
-                    cord: minion ? { from: body(minion), to: body(target) } : undefined,
-                    clockwise: clockwise(was.facing, first.facing),
-                    time: TURN
-                },
-                charges
-            }
+                    cord: corded ? { from: body(minion), to: body(target) } : undefined,
+                    clockwise: clockwise(was.facing, facing)
+                }
+            })
+            if (!first) return { charges }
+            return { effect: { kind: 'compel', ...first, time: TURN, others }, charges }
         }
         case UseKind.Transport: {
             const was = before.get(use.minionId)
             const now = after.get(use.minionId)
-            if (!was || !now) return { charges }
+            const left = scene.from.board.pyramid(use.minionId)
+            const territory = cardAt(scene.to, use)
+            if (!was || !now || !left || !territory) return { charges }
+            const lifted = cardAt(scene.from, left)
             return {
-                effect: {
-                    kind: 'lantern',
-                    from: was.at,
-                    to: now.at,
-                    fromOutline: round(was),
-                    toOutline: round(now),
-                    time: MOVE
-                },
+                effect: moon(
+                    centreOf(left),
+                    centreOf(use),
+                    lifted ? card(lifted) : round(was),
+                    card(territory)
+                ),
                 charges
             }
         }
@@ -250,8 +320,30 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
                 charges: []
             }
         }
-        case UseKind.Trade:
-        case UseKind.Draw:
-            return { charges }
+        case UseKind.Trade: {
+            const minion = before.get(use.minionId)
+            if (!minion) return { charges }
+            const lit = (factionId: number) =>
+                plasticColor(asPyramidColor(scene.from.faction(factionId).color), 'lit')
+            return {
+                effect: justice(tip(minion), minion.at, round(minion), [
+                    lit(STOCK.factionOf(use.minionId)),
+                    lit(use.factionId)
+                ]),
+                charges
+            }
+        }
+        case UseKind.Draw: {
+            const minion = before.get(use.minionId)
+            const count = result?.drawnCount ?? 0
+            if (!minion || count === 0) return { charges }
+            return {
+                effect:
+                    result?.power === Power.Star
+                        ? star(tip(minion), minion.at, round(minion), count)
+                        : highPriestess(minion.at, tip(minion), round(minion)),
+                charges
+            }
+        }
     }
 }

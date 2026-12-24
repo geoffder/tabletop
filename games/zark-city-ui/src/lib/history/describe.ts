@@ -1,5 +1,6 @@
 import type { GameAction } from '@tabletop/common'
 import { sizeName } from '@tabletop/card-territory'
+import { bidsShownWords } from '@tabletop/card-territory-ui'
 import {
     cardName,
     isAttack,
@@ -25,14 +26,10 @@ export function describeAction(
     nameOf: (factionId: number) => string
 ): string | undefined {
     if (isRevealBids(action)) {
-        const meta = action.metadata
-        if (!meta) return undefined
-        const shown = meta.bids
-            .map((bid) => `${nameOf(bid.factionId)} ${cardName(bid.cardId)}`)
-            .join(', ')
-        return `Bids: ${shown}; turn order: ${meta.seats.map(nameOf).join(', ')}`
+        return action.metadata && bidsShownWords(action.metadata, nameOf)
     }
-    if (isBid(action)) return `${nameOf(action.factionId)} bid a card`
+    // Sealed until all are in, and told together then.
+    if (isBid(action)) return undefined
     if (!('factionId' in action) || typeof action.factionId !== 'number') return undefined
     const step = describeStep(action)
     return step === undefined ? undefined : `${nameOf(action.factionId)} ${step}`

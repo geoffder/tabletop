@@ -4,10 +4,13 @@ import {
     FLY_TIME as FLY,
     MOVE_TIME as MOVE,
     POWER_TINTS,
-    PYRAMID_BASE,
     type PowerScene,
-    type PowerShow
+    type PowerShow,
+    ROCKET_TIME,
+    type RocketFlight
 } from '@tabletop/card-territory-ui'
+import { SUIT_COLOURS } from '$lib/model/suits.js'
+import { exhaust, HAND_REACH, HATCHES, hatching, powerBlock, wings } from './flavours.js'
 import {
     type HydratedZarkCityGameState,
     isAttack,
@@ -18,16 +21,29 @@ import {
     isMove,
     isPlaceStarter,
     isSpawn,
+    suitOf,
     STOCK
 } from '@tabletop/zark-city'
 
 type Scene = PowerScene<HydratedZarkCityGameState>
 
 // The flavour each turn option plays on the board, in the colour of the tarot suit it echoes:
-// a move trails as a rod's, a grow glints and a spawn splashes as a cup's, a card laid glints
+// a pyramid moves as a rocket, a grow glints and a spawn splashes as a cup's, a card laid glints
 // once it lands as a disc's, a demolition strikes and shatters as a sword's, a conversion beams,
-// and a card flown carries its light across.
+// a card hatched on bears an egg, and one flown is carried on wings. The move that wins lights its
+// power block as well.
 export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
+    const show = optionShowOf(action, scene)
+    const won = scene.to.win?.block
+    if (!won || scene.from.win) return show
+    const cards = won.flatMap((space) => {
+        const territory = scene.territoryAt(scene.to, space)
+        return territory ? [{ at: scene.centreOf(space), outline: scene.card(territory) }] : []
+    })
+    return { charges: [], ...show, extra: powerBlock(cards, show?.rocket ? ROCKET_TIME : MOVE) }
+}
+
+function optionShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
     const { before, after, layout, round, card, body, height, centreOf } = scene
     const cardAt = (state: HydratedZarkCityGameState, space: Space) =>
         scene.territoryAt(state, space)
@@ -51,17 +67,17 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
         const start = before.get(action.pieceId)
         const end = after.get(action.pieceId)
         if (!start || !end) return undefined
-        return {
-            effect: {
-                kind: 'trail',
-                from: start.at,
-                to: end.at,
-                width: PYRAMID_BASE[STOCK.sizeOf(action.pieceId)] * layout.pieceScale,
-                time: MOVE,
-                lift: height(end) * 0.55
-            },
-            charges: scene.chargesOf([action.pieceId], POWER_TINTS.rod)
+        if (start.pose.kind === 'turning' || end.pose.kind === 'turning') return undefined
+        const rocket: RocketFlight = {
+            pieceId: action.pieceId,
+            size: STOCK.sizeOf(action.pieceId),
+            from: start.at,
+            to: end.at,
+            start: start.pose,
+            end: end.pose,
+            scale: layout.pieceScale
         }
+        return { effect: exhaust(rocket, round(start)), charges: [], rocket }
     }
     if (isGrow(action)) {
         const grown = action.metadata?.to
@@ -93,7 +109,19 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
             charges: []
         }
     }
-    if (isBuild(action) || isHatch(action) || isPlaceStarter(action)) return laid(action)
+    if (isHatch(action)) {
+        const pieceId = action.metadata?.pieceId
+        const placed = pieceId === undefined ? undefined : after.get(pieceId)
+        const territory = cardAt(scene.to, action)
+        if (pieceId === undefined || !placed || !territory) return undefined
+        return {
+            effect: hatching(placed.at, height(placed), round(placed)),
+            charges: [],
+            landing: territory.cardId,
+            appears: { pieceId, at: HATCHES }
+        }
+    }
+    if (isBuild(action) || isPlaceStarter(action)) return laid(action)
     if (isAttack(action)) {
         const target = before.get(action.pieceId)
         if (!target) return undefined
@@ -111,7 +139,11 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
         return {
             effect: {
                 kind: 'strike',
-                from: [],
+                // A blade from the player's hand for each card spent.
+                from: action.cardIds.map((_, index) => ({
+                    x: target.at.x + (index - (action.cardIds.length - 1) / 2) * 90,
+                    y: target.at.y + HAND_REACH
+                })),
                 to: body(target),
                 base: target.at,
                 outline: round(target),
@@ -133,14 +165,12 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
         const now = cardAt(scene.to, action.to)
         if (!was || !now) return undefined
         return {
-            effect: {
-                kind: 'lantern',
-                from: centreOf(was),
-                to: centreOf(now),
-                fromOutline: card(was),
-                toOutline: card(now),
-                time: MOVE
-            },
+            effect: wings(
+                centreOf(was),
+                centreOf(now),
+                card(now),
+                SUIT_COLOURS[suitOf(action.aceId)]
+            ),
             charges: []
         }
     }

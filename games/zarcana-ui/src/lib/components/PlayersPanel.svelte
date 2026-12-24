@@ -4,8 +4,8 @@
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
 
     // One card per colour in turn order: what the territories it alone holds score now, its
-    // hand and its stash; whoever called the end marked beside its name. Under them, how far
-    // the game is from its end.
+    // hand and its stash; whoever called the end marked beside its name. Under them, how far the
+    // game is from its end.
     const session = getGameSession()
     const state = $derived(session.gameState)
     const factions = $derived(state.seats.map((factionId) => state.faction(factionId)))

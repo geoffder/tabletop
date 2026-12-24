@@ -29,6 +29,7 @@ import {
 import { CardFlights } from '../animators/cardFlights.svelte.js'
 import { HandMotion } from '../animators/handMotion.svelte.js'
 import { cardLayout, type CardLayout, tableFacing } from '../board/geometry.js'
+import { bidAgainWords, type BidsShown, lastBidWords, ownBidWords } from '../words/bids.js'
 import type { Describer } from '../words/describer.js'
 import { type CoinPlace, drawnAsMajor } from '../board/cardRules.js'
 import type { CoinFace } from '../board/icons.js'
@@ -65,6 +66,9 @@ export interface TableFaction {
     readonly color: Color
     readonly hand?: number[]
     readonly handCount: number
+    // Its sealed bid, where the viewer may see it, and whether it is in.
+    readonly bid?: number
+    readonly hasBid?: boolean
 }
 
 // What the shared table reads of a title's state: its colours, their hands, the piles and whose
@@ -326,6 +330,61 @@ export abstract class CardTableSession<
     // Whether the game waits on a colour to act now: its turn, or its part in something all do
     // at once, such as a bid.
     protected abstract awaits(faction: FactionOf<U>): boolean
+
+    // ---- Bidding for turn order, sealed and all at once ----
+
+    abstract get bidding(): boolean
+    // The bids an action turned up, if it is the one that shows them.
+    protected abstract bidsShownBy(action: GameAction): BidsShown | undefined
+    // What may be bid, where not every card may.
+    protected get biddableWords(): string {
+        return 'a card'
+    }
+
+    awaitsBid(factionId: number): boolean {
+        const faction = this.gameState.factions.find((each) => each.id === factionId)
+        return this.bidding && faction !== undefined && this.awaits(faction)
+    }
+
+    // The bids of one round are one simultaneous group, so one sent as another arrives still
+    // stands, and each may be taken back until all are in.
+    protected get bidRoundId(): string {
+        const rounds = this.actions.filter((action) => this.bidsShownBy(action) !== undefined)
+        return `bids-${rounds.length}`
+    }
+
+    bidPrompt: string = $derived.by(() => {
+        const last = this.shownActions
+            .map((action) => this.bidsShownBy(action))
+            .findLast((shown) => shown !== undefined)
+        if (!last) return `Blind bid ${this.biddableWords} for turn order`
+        const own = this.myFactions.map((faction) => faction.id)
+        const why = bidAgainWords(last, own, (factionId) => this.factionLabel(factionId))
+        return `${why}: blind bid ${this.biddableWords}`
+    })
+
+    // What each colour bid, from when the bidding is decided until every colour has acted since,
+    // as players come back to the table at different times.
+    bidsOnShow: ReadonlyMap<number, string> = $derived.by(() => {
+        const rounds = this.shownActions.map((action) => this.bidsShownBy(action))
+        const decided = rounds.findLastIndex((shown) => shown?.seats !== undefined)
+        const acted = new Set(
+            this.shownActions.slice(decided + 1).map((action) => this.actionFactionOf(action))
+        )
+        const factionIds = this.gameState.factions.map((faction) => faction.id)
+        if (decided < 0 || factionIds.every((factionId) => acted.has(factionId))) return new Map()
+        return lastBidWords(
+            rounds.filter((shown) => shown !== undefined),
+            factionIds
+        )
+    })
+
+    // What the panel says while the viewer waits: their own sealed bid, or what last happened.
+    waitingLine: string = $derived.by(() => {
+        const ownBid = this.bidding ? ownBidWords(this.myFactions) : undefined
+        return ownBid ?? this.lastLine ?? 'Bidding for turn order'
+    })
+
     // Whether a colour is still in the game; the hand shown between turns is the first such.
     protected inGame(_faction: FactionOf<U>): boolean {
         return true
@@ -487,10 +546,11 @@ export abstract class CardTableSession<
     )
     // What an action did, in a line, or nothing for one not worth a line of its own.
     protected abstract describeAction(action: GameAction): string | undefined
+    // The actions behind the state shown.
+    private shownActions: GameAction[] = $derived(this.actions.slice(0, this.gameState.actionCount))
     // While waiting: the last thing that happened, as shown.
     lastLine: string | undefined = $derived.by(() => {
-        const shown = this.actions.slice(0, this.gameState.actionCount)
-        for (const action of shown.toReversed()) {
+        for (const action of this.shownActions.toReversed()) {
             const line = this.describeAction(action)
             if (line) return line
         }

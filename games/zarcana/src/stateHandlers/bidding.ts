@@ -1,4 +1,5 @@
 import { type HydratedAction, type MachineStateHandler, MachineContext } from '@tabletop/common'
+import { awaitBids } from '@tabletop/card-territory'
 import { HydratedBid, isBid } from '../actions/bid.js'
 import { HydratedRevealBids, isRevealBids, RevealBids } from '../actions/revealBids.js'
 import { ActionType } from '../definition/actions.js'
@@ -32,14 +33,11 @@ export class BiddingStateHandler implements MachineStateHandler<
 
     enter(context: MachineContext<HydratedZarcanaGameState>) {
         const { gameState: state } = context
-        const waiting = state.bidders
-            .map((factionId) => state.faction(factionId))
-            .filter((faction) => {
-                if (faction.handCount === 0) faction.hasBid = true
-                return faction.hasBid !== true
-            })
-        state.activePlayerIds = waiting.map((faction) => faction.playerId)
-        if (waiting.length === 0) context.addSystemAction(RevealBids, { revealsInfo: true })
+        const bidders = state.bidders.map((factionId) => state.faction(factionId))
+        for (const bidder of bidders) if (bidder.handCount === 0) bidder.sealBid()
+        if (!awaitBids(state, bidders)) {
+            context.addSystemAction(RevealBids, { revealsInfo: true })
+        }
     }
 
     onAction(
