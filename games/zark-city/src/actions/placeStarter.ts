@@ -1,6 +1,6 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
-import { GameAction, HydratableAction } from '@tabletop/common'
+import { assertExists, GameAction, HydratableAction } from '@tabletop/common'
 import { ActionType } from '../definition/actions.js'
 import type { HydratedZarkCityGameState } from '../model/gameState.js'
 import { FactionId } from '../model/board.js'
@@ -11,7 +11,7 @@ import { CardId } from '../model/cards.js'
 export type PlaceStarterMetadata = Type.Static<typeof PlaceStarterMetadata>
 export const PlaceStarterMetadata = Type.Object({ cardId: CardId, pieceId: PieceId })
 
-// In the first round, a colour lays the card it showed for first place beside any card, with a
+// In the first round, a colour lays the card it bid beside any card, with a
 // small pyramid on it.
 export type PlaceStarter = Type.Static<typeof PlaceStarter>
 export const PlaceStarter = Type.Evaluate(
@@ -60,8 +60,8 @@ export class HydratedPlaceStarter
         if (!this.isValid(state)) throw Error('Invalid PlaceStarter action')
         const faction = state.faction(this.factionId)
         const cardId = faction.starter
-        if (cardId === undefined) throw Error('The colour showed a starting card')
-        const pieceId = state.settle(this.factionId, cardId, { x: this.x, y: this.y })
+        assertExists(cardId, 'The colour has a starting card')
+        const pieceId = state.layStarter(this.factionId, { x: this.x, y: this.y })
         state.toPlace.shift()
         this.metadata = { cardId, pieceId }
     }

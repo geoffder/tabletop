@@ -42,8 +42,6 @@ export const ZarkCityGameState = Type.Object({
     board: Board,
     deck: DrawBag(CardId),
     discard: Type.Array(CardId),
-    // The colours choosing a card for first place this round.
-    bidders: Type.Array(FactionId),
     // The colours still to lay their starting card, in turn order.
     toPlace: Type.Array(FactionId),
     turn: Type.Optional(Turn),
@@ -75,7 +73,6 @@ export class HydratedZarkCityGameState
     declare board: HydratedZarkCityBoard
     declare deck: HydratedDeck
     declare discard: number[]
-    declare bidders: number[]
     declare toPlace: number[]
     declare turn?: Turn
     declare win?: Win
@@ -102,6 +99,11 @@ export class HydratedZarkCityGameState
     // Colour ids in turn order.
     get seats(): number[] {
         return this.turnManager.turnOrder.map((playerId) => this.factionOf(playerId).id)
+    }
+
+    // The bids re-sort the colours, which no turn manager operation does, so this sets the order.
+    reseat(seats: readonly number[]) {
+        this.turnManager.turnOrder = seats.map((factionId) => this.faction(factionId).playerId)
     }
 
     nextFaction(after: number): number {
@@ -135,6 +137,14 @@ export class HydratedZarkCityGameState
 
     excess(factionId: number): number {
         return Math.max(0, this.faction(factionId).handCount - HAND_LIMIT)
+    }
+
+    layStarter(factionId: number, space: Space): number {
+        const faction = this.faction(factionId)
+        const cardId = faction.starter
+        assertExists(cardId, `Colour ${factionId} has a starting card`)
+        faction.starter = undefined
+        return this.settle(factionId, cardId, space)
     }
 
     // Lays a card from a colour's hand on the board with a small pyramid of its colour on it.

@@ -5,18 +5,10 @@
     import ZarkFace from './ZarkFace.svelte'
 
     // One card per colour in turn order: its hand and its stash, and, in the score's place (the
-    // game has none), the card it showed for first place while that is still to be laid.
+    // game has none), the starting card it has still to lay.
     const session = getGameSession()
     const state = $derived(session.gameState)
     const factions = $derived(state.seats.map((factionId) => state.faction(factionId)))
-
-    function starterToLay(factionId: number): number | undefined {
-        const shown = state.faction(factionId).shown.at(-1)
-        if (shown === undefined) return undefined
-        return state.board.territories.some((territory) => territory.cardId === shown)
-            ? undefined
-            : shown
-    }
 </script>
 
 <PlayersPanel
@@ -28,7 +20,7 @@
     isTurn={(factionId) => state.turn?.factionId === factionId && !state.result}
 >
     {#snippet side(factionId: number)}
-        {@const starter = starterToLay(factionId)}
+        {@const starter = state.faction(factionId).starter}
         {#if starter !== undefined}
             <svg class="starter" viewBox="-22 -22 44 44" aria-label="Starting card">
                 <ZarkFace cardId={starter} width={44} height={44} plain={true} dark={false} />

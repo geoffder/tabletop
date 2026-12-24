@@ -15,8 +15,8 @@ import {
 import { actionFaction, type HistoryRules } from '@tabletop/card-territory-ui'
 
 // Zark City's turns: the actions a colour takes on its turn, its starting card the first of
-// them. There is no End turn: a turn ends where the next colour acts. The cards chosen and shown
-// for first place stand alone. Everything but drawing and discarding changes the board.
+// them. There is no End turn: a turn ends where the next colour acts. The bids stand
+// alone. Everything but drawing and discarding changes the board.
 export function zarkCityHistory(toPlay: number | undefined): HistoryRules {
     return {
         isTurnAction: (action: GameAction) =>

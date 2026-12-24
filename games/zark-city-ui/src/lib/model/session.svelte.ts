@@ -158,6 +158,11 @@ export class ZarkCityGameSession extends CardTableSession<
 
     tapHandCard(cardId: number) {
         if (!this.pickable(cardId)) return
+        // Choosing the card is the bid.
+        if (this.canBid) {
+            this.bid(cardId)
+            return
+        }
         const picks = this.picks.includes(cardId)
             ? this.picks.filter((pick) => pick !== cardId)
             : this.canBid || (isNumberCard(cardId) && !this.canDiscard)
@@ -222,32 +227,41 @@ export class ZarkCityGameSession extends CardTableSession<
 
     selectedSpace: string | undefined = $derived(this.flyFromKey)
 
+    // Another colour's pyramids in reach, on or beside a card the player occupies, that the
+    // cards picked pay for: an ace alone pays for a small.
+    private attackTargets: ReadonlySet<number> = $derived.by(() => {
+        const faction = this.myFaction
+        const board = this.gameState.board
+        const attacking =
+            this.pickedFor === 'attack' || (this.pickedFor === 'fly' && !this.flyFromKey)
+        if (!faction || !this.canOption || !attacking) return new Set()
+        return new Set(
+            board.pyramids
+                .filter((piece) => STOCK.factionOf(piece.id) !== faction.id)
+                .filter((piece) =>
+                    [spaceOf(piece), ...neighbours(piece)].some(
+                        (space) => board.territoryAt(space) && board.occupies(faction.id, space)
+                    )
+                )
+                .filter((piece) => paysFor(this.picks, STOCK.sizeOf(piece.id)))
+                .map((piece) => piece.id)
+        )
+    })
+
     // The pyramids to tap: the player's own to grow, spawn beside or move; or another colour's
-    // within reach to attack with the cards picked.
+    // within reach to attack with the cards picked, an ace alone among them.
     pieceTargets: ReadonlySet<number> = $derived.by(() => {
         const faction = this.myFaction
         const board = this.gameState.board
         if (!faction || !this.canOption) return new Set()
-        if (this.pickedFor === 'attack') {
-            return new Set(
-                board.pyramids
-                    .filter((piece) => STOCK.factionOf(piece.id) !== faction.id)
-                    .filter((piece) =>
-                        [spaceOf(piece), ...neighbours(piece)].some(
-                            (space) => board.territoryAt(space) && board.occupies(faction.id, space)
-                        )
-                    )
-                    .filter((piece) => paysFor(this.picks, STOCK.sizeOf(piece.id)))
-                    .map((piece) => piece.id)
-            )
-        }
+        if (this.pickedFor === 'attack' || this.pickedFor === 'fly') return this.attackTargets
         if (this.picks.length > 0) return new Set()
         return new Set(board.piecesOf(faction.id).map((piece) => piece.id))
     })
 
     tapPiece(pieceId: number) {
         if (!this.choosing) return
-        if (this.pickedFor === 'attack' && this.pieceTargets.has(pieceId)) {
+        if (this.attackTargets.has(pieceId)) {
             this.selection.set(
                 setStagedSelectionValue(
                     this.selection.current,
@@ -397,10 +411,9 @@ export class ZarkCityGameSession extends CardTableSession<
         )
     }
 
-    bid() {
+    bid(cardId: number) {
         const faction = this.myFaction
-        const [cardId] = this.picks
-        if (faction && cardId !== undefined && this.canBid) {
+        if (faction && this.canBid) {
             this.act(this.createPlayerAction(Bid, { factionId: faction.id, cardId }))
         }
     }

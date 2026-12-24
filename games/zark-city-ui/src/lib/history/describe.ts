@@ -18,8 +18,8 @@ import {
     STOCK
 } from '@tabletop/zark-city'
 
-// What an action outside any turn did, read from its input and metadata: the cards chosen and
-// shown for first place. `nameOf` names a colour's player.
+// What an action outside any turn did, read from its input and metadata: the bids. `nameOf`
+// names a colour's player.
 export function describeAction(
     action: GameAction,
     nameOf: (factionId: number) => string
@@ -27,14 +27,12 @@ export function describeAction(
     if (isRevealBids(action)) {
         const meta = action.metadata
         if (!meta) return undefined
-        const shown = meta.bids.map((bid) => `${nameOf(bid.factionId)} ${cardName(bid.cardId)}`)
-        const first =
-            meta.firstId === undefined
-                ? ': tied, they choose again'
-                : `; ${nameOf(meta.firstId)} goes first${meta.random ? ' (drawn at random)' : ''}`
-        return `Shown for first place: ${shown.join(', ')}${first}`
+        const shown = meta.bids
+            .map((bid) => `${nameOf(bid.factionId)} ${cardName(bid.cardId)}`)
+            .join(', ')
+        return `Bids: ${shown}; turn order: ${meta.seats.map(nameOf).join(', ')}`
     }
-    if (isBid(action)) return `${nameOf(action.factionId)} chose a card for first place`
+    if (isBid(action)) return `${nameOf(action.factionId)} bid a card`
     if (!('factionId' in action) || typeof action.factionId !== 'number') return undefined
     const step = describeStep(action)
     return step === undefined ? undefined : `${nameOf(action.factionId)} ${step}`
