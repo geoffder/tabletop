@@ -617,19 +617,11 @@ function turned(drawing: IconDrawing, angle: number, x: number, y: number): Icon
     }))
 }
 
-// A mushroom cloud, as such clouds are drawn stylised: its cap a crowd of billows under one
-// outline (each drawn in ink a line's width larger, then all in paper over them, so only the
-// outside shows), its underside rolled in shade; a tapered column with a collar of cloud round it;
-// and the cloud spreading in a skirt at its foot, along the ground.
-// A flattened ellipse, as a path.
-function ellipse(cx: number, cy: number, rx: number, ry: number): string {
-    return `M${cx - rx} ${cy} A${rx} ${ry} 0 1 0 ${cx + rx} ${cy} A${rx} ${ry} 0 1 0 ${cx - rx} ${cy} Z`
-}
-
 // A mushroom cloud, drawn as such clouds are stylised: a broad cap of billows, wider than it is
-// tall, its underside curling under in small rolls; a stout column, wavering, with a collar of
-// cloud round it; and a skirt of billows spreading at its foot. Lit from the left: each part
-// shaded down its right and underneath, the billows parted by lines curling in where they meet.
+// tall, its underside curling under in small rolls; a stout column rising into it, wavering, with
+// a collar of cloud wrapped round it; and a skirt of billows spreading at its foot, all one mass
+// of cloud under one outline. Lit from the left: each part shaded down its right and underneath,
+// the billows parted by lines curling in where they meet.
 const CLOUD = '#f7efdf'
 const SHADE = '#dccdb0'
 const DEEP = '#b6a586'
@@ -655,33 +647,60 @@ const SKIRT =
     'C20 17.9 20.4 19.2 19.6 19.8 Z'
 const SKIRT_SHADE =
     'M4.8 19.6 C6.4 18.8 8 19.4 9 18.8 C10.4 19.4 13.6 19.4 15 18.8 C16 19.4 17.6 18.8 19.2 19.6 Z'
+const COLUMN =
+    'M10.1 10.6 C10.2 12 10.6 12.8 10.4 14.2 C10.2 15.4 9.6 16.2 8.8 17.2 H15.2 ' +
+    'C14.4 16.2 13.8 15.4 13.6 14.2 C13.4 12.8 13.8 12 13.9 10.6 Z'
+const COLUMN_SHADE =
+    'M12.9 10.8 C13.1 12.2 12.7 13 12.9 14.2 C13.1 15.4 13.7 16.2 14.3 17 H15 ' +
+    'C14.3 16.2 13.7 15.4 13.5 14.2 C13.3 13 13.6 12.2 13.6 10.8 Z'
 const CAP_PLACE = 'translate(0 -0.8)'
 const COLLAR_PLACE = 'translate(12 14) scale(0.8 0.72) translate(-12 -14)'
-const MUSHROOM: IconPart[] = [
-    outlined(SKIRT, CLOUD),
+// The cloud's parts, as one mass: the skirt, the column, the collar round it and the cap.
+const CLOUD_PARTS: { d: string; transform?: string }[] = [
+    { d: SKIRT },
+    { d: COLUMN },
+    { d: COLLAR, transform: COLLAR_PLACE },
+    { d: CAP, transform: CAP_PLACE }
+]
+const MUSHROOM_PARTS: IconPart[] = [
+    // The outline round the whole cloud: every part in ink a line wider, then every part in
+    // cloud over them, so where two parts meet no line parts them.
+    ...CLOUD_PARTS.map(({ d, transform }) => ({
+        d,
+        fill: 'ink',
+        stroke: 'ink',
+        width: LINE * 2,
+        ...(transform ? { transform } : {})
+    })),
+    ...CLOUD_PARTS.map(({ d, transform }) => ({
+        d,
+        fill: CLOUD,
+        ...(transform ? { transform } : {})
+    })),
     { d: SKIRT_SHADE, fill: SHADE },
     {
         d:
             'M7.6 16.8 C7.8 17.5 7.5 18.1 7 18.4 M10.6 16.3 C10.9 17 10.7 17.6 10.2 17.9 ' +
-            'M13.4 16.3 C13.1 17 13.3 17.6 13.8 17.9 M16.4 16.8 C16.2 17.5 16.5 18.1 17 18.4',
+            'M16.4 16.8 C16.2 17.5 16.5 18.1 17 18.4',
         stroke: 'ink',
         width: 0.5
     },
-    outlined(
-        'M10.6 11.2 C10.4 12.6 10.9 13.6 10.5 14.8 C10.2 15.8 9.6 16.4 9 17 H15 ' +
-            'C14.4 16.4 13.8 15.8 13.5 14.8 C13.1 13.6 13.6 12.6 13.4 11.2 Z',
-        CLOUD
-    ),
-    {
-        d: 'M12.6 11.4 C12.9 12.6 12.5 13.6 12.9 14.8 C13.1 15.6 13.6 16.3 14.2 17 H14.6 C14 16.4 13.5 15.6 13.3 14.8 C12.9 13.6 13.4 12.6 13.2 11.4 Z',
-        fill: SHADE
-    },
-    { d: 'M11.4 12.2 C11.6 13.2 11.2 14.2 11.5 15.2', stroke: 'ink', width: 0.45 },
-    // The collar, slim round the column, and the cap raised over it.
-    { ...outlined(COLLAR, CLOUD, 0.8), transform: COLLAR_PLACE },
+    { d: COLUMN_SHADE, fill: SHADE },
+    { d: 'M11.2 11.6 C11.4 12.6 11 13.4 11.2 14', stroke: 'ink', width: 0.45 },
+    // The collar wraps the column: its underside in shade, and its lower rim drawn across the
+    // column, where it comes round in front.
     { d: COLLAR_SHADE, fill: SHADE, transform: COLLAR_PLACE },
-    { d: ellipse(12, 11.3, 4.4, 0.9), fill: DEEP, transform: CAP_PLACE },
-    { ...outlined(CAP, CLOUD), transform: CAP_PLACE },
+    {
+        d: 'M8.6 14.6 C9.6 15.2 10.6 15.1 11.2 14.8 C11.8 15.2 13 15.2 13.6 14.8 C14.4 15.2 15.2 15 15.6 14.5',
+        stroke: 'ink',
+        width: 0.55,
+        transform: COLLAR_PLACE
+    },
+    // The column in the cap's shadow where it rises into it.
+    {
+        d: 'M10.15 10.4 C11.2 10.9 12.8 10.9 13.85 10.4 C13.8 11.3 13.7 11.8 13.7 12.2 C12.6 11.7 11.4 11.7 10.3 12.2 C10.3 11.6 10.2 11 10.15 10.4 Z',
+        fill: DEEP
+    },
     { d: CAP_SHADE, fill: SHADE, transform: CAP_PLACE },
     {
         d:
@@ -692,6 +711,12 @@ const MUSHROOM: IconPart[] = [
         transform: CAP_PLACE
     }
 ]
+// Drawn a little smaller, so its outline keeps inside the coin's ring.
+const MUSHROOM_PLACE = 'translate(12 12) scale(0.95) translate(-12 -12)'
+const MUSHROOM: IconPart[] = MUSHROOM_PARTS.map((part) => ({
+    ...part,
+    transform: part.transform ? `${MUSHROOM_PLACE} ${part.transform}` : MUSHROOM_PLACE
+}))
 
 // A mirror's frame standing, with a figure's head and shoulders within it, facing `facing` (1
 // right, -1 left): the Doppelganger's two likenesses.
