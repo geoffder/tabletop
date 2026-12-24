@@ -201,9 +201,17 @@ const outlined = (d: string, fill: Paint = 'tint', width = LINE): IconPart => ({
 
 // A sticker's drawing as traced from the rulebook (scripts/trace-stickers.py), filled in ink: the
 // stickers drawn in perspective, the table's cards lying back and the pyramids standing on them.
-function traced(name: keyof typeof TRACED_STICKERS): IconPart {
+// The stickers' lines are finer than the coins' own and fade out at the size of a coin on the
+// board, so each traced shape is edged in ink besides, thickening every line by about a fifth of
+// a coin unit (less for the Hanged Man's fine hatching, which would clog). The width is in the
+// trace's own units, some 170 to the coin's one, which the coin's line scale thins by a quarter.
+const TRACED_WEIGHT = 40
+
+function traced(name: keyof typeof TRACED_STICKERS, weight = TRACED_WEIGHT): IconPart {
     const { d, transform } = TRACED_STICKERS[name]
-    return { d, fill: 'ink', transform }
+    return weight > 0
+        ? { d, fill: 'ink', stroke: 'ink', width: weight, transform }
+        : { d, fill: 'ink', transform }
 }
 
 // A chalice: a deep bowl with a rim, a knotted stem and a foot flaring out to its edge.
@@ -614,7 +622,7 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
     // burst.
     wasteland: [traced('lovers')],
     // Zarcana's Hanged Man: the space destroyed, a mushroom cloud.
-    destroySpace: [traced('hanged')],
+    destroySpace: [traced('hanged', 25)],
     swordFromDiscard: [...placed(SWORD_UPRIGHT, 0.64), ...DISCARD_RING],
     // The Fool: two cards turned over, unknown, played one after the other.
     playTwice: [traced('fool')],
