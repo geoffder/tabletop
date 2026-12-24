@@ -130,6 +130,11 @@ export class HydratedZarcanaGameState
         return this.turnManager.turnOrder.map((playerId) => this.factionOf(playerId).id)
     }
 
+    // The bids re-sort the colours, which no turn manager operation does, so this sets the order.
+    reseat(seats: readonly number[]) {
+        this.turnManager.turnOrder = seats.map((factionId) => this.faction(factionId).playerId)
+    }
+
     nextFaction(after: number): number {
         const seats = this.seats
         const index = seats.indexOf(after)

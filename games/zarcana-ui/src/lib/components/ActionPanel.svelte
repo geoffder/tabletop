@@ -108,17 +108,14 @@
                 (session.isViewingHistory ? 'The game begins' : 'Bidding for first place')}</span
         >
     {:else if session.canBid}
-        {@const [picked] = session.picks}
+        <!-- Choosing the card is the bid. -->
         <span
             >{state.mandatoryBids
-                ? 'Bid again: choose a card to bid for turn order'
-                : 'Choose a card to bid for turn order, or'}
-            {#if picked !== undefined}{@render button(`Bid ${cardName(picked)}`, () =>
-                    session.bid(false)
-                )}{/if}
+                ? 'Bid again: blind bid a card for turn order'
+                : 'Blind bid a card for turn order, or'}
             {#if !state.mandatoryBids}{@render button(
                     'Hold back',
-                    () => session.bid(true),
+                    () => session.bid(),
                     true
                 )}{/if}</span
         >

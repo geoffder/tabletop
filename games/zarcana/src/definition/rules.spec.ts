@@ -143,6 +143,34 @@ describe('bidding for first place', () => {
         state = act(game, state, { type: ActionType.Bid, cardId: minorCard(Suit.Cups, 3) }, 0)
         state = act(game, state, { type: ActionType.Bid, cardId: minorCard(Suit.Rods, 5) }, 1)
         expect(hydrate(state).currentTurn().factionId).toBe(1)
+        expect(hydrate(state).seats).toEqual([1, 0, 2])
+        expect(state.factions.some((faction) => faction.bidValues)).toBe(false)
+    })
+
+    it('seats the rest by bid, those who held back last in order from the winner', () => {
+        const { game, state: start } = startGame(createGame({}, playerIdsFor(5)))
+        const bids = [
+            undefined,
+            minorCard(Suit.Rods, 4),
+            minorCard(Suit.Cups, 9),
+            undefined,
+            minorCard(Suit.Discs, 7)
+        ]
+        let state = start
+        bids.forEach((cardId, index) => {
+            const faction = start.factions[index]
+            if (faction && cardId !== undefined) faction.hand = [cardId, SWORD, ROD]
+        })
+        bids.forEach((cardId, index) => {
+            state = act(
+                game,
+                state,
+                { type: ActionType.Bid, ...(cardId === undefined ? {} : { cardId }) },
+                index
+            )
+        })
+        expect(hydrate(state).seats).toEqual([2, 4, 1, 3, 0])
+        expect(hydrate(state).currentTurn().factionId).toBe(2)
     })
 
     it('makes everyone bid when everyone held back', () => {

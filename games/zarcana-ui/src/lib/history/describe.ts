@@ -37,9 +37,9 @@ export function describeAction(action: GameAction, names: Describer): string | u
         if (!meta) return undefined
         if (meta.bids.length === 0) return 'Everyone held back: bid again'
         const list = meta.bids.map((bid) => `${who(bid.factionId)} ${cardName(bid.cardId)}`)
-        if (meta.firstId === undefined) return `Bids tied (${list.join(', ')}): bid again`
-        const random = meta.random ? ' (drawn at random)' : ''
-        return `Bids: ${list.join(', ')}; ${who(meta.firstId)} goes first${random}`
+        if (!meta.seats) return `Bids tied (${list.join(', ')}): bid again`
+        const random = meta.random ? ' (first drawn at random)' : ''
+        return `Bids: ${list.join(', ')}; turn order: ${meta.seats.map(who).join(', ')}${random}`
     }
     if (isScoreGame(action)) {
         const scores = action.metadata?.scores

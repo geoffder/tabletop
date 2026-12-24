@@ -15,7 +15,7 @@ Rules base: Looney Labs' current _Zarcana_ rulebook by John Cooper (`ZarcanaRule
 - Every player holds out a card face down, or holds back; nobody else can tell which, and the card stays in the hand until the bids are shown.
 - The cards held out are shown and discarded. The highest value goes first: a spot card its number, royalty 11, a major its number, the Gateway 0, the Doppelganger the value of the last card discarded (0 with none).
 - Tied players bid again and may no longer hold back. If everyone held back, everyone bids again and must bid. A player with no cards left holds back without being asked; if every player still in the bidding has no cards, the first player is drawn at random among them (our reading; the rules do not say).
-- Play then goes round the seating from the first player.
+- **Seats** (the user's choice, 2026-12-24: Gnostica's tournament rule, as fixed seats mean nothing online; the rules keep the seating and go round from the first player): the seats are re-sorted by bid. The first player is followed by the others, highest bid first; players tied for first come next, by what they bid again. Those who held back sit last. Level bids, and those who held back, sit in the order they sat to the first player's left.
 
 ## Turn
 

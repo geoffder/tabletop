@@ -18,6 +18,7 @@ import {
     PyramidStock,
     rankOf,
     resized,
+    seatsByBid,
     SpaceKind,
     strongestBidders,
     Suit,
@@ -158,5 +159,11 @@ describe('bids', () => {
             { id: 2, value: 9 }
         ]
         expect(strongestBidders(bids, (bid) => bid.value).map((bid) => bid.id)).toEqual([1, 2])
+    })
+
+    it('seats the winner first and the rest by bid, level ones in order from the winner', () => {
+        const strengths = [[4], [], [9, 2], [9, 5], [], [4]]
+        const seats = seatsByBid([0, 1, 2, 3, 4, 5], 3, (id) => strengths[id] ?? [])
+        expect(seats).toEqual([3, 2, 5, 0, 4, 1])
     })
 })

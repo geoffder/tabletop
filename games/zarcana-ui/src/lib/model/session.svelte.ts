@@ -229,6 +229,11 @@ export class ZarcanaGameSession extends CardTableSession<
 
     tapHandCard(cardId: number) {
         if (!this.choosing) return
+        // Choosing the card is the bid.
+        if (this.pickMode === 'bid') {
+            this.bid(cardId)
+            return
+        }
         if (this.pickMode) {
             const picks = this.picks.includes(cardId)
                 ? this.picks.filter((pick) => pick !== cardId)
@@ -242,14 +247,14 @@ export class ZarcanaGameSession extends CardTableSession<
         if (this.canTakeBackPlay || this.canPlay) this.stage(cardId)
     }
 
-    bid(holdBack: boolean) {
+    // A card bid, or none to hold back.
+    bid(cardId?: number) {
         const faction = this.myFaction
-        const [cardId] = this.picks
         if (!faction || !this.canBid) return
         this.act(
             this.createPlayerAction(Bid, {
                 factionId: faction.id,
-                ...(holdBack || cardId === undefined ? {} : { cardId })
+                ...(cardId === undefined ? {} : { cardId })
             })
         )
     }
