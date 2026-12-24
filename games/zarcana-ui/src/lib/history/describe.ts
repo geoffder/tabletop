@@ -19,6 +19,7 @@ import {
     isTurnOverCard,
     isUsePower,
     type PowerUse,
+    type UsePower,
     STOCK,
     UseKind,
     type UseResult
@@ -59,6 +60,45 @@ export function describeAction(action: GameAction, names: Describer): string | u
     return step === undefined ? undefined : `${who(action.factionId)} ${step}`
 }
 
+// The cards an action drew from the draw pile: the option's one at a time, or a power's.
+function drawnBy(action: GameAction): number | undefined {
+    if (isDrawCards(action)) return action.metadata?.drawnCount ?? 1
+    if (isUsePower(action) && action.use.kind === UseKind.Draw) {
+        return action.metadata?.drawnCount ?? action.use.count
+    }
+    return undefined
+}
+
+// A line of a turn in the history: cards drawn one at a time are one line, on the first of
+// them, counting them all ("drew 3"); the draws after it and stopping have none.
+export function describeTurnStep(
+    action: GameAction,
+    turn: readonly GameAction[],
+    names: Describer
+): string | undefined {
+    if (isEndTurn(action)) return undefined
+    const drawn = drawnBy(action)
+    const index = turn.indexOf(action)
+    if (drawn === undefined || index < 0) return describeStep(action, names)
+    const before = turn[index - 1]
+    if (isDrawCards(action) && before !== undefined && drawnBy(before) !== undefined) {
+        return undefined
+    }
+    let total = drawn
+    for (const next of turn.slice(index + 1)) {
+        if (!isDrawCards(next)) break
+        total += drawnBy(next) ?? 0
+    }
+    if (total === drawn) return describeStep(action, names)
+    if (isDrawCards(action)) return DID.drew(total)
+    if (!isUsePower(action) || !action.metadata) return describeStep(action, names)
+    const counted: UsePower = {
+        ...action,
+        metadata: { ...action.metadata, drawnCount: total }
+    }
+    return describeStep(counted, names)
+}
+
 // One line of a turn, after the name of the colour taking it; undefined for one history skips.
 // An action that carries the card it was played with names the play first.
 export function describeStep(action: GameAction, names: Describer): string | undefined {
@@ -88,7 +128,8 @@ function describeOwnStep(action: GameAction, names: Describer): string | undefin
         return `turned ${action.facings.length} of their pyramids`
     }
     if (isDrawCards(action)) return DID.drew(action.metadata?.drawnCount ?? 1)
-    if (isEndTurn(action)) return 'drew no more'
+    // Said by the cards drawn before it.
+    if (isEndTurn(action)) return undefined
     if (isPass(action)) return DID.passed
     if (isCallEnd(action)) return 'called the end: one last turn each'
     if (isTurnOverCard(action)) {

@@ -25,7 +25,8 @@
     }: {
         rules: HistoryRules
         describeAction: (action: GameAction) => string | undefined
-        describeStep: (action: GameAction) => string | undefined
+        // A step's line, with the turn's actions about it, so a title may tell several as one.
+        describeStep: (action: GameAction, turn: readonly GameAction[]) => string | undefined
         actionCoins: (action: GameAction) => CoinFace[]
     } = $props()
 
@@ -57,7 +58,7 @@
     // Each line of a turn, with the coins of the powers it took.
     function steps(entry: TurnEntry): { text: string; coins: CoinFace[] }[] {
         return entry.actions.flatMap((action) => {
-            const text = describeStep(action)
+            const text = describeStep(action, entry.actions)
             return text === undefined ? [] : [{ text, coins: actionCoins(action) }]
         })
     }

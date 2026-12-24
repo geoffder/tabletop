@@ -31,11 +31,13 @@ export const ASK = {
     nothing: 'nothing it can do here',
     turnOver: 'turn over and play from the draw pile',
     drawFromDiscards: 'draw from the discards',
-    which: 'which minion?'
+    which: 'choose a minion'
 }
 
+// The minion using a power is chosen in the same words for every power: the card's name and coin
+// before them say what it will do.
 export const GENERIC_PROMPTS: PowerPrompts = {
-    minion: 'which minion?',
+    minion: 'choose a minion',
     target: 'choose a target',
     where: 'choose where it goes',
     how: 'choose what to do'
@@ -45,7 +47,7 @@ export const GENERIC_PROMPTS: PowerPrompts = {
 export const SHARED_PROMPTS = {
     // A sword: shrinking what it attacks, or destroying what is at its lowest.
     attack: {
-        minion: 'attack with which minion?',
+        minion: GENERIC_PROMPTS.minion,
         target: 'shrink a pyramid or territory',
         pyramid: 'shrink a pyramid',
         territory: 'shrink a territory',
@@ -56,7 +58,7 @@ export const SHARED_PROMPTS = {
     },
     // A rod: a minion moved, or what it targets pushed.
     move: {
-        minion: 'move with which minion?',
+        minion: GENERIC_PROMPTS.minion,
         target: 'move a minion, or push what a minion targets',
         minionFirst: { target: 'move your minion, or push what it targets' },
         where: 'move it where?',
@@ -65,13 +67,13 @@ export const SHARED_PROMPTS = {
     // Any suit's power: the Magician, and wild cards.
     any: {
         ...GENERIC_PROMPTS,
-        minion: 'use any suit with which minion?',
-        target: 'use a cup, rod, disc or sword on a target',
+        // Not "any suit": the major arcana are a suit of their own.
+        target: 'use a cup, rod, disc or sword',
         how: 'use which power?'
     },
     // A grown pyramid or territory.
     grow: {
-        minion: 'grow with which minion?',
+        minion: GENERIC_PROMPTS.minion,
         target: 'grow a pyramid or territory',
         pyramid: 'grow a pyramid',
         territory: 'grow a territory',
@@ -82,12 +84,11 @@ export const SHARED_PROMPTS = {
     // An enemy pyramid replaced by one of the player's own: the Hierophant.
     replace: {
         ...GENERIC_PROMPTS,
-        minion: 'replace a target with which minion?',
         target: 'replace an enemy pyramid a minion targets',
         minionFirst: { target: 'replace an enemy pyramid your minion targets' }
     },
-    // Cards taken back from the discards: Judgement.
-    recall: { ...GENERIC_PROMPTS, minion: 'draw from the discards with which minion?' },
+    // Cards taken back from the discards: Judgement. Nothing to aim at: the buttons say which.
+    recall: { ...GENERIC_PROMPTS, target: '' },
     // Another major's powers taken on: the World.
     copy: { ...GENERIC_PROMPTS, target: "copy another major's powers" }
 } satisfies Record<string, PowerPrompts>
