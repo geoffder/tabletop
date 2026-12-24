@@ -350,9 +350,24 @@ export class ZarcanaGameSession extends CardTableSession<
         this.turns.set(withFacings({}, facings))
     }
 
+    // The pyramids turned so far, shown on the board as they will point: while they are chosen,
+    // and once sent, on the state they were chosen on, until the turn arrives, so they do not
+    // swing back before turning.
+    private sentFacings:
+        { state: HydratedZarcanaGameState; facings: Map<number, Facing> } | undefined
+    private chosenFacings: ReadonlyMap<number, Facing> = $derived(
+        new Map(this.newFacings.map((change) => [change.pieceId, change.facing]))
+    )
+
+    override facingPreview(state: HydratedZarcanaGameState): ReadonlyMap<number, Facing> {
+        if (this.sentFacings?.state === state) return this.sentFacings.facings
+        return state === this.gameState ? this.chosenFacings : new Map()
+    }
+
     sendReorient() {
         const faction = this.myFaction
         if (!faction || this.newFacings.length === 0) return
+        this.sentFacings = { state: this.gameState, facings: new Map(this.chosenFacings) }
         this.act(
             this.createPlayerAction(Reorient, { factionId: faction.id, facings: this.newFacings })
         )

@@ -140,23 +140,26 @@
     {:else if session.reorienting}
         {@const count = session.newFacings.length}
         <span
-            >{session.facingFor ? 'Which way should it point?' : 'Tap a minion to turn it'}
-            {#if count > 0}{@render button(`Turn ${count}`, () => session.sendReorient())}{/if}
+            >{session.facingFor
+                ? 'Which way should it point?'
+                : count > 0
+                  ? 'Turn more minions, or'
+                  : 'Tap a minion to turn it'}
+            {#if count > 0}{@render button('End turn', () => session.sendReorient())}{/if}
             {@render button('Cancel', () => session.cancelMode(), true)}</span
         >
     {:else if session.canStart}
         <span>Place a small pyramid on any territory</span>
     {:else if session.isChoosingOption}
         <span
-            >Activate a card you stand on, play one from your hand,
+            >Activate a card you're on, play from hand, or {#if drawCounts.length > 0}draw
+                {#each drawCounts as count (count)}{@render button(String(count), () =>
+                        session.draw(count)
+                    )}{/each}{:else}{@render button('Pass', () => session.pass(), true)}{/if}
             {#if session.canReorient}{@render button('Turn pyramids', () =>
                     session.startReorient()
                 )}{/if}
-            or {#if drawCounts.length > 0}draw {#each drawCounts as count (count)}{@render button(
-                        String(count),
-                        () => session.draw(count)
-                    )}{/each}{:else}{@render button('Pass', () => session.pass(), true)}{/if}
-            {#if session.canWild}{@render button('Discard two for wild', () =>
+            {#if session.canWild}{@render button('Discard 2 for wild', () =>
                     session.startWild()
                 )}{/if}
             {#if session.canCallEnd}{@render button('Call the end', () => session.callEnd())}{/if}
