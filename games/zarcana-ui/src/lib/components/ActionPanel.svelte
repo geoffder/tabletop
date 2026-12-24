@@ -55,14 +55,15 @@
                     color: asPyramidColor(faction.color),
                     size: use.size,
                     destroyed: false,
-                    words: `${sizeName(use.size)} ${faction.color}`
+                    // Only ever the player's own colour: its size tells them apart.
+                    words: sizeName(use.size)
                 }
             }
         }
         return undefined
     }
 
-    // Several pyramids added, offered in one sentence.
+    // Several pyramids added, offered after "Add a": Add a [Small] [Medium] [Large].
     const creating = $derived(
         session.listedChoices.length > 1 &&
             session.listedChoices.every(
