@@ -81,8 +81,7 @@
         return undefined
     }
 
-    // A cup's several pyramids, offered in one sentence: add a [small red] or a [small blue]
-    // pyramid.
+    // A cup's several pyramids, offered after "Add a": Add a [Small red] [Small blue].
     const creating = $derived(
         session.listedChoices.length > 1 &&
             session.listedChoices.every((choice) => choice.use?.kind === UseKind.CreatePyramid)
