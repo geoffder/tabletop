@@ -83,6 +83,7 @@ import {
     TurnStageOrder,
     withChoice,
     withFacings,
+    withoutPiece,
     withMinion,
     withPicks,
     withPiece,
@@ -176,15 +177,18 @@ export class ZarcanaGameSession extends CardTableSession<
 
     // ---- Selections ----
 
+    // Undo takes back the first of these with a choice made: the turns the Devil's minion makes
+    // before the minion.
+    private turns = this.ownSelection<TurnSelectionValues>(TurnStageOrder)
     private play = this.ownSelection<PlaySelectionValues>(PlayStageOrder)
     private pickSelection = this.ownSelection<PickSelectionValues>(PickStageOrder)
-    private turns = this.ownSelection<TurnSelectionValues>(TurnStageOrder)
     // The option the hand's cards or the pyramids are being picked for, set by the panel.
     private chosenMode: PickMode | 'reorient' | undefined = $state(undefined)
 
     override beforeNewState(transition: PresentedTransition) {
         super.beforeNewState(transition)
         this.chosenMode = undefined
+        this.sentFacings = undefined
     }
 
     private clearSelections() {
@@ -346,13 +350,36 @@ export class ZarcanaGameSession extends CardTableSession<
 
     reorienting: boolean = $derived(this.chosenMode === 'reorient' && this.canReorient)
 
+    // The Devil turns as many as the player likes of the pyramids by his minion, all at once.
+    devilTurning: boolean = $derived(
+        this.canUsePower && this.turnState.currentFrame()?.power === Power.Devil
+    )
+
     turnedPiece: number | undefined = $derived(
-        this.reorienting ? chosenPiece(this.turns.current) : undefined
+        this.reorienting || this.devilTurning ? chosenPiece(this.turns.current) : undefined
     )
 
     newFacings: { pieceId: number; facing: Facing }[] = $derived(
-        this.reorienting ? chosenFacings(this.turns.current) : []
+        this.reorienting || this.devilTurning ? chosenFacings(this.turns.current) : []
     )
+
+    // The pyramids each minion could turn, of those near enough to turn all chosen so far.
+    private devilReach: ReadonlyMap<number, ReadonlySet<number>> = $derived.by(() => {
+        const reach = new Map<number, Set<number>>()
+        if (!this.devilTurning) return reach
+        for (const { use } of this.everyChoice) {
+            if (use.kind !== UseKind.ReorientAround) continue
+            if (this.selectedMinion !== undefined && use.minionId !== this.selectedMinion) continue
+            const near = reach.get(use.minionId) ?? new Set()
+            for (const { pieceId } of use.facings) near.add(pieceId)
+            reach.set(use.minionId, near)
+        }
+        return new Map(
+            [...reach].filter(([, near]) =>
+                this.newFacings.every((change) => near.has(change.pieceId))
+            )
+        )
+    })
 
     // How each of the player's pyramids would point once the facings chosen are sent.
     facingOf(pieceId: number, facing: Facing): Facing {
@@ -368,27 +395,33 @@ export class ZarcanaGameSession extends CardTableSession<
             facing === undefined || facing === piece?.facing
                 ? others
                 : [...others, { pieceId, facing }]
-        this.turns.set(withFacings({}, facings))
+        this.turns.set(withFacings(this.turns.current, facings))
     }
 
     // The pyramids turned so far, shown on the board as they will point: while they are chosen,
     // and once sent, on the state they were chosen on, until the turn arrives, so they do not
     // swing back before turning.
-    private sentFacings:
-        { state: HydratedZarcanaGameState; facings: Map<number, Facing> } | undefined
+    private sentFacings: { actionCount: number; facings: Map<number, Facing> } | undefined
     private chosenFacings: ReadonlyMap<number, Facing> = $derived(
         new Map(this.newFacings.map((change) => [change.pieceId, change.facing]))
     )
 
     override facingPreview(state: HydratedZarcanaGameState): ReadonlyMap<number, Facing> {
-        if (this.sentFacings?.state === state) return this.sentFacings.facings
+        if (this.sentFacings?.actionCount === state.actionCount) return this.sentFacings.facings
         return state === this.gameState ? this.chosenFacings : new Map()
+    }
+
+    private keepFacings() {
+        this.sentFacings = {
+            actionCount: this.gameState.actionCount,
+            facings: new Map(this.chosenFacings)
+        }
     }
 
     sendReorient() {
         const faction = this.myFaction
         if (!faction || this.newFacings.length === 0) return
-        this.sentFacings = { state: this.gameState, facings: new Map(this.chosenFacings) }
+        this.keepFacings()
         this.act(
             this.createPlayerAction(Reorient, { factionId: faction.id, facings: this.newFacings })
         )
@@ -450,6 +483,20 @@ export class ZarcanaGameSession extends CardTableSession<
 
     get selectedMinion(): number | undefined {
         return this.chooser.selectedMinion
+    }
+
+    // Turns every pyramid the Devil's player has chosen to.
+    turnAround() {
+        const faction = this.myFaction
+        const minionId = this.strongestMinion([...this.devilReach.keys()])
+        if (!faction || minionId === undefined || this.newFacings.length === 0) return
+        this.keepFacings()
+        this.act(
+            this.createPlayerAction(UsePower, {
+                factionId: faction.id,
+                use: { kind: UseKind.ReorientAround, minionId, facings: this.newFacings }
+            })
+        )
     }
 
     get targetChoices(): ReadonlySet<string> {
@@ -563,6 +610,9 @@ export class ZarcanaGameSession extends CardTableSession<
             if (this.selectedMinion === undefined && this.minionChoices.length > 0) {
                 return new Set(this.minionChoices)
             }
+            if (this.devilTurning) {
+                return new Set([...this.devilReach.values()].flatMap((near) => [...near]))
+            }
             return new Set(
                 [...this.targetChoices].flatMap((key) => {
                     const pieceId = targetPiece(key)
@@ -595,8 +645,12 @@ export class ZarcanaGameSession extends CardTableSession<
             this.play.set(withMinion(this.play.current, pieceId, 'manual'))
             return
         }
+        if (this.devilTurning && this.pieceTargets.has(pieceId)) {
+            this.turns.set(withPiece(this.turns.current, pieceId))
+            return
+        }
         const key = pieceTargetKey(pieceId)
-        if (this.targetChoices.has(key)) {
+        if (!this.devilTurning && this.targetChoices.has(key)) {
             this.chooseTarget(key)
             return
         }
@@ -635,6 +689,11 @@ export class ZarcanaGameSession extends CardTableSession<
     // it puts down the card whose power is being used, as in every card-territory title.
     letGo() {
         if (!this.choosing) return
+        if (this.devilTurning && hasManualStagedSelection(this.turns.current, TurnStageOrder)) {
+            // The turns made so far stand; only the pyramid in hand is let go.
+            this.turns.set(withoutPiece(this.turns.current))
+            return
+        }
         if (hasManualStagedSelection(this.play.current, PlayStageOrder)) {
             this.play.set({})
             return
@@ -837,46 +896,17 @@ export class ZarcanaGameSession extends CardTableSession<
 
     readonly cardSpaces: ReadonlyMap<string, string> = new Map()
 
-    // The Devil's turns of the pyramid tapped: its new facings, offered by the facing picker
-    // over it, as a pyramid is turned in Gnostica.
-    private devilTurns: UseChoice[] = $derived(
-        this.selectedTarget !== undefined &&
-            this.listedChoices.length > 0 &&
-            this.listedChoices.every((choice) => choice.use.kind === UseKind.ReorientAround)
-            ? this.listedChoices
-            : []
-    )
-
-    // The pyramid being turned: one of the player's while they turn their pyramids, or the
-    // Devil's.
+    // The pyramid being turned: one of the player's while they turn their pyramids, or one by the
+    // Devil's minion.
     facingFor: FacingChoice | undefined = $derived.by(() => {
-        const pieceId =
-            this.devilTurns.length > 0 ? targetPiece(this.selectedTarget) : this.turnedPiece
+        const pieceId = this.turnedPiece
         const piece = pieceId === undefined ? undefined : this.turnState.board.pyramid(pieceId)
         return piece ? { pieceId: piece.id, space: spaceOf(piece), required: false } : undefined
     })
     readonly facingOptional = true
-    facingChoices: readonly Facing[] = $derived(
-        this.devilTurns.length > 0
-            ? this.devilTurns.flatMap((choice) =>
-                  choice.use.kind === UseKind.ReorientAround
-                      ? choice.use.facings.map((change) => change.facing)
-                      : []
-              )
-            : FACINGS
-    )
+    readonly facingChoices: readonly Facing[] = FACINGS
 
     chooseFacing(facing: Facing | undefined) {
-        if (this.devilTurns.length === 0) {
-            this.setFacing(facing)
-            return
-        }
-        const choice = this.devilTurns.find(
-            (each) =>
-                each.use.kind === UseKind.ReorientAround &&
-                each.use.facings.some((change) => change.facing === facing)
-        )
-        if (choice) this.chooseUse(choice)
-        else this.play.set({})
+        this.setFacing(facing)
     }
 }
