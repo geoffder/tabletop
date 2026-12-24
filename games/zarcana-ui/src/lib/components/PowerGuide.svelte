@@ -171,8 +171,8 @@
     {#each SUITS as entry (entry.power)}{@render row(entry)}{/each}
     <p class="note">
         Royalty played from the hand is wild: cups, rods, discs or swords. On the board it has only
-        its suit’s power. Discarding two cards of one suit, or two major arcana, also gives a wild
-        power.
+        its suit’s power. Discarding two cards of one suit, the major arcana counting as one, also
+        gives a wild power.
     </p>
     <h3>Major arcana</h3>
     {#each MAJORS as entry (entry.power)}{@render row(entry)}{/each}
@@ -183,9 +183,9 @@
         Your pyramids are your minions; a card on the table is a territory, and the empty spaces
         round them the wasteland. By default a power asks which minion uses it, then marks what that
         minion targets. With <strong>Auto-pick minions</strong> on (in the view menu), it marks everything
-        any of your minions can reach instead: tap the target and the minion is picked for you, the target
-        itself if it is your minion, else the largest that reaches it. A move still asks which minion
-        moves.
+        any of your minions can reach instead: select the target and the minion is picked for you, the
+        target itself if it is your minion, else the largest that reaches it. A move still asks which
+        minion moves.
     </p>
 </div>
 

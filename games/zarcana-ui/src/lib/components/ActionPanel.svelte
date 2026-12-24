@@ -93,8 +93,8 @@
     <em class="note">(can't be undone)</em>
 {/snippet}
 
-{#snippet button(label: string, onclick: () => void, quiet = false)}
-    <button type="button" class="inline" class:quiet {onclick}>{label}</button>
+{#snippet button(label: string, onclick: () => void, quiet = false, disabled = false)}
+    <button type="button" class="inline" class:quiet {disabled} {onclick}>{label}</button>
 {/snippet}
 
 <PromptPanel>
@@ -124,14 +124,17 @@
         >
     {:else if session.canPayTribute}
         <span
-            >The Emperor demands {session.pickCount} of your cards: choose them
-            {#if session.picks.length === session.pickCount}{@render button('Hand them over', () =>
-                    session.payTribute()
-                )}{/if}</span
+            >The Emperor demands {session.pickCount} of your cards.
+            {@render button(
+                'Hand them over',
+                () => session.payTribute(),
+                false,
+                session.picks.length !== session.pickCount
+            )}</span
         >
     {:else if session.pickMode === 'wild'}
         <span
-            >Choose two cards of one suit, or two major arcana, to discard for a wild power
+            >Discard 2 cards of one suit for a wild power
             {#if session.picks.length === 2}{@render button('Discard them', () =>
                     session.discardForWild()
                 )}{/if}
@@ -143,8 +146,8 @@
             >{session.facingFor
                 ? 'Which way should it point?'
                 : count > 0
-                  ? 'Turn more minions, or'
-                  : 'Tap a minion to turn it'}
+                  ? 'Turn more pyramids, or'
+                  : 'Choose a pyramid to turn'}
             {#if count > 0}{@render button('End turn', () => session.sendReorient())}{/if}
             {@render button('Cancel', () => session.cancelMode(), true)}</span
         >
@@ -152,7 +155,7 @@
         <span>Place a small pyramid on any territory</span>
     {:else if session.isChoosingOption}
         <span
-            >Activate a card you're on, play from hand, or
+            >Play or activate a card, or
             {#if session.canDraw}{@render button('Draw', () => session.draw())}{/if}
             {#if session.canReorient}{@render button('Turn pyramids', () =>
                     session.startReorient()
@@ -190,8 +193,8 @@
             {#if !session.choosing}
                 <!-- Nothing to ask. -->
             {:else if session.canTurnOver}
+                <!-- As in Gnostica: a tap on the draw pile turns the card over. -->
                 {ASK.turnOver}
-                {@render button('Turn over a card', () => session.turnOver())}
                 {@render noUndo()}
             {:else if session.choices.length === 0}
                 {ASK.nothing}

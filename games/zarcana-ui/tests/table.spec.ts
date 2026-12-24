@@ -15,7 +15,7 @@ test('a scenario opens on the turn, and a card stood on offers its power', async
         await expect(entry).toBeVisible({ timeout: 1000 })
     }).toPass()
     await entry.click()
-    await expect(page.locator('.panel')).toContainText("Activate a card you're on")
+    await expect(page.locator('.panel')).toContainText('Play or activate a card')
     await page.locator('[aria-label="Space 0, -1"]').click({ force: true })
     await expect(page.locator('.panel')).toContainText('The Chariot')
     expect(errors).toEqual([])
