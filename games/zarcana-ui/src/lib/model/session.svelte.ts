@@ -64,7 +64,7 @@ import {
     type ZarcanaProjectedState
 } from '@tabletop/zarcana'
 import { faceDownKey } from '$lib/board/cardFaces.js'
-import { powerShowOf } from '$lib/board/powerShow.js'
+import { devilShow, powerShowOf } from '$lib/board/powerShow.js'
 import { inPlayOf } from './inPlay.js'
 import { bidsShownBy, describeAction } from '$lib/history/describe.js'
 import { type UseChoice, useChoice } from './useChoices.js'
@@ -395,7 +395,21 @@ export class ZarcanaGameSession extends CardTableSession<
             facing === undefined || facing === piece?.facing
                 ? others
                 : [...others, { pieceId, facing }]
-        this.turns.set(withFacings(this.turns.current, facings))
+        // The Devil's minion pulls the pyramid round as it is chosen, not once all are sent.
+        this.turnNow(
+            () => this.turns.set(withFacings(this.turns.current, facings)),
+            (scene) => {
+                const [minionId] = this.devilTurning ? this.devilMinions() : []
+                return minionId === undefined ? undefined : devilShow(scene, minionId, [pieceId])
+            }
+        )
+    }
+
+    // The minions that could turn every pyramid chosen so far, the strongest first.
+    private devilMinions(): number[] {
+        const able = [...this.devilReach.keys()]
+        const strongest = this.strongestMinion(able)
+        return strongest === undefined ? [] : [strongest, ...able.filter((id) => id !== strongest)]
     }
 
     // The pyramids turned so far, shown on the board as they will point: while they are chosen,
@@ -488,7 +502,7 @@ export class ZarcanaGameSession extends CardTableSession<
     // Turns every pyramid the Devil's player has chosen to.
     turnAround() {
         const faction = this.myFaction
-        const minionId = this.strongestMinion([...this.devilReach.keys()])
+        const [minionId] = this.devilMinions()
         if (!faction || minionId === undefined || this.newFacings.length === 0) return
         this.keepFacings()
         this.act(
@@ -837,6 +851,14 @@ export class ZarcanaGameSession extends CardTableSession<
 
     // ---- What the shared board reads ----
 
+    override coveredCards(state: HydratedZarcanaGameState): readonly number[] {
+        return state.board.territories.flatMap(({ layers }) =>
+            layers
+                .slice(0, -1)
+                .map((layer) => (isFaceDown(layer) ? faceDownKey(layer.hiddenId) : layer))
+        )
+    }
+
     // The top card of each space: face up, or a face-down card by its own key.
     boardOf(state: ZarcanaProjectedState): TableBoard {
         return {
@@ -871,6 +893,11 @@ export class ZarcanaGameSession extends CardTableSession<
         action: GameAction,
         scene: PowerScene<HydratedZarcanaGameState>
     ): PowerShow | undefined {
+        // The Devil's player saw each pyramid turn as they chose it.
+        const seen = this.sentFacings?.actionCount === scene.from.actionCount
+        if (seen && isUsePower(action) && action.use.kind === UseKind.ReorientAround) {
+            return undefined
+        }
         return powerShowOf(action, scene)
     }
 

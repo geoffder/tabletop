@@ -1,5 +1,6 @@
 import type { Point } from '@tabletop/common'
 import {
+    type Appearance,
     type BoardView,
     type DrawnEffect,
     FLY_TIME,
@@ -30,120 +31,221 @@ function polygon(points: readonly Point[]): string {
     return `M${points.map(({ x, y }) => `${round(x)} ${round(y)}`).join('L')}Z`
 }
 
-// When the pyramid in the egg comes out, once its card has landed.
-const LAID = 0.12 * TEMPO
-const ROCK = 0.42 * TEMPO
-export const HATCHES = FLY_TIME + LAID + ROCK
+// An egg on the card just laid rocks and cracks; the pyramid in it pushes up, wearing the top of the
+// shell for a hat, tips it off, and the rest of the shell falls open round it as it steps down.
+const LAID = FLY_TIME + 0.12 * TEMPO
+const POPS = LAID + 0.46 * TEMPO
+const RISEN = POPS + 0.24 * TEMPO
+const DOFFS = RISEN + 0.14 * TEMPO
+const OPENS = DOFFS + 0.16 * TEMPO
+const STANDS = OPENS + 0.26 * TEMPO
+const HATCHED = OPENS + 0.55 * TEMPO
 
-// An egg on the card just laid rocks, cracks and falls apart round the pyramid in it.
-export function hatching(at: Point, height: number, outline: Outline): DrawnEffect {
-    const APART = 0.6 * TEMPO
-    const wide = outlineReach(outline) * 1.35 + 9
+type Egg = { wide: number; tall: number; rises: number }
+
+function eggOf(height: number, outline: Outline): Egg {
     const tall = height * 0.62 + 16
+    return { wide: outlineReach(outline) * 1.35 + 9, tall, rises: tall * 0.52 }
+}
+
+// Out to its place and a little past it, then back.
+function spring(u: number): number {
+    if (u <= 0) return 0
+    if (u >= 1) return 1
+    return 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2
+}
+
+export function hatchling(pieceId: number, height: number, outline: Outline): Appearance {
+    const { rises } = eggOf(height, outline)
+    return {
+        pieceId,
+        length: HATCHED,
+        pose(t) {
+            const out = spring(through(t, POPS, RISEN - POPS))
+            const step = through(t, OPENS, STANDS - OPENS)
+            const landing = through(t, STANDS, 0.16 * TEMPO)
+            const settling = 7 * Math.sin(Math.PI * landing)
+            return {
+                shown: t >= LAID,
+                up:
+                    step < 1
+                        ? rises * out * (1 - easeIn(step)) + 9 * Math.sin(Math.PI * step)
+                        : settling * 0.5,
+                scale: 0.82 + 0.18 * through(t, RISEN, STANDS - RISEN)
+            }
+        }
+    }
+}
+
+export function hatching(at: Point, height: number, outline: Outline): DrawnEffect {
+    const { wide, tall, rises } = eggOf(height, outline)
     const TEETH = 8
-    const placed = (points: readonly Point[], middle: Point, turn: number, share: number) =>
+    const placed = (points: readonly Point[], middle: Point, turn: number, share = 1) =>
         polygon(
             points.map(({ x, y }) => ({
                 x: middle.x + (x * Math.cos(turn) - y * Math.sin(turn)) * share,
                 y: middle.y + (x * Math.sin(turn) + y * Math.cos(turn)) * share
             }))
         )
-    // The shell from one side of the crack round to the other, narrower at the top.
-    const half = (upper: boolean): Point[] => {
-        const points: Point[] = []
-        for (let step = 0; step <= 16; step++) {
-            const angle = (step / 16) * Math.PI * (upper ? -1 : 1)
-            const narrow = upper ? 1 - 0.14 * Math.sin((step / 16) * Math.PI) : 1
-            points.push({
+    // Half the shell's outline, right to left, narrower at the top.
+    const half = (upper: boolean): Point[] =>
+        Array.from({ length: 21 }, (_, step) => {
+            const angle = (step / 20) * Math.PI * (upper ? -1 : 1)
+            const narrow = upper ? 1 - 0.14 * Math.sin((step / 20) * Math.PI) : 1
+            return {
                 x: Math.cos(angle) * wide * narrow,
                 y: Math.sin(angle) * (upper ? tall * 1.12 : tall * 0.82)
-            })
-        }
-        return points
-    }
+            }
+        })
     const crackAt = (tooth: number): Point => ({
         x: wide * (-1 + (2 * tooth) / TEETH),
         y: tooth <= 0 || tooth >= TEETH ? 0 : (tooth % 2 === 0 ? 1 : -1) * tall * 0.13
     })
     const crack = Array.from({ length: TEETH + 1 }, (_, tooth) => crackAt(tooth))
     const whole = [...half(true), ...half(false).reverse()]
+    const cap = [...half(true), ...crack]
+    const bowl = half(false)
+    // The bowl breaks down its middle, along a crack of its own.
+    const seam = [0.13, 0.32, 0.5, 0.66, 0.82].map((share, index) => ({
+        x: (index % 2 === 0 ? 1 : -1) * wide * 0.09,
+        y: tall * share
+    }))
+    const right = [...bowl.slice(0, 11), ...[...seam].reverse(), ...crack.slice(4)]
+    const left = [...bowl.slice(10), ...crack.slice(0, 5), ...seam]
+    const speckles = Array.from({ length: 11 }, (_, index) => {
+        const r = Math.sqrt((index + 0.6) / 11) * 0.8
+        return {
+            x: Math.cos(index * 2.4) * wide * r,
+            y: Math.sin(index * 2.4) * tall * r * 0.9,
+            r: 1.7 + (index % 3) * 0.7
+        }
+    })
     return {
         kind: 'drawn',
-        length: HATCHES + APART,
+        length: HATCHED,
         paints: {
+            wash: { fill: '#d8c6a2', stroke: '#7a6748', width: 1.4 },
             wide: { stroke: '#e2b84a' },
             line: { stroke: '#fff6d8' },
+            glow: { fill: '#fff0b0' },
             core: { fill: '#fbf3df', stroke: '#7a6748', width: 1.8 },
             sparks: { stroke: '#5c4a2e' },
-            bits: { fill: '#c9a97a' },
-            bitsLight: { fill: '#fff3c4' }
+            bits: { fill: '#fbf3df', stroke: '#7a6748', width: 1.8 },
+            bitsLight: { fill: '#c9a97a' }
         },
         draw(t, pen, view) {
-            const shown = easeOut(through(t, FLY_TIME, LAID))
+            const laid = spring(through(t, FLY_TIME, LAID - FLY_TIME))
             const middle = { x: at.x, y: at.y - tall * 0.72 * view.rise }
-            const rock = through(t, FLY_TIME + LAID, ROCK)
-            const apart = through(t, HATCHES, APART)
-            const lean = rock < 1 ? 0.2 * Math.sin(rock * Math.PI * 5) * (0.5 + rock) : 0
-            if (shown <= 0 || apart >= 1) {
-                for (const layer of [
-                    'core',
-                    'sparks',
-                    'bits',
-                    'bitsLight',
-                    'wide',
-                    'line'
-                ] as const) {
-                    pen(layer, '')
-                }
-                return
+            const rock = through(t, LAID, POPS - LAID)
+            // Three rocks, each harder than the last, with a beat between.
+            const beat = (rock * 3) % 1
+            const lean =
+                rock < 1 ? (0.09 + 0.1 * rock) * Math.sin(beat * Math.PI * 2) * (1 - beat * 0.4) : 0
+            const popped = t >= POPS
+            const out = spring(through(t, POPS, RISEN - POPS))
+            const wiggle = 0.09 * Math.sin(through(t, RISEN, DOFFS - RISEN) * Math.PI * 2)
+            const doff = through(t, DOFFS, 0.4 * TEMPO)
+            const open = through(t, OPENS, 0.42 * TEMPO)
+
+            // Whole, then the bowl alone, then its halves falling outward.
+            let shell = ''
+            if (laid > 0 && !popped) shell = placed(whole, middle, lean, laid)
+            else if (popped && open === 0) shell = placed([...bowl, ...crack], middle, wiggle * 0.4)
+            else if (popped && open < 1) {
+                const fall = easeIn(open)
+                shell = [right, left]
+                    .map((part, index) => {
+                        const side = index === 0 ? 1 : -1
+                        const hinge = {
+                            x: middle.x + side * wide * 0.55 * easeOut(open),
+                            y: middle.y + tall * 0.3 * fall
+                        }
+                        return placed(
+                            part,
+                            hinge,
+                            side * 1.15 * fall,
+                            1 - 0.75 * easeIn(through(open, 0.55, 0.45))
+                        )
+                    })
+                    .join('')
             }
-            const out = easeOut(apart)
-            const top = {
-                x: middle.x + 36 * out,
-                y: middle.y - 58 * Math.sin(Math.PI * Math.min(1, apart * 0.95)) + 30 * apart
-            }
-            const foot = { x: middle.x - 13 * out, y: middle.y + 5 * out }
+            pen('core', shell, 1 - easeIn(through(open, 0.7, 0.3)))
+            // The inside of the shell, behind the pyramid standing in it.
+            const inside = popped && open < 0.25
             pen(
-                'core',
-                apart === 0
-                    ? placed(whole, middle, lean, shown)
-                    : placed([...half(false), ...crack], foot, lean - 0.3 * out, 1) +
-                          placed([...half(true), ...crack], top, lean + 2.3 * out, 1),
-                1 - easeIn(apart)
+                'wash',
+                inside
+                    ? loop(
+                          middle,
+                          { kind: 'round', reach: wide * 0.97 },
+                          { ...view, tilt: 0.24 },
+                          0
+                      )
+                    : ''
             )
-            // Speckles, and the crack running across before it gives.
-            let speckles = ''
-            if (apart === 0) {
-                for (let index = 0; index < 9; index++) {
-                    const angle = index * 2.4
-                    const r = Math.sqrt((index + 0.6) / 9) * 0.78
-                    speckles += fx.dot(
-                        middle.x + Math.cos(angle) * wide * r * shown,
-                        middle.y + Math.sin(angle) * tall * r * 0.9 * shown,
-                        1.7 + (index % 3) * 0.7
-                    )
-                }
-            }
-            pen('bits', speckles, 0.9 * shown)
-            const cracked = through(rock, 0.35, 0.6)
+            const cracked = through(rock, 0.3, 0.68)
             const run = crack.slice(0, Math.ceil(TEETH * cracked) + 1).map(({ x, y }) => ({
                 x: middle.x + x * Math.cos(lean) - y * Math.sin(lean),
                 y: middle.y + x * Math.sin(lean) + y * Math.cos(lean)
             }))
-            const showing = cracked > 0 && apart === 0
-            pen('sparks', showing ? polygon(run).slice(0, -1) : '', 1, 2.2)
-            const burst = through(t, HATCHES, 0.42 * TEMPO)
+            pen('sparks', cracked > 0 && !popped ? polygon(run).slice(0, -1) : '', 1, 2.2)
+
+            // The top of the shell, worn as a hat and then tipped off.
+            const hat = {
+                x: middle.x + 74 * easeOut(doff),
+                y:
+                    middle.y -
+                    rises * 1.42 * out -
+                    34 * Math.sin(Math.PI * Math.min(1, doff * 1.1)) +
+                    58 * easeIn(doff)
+            }
+            pen(
+                'bits',
+                popped && doff < 1
+                    ? placed(
+                          cap,
+                          hat,
+                          wiggle + 0.13 * out * (1 - doff) + 2.7 * easeOut(doff),
+                          1 - 0.7 * easeIn(through(doff, 0.6, 0.4))
+                      )
+                    : '',
+                1 - easeIn(through(doff, 0.75, 0.25))
+            )
+            const marks = popped ? speckles.filter(({ y }) => y > tall * 0.16) : speckles
             pen(
                 'bitsLight',
-                burst > 0 && burst < 1
-                    ? starPath(middle, 18 + 40 * easeOut(burst), 9 + 12 * burst, 9, 0.2)
+                laid > 0 && open === 0
+                    ? marks
+                          .map(({ x, y, r }) =>
+                              fx.dot(
+                                  middle.x + (x * Math.cos(lean) - y * Math.sin(lean)) * laid,
+                                  middle.y + (x * Math.sin(lean) + y * Math.cos(lean)) * laid,
+                                  r
+                              )
+                          )
+                          .join('')
                     : '',
-                0.75 * (1 - burst)
+                0.9
             )
+            const burst = through(t, POPS, 0.36 * TEMPO)
+            pen(
+                'glow',
+                burst > 0 && burst < 1
+                    ? starPath(
+                          { x: middle.x, y: middle.y - tall * 0.3 },
+                          wide * (0.9 + 0.9 * easeOut(burst)),
+                          wide * 0.6,
+                          11,
+                          0.2
+                      )
+                    : '',
+                0.8 * (1 - burst)
+            )
+            const lands = through(t, STANDS, 0.36 * TEMPO)
             const ring =
-                burst > 0 && burst < 1 ? loop(at, outline, view, 6 + 34 * easeOut(burst)) : ''
-            pen('wide', ring, 0.5 * (1 - burst), 7)
-            pen('line', ring, 1 - burst, 2.4)
+                lands > 0 && lands < 1 ? loop(at, outline, view, 3 + 30 * easeOut(lands)) : ''
+            pen('wide', ring, 0.5 * (1 - lands), 7)
+            pen('line', ring, 1 - lands, 2.4)
         }
     }
 }
@@ -401,5 +503,39 @@ export function powerBlock(
     }
 }
 
-// How far towards the player the cards an attack spends strike from.
-export const HAND_REACH = 330
+// The pyramids an attack's blades fly from, best shot first: those with the fewest others in the way,
+// then those on the same card, then the largest.
+export function shooters<P extends { at: Point; near: boolean; size: number }>(
+    pyramids: readonly P[],
+    others: readonly Point[],
+    target: Point
+): P[] {
+    const blocked = ({ at }: P) => {
+        const dx = target.x - at.x
+        const dy = target.y - at.y
+        const length = Math.hypot(dx, dy) || 1
+        return others.filter((other) => {
+            const along = ((other.x - at.x) * dx + (other.y - at.y) * dy) / length
+            const off = Math.abs((other.x - at.x) * dy - (other.y - at.y) * dx) / length
+            return along > 6 && along < length - 6 && off < 17
+        }).length
+    }
+    return pyramids.toSorted(
+        (a, b) => blocked(a) - blocked(b) || Number(b.near) - Number(a.near) || b.size - a.size
+    )
+}
+
+// Where each of `count` blades starts: dealt round the pyramids in turn, those from one pyramid side
+// by side.
+export function volley(from: readonly Point[], target: Point, count: number): Point[] {
+    return Array.from({ length: from.length === 0 ? 0 : count }, (_, index) => {
+        const at = from[index % from.length] ?? target
+        const round = Math.floor(index / from.length)
+        const side = round === 0 ? 0 : (round % 2 === 1 ? 1 : -1) * Math.ceil(round / 2) * 9
+        const length = Math.hypot(target.x - at.x, target.y - at.y) || 1
+        return {
+            x: at.x - ((target.y - at.y) / length) * side,
+            y: at.y + ((target.x - at.x) / length) * side
+        }
+    })
+}

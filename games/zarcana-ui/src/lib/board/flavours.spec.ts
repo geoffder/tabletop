@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { Color } from '@tabletop/common'
 import { boardView, type DrawnEffect, type Outline } from '@tabletop/card-territory-ui'
 import * as flavours from './flavours.js'
 
@@ -20,7 +21,7 @@ const DRAWN: Record<string, DrawnEffect> = {
     highPriestess: flavours.highPriestess(at, to, foot),
     moon: flavours.moon(at, to, card, card),
     gateway: flavours.gateway(at, to, foot, foot),
-    justice: flavours.justice(at, to, foot, ['#f00', '#00f'])
+    justice: flavours.justice(at, to, foot, [Color.Red, Color.Blue])
 }
 
 describe("Zarcana's own flavours", () => {
@@ -31,12 +32,18 @@ describe("Zarcana's own flavours", () => {
                 effect.draw(
                     t,
                     (layer, d, opacity = 1, width = 1) => {
-                        expect(effect.paints[layer], `${layer} is painted`).toBeDefined()
+                        const painted =
+                            typeof layer === 'number' ? effect.inks?.[layer] : effect.paints[layer]
+                        expect(painted, `${layer} is painted`).toBeDefined()
                         expect(d).not.toMatch(/NaN|undefined|Infinity/)
                         expect(Number.isFinite(opacity) && Number.isFinite(width)).toBe(true)
                         if (d !== '' && opacity > 0) shown++
                     },
-                    boardView(false)
+                    boardView(false),
+                    (index, laid) => {
+                        expect(index).toBeLessThan(effect.backs?.length ?? 0)
+                        expect(Object.values(laid ?? {}).every(Number.isFinite)).toBe(true)
+                    }
                 )
             }
             expect(shown).toBeGreaterThan(20)

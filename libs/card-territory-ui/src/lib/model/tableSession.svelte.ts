@@ -886,6 +886,14 @@ export abstract class CardTableSession<
 
     // The board of a state, hydrated or as recorded.
     abstract boardOf(state: T): TableBoard
+    // The cards lying under others on the board, in a title that lays cards on cards.
+    coveredCards(_state: U): readonly number[] {
+        return []
+    }
+    // Makes a choice that turns pyramids on the board, playing their turns: the board's own, while
+    // it is drawn.
+    turnNow: (change: () => void, showOf: (scene: PowerScene<U>) => PowerShow | undefined) => void =
+        (change) => change()
     abstract pieceFactionOf(pieceId: number): number
     abstract pieceSizeOf(pieceId: number): PyramidSize
     // Whether an action ends its colour's turn, for the marks of the turns since the viewer's;

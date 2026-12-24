@@ -22,7 +22,7 @@ export const GATE_TIME = 0.8 * TEMPO
 // A power's flavour over the board: the effect, the ring each minion that acts flashes, the
 // pyramid a blow shatters, and the card it lands, whose flight the flavour waits for. A title's
 // own flavour may play over the effect (`extra`), and a pyramid may go through a gate rather than
-// cross the table, or appear where it stands, `at` seconds in, rather than drop there.
+// cross the table, or appear where it stands, as `appears` has it, rather than drop there.
 export type PowerShow = {
     effect?: PowerEffect
     extra?: DrawnEffect
@@ -32,7 +32,15 @@ export type PowerShow = {
     gated?: number
     // A standing pyramid flown to its space like a rocket (rocket.ts).
     rocket?: RocketFlight
-    appears?: { pieceId: number; at: number }
+    appears?: Appearance
+}
+
+// How a pyramid new to the board comes up: `t` seconds in, whether it shows, how far up the screen
+// from its place, and how large.
+export type Appearance = {
+    pieceId: number
+    length: number
+    pose(t: number): { up: number; scale: number; shown: boolean }
 }
 
 // A change on the board as a title's power flavour reads it: the states before and after, every

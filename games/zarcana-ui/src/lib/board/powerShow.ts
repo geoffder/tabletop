@@ -1,12 +1,11 @@
 import type { GameAction } from '@tabletop/common'
-import { type Space, targetSpaceOf } from '@tabletop/card-territory'
+import { Facing, type Space, targetSpaceOf } from '@tabletop/card-territory'
 import {
     asPyramidColor,
     clockwise,
     FLY_TIME as FLY,
     MAJOR_TINTS,
     MOVE_TIME as MOVE,
-    plasticColor,
     PYRAMID_BASE,
     STRIKE,
     POWER_TINTS,
@@ -81,6 +80,30 @@ function tintOf(power: Power): string {
         default:
             return '#fff'
     }
+}
+
+// The Devil's minion turning these pyramids, a cord to each and a comet round its foot.
+export function devilShow(
+    { before, after, round, body, chargesOf }: Scene,
+    minionId: number,
+    pieceIds: readonly number[]
+): PowerShow {
+    const charges = chargesOf([minionId], MAJOR_TINTS.devil)
+    const minion = before.get(minionId)
+    const [first, ...others] = pieceIds.flatMap((pieceId) => {
+        const was = before.get(pieceId)
+        const now = after.get(pieceId)
+        if (!was || !now) return []
+        const corded = minion && pieceId !== minionId
+        return {
+            at: was.at,
+            outline: round(was),
+            cord: corded ? { from: body(minion), to: body(was) } : undefined,
+            clockwise: clockwise(was.pyramid.facing ?? Facing.Up, now.pyramid.facing ?? Facing.Up)
+        }
+    })
+    if (!first) return { charges }
+    return { effect: { kind: 'compel', ...first, time: TURN, others }, charges }
 }
 
 // The flavour a power's use plays on the board: where it strikes, trails, splashes or glints,
@@ -270,23 +293,12 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
                 charges
             }
         }
-        case UseKind.ReorientAround: {
-            const minion = before.get(use.minionId)
-            const [first, ...others] = use.facings.flatMap(({ pieceId, facing }) => {
-                const target = before.get(pieceId)
-                const was = scene.from.board.pyramid(pieceId)
-                if (!target || !was) return []
-                const corded = minion && pieceId !== use.minionId
-                return {
-                    at: target.at,
-                    outline: round(target),
-                    cord: corded ? { from: body(minion), to: body(target) } : undefined,
-                    clockwise: clockwise(was.facing, facing)
-                }
-            })
-            if (!first) return { charges }
-            return { effect: { kind: 'compel', ...first, time: TURN, others }, charges }
-        }
+        case UseKind.ReorientAround:
+            return devilShow(
+                scene,
+                use.minionId,
+                use.facings.map((change) => change.pieceId)
+            )
         case UseKind.Transport: {
             const was = before.get(use.minionId)
             const now = after.get(use.minionId)
@@ -323,12 +335,12 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
         case UseKind.Trade: {
             const minion = before.get(use.minionId)
             if (!minion) return { charges }
-            const lit = (factionId: number) =>
-                plasticColor(asPyramidColor(scene.from.faction(factionId).color), 'lit')
+            const colorOf = (factionId: number) =>
+                asPyramidColor(scene.from.faction(factionId).color)
             return {
                 effect: justice(tip(minion), minion.at, round(minion), [
-                    lit(STOCK.factionOf(use.minionId)),
-                    lit(use.factionId)
+                    colorOf(STOCK.factionOf(use.minionId)),
+                    colorOf(use.factionId)
                 ]),
                 charges
             }
