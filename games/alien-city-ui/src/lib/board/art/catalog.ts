@@ -148,7 +148,7 @@ export function* pieceLooks(): Generator<Look> {
 
 // How the domes are drawn: a shell of glass in a coloured collar, empty or over a cluster of
 // buildings, or solid glass.
-const DOME_DESIGN: 'bubble' | 'habitat' | 'solid' = 'bubble'
+const DOME_DESIGN: 'bubble' | 'habitat' | 'solid' = 'solid'
 
 export function* domeLooks(view: BoardView): Generator<Look> {
     for (const color of DOME_COLORS) {
