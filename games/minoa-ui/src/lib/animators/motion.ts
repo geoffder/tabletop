@@ -6,7 +6,13 @@ export const QUICK = 0.18
 // the water spreads from where they land until it covers the region, then rises to its level.
 export const FLOOD = {
     seconds: 1.6,
-    jet: { from: 0, to: 0.16, fadeFrom: 0.7 },
+    jet: { from: 0, to: 0.16, fadeFrom: 0.66 },
     spread: { from: 0.1, to: 0.72 },
     rise: { from: 0.7, to: 1 }
 }
+// While a jet runs, surges swell it by up to `pulse` of its width, `waves` along it at a time,
+// `pulses` a second; streaks of light run down it at `streakSpeed` a second.
+export const JET_FLOW = { pulse: 0.16, waves: 2.5, pulses: 7, streakSpeed: 90 }
+// Rings splash out where a jet lands, `period` seconds each, as wide as `size` of the board's
+// spacing; each ring starts its share of a period after the first.
+export const SPLASH = { rings: [0, 0.5], period: 0.42, size: 0.2 }

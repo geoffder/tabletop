@@ -34,6 +34,7 @@
     import { TRIAL } from '$lib/board/trial.js'
     import { hubLooks, stickLook, type HubLook, type StickLook } from '$lib/board/sticks.js'
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
+    import { SPLASH } from '$lib/animators/motion.js'
     import { loadLookSheet } from '$lib/board/lookSheet.svelte.js'
     import StickBody from './StickBody.svelte'
     import LookImage from './LookImage.svelte'
@@ -420,21 +421,26 @@
         {/each}
     {/each}
 
-    <!-- The jets forced out through the notches as a pool fills, over the gates they leave. -->
+    <!-- The jets forced out through the notches as a pool fills, over the gates they leave, and
+         the water splashing where they land. Drawn by the animator while the pool fills. -->
     {#each [...inlets] as [pool, poolInlets] (pool)}
         {#each poolInlets as inlet (inlet.key)}
-            <path
-                {@attach animator.poolPart(pool, 'jet')}
-                d={inlet.jet}
-                fill="none"
-                stroke="url(#minoa-water-{inlet.water.color.toLowerCase()})"
-                class="jet"
-            ></path>
-            <path
-                {@attach animator.poolPart(pool, 'jet')}
-                d={inlet.jet}
-                class="jet-core jet-{inlet.water.color.toLowerCase()}"
-            ></path>
+            {@const color = inlet.water.color.toLowerCase()}
+            {#each SPLASH.rings as delay, index (index)}
+                <ellipse
+                    {@attach animator.poolPart(pool, 'splash')}
+                    cx={inlet.landing.x}
+                    cy={inlet.landing.y}
+                    rx="0"
+                    ry="0"
+                    data-delay={delay}
+                    class="splash jet-{color}"
+                ></ellipse>
+            {/each}
+            <g {@attach animator.jetPart(pool, inlet.jet)}>
+                <path fill="url(#minoa-water-{color})" class="jet jet-edge-{color}"></path>
+                <path class="jet-core jet-{color}"></path>
+            </g>
         {/each}
     {/each}
 
@@ -570,23 +576,43 @@
         stroke: var(--minoa-water-green-light);
     }
 
-    /* A jet of water, seen only while its pool fills: the water, and the light in its middle. */
+    /* A jet of water, seen only while its pool fills: the water, its edge softened, and the
+       streaks of light running down its middle. */
     .jet,
-    .jet-core {
+    .jet-core,
+    .splash {
         opacity: 0;
-        fill: none;
         stroke-linecap: round;
         stroke-linejoin: round;
         pointer-events: none;
     }
 
-    /* As wide as the water running out of a notch. */
     .jet {
-        stroke-width: 5;
+        stroke-width: 0.8;
+    }
+    .jet-edge-red {
+        stroke: var(--minoa-water-red-deep);
+    }
+    .jet-edge-blue {
+        stroke: var(--minoa-water-blue-deep);
+    }
+    .jet-edge-yellow {
+        stroke: var(--minoa-water-yellow-deep);
+    }
+    .jet-edge-green {
+        stroke: var(--minoa-water-green-deep);
     }
 
     .jet-core {
-        stroke-width: 1.8;
+        fill: none;
+        stroke-width: 0.9;
+        stroke-dasharray: 2 3.5;
+    }
+
+    /* A ring thrown out where a jet lands. */
+    .splash {
+        fill: none;
+        stroke-width: 1.2;
     }
 
     .water-line-dry {

@@ -9,9 +9,10 @@ import type {
 import { isPlaceStick, type HydratedMinoaGameState, type Stick } from '@tabletop/minoa'
 import type { MinoaGameSession, MoveInterrupter } from '$lib/model/session.svelte.js'
 import { StickPose, type StickPart } from './stickPose.js'
-import { DROP, FLOOD, QUICK } from './motion.js'
-import { lineMiddle } from '$lib/board/geometry.js'
+import { DROP, FLOOD, JET_FLOW, QUICK, SPLASH } from './motion.js'
+import { lineMiddle, SPACING } from '$lib/board/geometry.js'
 import { floodedBy, poolsOf, type DrawnPool } from '$lib/board/water.js'
+import { jetShape, type Jet } from '$lib/board/pool.js'
 import { WATER_LEVEL } from '$lib/board/geometry.js'
 import { TRIAL } from '$lib/board/trial.js'
 
@@ -37,7 +38,7 @@ type Step = TransitionStep<HydratedMinoaGameState, AnimationContext>
 // stopped by a switch of view, which shows another state instead.
 type Landing = 'ended' | 'interrupted' | 'abandoned'
 
-export type PoolRole = 'wrap' | 'surface' | 'under' | 'fade' | 'jet' | 'blob'
+export type PoolRole = 'wrap' | 'surface' | 'under' | 'fade' | 'jet' | 'splash' | 'blob'
 
 export class BoardAnimator implements MoveInterrupter {
     // While a move plays, the sticks it draws: those it starts from and those it adds.
@@ -61,6 +62,7 @@ export class BoardAnimator implements MoveInterrupter {
 
     private readonly poses = new Map<number, StickPose>()
     private readonly poolNodes = new Map<string, Set<SVGElement>>()
+    private readonly jets = new WeakMap<SVGElement, Jet>()
     private readonly markNodes = new Set<SVGElement>()
     private readonly listener = (step: Step) => this.onGameStateChange(step)
     // The move playing, and how to put the board as it leaves it.
@@ -103,11 +105,25 @@ export class BoardAnimator implements MoveInterrupter {
 
     // A part of a pool: the group its flood is clipped by ('wrap'), its surface, which rises
     // ('surface'), what shows under it ('under'), the water at the pieces round it, which comes
-    // in as it rises ('fade'), the jets over its notches ('jet'), and the growing front that
-    // clips it ('blob'). Each faded on its own: a group the size of a region would cost a phone a
+    // in as it rises ('fade'), the jets through its notches ('jet', drawn by `jetPart`), the
+    // rings splashing where they land ('splash'), and the growing front that clips it ('blob'). Each faded on its own: a group the size of a region would cost a phone a
     // layer of the board's size.
     poolPart(pool: string, role: PoolRole): Attachment<SVGElement> {
         return keep(this.poolNodes, `${pool}|${role}`)
+    }
+
+    // A jet through a notch of a pool, drawn while the pool fills into the group's two paths:
+    // its water and its streaks.
+    jetPart(pool: string, jet: Jet): Attachment<SVGElement> {
+        const kept = keep(this.poolNodes, `${pool}|jet`)
+        return (node) => {
+            this.jets.set(node, jet)
+            const release = kept(node)
+            return () => {
+                this.jets.delete(node)
+                release?.()
+            }
+        }
     }
 
     // Marks for the choices, which fade with the move. One that appears while a move plays, or
@@ -338,7 +354,7 @@ export class BoardAnimator implements MoveInterrupter {
         return [...(this.poolNodes.get(`${pool}|${role}`) ?? [])]
     }
 
-    // A pool filling: jets arc in over its notches, the water spreads from where they land as a
+    // A pool filling: jets gush in through its notches, the water spreads from where they land as a
     // growing front that clips it, and once it covers the region the surface rises to its level.
     private flood(pool: string, at: number, motion: Timeline) {
         const seconds = TRIAL.fill ?? FLOOD.seconds
@@ -393,29 +409,60 @@ export class BoardAnimator implements MoveInterrupter {
             },
             time(FLOOD.rise.from)
         )
-        for (const jet of this.nodesOf(pool, 'jet')) {
-            const length = jet instanceof SVGGeometryElement ? jet.getTotalLength() : 0
-            // Its dash a gap longer than the jet and pulled back past the round end of its cap,
-            // so none of it shows before it shoots.
-            const hidden = length + 8
-            gsap.set(jet, {
-                strokeDasharray: `${length} ${length * 2 + 16}`,
-                strokeDashoffset: hidden,
-                opacity: 1
-            })
+        const shoot = gsap.parseEase('power2.out')
+        const subside = gsap.parseEase('power1.in')
+        const lasting = span(FLOOD.jet.from, 1)
+        const dropping = span(FLOOD.jet.fadeFrom, 1)
+        for (const group of this.nodesOf(pool, 'jet')) {
+            const jet = this.jets.get(group)
+            const [body, core] = [...group.children].filter((part) => part instanceof SVGElement)
+            if (jet === undefined || body === undefined || core === undefined) continue
+            // One clock for the jet: it shoots out, surges as it runs, and thins away as the
+            // water behind the gate falls to meet the pool.
+            const clock = { elapsed: 0 }
+            const draw = () => {
+                const { elapsed } = clock
+                const reach = shoot(Math.min(elapsed / span(FLOOD.jet.from, FLOOD.jet.to), 1))
+                const left = 1 - subside(Math.max(elapsed - (lasting - dropping), 0) / dropping)
+                const phase = elapsed * JET_FLOW.pulses
+                const width = (t: number) =>
+                    left *
+                    (1 + JET_FLOW.pulse * Math.sin(2 * Math.PI * (t * JET_FLOW.waves - phase)))
+                const shape = jetShape(jet, reach, width)
+                body.setAttribute('d', shape.body)
+                core.setAttribute('d', shape.core)
+                core.setAttribute('stroke-dashoffset', `${-elapsed * JET_FLOW.streakSpeed}`)
+                const shown = Math.min(left * 1.6, 1)
+                body.style.opacity = `${shown}`
+                core.style.opacity = `${shown * 0.8}`
+            }
+            draw()
             motion.to(
-                jet,
-                {
-                    strokeDashoffset: 0,
-                    duration: span(FLOOD.jet.from, FLOOD.jet.to),
-                    ease: 'power1.out'
-                },
+                clock,
+                { elapsed: lasting, duration: lasting, ease: 'none', onUpdate: draw },
                 time(FLOOD.jet.from)
             )
-            motion.to(
-                jet,
-                { opacity: 0, duration: span(FLOOD.jet.fadeFrom, 1) },
-                time(FLOOD.jet.fadeFrom)
+        }
+        // Rings splash out where each jet lands, from when it lands until it thins away.
+        const landed = time(FLOOD.jet.to) - span(0, 0.04)
+        const splashing = time(FLOOD.jet.fadeFrom) - landed
+        const size = SPACING * SPLASH.size
+        const tilt = this.session.view.tilt
+        for (const ring of this.nodesOf(pool, 'splash')) {
+            const delay = Number(ring.dataset.delay) * SPLASH.period
+            const repeat = Math.max(Math.floor((splashing - delay) / SPLASH.period) - 1, 0)
+            motion.fromTo(
+                ring,
+                { attr: { rx: 0.5, ry: 0.5 * tilt }, opacity: 0.9 },
+                {
+                    attr: { rx: size, ry: size * tilt },
+                    opacity: 0,
+                    duration: SPLASH.period,
+                    ease: 'power1.out',
+                    repeat,
+                    immediateRender: false
+                },
+                landed + delay
             )
         }
     }
@@ -446,6 +493,12 @@ export class BoardAnimator implements MoveInterrupter {
             for (const node of nodes) {
                 if (role === 'wrap') node.removeAttribute('clip-path')
                 else if (role === 'surface') node.removeAttribute('transform')
+                else if (role === 'jet')
+                    for (const part of node.children) {
+                        part.removeAttribute('d')
+                        part.removeAttribute('stroke-dashoffset')
+                        if (part instanceof SVGElement) part.style.removeProperty('opacity')
+                    }
                 gsap.set(node, { clearProps: 'opacity,strokeDasharray,strokeDashoffset' })
             }
         }

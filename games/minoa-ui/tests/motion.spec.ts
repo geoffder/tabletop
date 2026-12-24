@@ -107,6 +107,13 @@ test('a sealed region floods from its jets once its last stick lands, then rises
                 })
             )
         )
+    const jets = () =>
+        page.evaluate(() =>
+            [...document.querySelectorAll('svg.minoa-board .jet')].map((jet) => ({
+                drawn: (jet.getAttribute('d') ?? '') !== '',
+                opacity: Number(getComputedStyle(jet).opacity)
+            }))
+        )
     const fronts = () =>
         page.evaluate(() =>
             [
@@ -125,10 +132,27 @@ test('a sealed region floods from its jets once its last stick lands, then rises
         expect(pool.lifted).not.toBe('')
     }
     for (const rx of await fronts()) expect(rx).toBeLessThan(1)
+    // Once the stick has landed, water gushes through every notch of both regions.
+    await page.clock.runFor(500)
+    const gushing = await jets()
+    expect(gushing.length).toBeGreaterThan(0)
+    for (const jet of gushing) {
+        expect(jet.drawn).toBe(true)
+        expect(jet.opacity).toBeGreaterThan(0)
+    }
     await page.clock.resume()
     await settle(page)
     for (const pool of await pools())
         expect(pool).toEqual({ clipped: false, lifted: '', opacity: 1 })
+    // The jets and their splashes gone.
+    for (const jet of await jets()) expect(jet).toEqual({ drawn: false, opacity: 0 })
+    const rings = await page.evaluate(() =>
+        [...document.querySelectorAll('svg.minoa-board .splash')].map((ring) =>
+            Number(getComputedStyle(ring).opacity)
+        )
+    )
+    expect(rings.length).toBeGreaterThan(0)
+    expect(rings).toEqual(rings.map(() => 0))
 })
 
 test('after each step every stick stands at rest', async ({ page }) => {

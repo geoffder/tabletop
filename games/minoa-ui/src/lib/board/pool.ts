@@ -28,9 +28,15 @@ export type Inlet = {
     key: string
     water: PoolWater
     notch: string
-    jet: string
+    jet: Jet
     landing: { x: number; y: number }
 }
+
+type ScreenPoint = { x: number; y: number }
+// A jet on screen: points along its middle, from the notch to where it lands; at each, how far
+// its side lies from the middle, across the jet, at its full width; and how far along it each
+// point is, as a fraction of its length.
+export type Jet = { middle: ScreenPoint[]; side: ScreenPoint[]; along: number[] }
 
 const unit = (from: PlanePoint, to: PlanePoint) => {
     const length = Math.hypot(to.x - from.x, to.y - from.y)
@@ -196,26 +202,125 @@ export function gateInlet(line: number, flooded: Flooded, view: BoardView): Inle
         corner(-half, WALL.width / 2, WATER_LEVEL)
     ])
     // The jet: forced out through the notch by the water behind the gate, level along the notch
-    // floor, then falling as it leaves the gate, onto the board inside.
+    // floor, then falling as it leaves the gate, onto the board inside, spreading as it falls.
     const from = plus(middle, inward, -WALL.width / 2)
     const level = WALL.height - NOTCH.depth + JET.over
-    const points = [
-        view.project(from, level),
+    const samples = [
+        ...Array.from({ length: JET.through }, (_, index) => ({
+            at: plus(from, inward, (WALL.width * index) / JET.through),
+            height: level,
+            width: JET.width
+        })),
         ...Array.from({ length: JET.samples + 1 }, (_, index) => {
             const t = index / JET.samples
-            return view.project(plus(from, inward, WALL.width + JET.reach * t), level * (1 - t * t))
+            return {
+                at: plus(from, inward, WALL.width + JET.reach * t),
+                height: level * (1 - t * t),
+                width: JET.width * (1 + (JET.spread - 1) * t * t)
+            }
         })
     ]
-    const jet = points
-        .map((point, index) => `${index === 0 ? 'M' : 'L'}${round(point.x)} ${round(point.y)}`)
-        .join('')
-    const landing = points[points.length - 1]
+    const halfWidth = notchHalfWidth()
+    const middles = samples.map((sample) => view.project(sample.at, sample.height))
+    const side = samples.map((sample, index) => {
+        const edge = view.project(plus(sample.at, along, halfWidth * sample.width), sample.height)
+        return { x: round(edge.x - middles[index].x), y: round(edge.y - middles[index].y) }
+    })
+    const lengths = middles.map((point, index) =>
+        index === 0 ? 0 : Math.hypot(point.x - middles[index - 1].x, point.y - middles[index - 1].y)
+    )
+    const total = lengths.reduce((sum, length) => sum + length, 0)
+    let run = 0
+    const jet = {
+        middle: middles.map((point) => ({ x: round(point.x), y: round(point.y) })),
+        side,
+        along: lengths.map((length) => {
+            run += length
+            return round(run / total)
+        })
+    }
+    const landing = jet.middle[jet.middle.length - 1]
     return [{ key: `${line}`, water: wet, notch, jet, landing }]
 }
 
-// The jet out of a notch: how far above the notch floor it runs, how far past the gate it lands,
-// and how finely its fall is drawn.
-const JET = { over: SPACING * 0.025, reach: SPACING * 0.4, samples: 10 }
+// The jet out of a notch: how far above the notch floor it runs; how far past the gate it lands;
+// how finely it is drawn through the gate and in its fall; and how wide it is, as a share of the
+// notch's width at the water, as it leaves the notch and, as many times that, where it lands.
+const JET = {
+    over: SPACING * 0.025,
+    reach: SPACING * 0.4,
+    through: 4,
+    samples: 14,
+    width: 0.62,
+    spread: 1.55
+}
+
+// The jet `jet` drawn as far as `reach` along it, a fraction of its length: its water, with
+// `width(t)` its width as a share of its full width at fraction t along it, and its middle, to
+// carry the streaks of its flow.
+export function jetShape(
+    jet: Jet,
+    reach: number,
+    width: (t: number) => number
+): { body: string; core: string } {
+    if (reach <= 0) return { body: '', core: '' }
+    const { middle, side, along } = jet
+    const end = along.findIndex((t) => t >= reach)
+    const last = end < 0 ? along.length - 1 : end
+    const points = middle.slice(0, last + 1).map((point, index) => ({
+        point,
+        side: side[index],
+        t: along[index]
+    }))
+    if (end > 0 && along[end] > reach) {
+        // The front, part way along the last stretch.
+        const share = (reach - along[end - 1]) / (along[end] - along[end - 1])
+        const mix = (a: number, b: number) => a + (b - a) * share
+        points[points.length - 1] = {
+            point: {
+                x: mix(middle[end - 1].x, middle[end].x),
+                y: mix(middle[end - 1].y, middle[end].y)
+            },
+            side: { x: mix(side[end - 1].x, side[end].x), y: mix(side[end - 1].y, side[end].y) },
+            t: reach
+        }
+    }
+    const edge = (sign: number) =>
+        points.map(({ point, side: across, t }) => {
+            const share = width(t) * sign
+            return { x: point.x + across.x * share, y: point.y + across.y * share }
+        })
+    // The front of the water, rounded: half a circle on its last point, squashed along the jet as
+    // the board squashes it.
+    const front = points[points.length - 1]
+    const before = points[Math.max(points.length - 2, 0)].point
+    const run = Math.hypot(front.point.x - before.x, front.point.y - before.y) || 1
+    const forward = { x: (front.point.x - before.x) / run, y: (front.point.y - before.y) / run }
+    const share = width(front.t)
+    const ahead = Math.hypot(front.side.x, front.side.y) * share * 0.8
+    const cap = Array.from({ length: 5 }, (_, index) => {
+        const angle = ((index + 1) * Math.PI) / 6
+        return {
+            x:
+                front.point.x +
+                front.side.x * share * Math.cos(angle) +
+                forward.x * ahead * Math.sin(angle),
+            y:
+                front.point.y +
+                front.side.y * share * Math.cos(angle) +
+                forward.y * ahead * Math.sin(angle)
+        }
+    })
+    return {
+        body: path([...edge(1), ...cap, ...edge(-1).toReversed()]),
+        core: points
+            .map(
+                ({ point }, index) =>
+                    `${index === 0 ? 'M' : 'L'}${round(point.x)} ${round(point.y)}`
+            )
+            .join('')
+    }
+}
 
 // How wide the notch is at the water, either side of its middle: its round floor, NOTCH.width
 // across, cut down to its depth from the top.
