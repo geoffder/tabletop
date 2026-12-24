@@ -1,4 +1,6 @@
+import { tick } from 'svelte'
 import type { Attachment } from 'svelte/attachments'
+import { prefersReducedMotion } from 'svelte/motion'
 import { gsap } from 'gsap'
 import type { GameAction } from '@tabletop/common'
 import { type HydratedGnosticaGameState, isUsePower, UseKind } from '@tabletop/gnostica'
@@ -29,9 +31,9 @@ export const PILE_SHOWN = 8
 // change leaves it. Cards passed between places go one after another, then those drawn.
 const FLY = 0.38
 const SETTLE = 0.22
-// A card played from the hand rises out of it quickly: the targets it offers show only once the
-// change has played, and a tap should bring them almost at once.
-const RISE = 0.15
+// A card staged from the hand rises out of it, or put back sinks into it, a little quicker than a
+// card flies.
+const RISE = FLY * 0.8
 const QUICK = 0.18
 const FADE = 0.16
 const PASS_GAP = 0.07
@@ -93,8 +95,69 @@ export class HandMotion {
         }
     }
 
+    // A card staged or put back (session.stagedCard) changes the hand without a change of state:
+    // it moves on a timeline of its own, which a change shown finishes first.
+    private local: gsap.core.Timeline | undefined
+
+    // Makes `change` to the staged card, moving the hand to where it then shows.
+    restage(change: () => void) {
+        this.endLocal()
+        if (this.presenting || prefersReducedMotion.current) {
+            change()
+            return
+        }
+        const from = this.session.turnState
+        const fromActions = this.session.turnActions
+        this.look()
+        // As while a change shows, nothing by the hand eases by its own transitions: the timeline
+        // moves each card straight from where it was.
+        this.presenting = true
+        const token = (this.restaging = {})
+        change()
+        void tick().then(() => {
+            if (this.restaging !== token) return
+            this.prepare({
+                from,
+                fromActions,
+                to: this.session.turnState,
+                toActions: this.session.turnActions,
+                action: undefined,
+                quick: false,
+                factionId: this.session.shownHandFaction?.id,
+                boardFlown: new Set()
+            })
+            const timeline = gsap.timeline({ paused: true })
+            this.play(timeline, new Map(), () => undefined)
+            this.local = timeline
+            if (timeline.duration() === 0) {
+                this.endLocal()
+                return
+            }
+            timeline.eventCallback('onComplete', () => this.endLocal())
+            timeline.play()
+        })
+    }
+
+    // The restage waiting for its change to render, if any.
+    private restaging: object | undefined
+
+    private endLocal() {
+        const local = this.local
+        const waiting = this.restaging !== undefined
+        this.restaging = undefined
+        if (!local) {
+            if (waiting) this.settle()
+            return
+        }
+        this.local = undefined
+        local.progress(1)
+        local.kill()
+        this.settle()
+    }
+
     // Notes where each card by the hand shows now, before a change shows.
     look() {
+        this.endLocal()
         const seen = new Map<number, Seen>()
         for (const [cardId, { element, place }] of this.cards) {
             const spot = spotOfFace(element)

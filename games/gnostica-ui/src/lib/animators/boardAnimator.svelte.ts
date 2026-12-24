@@ -247,18 +247,21 @@ export class BoardAnimator {
             .map((territory) => ({ territory, at: cardAt(territory) }))
         const flights = quick ? [] : this.planFlights(from, to, fromCards, toCards)
         const fromActions = hand.shown?.actions ?? this.session.actions
-        const toActions = actionsReaching(from, to, fromActions, action)
+        const reached = actionsReaching(from, to, fromActions, action)
+        // An Undo that stages the card again shows it out of the hand all along
+        const handTo = this.session.handTarget(kind, to, reached)
+        const toActions = handTo.actions
         const handFlights = hand.prepare({
             from,
             fromActions,
-            to,
+            to: handTo.state,
             toActions,
             action,
             quick,
             factionId: this.session.shownHandFaction?.id,
             boardFlown: new Set(flights.filter((flight) => flight.fromHand).map((f) => f.cardId))
         })
-        hand.show({ state: to, actions: toActions })
+        hand.show(handTo)
         this.session.cardFlights.flying = [
             ...flights.map(({ cardId }) => ({
                 key: String(cardId),

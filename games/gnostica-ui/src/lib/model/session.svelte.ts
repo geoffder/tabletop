@@ -9,7 +9,7 @@ import {
 import { CardFlights } from '$lib/animators/cardFlights.svelte.js'
 import { HandMotion } from '$lib/animators/handMotion.svelte.js'
 import { type InPlay, inPlayOf, shownDiscardOf } from './inPlay.js'
-import type { GameAction } from '@tabletop/common'
+import { GameEngine, type GameAction } from '@tabletop/common'
 import {
     ActionType,
     ActivateCard,
@@ -28,7 +28,7 @@ import {
     HydratedPlacePyramid,
     isCardFrame,
     isLegalUse,
-    isPlayCard,
+    carriesPlay,
     legalUses,
     MachineState,
     mayTurn,
@@ -306,10 +306,164 @@ export class GnosticaGameSession extends GameSession<
         this.preferences.set({ autoMinions: !this.autoMinions })
     }
 
+    // ---- The card staged to play ----
+
+    // A card of the hand tapped to play: it rises out of the hand and its powers are offered, but
+    // it is sent only with the first thing done with it, a power used or skipped, the Fool's
+    // turn-over or the High Priestess's draw, which carries it (`play`). Other players never see
+    // a card tried and put back. It holds only in the state it was staged in.
+    private staged:
+        { playerId: string; factionId: number; cardId: number; at: number } | undefined = $state()
+
+    stagedCard: number | undefined = $derived.by(() => {
+        const staged = this.staged
+        const state = this.gameState
+        if (!staged || this.isViewingHistory || staged.playerId !== this.myPlayer?.id) {
+            return undefined
+        }
+        if (staged.at !== state.actionCount || state.turn?.factionId !== staged.factionId) {
+            return undefined
+        }
+        if (state.machineState !== MachineState.ChoosingOption) return undefined
+        return state.faction(staged.factionId).holds(staged.cardId) ? staged.cardId : undefined
+    })
+
+    private readonly previewEngine = new GameEngine(this.runtime)
+
+    // The shown state with the staged card played, and the actions that led there.
+    private playPreview = $derived.by(() => {
+        const cardId = this.stagedCard
+        const staged = this.staged
+        if (cardId === undefined || !staged) return undefined
+        return this.withPlay(this.gameState, this.actions, staged.factionId, cardId)
+    })
+
+    // A state and its actions with a card of the hand played, worked out here by the engine.
+    private withPlay(
+        state: HydratedGnosticaGameState,
+        actions: readonly GameAction[],
+        factionId: number,
+        cardId: number
+    ) {
+        const { game, perspective } = this.actionTarget
+        const action = this.createPlayerAction(PlayCard, { factionId, cardId })
+        try {
+            const { processedActions, updatedState } = this.previewEngine.execute({
+                action,
+                state: state.dehydrate(),
+                game,
+                perspective
+            })
+            return {
+                game,
+                perspective,
+                state: this.runtime.hydrator.hydrateState(updatedState),
+                actions: [...actions, ...processedActions]
+            }
+        } catch {
+            return undefined
+        }
+    }
+
+    // Undo of the action that carried a card's play takes back only what was done with it: the
+    // card, already seen, is staged again once the state before it shows, its powers offered as
+    // before, and the next Undo puts it back. Kept until a state other than an Undo's shows (a
+    // hosted Undo shows twice). A tap off puts the card down instead (`letGo`).
+    private restaging:
+        { playerId: string; factionId: number; cardId: number; at: number } | undefined
+
+    override willUndo(action: GameAction) {
+        super.willUndo(action)
+        const putDown = this.putDownOnUndo
+        this.putDownOnUndo = false
+        this.restaging = undefined
+        if (putDown || !carriesPlay(action) || action.index === undefined || !action.playerId)
+            return
+        if (!('factionId' in action) || typeof action.factionId !== 'number') return
+        this.restaging = {
+            playerId: action.playerId,
+            factionId: action.factionId,
+            cardId: action.play,
+            at: action.index
+        }
+    }
+    private putDownOnUndo = false
+
+    // The card an Undo showing `to` stages again, if any.
+    private restagingAt(kind: string, to: HydratedGnosticaGameState) {
+        const restaging = this.restaging
+        if (kind !== 'undo' || !restaging || to.actionCount !== restaging.at) return undefined
+        return restaging.playerId === this.myPlayer?.id ? restaging : undefined
+    }
+
+    // What the hand shows a change lead to: with the card an Undo stages again already out, so it
+    // stays where it is rather than sinking and rising again.
+    handTarget(kind: string, to: HydratedGnosticaGameState, toActions: readonly GameAction[]) {
+        const restaging = this.restagingAt(kind, to)
+        const staged =
+            restaging && this.withPlay(to, toActions, restaging.factionId, restaging.cardId)
+        return staged
+            ? { state: staged.state, actions: staged.actions }
+            : { state: to, actions: [...toActions] }
+    }
+
+    // The state the turn's choices are made in, and the actions that led to it: the state shown,
+    // with the staged card played.
+    turnState: HydratedGnosticaGameState = $derived(this.playPreview?.state ?? this.gameState)
+    turnActions: GameAction[] = $derived(this.playPreview?.actions ?? this.actions)
+
+    private turnActionTypes: string[] = $derived.by(() => {
+        const preview = this.playPreview
+        const player = this.myPlayer
+        if (!preview || !player) return this.validActionTypes
+        try {
+            return this.previewEngine.getValidActionTypesForPlayer(
+                preview.game,
+                preview.state,
+                player.id,
+                { perspective: preview.perspective }
+            )
+        } catch {
+            return []
+        }
+    })
+
+    // Whether a card of the hand may be staged now, in the state shown.
+    private canStage: boolean = $derived(
+        !this.isViewingHistory &&
+            this.isMyTurn &&
+            this.gameState.machineState === MachineState.ChoosingOption &&
+            this.validActionTypes.includes(ActionType.PlayCard)
+    )
+
+    // Stages a card of the hand, or another in place of the one staged.
+    private stage(cardId: number) {
+        const faction = this.actingFaction
+        const player = this.myPlayer
+        if (!faction || !player || !this.canStage) return
+        if (!this.gameState.faction(faction.id).holds(cardId)) return
+        this.selectPlay({})
+        this.handMotion.restage(() => {
+            this.staged = {
+                playerId: player.id,
+                factionId: faction.id,
+                cardId,
+                at: this.gameState.actionCount
+            }
+        })
+    }
+
+    // Puts the staged card back in the hand.
+    private unstage() {
+        if (this.staged === undefined) return
+        this.selectPlay({})
+        this.handMotion.restage(() => (this.staged = undefined))
+    }
+
     // ---- Who is acting ----
 
     myFactions: HydratedFaction[] = $derived(
-        this.myPlayer ? this.gameState.factionsOf(this.myPlayer.id) : []
+        this.myPlayer ? this.turnState.factionsOf(this.myPlayer.id) : []
     )
 
     // What the turns since your own did on the board, to mark in each colour; nothing while the
@@ -326,13 +480,13 @@ export class GnosticaGameSession extends GameSession<
     })
 
     turnFaction: HydratedFaction | undefined = $derived(
-        this.gameState.turn ? this.gameState.faction(this.gameState.turn.factionId) : undefined
+        this.turnState.turn ? this.turnState.faction(this.turnState.turn.factionId) : undefined
     )
 
     // The colour the viewer acts for now: the one whose turn it is, or the first still to bid.
     actingFaction: HydratedFaction | undefined = $derived.by(() => {
         if (this.isViewingHistory || !this.isMyTurn) return undefined
-        if (this.gameState.machineState === MachineState.Bidding) {
+        if (this.turnState.machineState === MachineState.Bidding) {
             return this.myFactions.find((faction) => faction.hasBid !== true)
         }
         const turn = this.turnFaction
@@ -376,7 +530,7 @@ export class GnosticaGameSession extends GameSession<
             !this.isViewingHistory &&
             this.isMyTurn &&
             this.actingFaction !== undefined &&
-            this.validActionTypes.includes(type)
+            this.turnActionTypes.includes(type)
         )
     }
 
@@ -393,7 +547,7 @@ export class GnosticaGameSession extends GameSession<
     canSkip = $derived(this.canAct(ActionType.SkipPower))
     canEndTurn = $derived(this.canAct(ActionType.EndTurn))
 
-    isChoosingOption = $derived(this.gameState.machineState === MachineState.ChoosingOption)
+    isChoosingOption = $derived(this.turnState.machineState === MachineState.ChoosingOption)
 
     // ---- Selections ----
 
@@ -435,6 +589,16 @@ export class GnosticaGameSession extends GameSession<
                 (s) => this.selectDraw(s)
             )
         )
+        // Undo puts a staged card back, once nothing chosen for it is left to take back.
+        this.localSelections.register({
+            hasManual: () => this.stagedCard !== undefined,
+            undo: () => {
+                if (this.stagedCard === undefined) return false
+                this.unstage()
+                return true
+            },
+            clear: () => (this.staged = undefined)
+        })
     }
 
     override keepsLocalSelections(_transition: PresentedTransition): boolean {
@@ -448,6 +612,10 @@ export class GnosticaGameSession extends GameSession<
 
     override beforeNewState(transition: PresentedTransition) {
         super.beforeNewState(transition)
+        const incoming = this.incomingGameState
+        const restaging = incoming && this.restagingAt(transition.kind, incoming)
+        if (restaging) this.staged = { ...restaging }
+        if (transition.kind !== 'undo') this.restaging = undefined
         this.publishing = true
         void tick().then(() => (this.publishing = false))
     }
@@ -467,26 +635,26 @@ export class GnosticaGameSession extends GameSession<
         this.drawSelection = selection
     }
 
-    currentPower: PowerKind | undefined = $derived(this.gameState.currentStep()?.step.kind)
+    currentPower: PowerKind | undefined = $derived(this.turnState.currentStep()?.step.kind)
 
     picks: number[] = $derived(chosenPicks(this.ownPicks))
     drawing: boolean = $derived(
         (this.canDraw && isDrawOpen(this.ownDraw)) ||
-            this.gameState.machineState === MachineState.RefreshingFirst ||
+            this.turnState.machineState === MachineState.RefreshingFirst ||
             (this.canDraw && this.currentPower === PowerKind.Refresh)
     )
 
     // ---- The power being used ----
 
-    uses: PowerUse[] = $derived(this.canUsePower ? legalUses(this.gameState) : [])
+    uses: PowerUse[] = $derived(this.canUsePower ? legalUses(this.turnState) : [])
 
     // The Chariot, Strength, Death and Sun offer their two powers one at a time; a first power
     // only legal as half of a combined use waits for the second to finish it.
     private singleUses: PowerUse[] = $derived(
-        this.uses.filter((use) => !isCombined(use) && !overkill(this.gameState, use))
+        this.uses.filter((use) => !isCombined(use) && !overkill(this.turnState, use))
     )
     halves: Half[] = $derived(
-        shortcutHalves(this.gameState, this.uses, new Set(this.singleUses.map(choiceKey)))
+        shortcutHalves(this.turnState, this.uses, new Set(this.singleUses.map(choiceKey)))
     )
 
     // Whether the current power offers its targets at once (TARGET_FIRST, with Auto-pick
@@ -507,9 +675,9 @@ export class GnosticaGameSession extends GameSession<
         for (const use of this.singleUses) {
             // What it acts on and where it goes are part of it: a rod's minions push their own
             // ways, and the Hermit's territory is the one its minion targets.
-            const destination = destinationOf(this.gameState, use)
+            const destination = destinationOf(this.turnState, use)
             const key = [
-                targetOf(this.gameState, use),
+                targetOf(this.turnState, use),
                 destination ? spaceKey(destination) : '',
                 choiceKey(withoutMinion(use))
             ].join(' ')
@@ -538,8 +706,8 @@ export class GnosticaGameSession extends GameSession<
     // The minion with the most pips, then the one on the most valuable card, then the lowest.
     private strongest(minionIds: number[]): number | undefined {
         const rank = (minion: number) => {
-            const pyramid = this.gameState.board.pyramid(minion)
-            const card = pyramid && this.gameState.board.territoryAt(pyramid)
+            const pyramid = this.turnState.board.pyramid(minion)
+            const card = pyramid && this.turnState.board.territoryAt(pyramid)
             return [pieceSize(minion), card ? cardValue(card.cardId) : 0, -minion]
         }
         let best: number | undefined
@@ -563,8 +731,8 @@ export class GnosticaGameSession extends GameSession<
             const minions = minionsOf(candidate)
             const acted = 'pieceId' in candidate ? candidate.pieceId : undefined
             const ranks = minions.map((minion) => {
-                const pyramid = this.gameState.board.pyramid(minion)
-                const card = pyramid && this.gameState.board.territoryAt(pyramid)
+                const pyramid = this.turnState.board.pyramid(minion)
+                const card = pyramid && this.turnState.board.territoryAt(pyramid)
                 return [
                     minion === acted ? 1 : 0,
                     pieceSize(minion),
@@ -607,12 +775,12 @@ export class GnosticaGameSession extends GameSession<
     // acts on.
     private firstChoices: Choice[] = $derived([
         ...this.distinctUses.map((use) => {
-            const destination = destinationOf(this.gameState, use)
+            const destination = destinationOf(this.turnState, use)
             const minion = this.targetFirst ? undefined : minionOf(use)
             return {
                 key: choiceKey(use),
-                label: choiceLabel(this.gameState, use),
-                target: targetOf(this.gameState, use),
+                label: choiceLabel(this.turnState, use),
+                target: targetOf(this.turnState, use),
                 use,
                 ...(minion === undefined ? {} : { minion }),
                 ...(destination ? { destination } : {}),
@@ -709,7 +877,7 @@ export class GnosticaGameSession extends GameSession<
 
     private spaceUnder(target: string): string | undefined {
         if (!target.startsWith('piece:')) return undefined
-        const pyramid = this.gameState.board.pyramid(Number(target.slice('piece:'.length)))
+        const pyramid = this.turnState.board.pyramid(Number(target.slice('piece:'.length)))
         if (!pyramid) return undefined
         const space = spaceTargetKey(pyramid)
         return this.targetChoices.has(space) ? space : undefined
@@ -752,7 +920,7 @@ export class GnosticaGameSession extends GameSession<
         if (!half || !this.targetFirst) return new Map()
         const groups = new Map<string, PowerUse[]>()
         for (const { use } of half.completions) {
-            const destination = destinationOf(this.gameState, use)
+            const destination = destinationOf(this.turnState, use)
             const key = [
                 destination ? spaceKey(destination) : '',
                 choiceKey(withoutMinion(use))
@@ -775,11 +943,11 @@ export class GnosticaGameSession extends GameSession<
             return [...this.finishingAlike.keys()].flatMap((key) => {
                 const use = this.finishingAlike.get(key)?.find((alike) => choiceKey(alike) === key)
                 if (!use) return []
-                const destination = destinationOf(this.gameState, use)
+                const destination = destinationOf(this.turnState, use)
                 return [
                     {
                         key,
-                        label: choiceLabel(this.gameState, use),
+                        label: choiceLabel(this.turnState, use),
                         target: half.target,
                         use,
                         ...(destination ? { destination } : {}),
@@ -796,10 +964,10 @@ export class GnosticaGameSession extends GameSession<
             const use = completion.use
             const key = choiceKey(use)
             if (seen.has(key)) continue
-            const destination = destinationOf(this.gameState, use)
+            const destination = destinationOf(this.turnState, use)
             seen.set(key, {
                 key,
-                label: choiceLabel(this.gameState, use),
+                label: choiceLabel(this.turnState, use),
                 target: half.target,
                 use,
                 ...(destination ? { destination } : {}),
@@ -942,7 +1110,7 @@ export class GnosticaGameSession extends GameSession<
     }
 
     territoryAt(key: string): Territory | undefined {
-        return this.gameState.board.territories.find((candidate) => spaceKey(candidate) === key)
+        return this.turnState.board.territories.find((candidate) => spaceKey(candidate) === key)
     }
 
     // The territory the offered cards would grow or shrink, where they all act on one: a minion
@@ -1067,7 +1235,7 @@ export class GnosticaGameSession extends GameSession<
     }
 
     private wheelFollows(use: PowerUse): boolean {
-        const state = this.gameState
+        const state = this.turnState
         const turn = state.turn
         const frame = turn?.frames.at(-1)
         if (!state.starWheel || !turn || turn.bonusOffered || !frame || !isCardFrame(frame)) {
@@ -1113,12 +1281,12 @@ export class GnosticaGameSession extends GameSession<
                 (use.kind === UseKind.CreatePyramid && use.copyOf === undefined) ||
                 use.kind === UseKind.Orient ||
                 use.kind === UseKind.Replace
-            if (!required && !mayTurn(this.gameState, use)) return undefined
+            if (!required && !mayTurn(this.turnState, use)) return undefined
             const pieceId = turnedPiece(use)
             const space =
                 choice.destination ??
                 (pieceId !== undefined
-                    ? this.gameState.spaceOf(pieceId)
+                    ? this.turnState.spaceOf(pieceId)
                     : 'x' in use
                       ? { x: use.x, y: use.y }
                       : undefined)
@@ -1147,7 +1315,7 @@ export class GnosticaGameSession extends GameSession<
         const current =
             facing.pieceId === undefined
                 ? undefined
-                : this.gameState.board.pyramid(facing.pieceId)?.facing
+                : this.turnState.board.pyramid(facing.pieceId)?.facing
         const turning =
             this.isChoosingOption && facing.pieceId !== undefined
                 ? true
@@ -1160,7 +1328,7 @@ export class GnosticaGameSession extends GameSession<
         const minion = this.selectedMinion
         if (this.currentPower !== PowerKind.Recall || minion === undefined) return 0
         const room = this.actingFaction?.room() ?? 0
-        return Math.min(this.gameState.minionPips(minion), room)
+        return Math.min(this.turnState.minionPips(minion), room)
     })
 
     tapDiscard(cardId: number) {
@@ -1208,10 +1376,10 @@ export class GnosticaGameSession extends GameSession<
         const faction = this.actingFaction
         if (!this.canActivate || !faction || this.drawing) return new Set()
         return new Set(
-            this.gameState.board.territories
+            this.turnState.board.territories
                 .filter((territory) =>
                     HydratedActivateCard.canActivate(
-                        this.gameState,
+                        this.turnState,
                         faction.id,
                         territory.x,
                         territory.y
@@ -1224,9 +1392,9 @@ export class GnosticaGameSession extends GameSession<
     placeable: ReadonlySet<string> = $derived.by(() => {
         if (!this.canPlace || this.drawing) return new Set()
         return new Set(
-            spacesInPlay(this.gameState)
+            spacesInPlay(this.turnState)
                 .filter((space) =>
-                    HydratedPlacePyramid.canPlaceAt(this.gameState, space.x, space.y)
+                    HydratedPlacePyramid.canPlaceAt(this.turnState, space.x, space.y)
                 )
                 .map(spaceKey)
         )
@@ -1235,7 +1403,7 @@ export class GnosticaGameSession extends GameSession<
     orientable: ReadonlySet<number> = $derived.by(() => {
         const faction = this.actingFaction
         if (!this.canOrient || !faction || this.drawing) return new Set()
-        return new Set(this.gameState.board.piecesOf(faction.id).map((pyramid) => pyramid.id))
+        return new Set(this.turnState.board.piecesOf(faction.id).map((pyramid) => pyramid.id))
     })
 
     private optionFacing: { pieceId?: number; space: Space; required: boolean } | undefined =
@@ -1245,7 +1413,7 @@ export class GnosticaGameSession extends GameSession<
             if (target.startsWith('piece:')) {
                 const pieceId = Number(target.slice(6))
                 if (!this.orientable.has(pieceId)) return undefined
-                return { pieceId, space: this.gameState.spaceOf(pieceId), required: true }
+                return { pieceId, space: this.turnState.spaceOf(pieceId), required: true }
             }
             const key = target.slice(6)
             if (!this.placeable.has(key)) return undefined
@@ -1258,7 +1426,7 @@ export class GnosticaGameSession extends GameSession<
         const option = this.optionFacing
         if (!this.isChoosingOption || option?.pieceId === undefined) return undefined
         if (!this.activatable.has(spaceKey(option.space))) return undefined
-        return this.gameState.board.territoryAt(option.space)?.cardId
+        return this.turnState.board.territoryAt(option.space)?.cardId
     })
 
     activateUnderSelected() {
@@ -1448,7 +1616,7 @@ export class GnosticaGameSession extends GameSession<
         const faction = this.actingFaction
         if (!faction) return
         const use = this.useWithFacing(this.credited(choice), facing)
-        if (!use || !isLegalUse(this.gameState, use)) return
+        if (!use || !isLegalUse(this.turnState, use)) return
         this.act(
             this.createPlayerAction(UsePower, {
                 factionId: faction.id,
@@ -1491,10 +1659,8 @@ export class GnosticaGameSession extends GameSession<
             this.pickCard(cardId)
         } else if (this.canBid) {
             this.act(this.createPlayerAction(Bid, { factionId: faction.id, cardId }))
-        } else if (this.canTakeBackPlay) {
-            void this.swapPlay(cardId)
-        } else if (this.canPlay && this.isChoosingOption) {
-            this.act(this.createPlayerAction(PlayCard, { factionId: faction.id, cardId }))
+        } else if (cardId !== this.stagedCard) {
+            this.stage(cardId)
         }
     }
 
@@ -1531,7 +1697,7 @@ export class GnosticaGameSession extends GameSession<
         const faction = this.actingFaction
         if (!faction) return 0
         const room = HAND_LIMIT - (faction.handCount - this.picks.length)
-        return Math.min(room, this.gameState.drawableCount() + this.picks.length)
+        return Math.min(room, this.turnState.drawableCount() + this.picks.length)
     })
 
     draw(drawCount: number) {
@@ -1595,14 +1761,14 @@ export class GnosticaGameSession extends GameSession<
         this.act(this.createPlayerAction(MoveZodiac, { factionId: faction.id, segment }))
     }
 
-    canChallenge: boolean = $derived(this.canEndTurn && this.gameState.challenge === undefined)
+    canChallenge: boolean = $derived(this.canEndTurn && this.turnState.challenge === undefined)
 
     // Under "no repeats", the endings that would bring back an earlier position.
     repeatingEnds: { plain: boolean; challenge: boolean } = $derived.by(() => {
         if (!this.canEndTurn) return { plain: false, challenge: false }
         return {
-            plain: wouldRepeat(this.gameState, false, this.game.config),
-            challenge: wouldRepeat(this.gameState, true, this.game.config)
+            plain: wouldRepeat(this.turnState, false, this.game.config),
+            challenge: wouldRepeat(this.turnState, true, this.game.config)
         }
     })
 
@@ -1627,65 +1793,35 @@ export class GnosticaGameSession extends GameSession<
             this.selectPlay({})
             this.selectPicks({})
             this.selectDraw({})
+        } else if (this.stagedCard !== undefined) {
+            this.unstage()
         } else if (this.cardTaken !== undefined) {
             this.selectPlay({})
+            this.putDownOnUndo = true
             void this.undoCommittedAction(this.cardTaken)
         }
     }
 
     // The action that took up the card whose powers are being used, if Undo can reach it.
     private cardTaken: GameAction | undefined = $derived.by(() => {
-        if (this.gameState.machineState !== MachineState.UsingPowers) return undefined
+        if (this.turnState.machineState !== MachineState.UsingPowers) return undefined
         return this.undoableTargets.find(
             (action) =>
-                action.type === ActionType.PlayCard || action.type === ActionType.ActivateCard
+                action.type === ActionType.PlayCard ||
+                action.type === ActionType.ActivateCard ||
+                carriesPlay(action)
         )
     })
 
-    // Another card tapped while one just played is still out, before any of its powers is used:
-    // the one out goes back to the hand and the card tapped is played instead.
-    // Takes back the card in play and plays another. Throughout (`swapping`), until the new card
-    // shows in play, the board hides its marks and the action panel holds what it showed, so the
-    // state between, with no card in play, does not flash up. A tick lets the panel copy itself
-    // before the card is taken back, and the card is played once the hand it went back to shows:
-    // the take-back plays its motion before its state is published.
-    private async swapPlay(cardId: number) {
-        this.selectPlay({})
-        this.swapping = true
-        try {
-            await tick()
-            await this.undoCommittedAction()
-            await this.waitForVisibleTransitionSettled()
-            const faction = this.actingFaction
-            if (!faction || !this.canPlay || !this.isChoosingOption || !faction.holds(cardId)) {
-                return
-            }
-            this.sending = true
-            await this.applyAction(
-                this.createPlayerAction(PlayCard, { factionId: faction.id, cardId })
-            )
-            await this.waitForVisibleTransitionSettled()
-        } finally {
-            this.sending = false
-            this.swapping = false
-        }
+    // Puts the staged card back in the hand, as a drag of another card of the hand begins while
+    // it is out, as a tap on that card would; a card dropped up out of the hand is then staged.
+    putDownPlay() {
+        if (this.quiet) return
+        this.unstage()
     }
-
-    // Puts the card just played back in the hand, as a drag of another card of the hand begins
-    // while it is out, before any of its powers is used, as a tap on that card would; settled
-    // once the hand it went back to shows, so a card dropped up out of the hand plays from it.
-    async putDownPlay() {
-        if (this.quiet || !this.canTakeBackPlay) return
-        this.selectPlay({})
-        await this.undoCommittedAction()
-        await this.waitForVisibleTransitionSettled()
-    }
-
-    // Whether a card in play is being swapped for another from the hand.
-    swapping = $state(false)
 
     // Cards in play, shown over the hand (model/inPlay).
-    private inPlay: InPlay = $derived(inPlayOf(this.gameState, this.actions))
+    private inPlay: InPlay = $derived(inPlayOf(this.turnState, this.turnActions))
 
     cardsInPlay: number[] = $derived(this.inPlay.cards)
 
@@ -1693,20 +1829,10 @@ export class GnosticaGameSession extends GameSession<
     playedFromHand: number | undefined = $derived(this.inPlay.played)
 
     // The discard pile as it shows, without the cards in play.
-    shownDiscard: number[] = $derived(shownDiscardOf(this.gameState, this.inPlay))
+    shownDiscard: number[] = $derived(shownDiscardOf(this.turnState, this.inPlay))
 
-    // Whether the card just played may be put back, before any of its powers is used.
-    canTakeBackPlay: boolean = $derived.by(() => {
-        const played = this.undoableAction
-        if (!isPlayCard(played) || !this.cardsInPlay.includes(played.cardId)) return false
-        const frame = this.gameState.turn?.frames.at(-1)
-        return (
-            frame !== undefined &&
-            isCardFrame(frame) &&
-            frame.cardId === played.cardId &&
-            frame.step === 0
-        )
-    })
+    // Whether the card out of the hand may be put back: it is staged, none of its powers used.
+    canTakeBackPlay: boolean = $derived(this.stagedCard !== undefined)
 
     // ---- Marks the board draws ----
 
@@ -1796,7 +1922,10 @@ export class GnosticaGameSession extends GameSession<
 
     private act(action: Parameters<typeof this.applyAction>[0]) {
         this.sending = true
-        void this.applyAction(action).finally(() => {
+        const staged = this.stagedCard
+        const carried =
+            staged !== undefined && CARRIERS.has(action.type) ? { ...action, play: staged } : action
+        void this.applyAction(carried).finally(() => {
             this.sending = false
         })
     }
@@ -1805,6 +1934,14 @@ export class GnosticaGameSession extends GameSession<
     // Whether the player is choosing: nothing of theirs on its way, and nothing playing out.
     choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
 }
+
+// What is done first with a staged card, which sends it (`stagedCard`).
+const CARRIERS: ReadonlySet<string> = new Set([
+    ActionType.UsePower,
+    ActionType.SkipPower,
+    ActionType.TurnOverCard,
+    ActionType.DrawCards
+])
 
 function cardMap(choices: Choice[], fromDiscard: boolean): ReadonlyMap<number, Choice> {
     return new Map(

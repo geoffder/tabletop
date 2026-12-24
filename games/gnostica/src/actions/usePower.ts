@@ -6,6 +6,7 @@ import type { HydratedGnosticaGameState } from '../model/gameState.js'
 import { FactionId } from '../model/pyramids.js'
 import { applyUse, checkUse, PowerUse, revealsCards, UseResult } from '../model/uses.js'
 import { isTurnFaction } from './acting.js'
+import { CarriedPlay, playCarried } from './playCard.js'
 
 // One power of the card being used, or two at once where a card's shortcut allows.
 export type UsePower = Type.Static<typeof UsePower>
@@ -18,7 +19,8 @@ export const UsePower = Type.Evaluate(
             factionId: FactionId,
             use: PowerUse,
             metadata: Type.Optional(UseResult)
-        })
+        }),
+        CarriedPlay
     ])
 )
 
@@ -34,6 +36,7 @@ export class HydratedUsePower extends HydratableAction<typeof UsePower> implemen
     declare factionId: number
     declare use: PowerUse
     declare metadata?: UseResult
+    declare play?: number
 
     constructor(data: UsePower) {
         super(data, UsePowerValidator)
@@ -46,6 +49,7 @@ export class HydratedUsePower extends HydratableAction<typeof UsePower> implemen
     }
 
     apply(state: HydratedGnosticaGameState) {
+        playCarried(state, this)
         const problem = this.problem(state)
         if (problem) throw Error(problem)
         const used = [state.currentStep()?.step, state.combinedStep()]
