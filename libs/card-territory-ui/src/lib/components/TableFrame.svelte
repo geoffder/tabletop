@@ -18,6 +18,7 @@
     import { asPyramidColor } from '../board/placement.js'
     import { getTableSession } from '../model/tableContext.svelte.js'
     import type { ToggleIcon, ViewToggle } from './viewToggles.js'
+    import { BANNER_FONT } from '../fonts/fonts.js'
 
     // A title's table: its turn header and action panel over the shared board, its players and
     // history beside it, and anything of its own drawn over the board, such as a wheel; and any
@@ -64,8 +65,11 @@
 
     // The menu's rows: its toggles; the cards' faces, the minimal faces turned on and off as the
     // toggles are, light or dark as last shown, or picked light or dark, either picked again going
-    // back to the tarot art; and the coins' size, which opens a slider beside it.
-    type MenuItem = ViewToggle | 'faces' | 'coinSize'
+    // back to the tarot art; the corner numbers likewise, figures or numerals; and the coins'
+    // size, which opens a slider beside it.
+    type MenuItem = ViewToggle | 'faces' | 'cornerNumbers' | 'coinSize'
+    // What each of a row's kinds is drawn as.
+    type PickGlyph = 'light' | 'dark' | 'figures' | 'numerals'
     // A deck drawn by its title (cardRules.face) has neither the tarot art's names and corner
     // numbers, the minimal faces' suit colours, nor the powers' coins.
     const tarotOnly = cardRules.face !== undefined
@@ -105,21 +109,7 @@
             onToggle: () => session.togglePipNames(),
             hidden: () => tarotOnly || session.plainFaces
         },
-        {
-            // Minimal faces always have their numbers in the corners.
-            label: 'Corner numbers',
-            icon: 'index',
-            pressed: () => session.cornerIndices,
-            onToggle: () => session.toggleCornerIndices(),
-            hidden: () => tarotOnly || session.plainFaces
-        },
-        {
-            label: 'Flat coins',
-            icon: 'coins',
-            pressed: () => session.flatCoins,
-            onToggle: () => session.toggleFlatCoins(),
-            hidden: () => tarotOnly
-        },
+        'cornerNumbers',
         ...(tarotOnly ? [] : ['coinSize' as const]),
         {
             label: 'Mark recent turns',
@@ -178,6 +168,8 @@
         }
         pendingSize = size
     }
+    // The coins' largest size, the title's own if it gives one.
+    const coinSizeMax = cardRules.coinSizeMax ?? COIN_SIZE_RANGE.max
     const keepSize = (size: number) => {
         pendingSize = undefined
         coinLook.size = size
@@ -275,16 +267,92 @@
         type="range"
         aria-label="Coin size"
         min={COIN_SIZE_RANGE.min}
-        max={COIN_SIZE_RANGE.max}
+        max={coinSizeMax}
         step={COIN_SIZE_RANGE.step}
         value={session.coinSize}
         style:--fill="{((coinLook.size - COIN_SIZE_RANGE.min) /
-            (COIN_SIZE_RANGE.max - COIN_SIZE_RANGE.min)) *
+            (coinSizeMax - COIN_SIZE_RANGE.min)) *
             100}%"
         oninput={(event) => previewSize(Number(event.currentTarget.value))}
         onchange={(event) => keepSize(Number(event.currentTarget.value))}
     />
     {#if labelled}<span class="value">{sizeLabel(coinLook.size)}</span>{/if}
+{/snippet}
+
+<!-- A row turning a setting on and off as the toggles do, with its kinds beside it in place of
+     the dot, each drawn small, at most one picked and ringed. -->
+{#snippet pickRow(
+    label: string,
+    icon: ToggleIcon,
+    on: boolean,
+    onToggle: () => void,
+    picks: { glyph: PickGlyph; label: string; picked: boolean; onPick: () => void }[]
+)}
+    <div class="picks-row" role="group" aria-label={label}>
+        <button
+            type="button"
+            class="picks-toggle"
+            role="menuitemcheckbox"
+            aria-checked={on}
+            onclick={onToggle}
+        >
+            {@render toggleIcon(icon)}
+            <span>{label}</span>
+        </button>
+        <span class="pick">
+            {#each picks as pick (pick.glyph)}
+                <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={pick.picked}
+                    aria-label={pick.label}
+                    title={pick.label}
+                    onclick={pick.onPick}
+                >
+                    {@render pickGlyph(pick.glyph)}
+                </button>
+            {/each}
+        </span>
+    </div>
+{/snippet}
+
+<!-- A pick drawn small: a light face, a pale square with a dark circle, or a dark one with a pale
+     circle and edge, as large; or a number, as a figure or a numeral in the cards' own letters. -->
+{#snippet pickGlyph(glyph: PickGlyph)}
+    {#if glyph === 'figures' || glyph === 'numerals'}
+        <!-- Set by their ink, as the corners set them (board/indexFigures): each as tall as the
+             other, its middle at the middle of the row. -->
+        {@const figure = glyph === 'figures'}
+        <svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true">
+            <text
+                x="11"
+                y={figure ? 9.2 : 12.3}
+                font-size={figure ? 14 : 12.7}
+                font-family="'{BANNER_FONT}', Georgia, serif"
+                text-anchor="middle"
+                fill="#f6f2e7">{figure ? '7' : 'VII'}</text
+            >
+        </svg>
+    {:else}
+        {@const light = glyph === 'light'}
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            {#if light}
+                <rect x="1" y="1" width="14" height="14" rx="2.6" fill="#f6f2e7"></rect>
+            {:else}
+                <rect
+                    x="1.6"
+                    y="1.6"
+                    width="12.8"
+                    height="12.8"
+                    rx="2"
+                    fill="#1c1a17"
+                    stroke="#f6f2e7"
+                    stroke-width="1.2"
+                ></rect>
+            {/if}
+            <circle cx="8" cy="8" r="3" fill={light ? '#1c1a17' : '#f6f2e7'}></circle>
+        </svg>
+    {/if}
 {/snippet}
 
 {#snippet toggleIcon(icon: ToggleIcon)}
@@ -323,10 +391,6 @@
             <path d="M5.5 6 Q7.5 2.5 10.5 3.5" stroke-dasharray="1.4 1.3"></path>
             <circle cx="12" cy="5" r="2.6"></circle>
             <circle cx="12" cy="5" r="0.6" fill="currentColor"></circle>
-        {:else if icon === 'coins'}
-            <!-- A coin lying flat, its face's rim inside its edge, and no edge below. -->
-            <ellipse cx="8" cy="8" rx="6" ry="3.6"></ellipse>
-            <ellipse cx="8" cy="8" rx="3.4" ry="1.9"></ellipse>
         {:else if icon === 'coinSize'}
             <!-- A small coin and a large one. -->
             <circle cx="4.5" cy="10" r="2.6"></circle>
@@ -455,76 +519,60 @@
                                     </div>
                                     {#each viewToggles.filter((item) => typeof item === 'string' || !item.hidden?.()) as item (typeof item === 'string' ? item : item.label)}
                                         {#if item === 'faces'}
-                                            <div
-                                                class="faces"
-                                                role="group"
-                                                aria-label="Minimal faces"
-                                            >
-                                                <button
-                                                    type="button"
-                                                    class="faces-toggle"
-                                                    role="menuitemcheckbox"
-                                                    aria-checked={session.plainFaces}
-                                                    onclick={() => session.toggleMinimalFaces()}
-                                                >
-                                                    {@render toggleIcon('plain')}
-                                                    <span>Minimal faces</span>
-                                                </button>
-                                                <span class="pick">
-                                                    {#each ['light', 'dark'] as const as faces (faces)}
-                                                        {@const light = faces === 'light'}
-                                                        <!-- A face drawn small: a pale square with a
-                                                             dark circle, or a dark one with a pale
-                                                             circle and edge, as large. -->
-                                                        <button
-                                                            type="button"
-                                                            role="menuitemradio"
-                                                            aria-checked={session.faces === faces}
-                                                            aria-label={light ? 'Light' : 'Dark'}
-                                                            title={light ? 'Light' : 'Dark'}
-                                                            onclick={() =>
-                                                                session.pickMinimalFaces(faces)}
-                                                        >
-                                                            <svg
-                                                                viewBox="0 0 16 16"
-                                                                width="16"
-                                                                height="16"
-                                                                aria-hidden="true"
-                                                            >
-                                                                {#if light}
-                                                                    <rect
-                                                                        x="1"
-                                                                        y="1"
-                                                                        width="14"
-                                                                        height="14"
-                                                                        rx="2.6"
-                                                                        fill="#f6f2e7"
-                                                                    ></rect>
-                                                                {:else}
-                                                                    <rect
-                                                                        x="1.6"
-                                                                        y="1.6"
-                                                                        width="12.8"
-                                                                        height="12.8"
-                                                                        rx="2"
-                                                                        fill="#1c1a17"
-                                                                        stroke="#f6f2e7"
-                                                                        stroke-width="1.2"
-                                                                    ></rect>
-                                                                {/if}
-                                                                <circle
-                                                                    cx="8"
-                                                                    cy="8"
-                                                                    r="3"
-                                                                    fill={light
-                                                                        ? '#1c1a17'
-                                                                        : '#f6f2e7'}
-                                                                ></circle>
-                                                            </svg>
-                                                        </button>
-                                                    {/each}
-                                                </span>
-                                            </div>
+                                            {@render pickRow(
+                                                'Minimal faces',
+                                                'plain',
+                                                session.plainFaces,
+                                                () => session.toggleMinimalFaces(),
+                                                [
+                                                    {
+                                                        glyph: 'light',
+                                                        label: 'Light',
+                                                        picked: session.faces === 'light',
+                                                        onPick: () =>
+                                                            session.pickMinimalFaces('light')
+                                                    },
+                                                    {
+                                                        glyph: 'dark',
+                                                        label: 'Dark',
+                                                        picked: session.faces === 'dark',
+                                                        onPick: () =>
+                                                            session.pickMinimalFaces('dark')
+                                                    }
+                                                ]
+                                            )}
+                                        {:else if item === 'cornerNumbers'}
+                                            {#if !tarotOnly && !session.plainFaces}
+                                                <!-- Minimal faces always have their numbers in
+                                                     the corners. -->
+                                                {@render pickRow(
+                                                    'Corner numbers',
+                                                    'index',
+                                                    session.cornerIndices,
+                                                    () => session.toggleCornerIndices(),
+                                                    [
+                                                        {
+                                                            glyph: 'figures',
+                                                            label: 'Figures',
+                                                            picked:
+                                                                session.cornerNumbers === 'figures',
+                                                            onPick: () =>
+                                                                session.pickCornerNumbers('figures')
+                                                        },
+                                                        {
+                                                            glyph: 'numerals',
+                                                            label: 'Roman numerals',
+                                                            picked:
+                                                                session.cornerNumbers ===
+                                                                'numerals',
+                                                            onPick: () =>
+                                                                session.pickCornerNumbers(
+                                                                    'numerals'
+                                                                )
+                                                        }
+                                                    ]
+                                                )}
+                                            {/if}
                                         {:else if item === 'coinSize'}
                                             <button
                                                 type="button"
@@ -855,29 +903,29 @@
         box-shadow: none;
     }
 
-    /* The minimal faces' row: Light and Dark, each a face drawn small, at most one picked and
-       ringed, where the other rows have their dots. */
-    .view-menu .faces {
+    /* A row with its kinds beside it, as the minimal faces' Light and Dark: each drawn small, at
+       most one picked and ringed, where the other rows have their dots. */
+    .view-menu .picks-row {
         display: flex;
         align-items: center;
         gap: 8px;
         flex-shrink: 0;
         padding: 2px 4px 2px 0;
     }
-    .view-menu .list .faces .faces-toggle {
+    .view-menu .list .picks-row .picks-toggle {
         flex: 1;
     }
-    .view-menu .faces .pick {
+    .view-menu .picks-row .pick {
         display: flex;
         gap: 2px;
         margin-left: auto;
     }
-    .view-menu .list .faces .pick button {
+    .view-menu .list .picks-row .pick button {
         padding: 3px;
         border: 1.5px solid transparent;
         border-radius: 6px;
     }
-    .view-menu .list .faces .pick button[aria-checked='true'] {
+    .view-menu .list .picks-row .pick button[aria-checked='true'] {
         border-color: var(--ct-toggle-on);
         background: rgb(255 255 255 / 0.08);
     }

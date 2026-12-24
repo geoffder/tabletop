@@ -1,5 +1,5 @@
 import backEmblem from '$lib/images/back-emblem.webp'
-import { isRoyalty, suitOf } from '@tabletop/card-territory'
+import { isRoyalty, ONE_COIN_SIZE_MAX, suitOf } from '@tabletop/card-territory'
 import {
     CARD_URLS,
     type CoinFace,
@@ -113,6 +113,7 @@ export function useZarcanaCards() {
             isExtraCard(cardId) ? extraArtUrl(cardId === GATEWAY) : CARD_URLS[cardId],
         faceDown: isFaceDownKey,
         backEmblem,
-        backDesign: LIGHTNING_BACK
+        backDesign: LIGHTNING_BACK,
+        coinSizeMax: ONE_COIN_SIZE_MAX
     })
 }

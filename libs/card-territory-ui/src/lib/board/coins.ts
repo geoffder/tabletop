@@ -14,11 +14,12 @@ export function coinSlots(
     return cardRules.coinFaces(cardId, place)
 }
 
-// A coin's radius on a card, tarot or square, on the table or in hand: small enough to hide
-// little of the art, and to leave room for three large pyramids beside a major arcana's coins
-// (slots.spec.ts). The player may set them larger (coinLook, the view menu's Coin size).
+// A coin's radius on a card, tarot or square, on the table or in hand: large enough to read on a
+// card drawn small, yet hiding little of the art, with room for three large pyramids beside a
+// major arcana's coins even at the largest size (slots.spec.ts). The player may set them smaller
+// or larger (coinLook, the view menu's Coin size).
 export function coinRadius(size: number = coinLook.size): number {
-    return CARD_SHORT * 0.095 * size
+    return CARD_SHORT * 0.1235 * size
 }
 // How far in from the card's edges a coin's centre stands, in coin radii: on a tarot card just
 // in from the corner, its rim over the white margin and the black frame rather than the art; on a

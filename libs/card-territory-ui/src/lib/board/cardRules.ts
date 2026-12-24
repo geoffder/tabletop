@@ -52,6 +52,9 @@ export type CardRules = {
     // A tall card's long side in table units, its short side a tarot card's 140: a tarot card's
     // 240, or a playing card's 196.
     tallLong: number
+    // How large the view menu lets the coins be drawn, if not COIN_SIZE_RANGE.max: larger for a
+    // title whose cards have one coin each.
+    coinSizeMax?: number
 }
 
 export const cardRules: CardRules = {

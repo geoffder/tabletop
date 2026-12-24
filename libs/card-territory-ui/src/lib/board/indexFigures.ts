@@ -6,12 +6,19 @@ import { isMajor, minorCard, rankOf, Suit } from '@tabletop/card-territory'
 // on it up and down, so the old-style figures, some short, some rising or falling from the line,
 // stand in the corners as the lining figures do.
 
+// The corner numbers as the player picks them: figures, or Roman numerals as the art numbers its
+// majors.
+export type CornerNumbers = 'figures' | 'numerals'
+
+const NUMERALS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
+
 // A pip's number, two to ten: the ace, the royalty and the majors have their names printed in
 // a banner on the art.
-export function indexMark(cardId: number): string | undefined {
+export function indexMark(cardId: number, numbers: CornerNumbers = 'figures'): string | undefined {
     if (isMajor(cardId)) return undefined
     const rank = rankOf(cardId)
-    return rank !== undefined && rank >= 2 && rank <= 10 ? String(rank) : undefined
+    if (rank === undefined || rank < 2 || rank > 10) return undefined
+    return numbers === 'numerals' ? NUMERALS[rank] : String(rank)
 }
 
 // Black with a thin paper edge, white with a black edge on the cards whose corners are night.
@@ -27,11 +34,14 @@ export const INDEX_EDGE = 0.035
 
 // The IM Fell figures are set this much larger than the sans, so the tall 6 and 8 stand as high.
 export const INDEX_FIGURE_SCALE = 1.17
+// The numerals, all capitals and some four wide, this much larger than the sans: their capitals a
+// little taller than the art's own numerals at the top of its cards, and as heavy as the figures.
+export const INDEX_NUMERAL_SCALE = 0.84
 
-// A figure's ink, per em of its size: in IM Fell, its left and right from where the text starts,
+// A figure's or numeral's ink, per em of its size: in IM Fell, its left and right from where the text starts,
 // and its top above the baseline and bottom below; in the minimal faces' bold sans (Helvetica, or
 // Arial or Liberation Sans in its place), set to end at a point, how far its right falls short of
-// it, its top and its bottom. Measured from the pixels of each figure set as SVG text at 1000
+// it, its top and its bottom. Measured from the pixels of each set as SVG text at 1000
 // units in Chromium, on the faces as the game loads them.
 const FELL: Record<string, readonly [left: number, right: number, top: number, bottom: number]> = {
     '2': [0.044, 0.434, 0.387, 0.009],
@@ -42,7 +52,16 @@ const FELL: Record<string, readonly [left: number, right: number, top: number, b
     '7': [0.038, 0.412, 0.399, 0.235],
     '8': [0.056, 0.338, 0.591, 0.004],
     '9': [-0.012, 0.387, 0.432, 0.118],
-    '10': [0.043, 0.802, 0.417, 0.005]
+    '10': [0.043, 0.802, 0.417, 0.005],
+    II: [0.033, 0.831, 0.686, 0],
+    III: [0.033, 1.261, 0.686, 0],
+    IV: [0.033, 1.112, 0.711, 0.028],
+    V: [-0.003, 0.682, 0.711, 0.028],
+    VI: [-0.003, 1.057, 0.711, 0.028],
+    VII: [-0.003, 1.487, 0.711, 0.028],
+    VIII: [-0.003, 1.917, 0.711, 0.028],
+    IX: [0.033, 1.23, 0.686, 0.015],
+    X: [0.018, 0.8, 0.682, 0.015]
 }
 const SANS: Record<string, readonly [short: number, top: number, bottom: number]> = {
     '2': [0.04, 0.698, 0],
@@ -79,8 +98,9 @@ export function indexPlace(
     thicken: number
 ): IndexPlace {
     const fell = FELL[mark] ?? FELL['10']
+    // A numeral ends where the widest figure, 10, does.
     const sans = SANS[mark] ?? SANS['10']
-    const font = size * INDEX_FIGURE_SCALE
+    const font = size * (mark in SANS ? INDEX_FIGURE_SCALE : INDEX_NUMERAL_SCALE)
     // The sans figure's ink: set to end at `right`, its baseline below `middle`.
     const sansRight = right - sans[0] * size
     const sansMiddle = middle + SANS_DROP * size + ((sans[2] - sans[1]) / 2) * size
