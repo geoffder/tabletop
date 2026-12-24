@@ -19,7 +19,8 @@
     import type { UseChoice } from '$lib/model/useChoices.js'
 
     const session = getGameSession()
-    const state = $derived(session.gameState)
+    // The turn as the player decides it: with a card staged to play, its power's prompts.
+    const state = $derived(session.turnState)
     const frame = $derived(state.currentFrame())
     const drawCounts = $derived(Array.from({ length: session.drawRoom }, (_, index) => index + 1))
     const nameOf = (factionId: number) => session.factionLabel(factionId)

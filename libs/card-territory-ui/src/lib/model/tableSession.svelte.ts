@@ -1,13 +1,22 @@
 import { tick } from 'svelte'
 import { SvelteMap } from 'svelte/reactivity'
-import type { Color, GameAction, GameState, HydratedGameState } from '@tabletop/common'
+import {
+    type Color,
+    type GameAction,
+    GameEngine,
+    type GameState,
+    type HydratedGameState
+} from '@tabletop/common'
 import {
     GameSession,
+    hasManualStagedSelection,
+    type LocalSelection,
     type PresentedTransition,
     type StagedSelectionState,
     undoableStagedSelection
 } from '@tabletop/frontend-components'
 import {
+    carriesPlay,
     type Facing,
     isMajor,
     isRoyalty,
@@ -92,6 +101,10 @@ export interface TableViewPreferenceStore {
 export type CardFaces = 'tarot' | 'light' | 'dark'
 
 const NO_SPACES: ReadonlySet<string> = new Set()
+
+// A card of the hand staged to play (CardTableSession.stagedCard): by whom, for which colour, and
+// the state it was staged in, by its action count.
+type Stage = { playerId: string; factionId: number; cardId: number; at: number }
 
 // A title's colour, as its own state has it.
 export type FactionOf<U extends TableState> = U['factions'][number]
@@ -252,27 +265,37 @@ export abstract class CardTableSession<
 
     override beforeNewState(transition: PresentedTransition) {
         super.beforeNewState(transition)
+        if (this.keptStage) this.staged = { ...this.keptStage }
+        this.keptStage = undefined
+        if (transition.kind !== 'undo') this.restaging = undefined
         this.publishing = true
         void tick().then(() => (this.publishing = false))
+    }
+
+    override keepsLocalSelections({ kind }: PresentedTransition): boolean {
+        const incoming = this.incomingGameState
+        this.keptStage = incoming && this.stageFor(kind, incoming)
+        return false
     }
 
     // ---- What the title tells the shared hand and piles ----
 
     // ---- Who is acting, the same in every title ----
 
-    // The viewer's own colours: one each, or two where a player plays two.
+    // The viewer's own colours, as the turn is decided (turnState): one each, or two where a
+    // player plays two.
     myFactions: FactionOf<U>[] = $derived.by(() => {
         const playerId = this.myPlayer?.id
         if (playerId === undefined) return []
-        return this.gameState.factions.filter(
+        return this.turnState.factions.filter(
             (faction): faction is FactionOf<U> => faction.playerId === playerId
         )
     })
 
     // The colour whose turn it is, if the game is in a turn.
     turnFaction: FactionOf<U> | undefined = $derived.by(() => {
-        const turn = this.gameState.turn
-        return turn ? (this.gameState.faction(turn.factionId) as FactionOf<U>) : undefined
+        const turn = this.turnState.turn
+        return turn ? (this.turnState.faction(turn.factionId) as FactionOf<U>) : undefined
     })
 
     // Whether the game waits on a colour to act now: its turn, or its part in something all do
@@ -357,12 +380,13 @@ export abstract class CardTableSession<
         return pyramidPlayerColorPalette[color]?.fill ?? color
     }
 
-    // Whether the viewer may take an action of a type now, for the colour they act for.
+    // Whether the viewer may take an action of a type now, for the colour they act for, as the
+    // turn is decided (turnState).
     protected canAct(type: string): boolean {
         return (
             !this.isViewingHistory &&
             this.actingFaction !== undefined &&
-            this.validActionTypes.includes(type)
+            this.turnActionTypes.includes(type)
         )
     }
 
@@ -379,8 +403,11 @@ export abstract class CardTableSession<
                 (state) => selection.set(state)
             )
         )
+        this.titleChoices.push(() => hasManualStagedSelection(selection.current, order))
         return selection
     }
+    // Whether each of the title's own choices has a stage Undo would take back.
+    private readonly titleChoices: (() => boolean)[] = []
 
     // ---- Picking minions, the same in every title whose powers minions use ----
 
@@ -490,22 +517,33 @@ export abstract class CardTableSession<
     // Whether the player is choosing: nothing of theirs on its way, and nothing playing out.
     choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
 
-    // Sends a choice, the player waiting until it is on its way.
+    // Sends a choice, the player waiting until it is on its way. The first thing done with a
+    // staged card carries it (stagedCard).
     protected act(action: Parameters<typeof this.applyAction>[0]) {
         this.sending = true
-        void this.applyAction(action).finally(() => {
+        const staged = this.stagedCard
+        const carried =
+            staged !== undefined && this.carrierTypes.has(action.type)
+                ? { ...action, play: staged }
+                : action
+        void this.applyAction(carried).finally(() => {
             this.sending = false
         })
     }
 
-    // The card an action played from the hand, if it played one.
-    protected abstract playedCardOf(action: GameAction): number | undefined
-    // Whether a card in play has had none of its powers used yet.
-    protected abstract playUnused(cardId: number): boolean
-    // The action playing a card from the hand now, if the card may be played now.
-    protected abstract playActionFor(
-        cardId: number
-    ): Parameters<typeof this.applyAction>[0] | undefined
+    // A title that plays cards from the hand to use their powers says how (the card staged to
+    // play, below); by default none is. Whether a card of the hand is played from this state as
+    // the turn's option, the action type doing so and the action playing a colour's card so.
+    protected playsFrom(_state: U): boolean {
+        return false
+    }
+    protected readonly playType: string | undefined = undefined
+    protected playAction(_factionId: number, _cardId: number): GameAction {
+        throw Error('This title plays no card from the hand')
+    }
+    // The action types that may carry the play of the card staged (@tabletop/card-territory's
+    // carriedPlayFields): what may be done first with a card played from the hand.
+    protected readonly carrierTypes: ReadonlySet<string> = new Set()
     // Lets go of everything chosen for the card in play.
     protected abstract clearPlay(): void
     // Whether an action took up a card whose powers are used next (played it or activated it),
@@ -513,69 +551,214 @@ export abstract class CardTableSession<
     protected abstract takesCard(action: GameAction): boolean
     protected abstract readonly usingCardPowers: boolean
 
-    // Whether the card just played may be put back, before any of its powers is used.
-    canTakeBackPlay: boolean = $derived.by(() => {
-        const played = this.undoableAction
-        const cardId = played === undefined ? undefined : this.playedCardOf(played)
-        return cardId !== undefined && this.cardsInPlay.includes(cardId) && this.playUnused(cardId)
+    // ---- The card staged to play ----
+
+    // A card of the hand tapped to play: it rises out of the hand and its powers are offered, but
+    // it is sent only with the first thing done with it (carrierTypes), which carries it as
+    // `play`. Other players never see a card tried and put back. It holds only in the state it
+    // was staged in, for the player who staged it.
+    private staged: Stage | undefined = $state()
+
+    stagedCard: number | undefined = $derived.by(() => {
+        const staged = this.staged
+        const state = this.gameState
+        if (!staged || this.isViewingHistory || staged.playerId !== this.myPlayer?.id) {
+            return undefined
+        }
+        if (staged.at !== state.actionCount || state.turn?.factionId !== staged.factionId) {
+            return undefined
+        }
+        if (!this.playsFrom(state)) return undefined
+        const hand = state.faction(staged.factionId).hand ?? []
+        return hand.includes(staged.cardId) ? staged.cardId : undefined
     })
 
-    // Hand cards the viewer may tap now: the title's, or, while the card just played is still
-    // unused, every one, to play in its place.
+    private readonly previewEngine = new GameEngine(this.runtime)
+
+    // The shown state with the staged card played, and the actions that led there.
+    private playPreview = $derived.by(() => {
+        const cardId = this.stagedCard
+        const staged = this.staged
+        if (cardId === undefined || !staged) return undefined
+        return this.withPlay(this.gameState, this.actions, staged.factionId, cardId)
+    })
+
+    // A state and its actions with a card of the hand played, worked out here by the engine as
+    // the player's own client applies an action (on the state projected for them, where hosted).
+    private withPlay(state: U, actions: readonly GameAction[], factionId: number, cardId: number) {
+        const { game, perspective } = this.actionTarget
+        try {
+            const { processedActions, updatedState } = this.previewEngine.execute({
+                action: this.playAction(factionId, cardId),
+                state: state.dehydrate(),
+                game,
+                perspective
+            })
+            return {
+                game,
+                perspective,
+                state: this.runtime.hydrator.hydrateState(updatedState),
+                actions: [...actions, ...processedActions]
+            }
+        } catch {
+            return undefined
+        }
+    }
+
+    // The state the turn's choices are made in, and the actions that led to it: the state shown,
+    // with the staged card played. The hand, the cards in play, the prompts and the title's
+    // choices read these; the board draws the state shown.
+    turnState: U = $derived(this.playPreview?.state ?? this.gameState)
+    turnActions: GameAction[] = $derived(this.playPreview?.actions ?? this.actions)
+
+    private turnActionTypes: string[] = $derived.by(() => {
+        const preview = this.playPreview
+        const player = this.myPlayer
+        if (!preview || !player) return this.validActionTypes
+        try {
+            return this.previewEngine.getValidActionTypesForPlayer(
+                preview.game,
+                preview.state,
+                player.id,
+                { perspective: preview.perspective }
+            )
+        } catch {
+            return []
+        }
+    })
+
+    // Whether a card of the hand may be staged now, in the state shown.
+    private canStage: boolean = $derived.by(
+        () =>
+            !this.isViewingHistory &&
+            this.isMyTurn &&
+            this.playType !== undefined &&
+            this.playsFrom(this.gameState) &&
+            this.validActionTypes.includes(this.playType)
+    )
+
+    // Stages a card of the hand, or another in place of the one staged.
+    protected stage(cardId: number) {
+        const faction = this.actingFaction
+        const player = this.myPlayer
+        if (!faction || !player || !this.canStage || cardId === this.stagedCard) return
+        if (!(this.gameState.faction(faction.id).hand ?? []).includes(cardId)) return
+        this.clearPlay()
+        this.handMotion.restage(() => {
+            this.staged = {
+                playerId: player.id,
+                factionId: faction.id,
+                cardId,
+                at: this.gameState.actionCount
+            }
+        })
+    }
+
+    // Puts the staged card back in the hand.
+    private unstage() {
+        if (this.staged === undefined) return
+        this.clearPlay()
+        this.handMotion.restage(() => (this.staged = undefined))
+    }
+
+    // Undo puts a staged card back, once nothing chosen for it is left to take back: it gives way
+    // to the title's own choices (ownSelection), whichever was registered first.
+    private readonly stagedSelection = this.registered({
+        hasManual: () => this.stagedCard !== undefined,
+        undo: () => {
+            if (this.stagedCard === undefined) return false
+            if (this.titleChoices.some((manual) => manual())) return false
+            this.unstage()
+            return true
+        },
+        clear: () => (this.staged = undefined)
+    })
+
+    private registered(selection: LocalSelection): LocalSelection {
+        this.localSelections.register(selection)
+        return selection
+    }
+
+    // Undo of the action that carried a card's play takes back only what was done with it: the
+    // card, already seen, is staged again once the state before it shows, its powers offered as
+    // before, and the next Undo puts it back. Kept until a state other than an Undo's shows (a
+    // hosted Undo shows twice). A tap off puts the card down instead (putDownTakenCard).
+    private restaging: Stage | undefined
+
+    override willUndo(action: GameAction) {
+        super.willUndo(action)
+        const putDown = this.putDownOnUndo
+        this.putDownOnUndo = false
+        this.restaging = undefined
+        if (putDown || !carriesPlay(action) || action.index === undefined || !action.playerId)
+            return
+        if (!('factionId' in action) || typeof action.factionId !== 'number') return
+        this.restaging = {
+            playerId: action.playerId,
+            factionId: action.factionId,
+            cardId: action.play,
+            at: action.index
+        }
+    }
+    private putDownOnUndo = false
+
+    // The card `to` shows staged once a change of `kind` leads there, if any: after an Undo of
+    // the action that carried it, that card again (`restaging`); after a reconciliation that
+    // leaves the position as it was, as when the host accepts the action before the card was
+    // staged or the connection comes back, the card staged still. Only its player sees it staged
+    // (stagedCard): at a hotseat table the seat shown follows the turn back once the state shows.
+    private stageFor(kind: string, to: U): Stage | undefined {
+        const stage =
+            kind === 'undo' ? this.restaging : kind === 'reconciliation' ? this.staged : undefined
+        return stage && to.actionCount === stage.at ? stage : undefined
+    }
+
+    // The stage the state being published keeps (stageFor), noted as the selections are let go.
+    private keptStage: Stage | undefined
+
+    // What the hand shows a change lead to: with the card the change leaves staged already out,
+    // so it stays where it is rather than sinking and rising again.
+    handTarget(kind: string, to: U, toActions: readonly GameAction[]) {
+        const stage = this.stageFor(kind, to)
+        const staged = stage && this.withPlay(to, toActions, stage.factionId, stage.cardId)
+        return staged
+            ? { state: staged.state, actions: staged.actions }
+            : { state: to, actions: [...toActions] }
+    }
+
+    // Whether the card out of the hand may be put back: it is staged, none of its powers used.
+    canTakeBackPlay: boolean = $derived(this.stagedCard !== undefined)
+
+    // Hand cards the viewer may tap now: the title's, or, while a card is staged, every one, to
+    // stage in its place.
     playableCards: ReadonlySet<number> = $derived.by(() =>
         this.canTakeBackPlay ? new Set(this.actingFaction?.hand ?? []) : this.tappableHand
     )
 
-    // Whether a card in play is being swapped for another from the hand.
-    swapping = $state(false)
-
-    // Another card tapped while one just played is still out, before any of its powers is used:
-    // the one out goes back to the hand and the card tapped is played instead. Throughout
-    // (`swapping`), until the new card shows in play, the board hides its marks and the action
-    // panel holds what it showed, so the state between, with no card in play, does not flash up.
-    // A tick lets the panel copy itself before the card is taken back, and the card is played
-    // once the hand it went back to shows: the take-back plays its motion before its state is
-    // published.
-    protected async swapPlay(cardId: number) {
-        this.clearPlay()
-        this.swapping = true
-        try {
-            await tick()
-            await this.undoCommittedAction()
-            await this.waitForVisibleTransitionSettled()
-            const action = this.playActionFor(cardId)
-            if (!action) return
-            this.sending = true
-            await this.applyAction(action)
-            await this.waitForVisibleTransitionSettled()
-        } finally {
-            this.sending = false
-            this.swapping = false
-        }
-    }
-
-    // Puts the card just played back in the hand, as a drag of another card of the hand begins
-    // while it is out, before any of its powers is used, as a tap on that card would; settled
-    // once the hand it went back to shows, so a card dropped up out of the hand plays from it.
-    async putDownPlay() {
-        if (this.updatingVisibleState || !this.canTakeBackPlay) return
-        this.clearPlay()
-        await this.undoCommittedAction()
-        await this.waitForVisibleTransitionSettled()
+    // Puts the staged card back in the hand, as a drag of another card of the hand begins while
+    // it is out, as a tap on that card would; a card dropped up out of the hand is then staged.
+    putDownPlay() {
+        if (this.updatingVisibleState) return
+        this.unstage()
     }
 
     // The action that took up the card whose powers are being used, if Undo can reach it.
     protected cardTaken: GameAction | undefined = $derived.by(() => {
         if (!this.usingCardPowers) return undefined
-        return this.undoableTargets.find((action) => this.takesCard(action))
+        return this.undoableTargets.find((action) => this.takesCard(action) || carriesPlay(action))
     })
 
-    // With nothing chosen, a tap away from every choice puts down the card whose powers are
-    // being used, undoing back to before it was played or activated, so long as Undo can still
-    // reach that far. Whether it did.
+    // A tap away from every choice puts a staged card back; with none, it puts down the card
+    // whose powers are being used, undoing back to before it was played or activated, so long as
+    // Undo can still reach that far. Whether it did either.
     protected putDownTakenCard(): boolean {
+        if (this.stagedCard !== undefined) {
+            this.unstage()
+            return true
+        }
         if (this.cardTaken === undefined) return false
         this.clearPlay()
+        this.putDownOnUndo = true
         void this.undoCommittedAction(this.cardTaken)
         return true
     }

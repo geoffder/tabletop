@@ -6,6 +6,7 @@ import type { HydratedZarcanaGameState } from '../model/gameState.js'
 import { FactionId } from '../model/board.js'
 import { applyUse, checkUse, PowerUse, revealsCards, UseResult } from '../model/uses.js'
 import { isTurnFaction } from './acting.js'
+import { CarriedPlay, playCarried } from './playCard.js'
 
 // One use of the power of the card being used.
 export type UsePower = Type.Static<typeof UsePower>
@@ -18,7 +19,8 @@ export const UsePower = Type.Evaluate(
             factionId: FactionId,
             use: PowerUse,
             metadata: Type.Optional(UseResult)
-        })
+        }),
+        CarriedPlay
     ])
 )
 
@@ -34,6 +36,7 @@ export class HydratedUsePower extends HydratableAction<typeof UsePower> implemen
     declare factionId: number
     declare use: PowerUse
     declare metadata?: UseResult
+    declare play?: number
 
     constructor(data: UsePower) {
         super(data, UsePowerValidator)
@@ -51,6 +54,7 @@ export class HydratedUsePower extends HydratableAction<typeof UsePower> implemen
     }
 
     apply(state: HydratedZarcanaGameState) {
+        playCarried(state, this)
         if (!this.isValid(state)) throw Error('Invalid UsePower action')
         this.metadata = applyUse(state, this.use)
     }

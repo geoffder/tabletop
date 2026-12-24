@@ -1,4 +1,6 @@
+import { tick } from 'svelte'
 import type { Attachment } from 'svelte/attachments'
+import { prefersReducedMotion } from 'svelte/motion'
 import { gsap } from 'gsap'
 import type { GameAction } from '@tabletop/common'
 import type { InPlay, TableState } from '../model/tableSession.svelte.js'
@@ -8,6 +10,10 @@ import { type Flight, type Spot, type SpotOf, spotOfFace, tallShape } from './ca
 // What the hand's motion reads of the table's session.
 export interface HandMotionHost<U extends TableState> {
     readonly gameState: U
+    // The state the hand shows at rest, with any staged card played, and the actions behind it.
+    readonly turnState: U
+    readonly turnActions: readonly GameAction[]
+    readonly shownHandFaction: { readonly id: number } | undefined
     readonly cardFlights: CardFlights
     inPlayOf(state: U, actions: readonly GameAction[]): InPlay
     shownDiscardOf(state: U, inPlay: InPlay): number[]
@@ -35,9 +41,8 @@ export const PILE_SHOWN = 8
 // change leaves it. Cards passed between places go one after another, then those drawn.
 const FLY = 0.38
 const SETTLE = 0.22
-// A card played from the hand rises out of it quickly: the targets it offers show only once the
-// change has played, and a tap should bring them almost at once.
-const RISE = 0.15
+// A card played from the hand, or staged, rises out of it as a card flies; put back, it sinks.
+const RISE = FLY
 const QUICK = 0.18
 const FADE = 0.16
 const PASS_GAP = 0.07
@@ -99,8 +104,64 @@ export class HandMotion<U extends TableState = TableState> {
         }
     }
 
+    // A card staged or put back (the session's stagedCard) changes the hand without a change of
+    // state: it moves on a timeline of its own, which a change shown finishes first.
+    private local: gsap.core.Timeline | undefined
+    // The restage waiting for its change to render, if any.
+    private restaging: object | undefined
+
+    // Makes `change` to the staged card, moving the hand to where it then shows.
+    restage(change: () => void) {
+        this.endLocal()
+        if (this.presenting || prefersReducedMotion.current) {
+            change()
+            return
+        }
+        const from = this.session.turnState
+        const fromActions = this.session.turnActions
+        this.look()
+        // As while a change shows, nothing by the hand eases by its own transitions: the timeline
+        // moves each card straight from where it was.
+        this.presenting = true
+        const token = (this.restaging = {})
+        change()
+        void tick().then(() => {
+            if (this.restaging !== token) return
+            this.prepare({
+                from,
+                fromActions,
+                to: this.session.turnState,
+                toActions: this.session.turnActions,
+                action: undefined,
+                quick: false,
+                factionId: this.session.shownHandFaction?.id,
+                boardFlown: new Set()
+            })
+            const timeline = gsap.timeline({ paused: true })
+            this.play(timeline, new Map(), () => undefined)
+            this.local = timeline
+            if (timeline.duration() === 0) {
+                this.endLocal()
+                return
+            }
+            timeline.eventCallback('onComplete', () => this.endLocal())
+            timeline.play()
+        })
+    }
+
+    // Finishes a staged card's motion, if any, every card by the hand where it now shows.
+    private endLocal() {
+        if (!this.local && this.restaging === undefined) return
+        this.local?.progress(1)
+        this.settle()
+    }
+
+    // The hand as drawn, which a staged card's motion moves: when it goes, so does the motion.
+    readonly attach: Attachment<HTMLElement> = () => () => this.endLocal()
+
     // Notes where each card by the hand shows now, before a change shows.
     look() {
+        this.endLocal()
         const seen = new Map<number, Seen>()
         for (const [cardId, { element, place }] of this.cards) {
             const spot = spotOfFace(element)
@@ -298,8 +359,12 @@ export class HandMotion<U extends TableState = TableState> {
         }
     }
 
-    // Ends the change by the hand: every card where the incoming state draws it.
+    // Ends the change by the hand, or a staged card's motion: every card where the incoming state
+    // draws it.
     settle() {
+        this.local?.kill()
+        this.local = undefined
+        this.restaging = undefined
         for (const element of this.touched) {
             gsap.killTweensOf(element)
             gsap.set(element, { clearProps: 'transform,transformOrigin,opacity' })

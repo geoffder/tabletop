@@ -10,10 +10,13 @@ import {
     Visibility
 } from '@tabletop/common'
 import {
+    copiedHand,
     drawWithReshuffle,
     Facing,
     HydratedDeck,
     isRoyalty,
+    picked,
+    PUBLIC_FACTION_FIELDS,
     type Space,
     takeCards
 } from '@tabletop/card-territory'
@@ -333,8 +336,64 @@ export class HydratedZarcanaGameState
         this.activePlayerIds = []
     }
 
-    // A copy to try a use on without touching this state.
-    trialCopy(): HydratedZarcanaGameState {
-        return new HydratedZarcanaGameState(this.dehydrate())
+    // A copy to try a step on without touching this state, wherever it runs, a player's own
+    // client included (@tabletop/card-territory's trial.ts): the public state, and the hand, bid
+    // and face-down cards of `actor`, the colour acting, whose player knows them. Reading another
+    // colour's hand in it throws (HydratedCardFaction.knownHand).
+    trialCopy(actor: number): HydratedZarcanaGameState {
+        const actorPlayer = this.faction(actor).playerId
+        const data = {
+            ...picked<HydratedZarcanaGameState, TrialField>(this, TRIAL_FIELDS),
+            turnManager: this.turnManager.dehydrate(),
+            board: this.board.dehydrate(),
+            deck: { items: [], remaining: this.deck.remaining },
+            factions: this.factions.map((faction) => ({
+                ...picked(faction, FACTION_FIELDS),
+                ...(faction.id === actor
+                    ? { hand: copiedHand(faction), ...picked(faction, ['bid']) }
+                    : {})
+            })),
+            hiddenCards: this.hiddenCards.map((hidden) => ({
+                id: hidden.id,
+                playerId: hidden.playerId,
+                ...(hidden.playerId === actorPlayer ? picked(hidden, ['cardId']) : {})
+            }))
+        }
+        if (!ZarcanaProjectedStateValidator.Check(data)) {
+            throw Error('A trial copy holds a whole state')
+        }
+        return new HydratedZarcanaGameState(data)
     }
 }
+
+// What a trial copy takes of the state as it is: all but the turn manager and board, which it
+// dehydrates, and the draw pile, the colours and the face-down cards, which hold secrets.
+const TRIAL_FIELDS = [
+    'systemVersion',
+    'id',
+    'gameId',
+    'players',
+    'activePlayerIds',
+    'actionCount',
+    'actionChecksum',
+    'prng',
+    'machineState',
+    'result',
+    'canContinue',
+    'winningPlayerIds',
+    'discard',
+    'bidders',
+    'mandatoryBids',
+    'turn',
+    'reshuffled',
+    'finalRound',
+    'tribute',
+    'endReason'
+] as const satisfies readonly (keyof HydratedZarcanaGameState)[]
+type TrialField = (typeof TRIAL_FIELDS)[number]
+
+// What a trial copy takes of each colour; of the colour acting, its hand and bid as well.
+const FACTION_FIELDS = [
+    ...PUBLIC_FACTION_FIELDS,
+    'hasBid'
+] as const satisfies readonly (keyof HydratedFaction)[]
