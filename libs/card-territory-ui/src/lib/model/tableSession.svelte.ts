@@ -101,6 +101,7 @@ export interface TableViewPreferenceStore {
 export type CardFaces = 'tarot' | 'light' | 'dark'
 
 const NO_SPACES: ReadonlySet<string> = new Set()
+const NO_FACINGS: ReadonlyMap<number, Facing> = new Map()
 
 // A card of the hand staged to play (CardTableSession.stagedCard): by whom, for which colour, and
 // the state it was staged in, by its action count.
@@ -789,7 +790,25 @@ export abstract class CardTableSession<
 
     // Every pyramid of a state where the board draws it, far ones first.
     placedPieces(state: U, remembered?: Remembered): PlacedPiece<TablePyramid>[] {
-        return this.placedOn(this.boardOf(state), state, remembered)
+        return this.placedOn(this.turnedOn(this.boardOf(state), state), state, remembered)
+    }
+
+    // Pyramids the viewer is turning, shown as they will point before the turns are sent, by
+    // the state they are turned on: a title's choice of several turns sent together.
+    facingPreview(_state: U): ReadonlyMap<number, Facing> {
+        return NO_FACINGS
+    }
+
+    private turnedOn(board: TableBoard, state: U): TableBoard {
+        const preview = this.facingPreview(state)
+        if (preview.size === 0) return board
+        return {
+            ...board,
+            pyramids: board.pyramids.map((pyramid) => {
+                const facing = preview.get(pyramid.id)
+                return facing === undefined ? pyramid : { ...pyramid, facing }
+            })
+        }
     }
 
     // The pyramids of any board, such as one from before a turn, in a state's colours.

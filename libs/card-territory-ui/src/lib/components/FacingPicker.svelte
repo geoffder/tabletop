@@ -110,17 +110,17 @@
 
     .button {
         fill: rgb(14 8 30 / 0.92);
-        stroke: var(--gn-mark);
+        stroke: var(--ct-mark);
         stroke-width: 3;
     }
 
     .glyph {
-        fill: var(--gn-mark);
+        fill: var(--ct-mark);
     }
 
     .tick {
         fill: none;
-        stroke: var(--gn-mark);
+        stroke: var(--ct-mark);
         stroke-width: 4;
         stroke-linecap: round;
         stroke-linejoin: round;
