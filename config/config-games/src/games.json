@@ -308,7 +308,11 @@
         "packageId": "amazons"
     },
     {
-        "gameId": "mexica",
+"gameId": "mexica",
         "packageId": "mexica"
+    },
+    {
+        "gameId": "alien-city",
+        "packageId": "alien-city"
     }
 ]
