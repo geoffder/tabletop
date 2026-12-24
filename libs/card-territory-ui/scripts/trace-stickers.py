@@ -23,8 +23,9 @@ DPI = 600
 # page's top left (the page is 612 by 792), and what of it the coin draws itself.
 STICKERS = {
     'empress': (5, 533, 178, [(16.8, 7.4, 5.2)]),
-    # The Emperor with its hand, as a trial: its sword drawn by the coin.
-    'emperor': (5, 533, 262, [(10.7, 20.7, 2.4), (12.7, 18.2, 2.8), (14.4, 17.5, 3.2), (14.7, 15.7, 2.6), (16.8, 13.2, 2.6), (18.8, 10.7, 2.6), (20.6, 8.4, 2.4), (11.8, 14.8, 1.2)]),
+    # The Emperor with its hand, as a trial: its sword drawn by the coin. Its hand is drawn in
+    # fine grey lines, taken as ink up to a lighter grey.
+    'emperor': (5, 533, 262, [(10.7, 20.7, 2.4), (12.7, 18.2, 2.8), (14.4, 17.5, 3.2), (14.7, 15.7, 2.6), (16.8, 13.2, 2.6), (18.8, 10.7, 2.6), (20.6, 8.4, 2.4), (11.8, 14.8, 1.2)], 215),
     'lovers': (5, 533, 429, []),
     'hermit': (5, 533, 681, [(10.6, 4.2, 3.4), (13.6, 4.6, 3.6), (16.4, 6.6, 3.6), (18.8, 8, 2.4), (16.4, 9.4, 1.8), (19.6, 10.6, 1.6), (16.2, 2.6, 1.4)]),
     'priestess': (5, 263, 681, []),
@@ -149,7 +150,8 @@ def drop_specks(dark: np.ndarray, smallest: int = 40) -> None:
             dark[list(ys), list(xs)] = False
 
 
-def trace(pdf: Path, work: Path, name: str, page: int, px: float, py: float, erase) -> dict:
+def trace(pdf: Path, work: Path, name: str, page: int, px: float, py: float, erase,
+          ink: int = 120) -> dict:
     grey = page_image(pdf, work, page)
     scale = DPI / 72
     fx, fy, *_ = face_ellipse(grey, px * scale, py * scale)
@@ -159,7 +161,7 @@ def trace(pdf: Path, work: Path, name: str, page: int, px: float, py: float, era
     a, b = a - 1.5, b - 1.5
     size = int(max(a, b) * 2 + 8)
     x0, y0 = int(cx - size / 2), int(cy - size / 2)
-    dark = grey[y0:y0 + size, x0:x0 + size] < 120
+    dark = grey[y0:y0 + size, x0:x0 + size] < ink
     yy, xx = np.mgrid[0:size, 0:size]
     ox, oy = cx - x0, cy - y0
     cos, sin = np.cos(angle), np.sin(angle)

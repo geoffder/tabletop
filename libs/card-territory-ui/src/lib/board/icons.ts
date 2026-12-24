@@ -64,6 +64,9 @@ export type CoinFace =
     | 'cupLimitless'
     | 'rodLimitless'
     | 'swordDemandHand'
+    | 'drawAgainFanned'
+    | 'drawFourFanned'
+    | 'swordDemandFanned'
 
 function isSuitIcon(face: CoinFace): face is SuitIcon {
     return face === 'cup' || face === 'rod' || face === 'disc' || face === 'sword'
@@ -85,6 +88,7 @@ export function faceTint(face: CoinFace): string | undefined {
         case 'swordTwice':
         case 'swordDemand':
         case 'swordDemandHand':
+        case 'swordDemandFanned':
             return POWER_TINTS.sword
         case 'discFromDiscard':
         case 'discUnlimited':
@@ -205,6 +209,59 @@ const outlined = (d: string, fill: Paint = 'tint', width = LINE): IconPart => ({
 function traced(name: keyof typeof TRACED_STICKERS): IconPart {
     const { d, transform } = TRACED_STICKERS[name]
     return { d, fill: 'ink', transform }
+}
+
+// The card a traced sticker's hand holds, by its corners in the coin's units, measured on the
+// trace, and the corner the hand grips it by, which more cards fan from.
+type HeldCard = { corners: [number, number][]; grip: [number, number] }
+const HELD: Record<'priestess' | 'star' | 'emperor', HeldCard> = {
+    priestess: {
+        corners: [
+            [10.2, 7.2],
+            [18.4, 8.7],
+            [17.2, 14.2],
+            [9, 12.6]
+        ],
+        grip: [9, 12.6]
+    },
+    star: {
+        corners: [
+            [10.6, 7.6],
+            [19.6, 9.8],
+            [18.4, 15.6],
+            [9.4, 13.4]
+        ],
+        grip: [9.4, 13.4]
+    },
+    emperor: {
+        corners: [
+            [5.6, 5.2],
+            [10.4, 6.7],
+            [8.6, 14.3],
+            [3.8, 12.8]
+        ],
+        grip: [10.4, 6.7]
+    }
+}
+
+function cardShape(corners: [number, number][]): string {
+    return `M${corners.map(([x, y]) => `${x} ${y}`).join(' L')} Z`
+}
+
+// More cards behind a held card, each turned `angle` degrees about where it is gripped, the
+// furthest turned first; then the held card's face over them, its outline the trace's.
+function fannedBehind({ corners, grip }: HeldCard, angles: number[]): IconPart[] {
+    const shape = cardShape(corners)
+    return [
+        ...angles.map((angle) => ({
+            d: shape,
+            fill: 'paper',
+            stroke: 'ink',
+            width: 0.6,
+            transform: `rotate(${angle} ${grip[0]} ${grip[1]})`
+        })),
+        { d: shape, fill: 'paper' }
+    ]
 }
 
 // A chalice: a deep bowl with a rim, a knotted stem and a foot flaring out to its edge.
@@ -480,7 +537,7 @@ function figure(value: number, x: number, y: number, size: number, ground = fals
 // The rod with its sprig on its other side, lower down, the leaves hanging: the first of the
 // Chariot's two rods, as the sticker draws them. The stick itself is the same.
 const ROD_LEAVES_DOWN: IconDrawing = [
-    ...turned(ROD.slice(0, ROD_SPRIG_PARTS), 180, 12.2, 12.3),
+    ...turned(ROD.slice(0, ROD_SPRIG_PARTS), 180, 11.4, 10.4),
     ...ROD.slice(ROD_SPRIG_PARTS)
 ]
 
@@ -498,70 +555,52 @@ function turned(drawing: IconDrawing, angle: number, x: number, y: number): Icon
     }))
 }
 
-// Billows along part of an ellipse round `cx,cy`, from `from` to `to` degrees clockwise from
-// the right, `count` of them: each a scallop bulging out from the ellipse, as clouds are drawn.
-function billows(
-    cx: number,
-    cy: number,
-    rx: number,
-    ry: number,
-    from: number,
-    to: number,
-    count: number,
-    // How flat each billow is: its arc's radius against the distance it spans.
-    flatness = 0.56
-): string {
-    const points = Array.from({ length: count + 1 }, (_, index) => {
-        const angle = ((from + ((to - from) * index) / count) * Math.PI) / 180
-        return { x: round(cx + rx * Math.cos(angle)), y: round(cy + ry * Math.sin(angle)) }
-    })
-    const [first, ...rest] = points
-    if (!first) return ''
-    let path = `M${first.x} ${first.y}`
-    let last = first
-    for (const point of rest) {
-        const r = round(Math.hypot(point.x - last.x, point.y - last.y) * flatness)
-        path += ` A${r} ${r} 0 0 1 ${point.x} ${point.y}`
-        last = point
-    }
-    return path
+// A mushroom cloud, as such clouds are drawn stylised: its cap a crowd of billows under one
+// outline (each drawn in ink a line's width larger, then all in paper over them, so only the
+// outside shows), its underside rolled in shade; a tapered column with a collar of cloud round it;
+// and the cloud spreading in a skirt at its foot, along the ground.
+// A flattened ellipse, as a path.
+function ellipse(cx: number, cy: number, rx: number, ry: number): string {
+    return `M${cx - rx} ${cy} A${rx} ${ry} 0 1 0 ${cx + rx} ${cy} A${rx} ${ry} 0 1 0 ${cx - rx} ${cy} Z`
 }
 
-// A ring of cloud round a column, flattened: billows all round it.
-const cloudRing = (cy: number, rx: number, ry: number, count: number): IconPart =>
-    outlined(`${billows(12, cy, rx, ry, 180, 540, count, 0.9)} Z`, 'paper', 0.6)
-
-// A mushroom cloud, as the Hanged Man's sticker draws it: a broad dome billowing over a skirt,
-// rings of cloud round the column, and the cloud spreading at its foot along the ground.
+const SHADE = '#d8ccb4'
+// The cap: a broad dome, wider than it is tall, billowing along its top only.
+const CAP_BILLOWS = [
+    ellipse(12, 8.2, 7.6, 3.2),
+    circle(12, 5.4, 2.9),
+    circle(8.6, 6.3, 2.5),
+    circle(15.4, 6.3, 2.5),
+    circle(5.6, 7.9, 1.8),
+    circle(18.4, 7.9, 1.8)
+]
+// Its underside, rolled under in shade.
+const CAP_ROLL = ellipse(12, 10.6, 6.6, 1.45)
+const SKIRT =
+    'M5.6 20 A1.6 1.6 0 0 1 7.2 18.2 A2.2 2.2 0 0 1 10.4 17 A2 2 0 0 1 13.6 17 ' +
+    'A2.2 2.2 0 0 1 16.8 18.2 A1.6 1.6 0 0 1 18.4 20 Z'
 const MUSHROOM: IconPart[] = [
-    // The column, its shaded side.
-    outlined(
-        'M10.7 10.8 C10.9 13.4 10.6 15.8 10 18.4 H14 C13.4 15.8 13.1 13.4 13.3 10.8 Z',
-        '#e4dac6'
-    ),
-    { d: 'M12.4 11.4 C12.5 13.6 12.4 15.8 12.9 18', stroke: 'ink', width: 0.4 },
-    cloudRing(13.6, 3.4, 0.75, 7),
-    cloudRing(16.1, 4.3, 0.85, 8),
-    // The foot, spreading along the ground.
-    outlined(`${billows(12, 20, 6.8, 2.8, 180, 360, 7)} Z`, 'paper', 0.7),
-    { d: 'M4.8 20 H19.2', stroke: 'ink', width: 0.8 },
-    // The skirt under the dome.
-    outlined(`${billows(12, 10.6, 4.4, 1.5, 0, 180, 6)} Z`, '#e4dac6', 0.7),
-    // The dome: billows over the top, its underside shaded.
-    outlined(
-        `${billows(12, 8.6, 8, 5.4, 180, 360, 8)} ` +
-            'C20 10.6 17.8 11.2 15.8 10.8 C14.4 11.6 9.6 11.6 8.2 10.8 C6.2 11.2 4 10.6 4 8.6 Z',
-        'paper'
-    ),
+    // The column, slim, flaring at its foot, shaded down its right.
+    outlined('M11.1 11.4 C11.2 14 11 16.4 9.8 18.6 H14.2 C13 16.4 12.8 14 12.9 11.4 Z', 'paper'),
+    { d: 'M12.5 12 C12.5 14.4 12.7 16.6 13.6 18.4', stroke: SHADE, width: 1 },
+    outlined(SKIRT, 'paper'),
     {
-        d: 'M5.2 9.6 C7 10.2 8.6 9.8 9.6 9.2 C11 9.9 13 9.9 14.4 9.2 C15.4 9.8 17 10.2 18.8 9.6',
+        d: 'M8.4 19.2 C9 18.5 10 18.4 10.8 18.8 M13.2 18.8 C14 18.4 15 18.5 15.6 19.2',
         stroke: 'ink',
-        width: 0.45
+        width: 0.5
     },
+    { d: 'M5.8 20 H18.2', stroke: 'ink', width: LINE },
+    // Two collars of cloud round the column, as the sticker's.
+    outlined(ellipse(12, 15.4, 3.2, 0.8), 'paper', 0.7),
+    outlined(ellipse(12, 13.3, 2.3, 0.62), 'paper', 0.6),
+    // The cap's billows under one outline, then its rolled underside over them.
+    ...CAP_BILLOWS.map((d) => ({ d, fill: 'ink', stroke: 'ink', width: LINE * 2 })),
+    ...CAP_BILLOWS.map((d) => ({ d, fill: 'paper' })),
+    outlined(CAP_ROLL, SHADE, 0.7),
     {
-        d: 'M7.4 6 C8.4 6.2 9 6.8 9.2 7.6 M11.4 4.6 C12.4 5 12.8 5.8 12.8 6.6 M15.6 5.4 C15.4 6.2 15.6 7 16.2 7.6',
+        d: 'M6.6 8.2 C7 7.2 8 6.7 9 6.9 M10.2 5.2 C10.8 4.3 12 4 13 4.4 M15 6.9 C16 6.7 17 7.2 17.4 8.2',
         stroke: 'ink',
-        width: 0.45
+        width: 0.5
     }
 ]
 
@@ -731,7 +770,7 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
         ...turned(placed(ROD, 0.74, 2.6, -0.5), 12, 14.6, 11.5)
     ],
     // Strength: a cup twice.
-    cupTwice: [...placed(CUP, 0.6, -4.6, 0.6), ...placed(CUP, 0.6, 4.6, 0.6)],
+    cupTwice: [...placed(CUP, 0.58, -3.4, -2.8), ...placed(CUP, 0.58, 3.4, 2.8)],
     // Death: a sword twice, crossed high on their blades, their hilts spread at the foot.
     swordTwice: [...crossedSword(33), ...crossedSword(-33)],
     // Temperance: built where the limits would bar it: three pyramids on a card, the pentacle
@@ -753,6 +792,15 @@ export const ICONS: Record<CoinFace, IconDrawing> = {
     rodLimitless: [traced('hermit'), ...turned(placed(ROD, 0.6, 1.6, -6), -32, 13.6, 6)],
     // The Emperor as its sticker draws it, the hand taking the card: a trial beside swordDemand.
     swordDemandHand: [traced('emperor'), ...placed(SWORD, 0.82, 3.8, 2.4)],
+    // Trials of the hands holding as many cards as their number, fanned from where they grip
+    // the card the sticker draws.
+    drawAgainFanned: [...fannedBehind(HELD.priestess, [11]), traced('priestess')],
+    drawFourFanned: [...fannedBehind(HELD.star, [24, 16, 8]), traced('star')],
+    swordDemandFanned: [
+        ...fannedBehind(HELD.emperor, [20, 10]),
+        traced('emperor'),
+        ...placed(SWORD, 0.82, 3.8, 2.4)
+    ],
     // The Doppelganger: a likeness in a mirror, the last card discarded taken on.
     mimicDiscard: [...likeness(7.8, 1), ...likeness(16.2, -1)],
     discFromDiscard: [...placed(DISC, 0.6), ...DISCARD_RING]
