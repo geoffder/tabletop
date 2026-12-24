@@ -15,7 +15,7 @@ test('a scenario opens on the turn, and a pyramid picked offers its card', async
         await expect(entry).toBeVisible({ timeout: 1000 })
     }).toPass()
     await entry.click()
-    await expect(page.locator('.panel')).toContainText('Activate a card you stand on')
+    await expect(page.locator('.panel')).toContainText("Activate a card you're on")
     await page.getByRole('button', { name: 'Pyramid 11' }).click()
     await page.getByRole('button', { name: 'Activate The Lovers' }).click()
     await expect(page.locator('.panel')).toContainText('The Lovers')

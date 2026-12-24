@@ -172,8 +172,10 @@
             <span>{factionNote}Place a small pyramid on an empty space</span>
         {:else}
             <span
-                >{factionNote}Activate a card you stand on, play one from your hand, turn a pyramid,
-                or {@render button('Draw', () => session.openDraw())}</span
+                >{factionNote}Activate a card you're on, play from hand, turn a pyramid, or {@render button(
+                    'Draw',
+                    () => session.openDraw()
+                )}</span
             >
         {/if}
     {:else if machineState === MachineState.UsingPowers && step}
