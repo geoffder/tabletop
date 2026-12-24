@@ -28,14 +28,18 @@ STICKERS = {
     'emperor': (5, 533, 262, [(10.7, 20.7, 2.4), (12.7, 18.2, 2.8), (14.4, 17.5, 3.2), (14.7, 15.7, 2.6), (16.8, 13.2, 2.6), (18.8, 10.7, 2.6), (20.6, 8.4, 2.4), (11.8, 14.8, 1.2)], 215),
     'lovers': (5, 533, 429, []),
     'hermit': (5, 533, 681, [(10.6, 4.2, 3.4), (13.6, 4.6, 3.6), (16.4, 6.6, 3.6), (18.8, 8, 2.4), (16.4, 9.4, 1.8), (19.6, 10.6, 1.6), (16.2, 2.6, 1.4)]),
+    'fool': (5, 263, 513, []),
     'priestess': (5, 263, 681, []),
     'wheel': (6, 267, 178, []),
     'temperance': (6, 267, 514, [(17, 6.6, 5.6)]),
+    # The Hanged Man's mushroom cloud, drawn in fine hatching.
+    'hanged': (6, 267, 345, [], 120, True),
     'devil': (6, 267, 597, []),
     'tower': (6, 267, 681, []),
     'star': (6, 537, 178, []),
     'moon': (6, 537, 262, []),
     'sun': (6, 537, 346, []),
+    'judgement': (6, 537, 430, []),
 }
 INSIDE = 11.0
 
@@ -151,11 +155,11 @@ def drop_specks(dark: np.ndarray, smallest: int = 40) -> None:
             dark[list(ys), list(xs)] = False
 
 
-def potrace_path(bitmap: np.ndarray, work: Path, name: str) -> tuple[str, tuple]:
+def potrace_path(bitmap: np.ndarray, work: Path, name: str, smallest: int = 10) -> tuple[str, tuple]:
     pbm = work / f'{name}.pbm'
     Image.fromarray(np.where(bitmap, 0, 255).astype(np.uint8)).convert('1').save(pbm)
     svg = work / f'{name}.svg'
-    subprocess.run(['potrace', '-s', '--flat', '-t', '10', '-a', '1.1', '-O', '1.2', '-o', str(svg),
+    subprocess.run(['potrace', '-s', '--flat', '-t', str(smallest), '-a', '1.1', '-O', '1.2', '-o', str(svg),
                     str(pbm)], check=True)
     text = svg.read_text()
     group = re.search(r'<g transform="translate\(([-\d.]+),([-\d.]+)\) scale\(([-\d.]+),([-\d.]+)\)"', text)
@@ -197,8 +201,8 @@ class Face:
         qx, qy = x - 12, y - 12
         return ((qx * self.cos + qy * self.sin) / INSIDE, (-qx * self.sin + qy * self.cos) / INSIDE)
 
-    def emit(self, work: Path, name: str, ink: np.ndarray) -> dict:
-        d, (tx, ty, sx, sy) = potrace_path(ink, work, name)
+    def emit(self, work: Path, name: str, ink: np.ndarray, smallest: int = 10) -> dict:
+        d, (tx, ty, sx, sy) = potrace_path(ink, work, name, smallest)
         degrees = np.degrees(self.angle)
         # From potrace's units to the crop's pixels, then the face's ellipse onto the coin's
         # circle.
@@ -212,10 +216,11 @@ class Face:
 
 
 def trace(pdf: Path, work: Path, name: str, page: int, px: float, py: float, erase,
-          ink: int = 120) -> dict:
+          ink: int = 120, fine: bool = False) -> dict:
     face = Face(pdf, work, page, px, py, erase, ink)
-    drop_specks(face.dark)
-    return face.emit(work, name, face.dark)
+    # A sticker drawn in fine hatching keeps its smaller strokes.
+    drop_specks(face.dark, 14 if fine else 40)
+    return face.emit(work, name, face.dark, 5 if fine else 10)
 
 
 def main():

@@ -26,7 +26,7 @@ export function isFaceDownKey(cardId: number): boolean {
 // The coin a major or an extra card shows: one, as every card in Zarcana has one action, as the
 // rulebook's stickers draw it, those in perspective traced from them; the shared coin where
 // another title's power does the same (the Magician's wild, the Hierophant's replacing, the
-// Gateway's winged pyramid, Justice's trade, Judgement's cards back, the World's chameleon).
+// Gateway's winged pyramid, Justice's trade, the World's chameleon).
 const MAJOR_FACES: Partial<Record<Power, CoinFace>> = {
     [Power.Fool]: 'playTwice',
     [Power.Wild]: 'any',
@@ -48,7 +48,7 @@ const MAJOR_FACES: Partial<Record<Power, CoinFace>> = {
     [Power.Star]: 'drawFour',
     [Power.Moon]: 'transport',
     [Power.Sun]: 'buildFromHand',
-    [Power.Judgement]: 'recall',
+    [Power.Judgement]: 'resurrect',
     [Power.World]: 'copy',
     [Power.Gateway]: 'relocate',
     [Power.Doppelganger]: 'mimicDiscard'
