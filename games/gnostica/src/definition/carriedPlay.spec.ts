@@ -4,23 +4,11 @@ import { Facing } from '../model/pyramids.js'
 import { type PowerUse, UseKind } from '../model/uses.js'
 import { MachineState } from './states.js'
 import { ActionType } from './actions.js'
-import { pyramid, type PositionSetup, Table } from './tests/position.js'
+import { grid, pyramid, type PositionSetup, Table } from './tests/position.js'
 import type { GnosticaProjectedState } from '../model/gameState.js'
 
 const CUPS = (rank = 2) => minorCard(Suit.Cups, rank)
 const RODS = (rank = 2) => minorCard(Suit.Rods, rank)
-
-function grid(centre: number = minorCard(Suit.Cups, 9)) {
-    const fillers = [3, 4, 5, 6, 7, 8, 10, 3].map((rank, index) =>
-        minorCard([Suit.Discs, Suit.Swords][index % 2] ?? Suit.Discs, rank)
-    )
-    const cards = [...fillers.slice(0, 4), centre, ...fillers.slice(4)]
-    return cards.map((cardId, index) => ({
-        x: (index % 3) - 1,
-        y: Math.floor(index / 3) - 1,
-        cardId
-    }))
-}
 
 // What a play and the step after it leave, whichever way they were sent: everything but the
 // state's own id and what it records of the actions that led there.

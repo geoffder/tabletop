@@ -53,9 +53,10 @@ export class ChoosingOptionStateHandler implements MachineStateHandler<
         if (!context.gameState.hasPyramids(factionId)) return isPlacePyramid(action)
         if (isCarrier(action)) {
             // Valid where the play leads, as if the card had been played just before
-            const trial = context.gameState.trialCopy()
-            if (!canPlayFromHand(trial, action.playerId, action.factionId, action.play))
+            const state = context.gameState
+            if (!canPlayFromHand(state, action.playerId, action.factionId, action.play))
                 return false
+            const trial = state.trialCopy(action.factionId)
             playFromHand(trial, action.factionId, action.play)
             // Every card has a power, so a play always leads to using it
             if (afterPowers(trial) !== MachineState.UsingPowers) return false
