@@ -9,9 +9,6 @@ import { CardId } from './cards.js'
 export type Faction = Type.Static<typeof Faction>
 export const Faction = Type.Object({
     ...factionFields(STOCK, CardId),
-    // The number card bid face down for turn order, until the bids are shown.
-    bid: Visibility.protect(Type.Optional(CardId), { policy: Visibility.Policy.Owner }),
-    hasBid: Type.Optional(Type.Boolean()),
     // The card bid, once shown, until it is laid to start.
     starter: Type.Optional(CardId)
 })
@@ -24,8 +21,6 @@ export class HydratedFaction
     extends HydratedCardFaction<typeof ProjectedFaction>
     implements ProjectedFaction
 {
-    declare bid?: number
-    declare hasBid?: boolean
     declare starter?: number
 
     constructor(data: ProjectedFaction) {

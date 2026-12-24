@@ -3,6 +3,7 @@ import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
 import { getPrng } from '@tabletop/common'
 import {
+    awaitBids,
     Coordinate,
     drawWithReshuffle,
     Facing,
@@ -13,6 +14,7 @@ import {
     isSpace,
     Major,
     minorCard,
+    openBids,
     OrientedPyramidSchema,
     PyramidSize,
     PyramidStock,
@@ -151,7 +153,46 @@ describe('piles', () => {
     })
 })
 
+class TestBidder {
+    bid?: number
+    hasBid?: boolean
+    constructor(
+        readonly id: number,
+        readonly playerId: string
+    ) {}
+    sealBid(cardId?: number) {
+        this.bid = cardId
+        this.hasBid = true
+    }
+    openBid() {
+        const cardId = this.bid
+        this.bid = undefined
+        this.hasBid = undefined
+        return cardId
+    }
+}
+
 describe('bids', () => {
+    it('waits once on each player with a colour still to bid, then turns every bid up', () => {
+        const bidders = [new TestBidder(0, 'a'), new TestBidder(1, 'b'), new TestBidder(2, 'a')]
+        const state = { activePlayerIds: ['c'] }
+        expect(awaitBids(state, bidders)).toBe(true)
+        expect(state.activePlayerIds).toEqual(['a', 'b'])
+        for (const [index, bidder] of bidders.entries()) {
+            bidder.sealBid(index === 1 ? undefined : index + 10)
+        }
+        expect(awaitBids(state, bidders)).toBe(false)
+        expect(state.activePlayerIds).toEqual([])
+        expect(openBids(bidders)).toEqual({
+            bids: [
+                { factionId: 0, cardId: 10 },
+                { factionId: 2, cardId: 12 }
+            ],
+            heldBack: [1]
+        })
+        expect(awaitBids(state, bidders)).toBe(true)
+    })
+
     it('keeps every bidder tied for the best', () => {
         const bids = [
             { id: 0, value: 4 },

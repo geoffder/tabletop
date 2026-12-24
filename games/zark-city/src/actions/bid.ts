@@ -50,8 +50,6 @@ export class HydratedBid extends HydratableAction<typeof Bid> implements Bid {
 
     apply(state: HydratedZarkCityGameState) {
         if (!this.isValid(state)) throw Error('Invalid Bid action')
-        const faction = state.faction(this.factionId)
-        faction.bid = this.cardId
-        faction.hasBid = true
+        state.faction(this.factionId).sealBid(this.cardId)
     }
 }

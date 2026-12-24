@@ -1,7 +1,7 @@
 <script lang="ts">
     import { PyramidSize, sizeName } from '@tabletop/card-territory'
     import { asPyramidColor, GameEnd, PromptPanel, PyramidGlyph } from '@tabletop/card-territory-ui'
-    import { attackTotal, cardName, MachineState, STOCK } from '@tabletop/zark-city'
+    import { attackTotal, cardName, STOCK } from '@tabletop/zark-city'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
 
     const session = getGameSession()
@@ -40,15 +40,10 @@
             {#snippet detail()}By holding all three cards of a power block{/snippet}
         </GameEnd>
     {:else if !session.acting}
-        <span
-            >{session.lastLine ??
-                (state.machineState === MachineState.Bidding
-                    ? 'Bidding for turn order'
-                    : 'The game begins')}</span
-        >
+        <span>{session.waitingLine}</span>
     {:else if session.canBid}
         <!-- Choosing the card is the bid. -->
-        <span>Blind bid a number card for turn order</span>
+        <span>{session.bidPrompt}</span>
     {:else if session.canPlaceStarter}
         <span>Lay your starting card</span>
     {:else if session.canDrawCard}

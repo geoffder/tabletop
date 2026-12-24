@@ -103,17 +103,11 @@
             {#snippet detail()}Final scores: {scores}{/snippet}
         </GameEnd>
     {:else if !session.acting}
-        <span
-            >{session.lastLine ??
-                (session.isViewingHistory ? 'The game begins' : 'Bidding for first place')}</span
-        >
+        <span>{session.waitingLine}</span>
     {:else if session.canBid}
         <!-- Choosing the card is the bid. -->
         <span
-            >{state.mandatoryBids
-                ? 'Bid again: blind bid a card for turn order'
-                : 'Blind bid a card for turn order, or'}
-            {#if !state.mandatoryBids}{@render button(
+            >{session.bidPrompt}{#if !state.mandatoryBids}, or {@render button(
                     'Hold back',
                     () => session.bid(),
                     true

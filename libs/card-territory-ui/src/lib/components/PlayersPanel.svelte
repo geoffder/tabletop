@@ -116,10 +116,11 @@
         {@const palette = paletteOf(faction.color)}
         {@const stash = stashOf(asPyramidColor(faction.color))}
         {@const score = scoreOf?.(faction.id)}
+        {@const bidOnShow = session.bidsOnShow.get(faction.id)}
         {@const empty = EMPTY[Math.min(faction.handCount, handLimit)]}
         <div
             class="card"
-            class:turn={isTurn(faction.id)}
+            class:turn={isTurn(faction.id) || session.awaitsBid(faction.id)}
             class:alert={isAlert?.(faction.id) ?? false}
             class:out={isOut?.(faction.id) ?? false}
             class:bare={score === undefined && !side}
@@ -138,8 +139,14 @@
                 <div class="score-area">{@render side(faction.id)}</div>
             {/if}
             <div class="title">
-                <span class="name">{labelOf(faction.id)}</span>
-                {@render asides?.(faction.id)}
+                <div class="naming">
+                    <span class="name">{labelOf(faction.id)}</span>
+                    {#if session.bidding && (faction.hasBid || session.awaitsBid(faction.id))}
+                        <span class="aside caps">{faction.hasBid ? 'Bid in' : 'To bid'}</span>
+                    {/if}
+                    {@render asides?.(faction.id)}
+                </div>
+                {#if bidOnShow}<span class="aside">{bidOnShow}</span>{/if}
             </div>
             <div class="holdings">
                 <span class="slot hand" title="Cards in hand">
@@ -324,10 +331,22 @@
 
     .title {
         grid-area: title;
+        min-width: 0;
+        /* The bid goes to a line of its own rather than cut the name short. */
+        flex-wrap: wrap;
+    }
+
+    .title,
+    .naming {
         display: flex;
         align-items: baseline;
-        gap: 10px;
+        gap: 0 10px;
+    }
+
+    .naming {
+        flex: 1 1 auto;
         min-width: 0;
+        max-width: 100%;
     }
 
     .holdings {
@@ -335,7 +354,7 @@
     }
 
     .name {
-        flex: 1;
+        flex: 1 1 auto;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;

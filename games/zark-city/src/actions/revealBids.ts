@@ -1,17 +1,15 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
 import { assertExists, GameAction, HydratableAction } from '@tabletop/common'
+import { openBids, type RevealedBid } from '@tabletop/card-territory'
 import { ActionType } from '../definition/actions.js'
 import { FactionId, PieceId } from '../model/board.js'
 import { CardId, rankOf } from '../model/cards.js'
 import type { HydratedZarkCityGameState } from '../model/gameState.js'
 
-export type ShownBid = Type.Static<typeof ShownBid>
-export const ShownBid = Type.Object({ factionId: FactionId, cardId: CardId })
-
 export type RevealBidsMetadata = Type.Static<typeof RevealBidsMetadata>
 export const RevealBidsMetadata = Type.Object({
-    bids: Type.Array(ShownBid),
+    bids: Type.Array(Type.Object({ factionId: FactionId, cardId: CardId })),
     // The colours in their new turn order.
     seats: Type.Array(FactionId),
     // The small pyramid on the first colour's starting card, laid at once.
@@ -48,16 +46,9 @@ export class HydratedRevealBids extends HydratableAction<typeof RevealBids> impl
     }
 
     apply(state: HydratedZarkCityGameState) {
-        const bids = state.seats.map((factionId) => {
-            const faction = state.faction(factionId)
-            const cardId = faction.bid
-            assertExists(cardId, `Colour ${factionId} has bid`)
-            faction.bid = undefined
-            faction.hasBid = undefined
-            faction.starter = cardId
-            return { factionId, cardId }
-        })
-        const numberOf = (bid: ShownBid) => rankOf(bid.cardId) ?? 0
+        const { bids } = openBids(state.seats.map((factionId) => state.faction(factionId)))
+        for (const { factionId, cardId } of bids) state.faction(factionId).starter = cardId
+        const numberOf = (bid: RevealedBid) => rankOf(bid.cardId) ?? 0
         const seats = bids.toSorted((a, b) => numberOf(b) - numberOf(a)).map((bid) => bid.factionId)
         state.reseat(seats)
         const [first, ...others] = seats

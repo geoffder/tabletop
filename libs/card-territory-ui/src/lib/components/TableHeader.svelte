@@ -6,7 +6,7 @@
     import { ms } from '../animators/tempo.js'
     import { getTableSession } from '../model/tableContext.svelte.js'
 
-    // The turn header over the board: whose turn it is, Undo, and the title's rules summary
+    // The turn header over the board: whose turn it is, or whose bids the game waits on, Undo, and the title's rules summary
     // in a popover.
     let { guide }: { guide: Snippet } = $props()
 
@@ -16,17 +16,46 @@
     const headerId = `ct-header-${uid}`
     const guideId = `ct-guide-${uid}`
     const currentTurnPlayerId = $derived(session.gameState.activePlayerIds[0])
+    const waitedOn = $derived(session.gameState.activePlayerIds)
+    // A phone's header has room to name one player, if not at length; otherwise it says how many.
+    const LONGEST_ON_PHONE = 12
+    const countedOnPhone = $derived(
+        waitedOn.length > 1 ||
+            waitedOn.some((playerId) => session.getPlayerName(playerId).length > LONGEST_ON_PHONE)
+    )
+    const separator = (index: number) => (index === waitedOn.length - 1 ? 'AND' : '')
 </script>
 
 <div
     id={headerId}
     class="relative mx-2 flex h-[44px] items-center justify-between border-b border-(--ct-panel-rule) px-4 tracking-[0.08em] text-(--ct-table-ink) max-sm:h-[30px] max-sm:px-1"
 >
-    <div class="header-grid grid text-[18px] max-sm:text-[14px]">
+    <div class="header-grid grid min-w-0 text-[18px] max-sm:text-[14px]">
         {#if session.isViewingHistory}
             <div in:fade={{ duration: ms(200) }} out:fade={{ duration: ms(120) }}>HISTORY</div>
         {:else if session.gameState.result}
             <div in:fade={{ duration: ms(200) }} out:fade={{ duration: ms(120) }}>END OF GAME</div>
+        {:else if session.bidding && session.isMyTurn}
+            <div in:fade={{ duration: ms(200) }} out:fade={{ duration: ms(120) }}>YOUR BID</div>
+        {:else if session.bidding}
+            <div
+                in:fade={{ duration: ms(200) }}
+                out:fade={{ duration: ms(120) }}
+                class="flex gap-x-1.5 overflow-x-clip whitespace-nowrap"
+            >
+                <span>WAITING FOR</span>
+                <span class={['inline-flex gap-x-1.5', countedOnPhone && 'max-sm:hidden']}
+                    >{#each waitedOn as playerId, index (playerId)}{#if index > 0 && separator(index)}<span
+                                >{separator(index)}</span
+                            >{/if}<PlayerName
+                            {playerId}
+                            capitalization="uppercase"
+                            additionalClasses="tracking-widest"
+                        />{/each}</span
+                >{#if countedOnPhone}<span class="sm:hidden"
+                        >{waitedOn.length} BID{waitedOn.length === 1 ? '' : 'S'}</span
+                    >{/if}
+            </div>
         {:else if !session.isMyTurn && currentTurnPlayerId}
             <div
                 in:fade={{ duration: ms(200) }}

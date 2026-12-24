@@ -3,15 +3,24 @@ import { Color, Hydratable, Visibility } from '@tabletop/common'
 import type { PyramidStock } from './pyramids.js'
 import { takeCards } from './piles.js'
 
-// The fields every colour at the table has: its player, its colour and its hand, which only
-// its player sees. Titles spread these into their own colour schema.
-export function factionFields(stock: PyramidStock, cardId: Type.TInteger) {
+// The fields every colour at the table has: its player, its colour, and its hand and sealed bid,
+// which only its player sees; a hand holds at most `handLimit` cards where the title never lets it
+// grow past that. Titles spread these into their own colour schema.
+export function factionFields(stock: PyramidStock, cardId: Type.TInteger, handLimit?: number) {
+    const most = handLimit === undefined ? {} : { maxItems: handLimit }
     return {
         id: stock.factionId,
         playerId: Type.String(),
         color: Type.Enum(Color),
-        hand: Visibility.protect(Type.Array(cardId), { policy: Visibility.Policy.Owner }),
-        handCount: Type.Integer({ minimum: 0 })
+        hand: Visibility.protect(Type.Array(cardId, most), { policy: Visibility.Policy.Owner }),
+        handCount: Type.Integer({
+            minimum: 0,
+            ...(handLimit === undefined ? {} : { maximum: handLimit })
+        }),
+        // The card bid face down for turn order, until the bids are shown; none when holding back.
+        bid: Visibility.protect(Type.Optional(cardId), { policy: Visibility.Policy.Owner }),
+        // Whether the colour's bid is in, or its choice to hold back.
+        hasBid: Type.Optional(Type.Boolean())
     }
 }
 
@@ -22,6 +31,8 @@ export abstract class HydratedCardFaction<S extends Type.TSchema> extends Hydrat
     // Missing where another player's view leaves it out.
     declare hand?: number[]
     declare handCount: number
+    declare bid?: number
+    declare hasBid?: boolean
 
     knownHand(): number[] {
         const hand = this.hand
@@ -50,6 +61,20 @@ export abstract class HydratedCardFaction<S extends Type.TSchema> extends Hydrat
         const cards = this.knownHand().splice(0)
         this.handCount = 0
         return cards
+    }
+
+    // Bids a card face down, or holds back with none.
+    sealBid(cardId?: number) {
+        if (cardId !== undefined) this.bid = cardId
+        this.hasBid = true
+    }
+
+    // Turns its bid up, leaving none: the card, or none if it held back.
+    openBid(): number | undefined {
+        const cardId = this.bid
+        this.bid = undefined
+        this.hasBid = undefined
+        return cardId
     }
 
     // How many more cards fit under a hand limit.

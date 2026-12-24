@@ -23,4 +23,4 @@ export function copiedHand(faction: { knownHand(): number[] }): number[] {
 }
 
 // The fields every card-territory colour has that anyone may see (factions.ts).
-export const PUBLIC_FACTION_FIELDS = ['id', 'playerId', 'color', 'handCount'] as const
+export const PUBLIC_FACTION_FIELDS = ['id', 'playerId', 'color', 'handCount', 'hasBid'] as const

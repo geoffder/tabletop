@@ -1,22 +1,15 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
 import { GameAction, HydratableAction, pickRandom } from '@tabletop/common'
-import { seatsByBid, strongestBidders } from '@tabletop/card-territory'
+import { openBids, seatsByBid, strongestBidders } from '@tabletop/card-territory'
 import { ActionType } from '../definition/actions.js'
 import { FactionId } from '../model/board.js'
 import { CardId } from '../model/cards.js'
 import type { HydratedZarcanaGameState } from '../model/gameState.js'
 
-export type RevealedBid = Type.Static<typeof RevealedBid>
-export const RevealedBid = Type.Object({
-    factionId: FactionId,
-    cardId: CardId,
-    value: Type.Integer()
-})
-
 export type RevealBidsMetadata = Type.Static<typeof RevealBidsMetadata>
 export const RevealBidsMetadata = Type.Object({
-    bids: Type.Array(RevealedBid),
+    bids: Type.Array(Type.Object({ factionId: FactionId, cardId: CardId, value: Type.Integer() })),
     // The colours that held back.
     heldBack: Type.Array(FactionId),
     // The colours to bid again: those tied, or everyone when all held back.
@@ -59,21 +52,13 @@ export class HydratedRevealBids extends HydratableAction<typeof RevealBids> impl
 
     apply(state: HydratedZarcanaGameState) {
         const bidders = state.seats.filter((factionId) => state.bidders.includes(factionId))
-        const bids: RevealedBid[] = []
-        const heldBack: number[] = []
-        for (const factionId of bidders) {
+        const opened = openBids(bidders.map((factionId) => state.faction(factionId)))
+        const { heldBack } = opened
+        const bids = opened.bids.map((bid) => ({ ...bid, value: state.cardValue(bid.cardId) }))
+        for (const { factionId, cardId, value } of bids) {
             const faction = state.faction(factionId)
-            const cardId = faction.bid
-            faction.bid = undefined
-            faction.hasBid = undefined
-            if (cardId === undefined) {
-                heldBack.push(factionId)
-                continue
-            }
             faction.takeFromHand([cardId])
-            const value = state.cardValue(cardId)
             faction.bidValues = [...(faction.bidValues ?? []), value]
-            bids.push({ factionId, cardId, value })
         }
         state.discard.push(...bids.map((bid) => bid.cardId))
         const metadata: RevealBidsMetadata = { bids, heldBack }

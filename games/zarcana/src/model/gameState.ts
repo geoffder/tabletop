@@ -353,7 +353,7 @@ export class HydratedZarcanaGameState
             board: this.board.dehydrate(),
             deck: { items: [], remaining: this.deck.remaining },
             factions: this.factions.map((faction) => ({
-                ...picked(faction, FACTION_FIELDS),
+                ...picked(faction, PUBLIC_FACTION_FIELDS),
                 ...(faction.id === actor
                     ? { hand: copiedHand(faction), ...picked(faction, ['bid']) }
                     : {})
@@ -396,9 +396,3 @@ const TRIAL_FIELDS = [
     'endReason'
 ] as const satisfies readonly (keyof HydratedZarcanaGameState)[]
 type TrialField = (typeof TRIAL_FIELDS)[number]
-
-// What a trial copy takes of each colour; of the colour acting, its hand and bid as well.
-const FACTION_FIELDS = [
-    ...PUBLIC_FACTION_FIELDS,
-    'hasBid'
-] as const satisfies readonly (keyof HydratedFaction)[]
