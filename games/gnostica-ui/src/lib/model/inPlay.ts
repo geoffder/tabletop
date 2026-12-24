@@ -1,6 +1,6 @@
 import type { GameAction } from '@tabletop/common'
+import { carriesPlay } from '@tabletop/card-territory'
 import {
-    carriesPlay,
     type HydratedGnosticaGameState,
     isActivateCard,
     isCardFrame,

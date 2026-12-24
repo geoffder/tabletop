@@ -23,7 +23,8 @@
 
     const session = getGameSession()
 
-    const game = $derived(session.gameState)
+    // The turn as the player decides it: with a card staged to play, its powers' prompts.
+    const game = $derived(session.turnState)
     const machineState = $derived(game.machineState)
 
     const frame = $derived(game.currentFrame())

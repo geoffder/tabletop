@@ -1,10 +1,10 @@
 import type { GameAction } from '@tabletop/common'
+import { carriesPlay } from '@tabletop/card-territory'
 import {
     cardName,
     type EndTurn,
     ChallengeOutcome,
     EndReason,
-    carriesPlay,
     isActivateCard,
     isBid,
     isDrawCards,
