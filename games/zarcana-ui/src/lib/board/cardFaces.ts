@@ -5,7 +5,7 @@ import {
     type CoinFace,
     type CoinPlace,
     setCardRules,
-    SLASHED_GOLD_BACK,
+    type BackDesign,
     suitIcon
 } from '@tabletop/card-territory-ui'
 import { cardName, cardPower, GATEWAY, isExtraCard, Power } from '@tabletop/zarcana'
@@ -78,6 +78,31 @@ export function powerCoin(power: Power): CoinFace | undefined {
     return SUIT_FACES[power] ?? MAJOR_FACES[power]
 }
 
+// The cards' minimal backs, light and dark, in the badge's colours: its night sky split by a bolt
+// of lightning down the card from its middle, the bolt's gold running into the badge's ring,
+// both edged in the flames' orange, the bolt ending in the badge's barbed arrowhead at the
+// card's corner.
+const LIGHTNING_BACK: BackDesign = {
+    fill: '#452966',
+    split: ['#452966', '#745c91'],
+    halo: { color: '#f26a17', width: 3 },
+    bolt: {
+        points: [
+            [152, -12],
+            [102, 50],
+            [126, 56],
+            [36, 184],
+            [60, 190],
+            [5.4, 234.6]
+        ],
+        widths: [9, 8, 7, 4.5, 4],
+        arrow: { length: 24, spread: 11, shaft: 3.4 },
+        color: '#fccc0b',
+        outline: { color: '#f26a17', width: 2.4 }
+    },
+    edgeLine: 5
+}
+
 // Tells the shared card drawing about Zarcana's cards: their coins, the names and art of the
 // Gateway and the Doppelganger, and those laid face down.
 export function useZarcanaCards() {
@@ -88,6 +113,6 @@ export function useZarcanaCards() {
             isExtraCard(cardId) ? extraArtUrl(cardId === GATEWAY) : CARD_URLS[cardId],
         faceDown: isFaceDownKey,
         backEmblem,
-        backDesign: SLASHED_GOLD_BACK
+        backDesign: LIGHTNING_BACK
     })
 }

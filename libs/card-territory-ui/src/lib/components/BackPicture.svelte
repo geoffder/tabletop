@@ -10,9 +10,10 @@
     let { look }: { look: BackLook } = $props()
     const long = cardRules.tallLong
     const edge = $derived(look === 'tarot' ? 0 : (cardRules.backDesign?.edgeLine ?? 0))
+    const edgeColor = $derived(cardRules.backDesign?.edgeColor ?? '#2a1f14')
 </script>
 
-<span class="back-picture" style:--edge-share={edge / 140}>
+<span class="back-picture" style:--edge-share={edge / 140} style:--edge-color={edgeColor}>
     <svg viewBox="-70 {-long / 2} 140 {long}" preserveAspectRatio="none" aria-hidden="true">
         <CardBack width={140} height={long} {look} edged={false} />
     </svg>
@@ -38,7 +39,7 @@
     .edge {
         position: absolute;
         inset: 0;
-        border: calc(100cqw * var(--edge-share)) solid #2a1f14;
+        border: calc(100cqw * var(--edge-share)) solid var(--edge-color);
         border-radius: calc(100cqw * 0.06);
     }
 </style>
