@@ -1,7 +1,5 @@
 <script lang="ts">
     import type { Snippet } from 'svelte'
-    import type { Attachment } from 'svelte/attachments'
-    import { getTableSession } from '../model/tableContext.svelte.js'
     import { holdTallest } from './holdTallest.js'
 
     // The action panel over the board: the title's prompt and its buttons as one run of text, the
@@ -10,41 +8,18 @@
     // shared classes: `inline` for a button (`quiet` for one that passes), `name` for a card's
     // name, `coin` for a power's coin, `note` for an aside, `choices` for a row of choices.
     let { children }: { children: Snippet } = $props()
-
-    const session = getTableSession()
-
-    // While a card in play is swapped for another from the hand, the panel holds a still copy of
-    // what it showed, so the turn's opening prompt in between does not flash up before the new
-    // card's. The copy is made as the swap begins, before the card is taken back: the panel's own
-    // nodes, cloned, never its markup parsed again.
-    let live: HTMLElement | undefined = $state()
-    const holdStill: Attachment<HTMLElement> = (node) => {
-        if (!live) return
-        const copies = [...live.childNodes].map((child) => child.cloneNode(true))
-        node.replaceChildren(...copies)
-        for (const named of node.querySelectorAll('[id]')) named.removeAttribute('id')
-    }
 </script>
 
 <div class="panel" {@attach holdTallest}>
-    {#if session.swapping}
-        <!-- The panel as it showed as the swap began, copied from itself. -->
-        <div class="still" inert {@attach holdStill}></div>
-    {/if}
-    <div class="live" bind:this={live} hidden={session.swapping}>
+    <div class="live">
         {@render children()}
     </div>
 </div>
 
 <style>
-    /* The prompt and its buttons as one run of text; the still copy lays out the same. */
-    .live,
-    .still {
+    /* The prompt and its buttons as one run of text. */
+    .live {
         display: block;
-    }
-
-    .live[hidden] {
-        display: none;
     }
 
     .panel {

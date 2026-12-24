@@ -140,7 +140,7 @@ export class ZarcanaGameSession extends CardTableSession<
 
     // The game waits on a colour for its turn, its bid, or its tribute to pay.
     protected awaits(faction: HydratedFaction): boolean {
-        return this.gameState.activePlayerIds.includes(faction.playerId)
+        return this.turnState.activePlayerIds.includes(faction.playerId)
     }
 
     protected describeAction(action: GameAction): string | undefined {
@@ -196,7 +196,7 @@ export class ZarcanaGameSession extends CardTableSession<
     pickCount: number = $derived.by(() => {
         if (this.pickMode === 'bid') return 1
         if (this.pickMode === 'wild') return 2
-        const tribute = this.gameState.tribute
+        const tribute = this.turnState.tribute
         if (this.pickMode === 'tribute' && tribute && this.myFaction) {
             return Math.min(tribute.count, this.myFaction.handCount)
         }
@@ -236,12 +236,8 @@ export class ZarcanaGameSession extends CardTableSession<
             this.pickSelection.set(withPicks(this.pickSelection.current, picks))
             return
         }
-        const faction = this.myFaction
-        if (this.canTakeBackPlay && !this.cardsInPlay.includes(cardId)) {
-            void this.swapPlay(cardId)
-        } else if (this.canPlay && faction) {
-            this.act(this.createPlayerAction(PlayCard, { factionId: faction.id, cardId }))
-        }
+        // Staged, not sent: the first use, skip or turn-over carries it (stagedCard)
+        if (this.canTakeBackPlay || this.canPlay) this.stage(cardId)
     }
 
     bid(holdBack: boolean) {
@@ -283,8 +279,8 @@ export class ZarcanaGameSession extends CardTableSession<
         if (!faction) return 0
         return Math.min(
             DRAW_OPTION,
-            this.gameState.handRoom(faction.id),
-            this.gameState.drawableCount()
+            this.turnState.handRoom(faction.id),
+            this.turnState.drawableCount()
         )
     })
 
@@ -345,7 +341,7 @@ export class ZarcanaGameSession extends CardTableSession<
     setFacing(facing: Facing | undefined) {
         const pieceId = this.turnedPiece
         if (pieceId === undefined) return
-        const piece = this.gameState.board.pyramid(pieceId)
+        const piece = this.turnState.board.pyramid(pieceId)
         const others = this.newFacings.filter((change) => change.pieceId !== pieceId)
         const facings =
             facing === undefined || facing === piece?.facing
@@ -367,7 +363,7 @@ export class ZarcanaGameSession extends CardTableSession<
     // Every use of the power, one per minion able to make it.
     private everyChoice: UseChoice[] = $derived.by(() => {
         if (!this.canUsePower) return []
-        const state = this.gameState
+        const state = this.turnState
         return [...legalUses(state)].map((use) =>
             useChoice(state, use, (id) => this.factionLabel(id))
         )
@@ -409,7 +405,7 @@ export class ZarcanaGameSession extends CardTableSession<
         chosenMinion: () => chosenMinion(this.play.current),
         chosenTarget: () => chosenTarget(this.play.current),
         strongest: (minions) => this.strongestMinion(minions),
-        pieceSpace: (pieceId) => this.gameState.board.pyramid(pieceId)
+        pieceSpace: (pieceId) => this.turnState.board.pyramid(pieceId)
     })
 
     get minionChoices(): number[] {
@@ -479,7 +475,7 @@ export class ZarcanaGameSession extends CardTableSession<
             this.play.set(withChoice(this.play.current, blow))
             return
         }
-        const reveals = revealsCards(this.gameState, choice.use)
+        const reveals = revealsCards(this.turnState, choice.use)
         this.act(
             this.createPlayerAction(UsePower, {
                 factionId: faction.id,
@@ -505,16 +501,16 @@ export class ZarcanaGameSession extends CardTableSession<
         const faction = this.myFaction
         if (!faction || !this.canActivate || this.chosenMode) return new Set()
         return new Set(
-            this.gameState.board.territories
+            this.turnState.board.territories
                 .filter((territory) =>
-                    HydratedActivateTerritory.canActivate(this.gameState, faction.id, territory)
+                    HydratedActivateTerritory.canActivate(this.turnState, faction.id, territory)
                 )
                 .map(spaceTargetKey)
         )
     })
 
     startable: ReadonlySet<string> = $derived(
-        this.canStart ? new Set(this.gameState.board.territories.map(spaceTargetKey)) : new Set()
+        this.canStart ? new Set(this.turnState.board.territories.map(spaceTargetKey)) : new Set()
     )
 
     // The spaces and pyramids marked as choices, the spaces by their choice keys.
@@ -540,7 +536,7 @@ export class ZarcanaGameSession extends CardTableSession<
         }
         if (this.reorienting && this.myFaction) {
             return new Set(
-                this.gameState.board.piecesOf(this.myFaction.id).map((piece) => piece.id)
+                this.turnState.board.piecesOf(this.myFaction.id).map((piece) => piece.id)
             )
         }
         return new Set()
@@ -555,7 +551,7 @@ export class ZarcanaGameSession extends CardTableSession<
             return
         }
         if (!this.canUsePower) {
-            const piece = this.gameState.board.pyramid(pieceId)
+            const piece = this.turnState.board.pyramid(pieceId)
             if (piece) this.tapSpace(spaceOf(piece))
             return
         }
@@ -572,7 +568,7 @@ export class ZarcanaGameSession extends CardTableSession<
             this.play.set(withMinion({}, pieceId, 'manual'))
             return
         }
-        const piece = this.gameState.board.pyramid(pieceId)
+        const piece = this.turnState.board.pyramid(pieceId)
         if (piece) this.tapSpace(spaceOf(piece))
     }
 
@@ -612,20 +608,22 @@ export class ZarcanaGameSession extends CardTableSession<
 
     // ---- Playing from the hand: what the shared session asks ----
 
-    protected playedCardOf(action: GameAction): number | undefined {
-        return isPlayCard(action) ? action.cardId : undefined
+    protected override readonly playType = ActionType.PlayCard
+
+    protected override playAction(factionId: number, cardId: number): GameAction {
+        return this.createPlayerAction(PlayCard, { factionId, cardId })
     }
 
-    protected playUnused(cardId: number): boolean {
-        const frame = this.gameState.currentFrame()
-        return frame?.cardId === cardId && frame.used === 0
+    protected override playsFrom(state: HydratedZarcanaGameState): boolean {
+        return state.machineState === MachineState.ChoosingOption
     }
 
-    protected playActionFor(cardId: number) {
-        const faction = this.myFaction
-        if (!faction || !this.canPlay || !faction.hand?.includes(cardId)) return undefined
-        return this.createPlayerAction(PlayCard, { factionId: faction.id, cardId })
-    }
+    // What is done first with a card staged to play, which sends it.
+    protected override readonly carrierTypes: ReadonlySet<string> = new Set([
+        ActionType.UsePower,
+        ActionType.SkipPower,
+        ActionType.TurnOverCard
+    ])
 
     protected clearPlay() {
         this.play.set({})
@@ -636,14 +634,14 @@ export class ZarcanaGameSession extends CardTableSession<
     }
 
     protected get usingCardPowers(): boolean {
-        return this.gameState.machineState === MachineState.UsingPowers
+        return this.turnState.machineState === MachineState.UsingPowers
     }
 
     // The power the turn is using now, for the panel.
-    currentPower: Power | undefined = $derived(this.gameState.currentFrame()?.power)
+    currentPower: Power | undefined = $derived(this.turnState.currentFrame()?.power)
 
     isChoosingOption: boolean = $derived(
-        this.gameState.machineState === MachineState.ChoosingOption
+        this.turnState.machineState === MachineState.ChoosingOption
     )
 
     ownsPiece(pieceId: number): boolean {
@@ -656,7 +654,7 @@ export class ZarcanaGameSession extends CardTableSession<
         return inPlayOf(state, actions)
     }
 
-    private inPlay: InPlay = $derived(this.inPlayOf(this.gameState, this.actions))
+    private inPlay: InPlay = $derived(this.inPlayOf(this.turnState, this.turnActions))
 
     cardsInPlay: number[] = $derived(this.inPlay.cards)
 
@@ -690,7 +688,7 @@ export class ZarcanaGameSession extends CardTableSession<
     // turn's Fool played from the draw pile has its own power, royalty not wild.
     override coinPlaceInHand(cardId: number, inPlay: boolean): CoinPlace {
         if (inPlay) {
-            const frame = this.gameState.turn?.frames.find((each) => each.cardId === cardId)
+            const frame = this.turnState.turn?.frames.find((each) => each.cardId === cardId)
             return frame?.forced ? 'board' : 'hand'
         }
         const laid = this.choices.some(
@@ -797,7 +795,7 @@ export class ZarcanaGameSession extends CardTableSession<
     facingFor: FacingChoice | undefined = $derived.by(() => {
         const pieceId =
             this.devilTurns.length > 0 ? targetPiece(this.selectedTarget) : this.turnedPiece
-        const piece = pieceId === undefined ? undefined : this.gameState.board.pyramid(pieceId)
+        const piece = pieceId === undefined ? undefined : this.turnState.board.pyramid(pieceId)
         return piece ? { pieceId: piece.id, space: spaceOf(piece), required: false } : undefined
     })
     readonly facingOptional = true

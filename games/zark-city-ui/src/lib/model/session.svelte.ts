@@ -476,20 +476,9 @@ export class ZarkCityGameSession extends CardTableSession<
     readonly pickedCard = undefined
     readonly recallLimit = 0
     readonly canTakePool = false
-    // No card stays in play to be taken back or swapped: a card built goes straight to the
-    // board, and cards spent straight to the discards.
-    protected playedCardOf(_action: GameAction): undefined {
-        return undefined
-    }
-
-    protected playUnused(_cardId: number): boolean {
-        return false
-    }
-
-    protected playActionFor(_cardId: number): undefined {
-        return undefined
-    }
-
+    // No card is played from the hand to use its powers, so none is staged (the shared
+    // session's playsFrom): a card built goes straight to the board, and cards spent straight to
+    // the discards.
     protected clearPlay() {
         this.selection.set({})
     }

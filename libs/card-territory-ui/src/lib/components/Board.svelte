@@ -45,11 +45,8 @@
     // While a move plays the board draws the state it leads to, its pieces sliding into place.
     const shown = $derived(animator.shown ?? session.gameState)
     const shownBoard = $derived(session.boardOf(shown))
-    // Choices are marked only on the state at rest, and not while a card in play is swapped for
-    // another, between the two.
-    const marking = $derived(
-        animator.shown === undefined && !session.updatingVisibleState && !session.swapping
-    )
+    // Choices are marked only on the state at rest.
+    const marking = $derived(animator.shown === undefined && !session.updatingVisibleState)
 
     // The coins stand among the pyramids, drawn far ones first, so a coin shows whole over the
     // foot of a pyramid behind it come right up to it, and a pyramid nearer covers it. The board

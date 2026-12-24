@@ -7,8 +7,12 @@ A title fills in what the library asks of it and draws nothing of the table itse
 - **The session**: a title's session extends `CardTableSession` (`model/tableSession.svelte.ts`),
   which holds the view settings, the hand's order, the card flights and the hand's motion; who
   the viewer acts for (from the title's `awaits`), the hand shown and the colours' labels; the
-  staged choices kept for the viewer who made them (`ownSelection`); playing, taking back and
-  swapping a card from the hand; and the action panel's state (`ended`, `acting`, `lastLine`, from
+  staged choices kept for the viewer who made them (`ownSelection`); the card staged to play from
+  the hand (`stagedCard`), whose powers are offered from a local preview of the play
+  (`turnState`, `turnActions`) and which is sent only with the first thing done with it, carried
+  as `play` (a title names those actions in `carrierTypes`, and its logic takes them with
+  `@tabletop/card-territory`'s `carriedPlayFields`), so other players never see a card tried and
+  put back; and the action panel's state (`ended`, `acting`, `lastLine`, from
   the title's `describeAction`); and, for a title whose powers minions use, Auto-pick minions and
   the minions' ranking. `MinionChoosing` (`model/minionChoosing.svelte.ts`) chooses who uses a
   power and on what, minion first or, with Auto-pick, every minion's targets at once (the uses

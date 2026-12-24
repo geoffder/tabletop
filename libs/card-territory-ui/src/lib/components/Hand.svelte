@@ -25,8 +25,9 @@
     const backs = $derived(backLook(session.faces))
     // As a change plays, the hand, the cards in play and the discard pile show the incoming
     // state at once, the hand's motion moving each card from where it was (animators/handMotion).
+    // A card staged to play shows out of the hand, played, before it is sent.
     const showing = $derived(
-        session.handMotion.shown ?? { state: session.gameState, actions: session.actions }
+        session.handMotion.shown ?? { state: session.turnState, actions: session.turnActions }
     )
     const game = $derived(showing.state)
     const shownInPlay = $derived(session.inPlayOf(showing.state, showing.actions))
@@ -97,17 +98,18 @@
             ? moved(laidOut, dragged.cardId, dragged.to)
             : laidOut
     )
+    // Each card's place is its place in the fan as drawn, the card out included, so a card staged
+    // in place of another takes its own place rather than one beside it.
     const slots = $derived.by(() => {
-        order.forEach((cardId, index) => homes.set(cardId, index))
         const held = order.map((cardId) => ({ cardId, out: false }))
         const out = shownInPlay.played
-        if (out === undefined || game.turn?.factionId !== faction?.id) return held
-        if (order.includes(out)) return held
-        // A card played before the hand was shown, as after a page load, has no place known:
-        // it takes the middle of the fan, and keeps it while it is out.
-        const home = homes.get(out) ?? Math.floor(held.length / 2)
-        homes.set(out, home)
-        held.splice(Math.min(home, held.length), 0, { cardId: out, out: true })
+        if (out !== undefined && game.turn?.factionId === faction?.id && !order.includes(out)) {
+            // A card played before the hand was shown, as after a page load, has no place known:
+            // it takes the middle of the fan, and keeps it while it is out.
+            const home = homes.get(out) ?? Math.floor(held.length / 2)
+            held.splice(Math.min(home, held.length), 0, { cardId: out, out: true })
+        }
+        held.forEach(({ cardId }, index) => homes.set(cardId, index))
         return held
     })
     const arcOf = (offset: number) => (offset * offset - ((slots.length - 1) / 2) ** 2) * DROP
@@ -126,17 +128,14 @@
 
     // A card of the hand dragged along it takes the place it is let go at, the others parting
     // for it as it goes; dragged up until its middle is above the hand's top, it is let go as a
-    // tap on it, playing it where a tap would, or else going back to its place. A drag begun while
-    // the card just played is out puts that card back in the hand, as a tap on another card
-    // would, the card dragged played in its place if let go above the hand; the hand is laid out
-    // afresh only once it is back. Not while a card in play has used a power, nor in History
-    // View.
+    // tap on it, staging it where a tap would, or else going back to its place. A drag begun
+    // while a staged card is out puts that card back in the hand, as a tap on another card would,
+    // the card dragged staged in its place if let go above the hand. Not while a card in play has
+    // used a power, nor in History View.
     const playsOnDrop = (cardId: number) =>
         !session.lookingAtOtherHand && acting && session.playableCards.has(cardId)
     let measured:
         { from: number; centres: number[]; scale: number; middle: number; top: number } | undefined
-    // The card just played being put back, as the drag began.
-    let puttingDown: Promise<void> | undefined
     // One for each card, kept, so the slot keeps it while the hand is laid out afresh as the card
     // is dragged; a new one would let go of the drag.
     const dragAttachments = new Map<number, (slot: HTMLElement) => void>()
@@ -170,7 +169,7 @@
                     middle: box.top + box.height / 2,
                     top: fan.getBoundingClientRect().top
                 }
-                puttingDown = lifted ? session.putDownPlay() : undefined
+                if (lifted) session.putDownPlay()
                 dragged = { cardId, from, to: from, x: 0, y: 0, up: false }
             },
             move: (dx, dy) => {
@@ -188,15 +187,11 @@
             },
             end: (cancelled) => {
                 const done = dragged
-                const putDown = puttingDown
                 dragged = undefined
                 measured = undefined
-                puttingDown = undefined
                 if (cancelled || !done || !faction) return
                 if (done.up) {
-                    if (!playsOnDrop(cardId)) return
-                    if (putDown) void putDown.then(() => session.tapHandCard(cardId))
-                    else session.tapHandCard(cardId)
+                    if (playsOnDrop(cardId)) session.tapHandCard(cardId)
                 } else if (done.to !== done.from) {
                     session.arrangeHand(faction.id, moved(laidOut, cardId, done.to))
                 }
@@ -435,7 +430,7 @@
     // stands clear of may have moved: a new state shown, the board's look, or the hand offered.
     // The attachments take these as arguments, so each change places them afresh.
     const placing = $derived({
-        state: session.gameState,
+        state: session.turnState,
         layout: session.layout,
         view: session.view,
         offering: handOffering,
@@ -495,6 +490,7 @@
     onclick={tapOff}
     bind:this={fit}
     {@attach noTextSelection}
+    {@attach session.handMotion.attach}
 >
     <div
         class="in-play"

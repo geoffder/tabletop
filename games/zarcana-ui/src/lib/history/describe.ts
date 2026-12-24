@@ -1,5 +1,5 @@
 import type { GameAction } from '@tabletop/common'
-import { sizeName } from '@tabletop/card-territory'
+import { carriesPlay, sizeName } from '@tabletop/card-territory'
 import { andList, DID, type Describer, facingWords, pieceWords } from '@tabletop/card-territory-ui'
 import {
     cardName,
@@ -59,7 +59,15 @@ export function describeAction(action: GameAction, names: Describer): string | u
 }
 
 // One line of a turn, after the name of the colour taking it; undefined for one history skips.
+// An action that carries the card it was played with names the play first.
 export function describeStep(action: GameAction, names: Describer): string | undefined {
+    const step = describeOwnStep(action, names)
+    if (!carriesPlay(action)) return step
+    const played = DID.played(cardName(action.play))
+    return step === undefined ? played : `${played} and ${step}`
+}
+
+function describeOwnStep(action: GameAction, names: Describer): string | undefined {
     if (isPlayCard(action)) return DID.played(cardName(action.cardId))
     if (isActivateTerritory(action)) {
         const cardId = action.metadata?.cardId
