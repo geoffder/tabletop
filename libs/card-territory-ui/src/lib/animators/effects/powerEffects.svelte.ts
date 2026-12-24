@@ -11,6 +11,7 @@ import {
 } from '../../board/pyramid.js'
 import type { BoardView } from '../../board/view.js'
 import { TEMPO } from '../tempo.js'
+import { type DrawnEffect, type Layer, LAYER_CLASS, LAYERS, type Pen } from './drawnEffect.js'
 import {
     BEAM_LEAD,
     drawMajor,
@@ -107,12 +108,14 @@ export type PowerEffect =
     | { kind: 'splash'; at: Point; outline: Outline; height: number; when: number }
     | { kind: 'glint'; at: Point; outline: Outline; height: number; when: number }
     | MajorEffect
+    | DrawnEffect
 
 // How long the board waits before it moves for an effect: a sword's blade flies, and the
 // Hierophant's beam comes down, before the pyramid under it changes.
 export function leadOf(effect: PowerEffect | undefined): number {
     if (effect?.kind === 'strike') return STRIKE
     if (effect?.kind === 'beam') return BEAM_LEAD
+    if (effect?.kind === 'drawn') return effect.lead ?? 0
     return 0
 }
 
@@ -186,12 +189,14 @@ export class PowerEffects {
         }
     }
 
-    // Puts the effect on `timeline` from 0, with the ring each acting minion flashes.
+    // Puts the effect on `timeline` from 0, with the ring each acting minion flashes, and a
+    // title's own flavour besides (`extra`), on the layers over it.
     play(
         timeline: gsap.core.Timeline,
         effect: PowerEffect | undefined,
         charges: Charge[],
-        view: BoardView
+        view: BoardView,
+        extra?: DrawnEffect
     ) {
         const under = this.under
         const over = this.over
@@ -277,10 +282,47 @@ export class PowerEffects {
             draw = (t) => drawMajor(effect, t, view, parts, set)
         }
 
+        const layers = new Map<Layer, SVGPathElement | null>()
+        const layerOf = (layer: Layer) => {
+            const known = layers.get(layer)
+            if (known !== undefined) return known
+            const part = [under, over]
+                .map((group) => group.querySelector<SVGPathElement>(`.${LAYER_CLASS[layer]}`))
+                .find((found) => found !== null)
+            layers.set(layer, part ?? null)
+            return part ?? null
+        }
+        const pen: Pen = (layer, d, opacity = 1, width) => {
+            const part = layerOf(layer)
+            set(part, d, opacity)
+            if (width !== undefined) part?.setAttribute('stroke-width', String(width))
+        }
+        const paintDrawn = ({ paints }: DrawnEffect) => {
+            for (const layer of LAYERS) {
+                const colours = paints[layer]
+                if (!colours) continue
+                paint(layerOf(layer), {
+                    fill: colours.fill ?? 'none',
+                    stroke: colours.stroke ?? 'none',
+                    'stroke-width': String(colours.width ?? 1)
+                })
+            }
+        }
+        if (effect?.kind === 'drawn') {
+            paintDrawn(effect)
+            length = effect.length
+            draw = (t) => effect.draw(t, pen, view)
+        }
+        if (extra) {
+            paintDrawn(extra)
+            length = Math.max(length, extra.length)
+        }
+
         const clock = { t: 0 }
         const frame = () => {
             drawCharges(clock.t)
             draw(clock.t)
+            extra?.draw(clock.t, pen, view)
         }
         timeline.to(
             clock,

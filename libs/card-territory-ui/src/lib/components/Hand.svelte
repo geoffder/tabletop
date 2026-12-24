@@ -9,6 +9,7 @@
     import { PILE_SHOWN } from '../animators/handMotion.svelte.js'
     import { handDrag, noTextSelection } from './handDrag.js'
     import { moved } from '../model/handOrder.js'
+    import JoinedCoins from './JoinedCoins.svelte'
     import PowerCoin from './PowerCoin.svelte'
     import { evenRows, pileGroups } from '../model/pileGroups.js'
     import { MediaQuery } from 'svelte/reactivity'
@@ -127,9 +128,7 @@
         const partner = shownInPlay.cards.find((cardId) => cardId !== shownInPlay.played)
         return at(shownInPlay.played) < at(partner) ? -JOINED_LEAN : JOINED_LEAN
     })
-    // The radius of the coin laid on them, in the units of a card 140 wide.
-    const JOINED_COIN = 40
-    const shed = $derived(shownInPlay.joined ? session.handMotion.shedCoin : undefined)
+    const joined = $derived(shownInPlay.joined !== undefined)
     const arcOf = (offset: number) => (offset * offset - ((slots.length - 1) / 2) ** 2) * DROP
     // Cards in play that did not come from the hand, turned over or copied. They lie upright on
     // the card played from the hand, the cards under them splayed out to the left, SPLAY degrees
@@ -655,7 +654,7 @@
                                         letter={out || !acting
                                             ? undefined
                                             : session.cardLetter(cardId)}
-                                        shed={out ? shed : undefined}
+                                        coinless={out && joined}
                                         onclick={() => {
                                             if (session.lookingAtOtherHand) return
                                             if (out) session.tapDiscard(cardId)
@@ -677,25 +676,30 @@
                                                     indices={session.cornerNumbers}
                                                     choosable={offeredInPlay(above)}
                                                     offered={offeredInPlay(above)}
-                                                    {shed}
+                                                    coinless={joined}
                                                     onclick={() => session.tapDiscard(above)}
                                                 />
                                             </div>
                                         {/each}
                                         {#if shownInPlay.joined}
-                                            <svg
-                                                class="joined-coin"
-                                                viewBox="{-JOINED_COIN} {-JOINED_COIN} {2 *
-                                                    JOINED_COIN} {2 * JOINED_COIN}"
-                                                aria-hidden="true"
-                                                {@attach session.handMotion.coinOfJoined}
-                                            >
-                                                <PowerCoin
-                                                    kind={shownInPlay.joined}
-                                                    r={JOINED_COIN}
-                                                    thickness={coinLook.thickness * 0.6}
-                                                />
-                                            </svg>
+                                            <JoinedCoins
+                                                kind={shownInPlay.joined}
+                                                cards={[
+                                                    {
+                                                        cardId,
+                                                        lean: joinedLean,
+                                                        place: session.coinPlaceInHand(
+                                                            cardId,
+                                                            false
+                                                        )
+                                                    },
+                                                    ...extras.map((above) => ({
+                                                        cardId: above,
+                                                        lean: -joinedLean,
+                                                        place: 'hand' as const
+                                                    }))
+                                                ]}
+                                            />
                                         {/if}
                                     {/if}
                                 </div>
@@ -987,16 +991,6 @@
     .slot.away {
         width: var(--ct-card-width);
         pointer-events: none;
-    }
-
-    /* Laid where the two cards overlap, about the middle of each. */
-    .joined-coin {
-        position: absolute;
-        top: 46%;
-        left: 50%;
-        width: calc(100% * 80 / 144);
-        translate: -50% -50%;
-        overflow: visible;
     }
 
     .discards {

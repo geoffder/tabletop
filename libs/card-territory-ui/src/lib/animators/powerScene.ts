@@ -4,21 +4,35 @@ import type { CardLayout } from '../board/geometry.js'
 import type { PlacedPiece } from '../board/placement.js'
 import type { TablePyramid, TableTerritory } from '../board/tableBoard.js'
 import type { BoardView } from '../board/view.js'
+import type { RocketFlight } from './rocket.js'
 import { TEMPO } from './tempo.js'
+import type { DrawnEffect } from './effects/drawnEffect.js'
 import type { Charge, Outline, PowerEffect } from './effects/powerEffects.svelte.js'
 
 // How long a pyramid takes to move, a pyramid to turn and a card to fly on the board.
 export const MOVE_TIME = 0.42 * TEMPO
 export const TURN_TIME = 0.5 * TEMPO
 export const FLY_TIME = 0.62 * TEMPO
+export const DROP_TIME = 0.3 * TEMPO
+// When a pyramid new to the board lands on it, its card, if any, already there.
+export const LAND_TIME = MOVE_TIME * 0.4 + DROP_TIME
+// How long a pyramid takes to go down through one gate and up through another.
+export const GATE_TIME = 0.8 * TEMPO
 
 // A power's flavour over the board: the effect, the ring each minion that acts flashes, the
-// pyramid a blow shatters, and the card it lands, whose flight the flavour waits for.
+// pyramid a blow shatters, and the card it lands, whose flight the flavour waits for. A title's
+// own flavour may play over the effect (`extra`), and a pyramid may go through a gate rather than
+// cross the table, or appear where it stands, `at` seconds in, rather than drop there.
 export type PowerShow = {
     effect?: PowerEffect
+    extra?: DrawnEffect
     charges: Charge[]
     shattered?: number
     landing?: number
+    gated?: number
+    // A standing pyramid flown to its space like a rocket (rocket.ts).
+    rocket?: RocketFlight
+    appears?: { pieceId: number; at: number }
 }
 
 // A change on the board as a title's power flavour reads it: the states before and after, every

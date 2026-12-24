@@ -2,7 +2,8 @@ import { tick } from 'svelte'
 import type { Attachment } from 'svelte/attachments'
 import { prefersReducedMotion } from 'svelte/motion'
 import { gsap } from 'gsap'
-import type { GameAction } from '@tabletop/common'
+import type { GameAction, Point } from '@tabletop/common'
+import { COLLISION, type CollisionParts, drawCollision, type FlyingCoin } from './coinCollision.js'
 import type { InPlay, TableState } from '../model/tableSession.svelte.js'
 import type { CardFlights } from './cardFlights.svelte.js'
 import { type Flight, type Spot, type SpotOf, spotOfFace, tallShape } from './cardFlights.svelte.js'
@@ -49,10 +50,8 @@ const PASS_GAP = 0.07
 const DRAW_START = 0.14
 const DRAW_GAP = 0.09
 const EASE = 'power2.inOut'
-// The coins of two cards played together fall away, and one is laid on both.
-const SHED = 0.42
-const SHED_GAP = 0.06
-const LAY = 0.3
+// Two cards played together, as drawn, for their coins to crash together.
+type Joining = { parts: CollisionParts; coins: readonly FlyingCoin[]; centre: Point }
 
 type Seen = { spot: Spot; element: HTMLElement; place: HandPlace }
 
@@ -108,50 +107,27 @@ export class HandMotion<U extends TableState = TableState> {
         }
     }
 
-    // Two cards played together lose their own coins (HandCard's `shed`), one coin taking their
-    // place where they overlap: at rest the shed coins are gone and the one coin lies there.
-    private readonly shedCoins = new Set<HTMLElement | SVGElement>()
-    private joinedCoin: HTMLElement | SVGElement | undefined
+    // Two cards played together, whose own coins give way to one.
+    private joined: Joining | undefined
 
-    readonly shedCoin: Attachment<HTMLElement | SVGElement> = (coin) => {
-        this.shedCoins.add(coin)
-        return () => this.shedCoins.delete(coin)
-    }
-
-    readonly coinOfJoined: Attachment<HTMLElement | SVGElement> = (coin) => {
-        this.joinedCoin = coin
+    joining(joining: Joining): () => void {
+        this.joined = joining
         return () => {
-            if (this.joinedCoin === coin) this.joinedCoin = undefined
+            if (this.joined === joining) this.joined = undefined
         }
     }
 
-    // Once the two cards lie together, their coins fall away and the one coin is laid on them.
-    private joinCoins(timeline: gsap.core.Timeline) {
-        const start = timeline.duration()
-        const coins = [...this.shedCoins]
-        coins.forEach((coin, index) => {
-            const at = start + index * SHED_GAP
-            const side = index % 2 === 0 ? -1 : 1
-            this.touched.push(coin)
-            gsap.set(coin, { opacity: 1 })
-            timeline.to(
-                coin,
-                { yPercent: 95, xPercent: side * 14, rotation: side * 80, duration: SHED },
-                at
-            )
-            timeline.to(coin, { opacity: 0, duration: SHED * 0.35, ease: 'none' }, at + SHED * 0.65)
-        })
-        const coin = this.joinedCoin
-        if (!coin) return
-        this.touched.push(coin)
-        gsap.set(coin, { opacity: 0 })
-        const at = start + SHED * 0.6
-        timeline.to(coin, { opacity: 1, duration: LAY * 0.4, ease: 'none' }, at)
-        timeline.fromTo(
-            coin,
-            { scale: 1.9, yPercent: -16 },
-            { scale: 1, yPercent: 0, duration: LAY, ease: 'power2.in' },
-            at
+    // Once the two cards lie together, their coins crash into each other and become the one coin.
+    private collideCoins(timeline: gsap.core.Timeline) {
+        const joined = this.joined
+        if (!joined) return
+        const clock = { t: 0 }
+        const draw = () => drawCollision(joined.parts, joined.coins, joined.centre, clock.t)
+        draw()
+        timeline.to(
+            clock,
+            { t: COLLISION, duration: COLLISION, ease: 'none', onUpdate: draw },
+            timeline.duration()
         )
     }
 
@@ -194,7 +170,7 @@ export class HandMotion<U extends TableState = TableState> {
                 this.session.inPlayOf(state, actions).joined !== undefined
             const { turnState, turnActions } = this.session
             if (joined(turnState, turnActions) && !joined(from, fromActions)) {
-                this.joinCoins(timeline)
+                this.collideCoins(timeline)
             }
             this.local = timeline
             if (timeline.duration() === 0) {

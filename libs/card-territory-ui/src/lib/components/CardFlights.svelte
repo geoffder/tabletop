@@ -62,6 +62,8 @@
         position: absolute;
         top: 0;
         left: 0;
+        /* Until it flies: some never do, their card brought by the board's own flight. */
+        opacity: 0;
         transform-origin: 50% 50%;
         will-change: transform;
     }

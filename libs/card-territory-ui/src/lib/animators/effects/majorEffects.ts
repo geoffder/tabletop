@@ -26,6 +26,14 @@ import {
 //   pyramid it targets, crossing on the way, and each lands in a ring;
 // - Judgement calls: waves of sound rise from its minion, as the cards come back to the hand.
 
+// A pyramid the Devil turns.
+export type Compelled = {
+    at: Point
+    outline: Outline
+    cord?: { from: Point; to: Point }
+    clockwise: boolean
+}
+
 export type MajorEffect =
     | {
           kind: 'compel'
@@ -36,6 +44,8 @@ export type MajorEffect =
           cord?: { from: Point; to: Point }
           clockwise: boolean
           time: number
+          // The others turned with it, for a title whose Devil turns several.
+          others?: Compelled[]
       }
     | { kind: 'beam'; at: Point; outline: Outline; height: number }
     | {
@@ -158,7 +168,7 @@ export function drawMajor(
 ) {
     switch (effect.kind) {
         case 'compel':
-            return drawCompel(effect, t, view, parts, set)
+            return drawCompelled(effect, t, view, parts, set)
         case 'beam':
             return drawBeam(effect, t, view, parts, set)
         case 'lantern':
@@ -170,6 +180,39 @@ export function drawMajor(
         case 'call':
             return drawCall(effect, t, view, parts, set)
     }
+}
+
+// The Devil turning one pyramid, or several at once: each drawn alike, on the same layers.
+function drawCompelled(
+    effect: Extract<MajorEffect, { kind: 'compel' }>,
+    t: number,
+    view: BoardView,
+    parts: Parts,
+    set: SetPart
+) {
+    const drawn = new Map<SVGPathElement, { d: string; opacity: number }>()
+    const gather: SetPart = (part, d, opacity = 1) => {
+        if (!part) return
+        const was = drawn.get(part)
+        drawn.set(part, {
+            d: (was?.d ?? '') + d,
+            opacity: d === '' ? (was?.opacity ?? 0) : Math.max(was?.opacity ?? 0, opacity)
+        })
+    }
+    for (const turned of [effect, ...(effect.others ?? [])]) {
+        drawCompel(
+            { kind: 'compel', time: effect.time, ...pickCompelled(turned) },
+            t,
+            view,
+            parts,
+            gather
+        )
+    }
+    for (const [part, { d, opacity }] of drawn) set(part, d, opacity)
+}
+
+function pickCompelled({ at, outline, cord, clockwise }: Compelled): Compelled {
+    return { at, outline, cord, clockwise }
 }
 
 // The Devil: the cord, then the comet round the pyramid's foot as it turns.

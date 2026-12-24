@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { type Space, SpaceKind } from '@tabletop/card-territory'
+    import { neighbours, type Space, SpaceKind } from '@tabletop/card-territory'
     import type { Point } from '@tabletop/common'
     import { getTableSession } from '../model/tableContext.svelte.js'
     import {
@@ -54,13 +54,16 @@
     // coins go with it, drawn with the card under the pyramids.
     const coinsLifted = $derived(animator.shown === undefined)
 
+    // Where the first card goes, the one open space of a bare table.
+    const MIDDLE: Space = { x: 0, y: 0 }
+    const bare = $derived(session.spacesInPlayOf(shown).length === 0)
     const spaces = $derived.by(() => {
-        const inPlay = session.spacesInPlayOf(shown)
+        const inPlay = bare ? [MIDDLE] : session.spacesInPlayOf(shown)
         const known = new Set(inPlay.map(spaceKey))
         return [...inPlay, ...session.markedSpaces.filter((space) => !known.has(spaceKey(space)))]
     })
     const wastelands = $derived(
-        spaces.filter((space) => kindOn(shownBoard, space) === SpaceKind.Wasteland)
+        bare ? spaces : spaces.filter((space) => kindOn(shownBoard, space) === SpaceKind.Wasteland)
     )
     const pieces = $derived(session.placedPieces(shown, { memory: session.layouts, learn: true }))
     // A pyramid hopping over others is drawn above them until it lands.
@@ -241,12 +244,16 @@
     const bounds = $derived.by(() => {
         const occupied = new Set(pieces.map(({ pyramid }) => spaceKey(pyramid)))
         const needed = new Set(marking ? session.markedSpaces.map((space) => spaceKey(space)) : [])
-        const held = spaces.filter(
-            (space) =>
-                kindOn(shownBoard, space) !== SpaceKind.Wasteland ||
-                occupied.has(spaceKey(space)) ||
-                needed.has(spaceKey(space))
-        )
+        // A bare table is seen as it will be with the first card down, which lands on its outline.
+        const around = bare ? [MIDDLE, ...neighbours(MIDDLE)] : spaces
+        const held = bare
+            ? [MIDDLE]
+            : spaces.filter(
+                  (space) =>
+                      kindOn(shownBoard, space) !== SpaceKind.Wasteland ||
+                      occupied.has(spaceKey(space)) ||
+                      needed.has(spaceKey(space))
+              )
         const core = (held.length > 0 ? held : spaces).map(boxOf)
         const picking = marking ? session.facingFor : undefined
         let fitted = enclosing(core)
@@ -257,7 +264,7 @@
             }
         }
         const reach = { ...fitted }
-        for (const space of spaces) {
+        for (const space of around) {
             const box = boxOf(space)
             reach.left = Math.min(reach.left, Math.max(box.left, fitted.left - PEEK))
             reach.right = Math.max(reach.right, Math.min(box.right, fitted.right + PEEK))
@@ -277,7 +284,7 @@
         if (viewSize && viewSize.width > 0 && viewSize.height > 0) {
             const scale = Math.min(viewSize.width / width, viewSize.height / height)
             const spare = viewSize.height / scale - height - 1
-            const highest = Math.min(...spaces.map((space) => boxOf(space).top))
+            const highest = Math.min(...around.map((space) => boxOf(space).top))
             reach.top -= Math.max(0, Math.min(spare, reach.top - highest))
         }
         return {
@@ -946,6 +953,9 @@
                 <path class="fx-sparks" fill="none" stroke-linecap="round"></path>
                 <path class="fx-bits"></path>
                 <path class="fx-bits-light"></path>
+                <path class="fx-extra-line" fill="none" stroke-linecap="round"></path>
+                <path class="fx-extra"></path>
+                <path class="fx-extra-light"></path>
                 {#each animator.effects.shards as shard (shard.key)}
                     <!-- Placed and moved by the effect alone (effects/powerEffects). -->
                     <polygon
