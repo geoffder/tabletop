@@ -11,7 +11,15 @@ import {
 } from '../../board/pyramid.js'
 import type { BoardView } from '../../board/view.js'
 import { TEMPO } from '../tempo.js'
-import { type DrawnEffect, type Layer, LAYER_CLASS, LAYERS, type Pen } from './drawnEffect.js'
+import {
+    type DrawnEffect,
+    type Ink,
+    type LayBack,
+    type Layer,
+    LAYER_CLASS,
+    LAYERS,
+    type Pen
+} from './drawnEffect.js'
 import {
     BEAM_LEAD,
     drawMajor,
@@ -62,6 +70,9 @@ const DROPS = 0.42 * TEMPO
 const GLOW = 0.6 * TEMPO
 const GLINT = 0.7 * TEMPO
 
+// How wide the board draws a flavour's card backs, before they are sized.
+export const BACK_WIDTH = 140
+
 const WHITE = '#fffaf0'
 const SWORD = POWER_TINTS.sword ?? '#cc3a2c'
 const ROD = POWER_TINTS.rod ?? '#2e9a4a'
@@ -93,6 +104,10 @@ export type PowerEffect =
           piece?: Drawn & { shatter: boolean }
           outline: Outline
           base: Point
+          // Several blades one after another, this long apart, rather than all at once.
+          stagger?: number
+          // How much broader than usual the blades are, to show on pale cards.
+          breadth?: number
       }
     | {
           kind: 'trail'
@@ -113,10 +128,15 @@ export type PowerEffect =
 // How long the board waits before it moves for an effect: a sword's blade flies, and the
 // Hierophant's beam comes down, before the pyramid under it changes.
 export function leadOf(effect: PowerEffect | undefined): number {
-    if (effect?.kind === 'strike') return STRIKE
+    if (effect?.kind === 'strike') return strikeLead(effect)
     if (effect?.kind === 'beam') return BEAM_LEAD
     if (effect?.kind === 'drawn') return effect.lead ?? 0
     return 0
+}
+
+// When the last of a sword's blades lands.
+function strikeLead({ from, stagger = 0 }: Extract<PowerEffect, { kind: 'strike' }>): number {
+    return STRIKE + Math.max(0, from.length - 1) * stagger
 }
 
 // A minion flashing its suit's ring as it acts.
@@ -142,6 +162,12 @@ export class PowerEffects {
     // Whether the layers are drawn, and the shards and chips of the step about to play.
     drawn = $state(false)
     shards: Shard[] = $state([])
+    // The card backs of the flavour about to play, and their nodes.
+    backs: readonly { edge?: string }[] = $state([])
+    private readonly backNodes = new Map<number, SVGGElement>()
+    // Its own inks, those under the backs and those over them, by number.
+    inks: readonly { ink: Ink; index: number; over: boolean }[] = $state([])
+    private readonly inkNodes = new Map<number, SVGPathElement>()
     private under: SVGGElement | undefined
     private over: SVGGElement | undefined
     private readonly shardNodes = new Map<number, SVGPolygonElement>()
@@ -173,10 +199,48 @@ export class PowerEffects {
         }
     }
 
+    ink(index: number): Attachment<SVGPathElement> {
+        return (node) => {
+            this.inkNodes.set(index, node)
+            return () => {
+                if (this.inkNodes.get(index) === node) this.inkNodes.delete(index)
+            }
+        }
+    }
+
+    back(index: number): Attachment<SVGGElement> {
+        return (node) => {
+            node.setAttribute('opacity', '0')
+            this.backNodes.set(index, node)
+            return () => {
+                if (this.backNodes.get(index) === node) this.backNodes.delete(index)
+            }
+        }
+    }
+
+    private readonly layBack: LayBack = (index, laid) => {
+        const node = this.backNodes.get(index)
+        if (!node) return
+        node.setAttribute('opacity', String(laid ? (laid.opacity ?? 1) : 0))
+        if (!laid) return
+        const { x, y, width, turn } = laid
+        node.setAttribute(
+            'transform',
+            `translate(${round(x)} ${round(y)}) rotate(${round(turn)}) scale(${(width / BACK_WIDTH).toFixed(3)})`
+        )
+    }
+
     // Draws the layers for an effect about to play, and the shards it throws, before the board
     // draws its next frame.
-    show(effect: PowerEffect | undefined, view: BoardView) {
+    show(effect: PowerEffect | undefined, view: BoardView, extra?: DrawnEffect) {
         this.drawn = true
+        const own = extra ?? (effect?.kind === 'drawn' ? effect : undefined)
+        this.backs = own?.backs ?? []
+        this.inks = (own?.inks ?? []).map((ink, index) => ({
+            ink,
+            index,
+            over: index >= (own?.backsAt ?? Infinity)
+        }))
         const piece = effect?.kind === 'strike' ? effect.piece : undefined
         this.shards = !piece ? [] : piece.shatter ? shardsOf(piece, view) : chipsOf(piece, view)
     }
@@ -184,8 +248,11 @@ export class PowerEffects {
     clear() {
         this.drawn = false
         this.shards = []
+        this.backs = []
+        this.inks = []
         for (const node of [this.under, this.over]) {
-            for (const part of node?.querySelectorAll('path') ?? []) part.setAttribute('d', '')
+            for (const part of node?.querySelectorAll('path[class^="fx-"]') ?? [])
+                part.setAttribute('d', '')
         }
     }
 
@@ -245,7 +312,7 @@ export class PowerEffects {
             paint(parts.wide, { stroke: SWORD })
             paint(parts.line, { stroke: WHITE })
             const flights = this.flightsOf(effect)
-            length = STRIKE + Math.max(BURST, SPARKS, flights.length > 0 ? SHARDS : 0)
+            length = strikeLead(effect) + Math.max(BURST, SPARKS, flights.length > 0 ? SHARDS : 0)
             draw = (t) => {
                 this.drawStrike(effect, flights, t, view, parts, set)
             }
@@ -293,7 +360,8 @@ export class PowerEffects {
             return part ?? null
         }
         const pen: Pen = (layer, d, opacity = 1, width) => {
-            const part = layerOf(layer)
+            const part =
+                typeof layer === 'number' ? (this.inkNodes.get(layer) ?? null) : layerOf(layer)
             set(part, d, opacity)
             if (width !== undefined) part?.setAttribute('stroke-width', String(width))
         }
@@ -311,7 +379,7 @@ export class PowerEffects {
         if (effect?.kind === 'drawn') {
             paintDrawn(effect)
             length = effect.length
-            draw = (t) => effect.draw(t, pen, view)
+            draw = (t) => effect.draw(t, pen, view, this.layBack)
         }
         if (extra) {
             paintDrawn(extra)
@@ -322,7 +390,7 @@ export class PowerEffects {
         const frame = () => {
             drawCharges(clock.t)
             draw(clock.t)
-            extra?.draw(clock.t, pen, view)
+            extra?.draw(clock.t, pen, view, this.layBack)
         }
         timeline.to(
             clock,
@@ -369,21 +437,28 @@ export class PowerEffects {
     ) {
         // Each blade flies from its minion, a streak tapering back from its edge, and sinks into
         // what it strikes.
-        const flying = t / STRIKE
+        const lead = strikeLead(effect)
+        const { breadth = 1 } = effect
         let blades = ''
         let glows = ''
-        for (const from of effect.from) {
-            if (flying >= 1.35) break
+        let landed = ''
+        for (const [index, from] of effect.from.entries()) {
+            const flying = (t - index * (effect.stagger ?? 0)) / STRIKE
+            const hit = (flying - 1) * 1.4
+            if (index < effect.from.length - 1 && hit > 0 && hit < 1) {
+                landed += starPath(effect.to, 9 + 15 * hit, 3 * (1 - hit), 6, index)
+            }
+            if (flying <= 0 || flying >= 1.35) continue
             const head = Math.min(1, easeIn(Math.min(1, flying)))
             const tail = Math.max(
                 0,
                 Math.min(1, flying > 1 ? 0.55 + (flying - 1) * 1.3 : head - 0.55)
             )
             if (tail >= head) continue
-            blades += streak(from, effect.to, tail, head, 5)
-            glows += streak(from, effect.to, Math.max(0, tail - 0.1), head, 12)
+            blades += streak(from, effect.to, tail, head, 5 * breadth)
+            glows += streak(from, effect.to, Math.max(0, tail - 0.1), head, 12 * breadth)
         }
-        const after = t - STRIKE
+        const after = t - lead
         // The burst where it lands: a star of light, ringed on the table.
         const burst = after / BURST
         let star = ''
@@ -394,12 +469,16 @@ export class PowerEffects {
             flare = starPath(effect.to, reach * 1.35, reach * 0.4, 8, burst * 0.6)
         }
         // The cut: a crescent swept across what it strikes, as the blade lands.
-        const cut = (t - STRIKE * 0.7) / SLASH
+        const cut = (after + STRIKE * 0.3) / SLASH
         const reach = effect.piece ? 26 : 46
         const slash = crescent(effect.to, reach, cut, 10)
         const slashGlow = crescent(effect.to, reach, cut, 22)
-        set(parts.core, blades + star + slash, burst > 0 ? 1 - burst ** 2 : 1)
-        set(parts.glow, glows + flare + slashGlow, 0.55 * (burst > 0 ? 1 - burst : 1))
+        set(parts.core, blades + landed + star + slash, burst > 0 ? 1 - burst ** 2 : 1)
+        set(
+            parts.glow,
+            glows + flare + slashGlow,
+            Math.min(0.95, 0.55 * breadth) * (burst > 0 ? 1 - burst : 1)
+        )
         const ring =
             burst > 0 && burst < 1
                 ? loop(effect.base, effect.outline, view, 6 + 30 * easeOut(burst))

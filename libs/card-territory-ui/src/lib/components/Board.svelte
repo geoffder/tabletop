@@ -25,7 +25,11 @@
     import { coinEdgePath } from './PowerCoin.svelte'
     import { pieceMark } from '../board/marks.js'
     import { snapOf } from '../board/snap.js'
+    import CardBack from './CardBack.svelte'
     import CardDrawing from './CardDrawing.svelte'
+    import { BACK_WIDTH } from '../animators/effects/powerEffects.svelte.js'
+    import { backLook } from '../board/cardBacks.js'
+    import { cardRules } from '../board/cardRules.js'
     import Pyramid from './Pyramid.svelte'
     import FacingPicker from './FacingPicker.svelte'
     import SpaceLetter from './SpaceLetter.svelte'
@@ -508,6 +512,40 @@
 </script>
 
 <!-- A tap here on nothing choosable is caught by the table round the board, which lets go. -->
+<!-- A flavour's own shapes, under its card backs or over them, each drawn by the effect alone. -->
+{#snippet inks(over: boolean)}
+    {#each animator.effects.inks.filter((each) => each.over === over) as { ink, index } (index)}
+        {@const shade = typeof ink.fill === 'object' ? ink.fill : undefined}
+        {#if shade}
+            {@const angle = (shade.angle * Math.PI) / 180}
+            <linearGradient
+                id="{ids}-ink-{index}"
+                x1={0.5 - Math.cos(angle) / 2}
+                y1={0.5 - Math.sin(angle) / 2}
+                x2={0.5 + Math.cos(angle) / 2}
+                y2={0.5 + Math.sin(angle) / 2}
+            >
+                {#each shade.stops as [at, color] (at)}
+                    <stop offset={at} stop-color={color}></stop>
+                {/each}
+            </linearGradient>
+        {/if}
+        <path
+            class="fx-ink"
+            fill={shade
+                ? `url(#${ids}-ink-${index})`
+                : typeof ink.fill === 'string'
+                  ? ink.fill
+                  : 'none'}
+            stroke={ink.stroke ?? 'none'}
+            stroke-width={ink.width ?? 1}
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            {@attach animator.effects.ink(index)}
+        ></path>
+    {/each}
+{/snippet}
+
 <div class="tap-off" {@attach animator.attach}>
     <svg
         class="board"
@@ -855,7 +893,7 @@
                     (session.selectedPiece === piece.pyramid.id ||
                         session.markedMinion === piece.pyramid.id)}
                 <g transform="translate({piece.at.x} {piece.at.y})">
-                    {#if target || chosen}
+                    {#if (target || chosen) && !animator.turning.has(piece.pyramid.id)}
                         {@const margin = choiceMargins.get(piece.pyramid.id) ?? MARK_MARGIN}
                         {@const mark = markPoints(piece, margin)}
                         {@const outer =
@@ -953,6 +991,28 @@
                 <path class="fx-sparks" fill="none" stroke-linecap="round"></path>
                 <path class="fx-bits"></path>
                 <path class="fx-bits-light"></path>
+                {@render inks(false)}
+                {#each animator.effects.backs as { edge }, index (index)}
+                    <!-- Placed and moved by the effect alone (effects/powerEffects). -->
+                    <g class="fx-back" {@attach animator.effects.back(index)}>
+                        <CardBack
+                            width={BACK_WIDTH}
+                            height={cardRules.tallLong}
+                            look={backLook(session.faces)}
+                        />
+                        <rect
+                            x={-BACK_WIDTH / 2}
+                            y={-cardRules.tallLong / 2}
+                            width={BACK_WIDTH}
+                            height={cardRules.tallLong}
+                            rx="9"
+                            fill="none"
+                            stroke={edge ?? '#241a10'}
+                            stroke-width={edge ? 15 : 6}
+                        ></rect>
+                    </g>
+                {/each}
+                {@render inks(true)}
                 <path class="fx-extra-line" fill="none" stroke-linecap="round"></path>
                 <path class="fx-extra"></path>
                 <path class="fx-extra-light"></path>

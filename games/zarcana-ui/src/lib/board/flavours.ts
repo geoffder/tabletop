@@ -5,10 +5,15 @@ import {
     FLY_TIME,
     fx,
     GATE_TIME,
+    type Ink,
     LAND_TIME,
     MOVE_TIME,
     type Outline,
-    TEMPO
+    plasticColor,
+    type PyramidColor,
+    type Shade,
+    TEMPO,
+    type Vec3
 } from '@tabletop/card-territory-ui'
 
 // The flavours of the powers only Zarcana has, each after its card's picture, drawn as the shared
@@ -85,21 +90,120 @@ function crescentMoon(at: Point, r: number, turn = -0.35): string {
     )
 }
 
-// A small upright card, `size` tall.
-function cardShape(at: Point, size: number, turn: number): string {
-    if (size <= 0.5) return ''
-    const w = size * 0.3
-    const h = size * 0.5
-    const cos = Math.cos(turn)
-    const sin = Math.sin(turn)
-    return polygon(
-        [
-            [-w, -h],
-            [w, -h],
-            [w, h],
-            [-w, h]
-        ].map(([x = 0, y = 0]) => ({ x: at.x + x * cos - y * sin, y: at.y + x * sin + y * cos }))
-    )
+// Gold, lit from above: a face of it, and one in shade.
+const GOLD: Shade = {
+    angle: 90,
+    stops: [
+        [0, '#fff3b0'],
+        [0.3, '#f8cf3f'],
+        [0.68, '#dd9a1a'],
+        [1, '#a8650c']
+    ]
+}
+const GOLD_BAR: Shade = {
+    angle: 90,
+    stops: [
+        [0, '#c9860f'],
+        [0.28, '#ffe98a'],
+        [0.6, '#eab02a'],
+        [1, '#94560a']
+    ]
+}
+const GOLD_EDGE = '#5a3306'
+
+// A crown `size` from its middle to its side: five points tipped with pearls, over a red lining, on
+// a band set with jewels.
+type Crown = { gold: string; lining: string; pearls: string; band: string; jewels: string }
+const CROWN_INKS: Record<keyof Crown, Ink> = {
+    lining: {
+        fill: {
+            angle: 90,
+            stops: [
+                [0, '#d8323c'],
+                [1, '#6d0d1a']
+            ]
+        },
+        stroke: '#4d0a12',
+        width: 1.3
+    },
+    gold: { fill: GOLD, stroke: GOLD_EDGE, width: 1.6 },
+    band: { fill: GOLD_BAR, stroke: GOLD_EDGE, width: 1.4 },
+    pearls: {
+        fill: {
+            angle: 90,
+            stops: [
+                [0, '#ffffff'],
+                [1, '#cfc4b4']
+            ]
+        },
+        stroke: GOLD_EDGE,
+        width: 1.1
+    },
+    jewels: {
+        fill: {
+            angle: 60,
+            stops: [
+                [0, '#ff8c96'],
+                [0.5, '#d81e36'],
+                [1, '#7c0618']
+            ]
+        },
+        stroke: '#4d0a12',
+        width: 0.9
+    }
+}
+const CROWN_PARTS = ['lining', 'gold', 'band', 'pearls', 'jewels'] as const
+
+function crown(at: Point, size: number, turn = 0): Crown {
+    const place = (x: number, y: number) => ({
+        x: at.x + (x * Math.cos(turn) - y * Math.sin(turn)) * size,
+        y: at.y + (x * Math.sin(turn) + y * Math.cos(turn)) * size
+    })
+    const tips: [number, number][] = [
+        [-1.04, -0.42],
+        [-0.56, -0.66],
+        [0, -0.86],
+        [0.56, -0.66],
+        [1.04, -0.42]
+    ]
+    const dips: [number, number][] = [
+        [-0.72, -0.02],
+        [-0.26, -0.06],
+        [0.26, -0.06],
+        [0.72, -0.02]
+    ]
+    const bow = (x: number) => 0.13 * (1 - (x / 0.82) ** 2)
+    const curve = (y: number) => [-0.82, -0.42, 0, 0.42, 0.82].map((x) => place(x, y + bow(x)))
+    const points = tips.flatMap((tip, index) => {
+        const dip = dips[index]
+        return dip ? [place(...tip), place(...dip)] : [place(...tip)]
+    })
+    const jewel = (x: number, r: number) => {
+        const { x: cx, y: cy } = place(x, 0.46 + bow(x))
+        return polygon([
+            { x: cx, y: cy - r * size },
+            { x: cx + r * size * 1.15, y: cy },
+            { x: cx, y: cy + r * size },
+            { x: cx - r * size * 1.15, y: cy }
+        ])
+    }
+    return {
+        gold: polygon([...points, ...curve(0.4).reverse()]),
+        band: polygon([...curve(0.28), ...curve(0.64).reverse()]),
+        lining: polygon([
+            place(-0.8, 0.3),
+            place(-0.74, -0.24),
+            place(-0.3, -0.42),
+            place(0.3, -0.42),
+            place(0.74, -0.24),
+            place(0.8, 0.3)
+        ]),
+        pearls: tips
+            .map(([x, y]) => place(x, y))
+            .map(({ x, y }) => dot(x, y, size * 0.13))
+            .join(''),
+        jewels: jewel(-0.48, 0.09) + jewel(0, 0.12) + jewel(0.48, 0.09)
+    }
 }
 
 // The Lovers: two lights, rose and gold, wind down round each other and meet where the pyramid
@@ -225,12 +329,115 @@ export function hangedMan(at: Point, outline: Outline): DrawnEffect {
     }
 }
 
-// The Tower: lightning out of the sky onto the card, forking as it strikes, and the stones thrown.
+// A tongue of flame `size` tall over its foot, its tip licking about; `share` of it, for the hotter
+// flames within.
+function flame(foot: Point, size: number, share: number, sway: number): string {
+    if (size * share <= 0.6) return ''
+    const STEPS = 11
+    const side = (sign: number) =>
+        Array.from({ length: STEPS + 1 }, (_, step) => {
+            const v = step / STEPS
+            const width = Math.sin(Math.PI * Math.min(1, v * 0.86 + 0.14) ** 0.62) * (1 - v) ** 0.45
+            const bend = Math.sin(v * 4.2 + sway) * v ** 1.4 * 0.24
+            return {
+                x: foot.x + (sign * width * 0.34 + bend) * size * share,
+                y: foot.y - (v * share + (1 - share) * 0.12) * size
+            }
+        })
+    return polygon([...side(-1), ...side(1).reverse()])
+}
+
+// Fire, from its red edge to its white heart: how much of a flame each is.
+const FIRE = [
+    { ink: { fill: '#ffb84a' }, share: 1.28, opacity: 0.28 },
+    { ink: { fill: '#e8391a', stroke: '#8c1a08', width: 1 }, share: 1, opacity: 1 },
+    { ink: { fill: '#ff8a1c' }, share: 0.76, opacity: 1 },
+    { ink: { fill: '#ffd23f' }, share: 0.53, opacity: 1 },
+    { ink: { fill: '#fffbe0' }, share: 0.29, opacity: 0.95 }
+] as const
+
+// A block of masonry thrown through the air: its faces towards the viewer, lit from above.
+type Block = {
+    half: Vec3
+    velocity: Vec3
+    height: number
+    axis: Vec3
+    spin: number
+    start: number
+    from: Point
+}
+
+const LIGHT: Vec3 = normalize([-0.45, -0.35, 0.82])
+const CUBE = [
+    [0, 1, 2],
+    [1, 2, 0],
+    [2, 0, 1]
+] as const
+
+function turned([x, y, z]: Vec3, [a, b, c]: Vec3, angle: number): Vec3 {
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    const along = (x * a + y * b + z * c) * (1 - cos)
+    return [
+        x * cos + (b * z - c * y) * sin + a * along,
+        y * cos + (c * x - a * z) * sin + b * along,
+        z * cos + (a * y - b * x) * sin + c * along
+    ]
+}
+
+// Its faces by how they are lit: bright, plain, in shade.
+function blockFaces(
+    block: Block,
+    at: Point,
+    height: number,
+    angle: number,
+    share: number,
+    view: BoardView
+): [string, string, string] {
+    const faces: [string, string, string] = ['', '', '']
+    for (const [axis, u, v] of CUBE) {
+        for (const side of [-1, 1]) {
+            const point = (us: number, vs: number): Vec3 => {
+                const corner: [number, number, number] = [0, 0, 0]
+                corner[axis] = side * block.half[axis] * share
+                corner[u] = us * block.half[u] * share
+                corner[v] = vs * block.half[v] * share
+                return turned(corner, block.axis, angle)
+            }
+            const outward: [number, number, number] = [0, 0, 0]
+            outward[axis] = side
+            const normal = turned(outward, block.axis, angle)
+            const seen = normal.reduce(
+                (sum, value, index) => sum + value * (view.toViewer[index] ?? 0),
+                0
+            )
+            if (seen <= 0) continue
+            const lit = normal.reduce((sum, value, index) => sum + value * (LIGHT[index] ?? 0), 0)
+            const corners = [point(-1, -1), point(1, -1), point(1, 1), point(-1, 1)].map(
+                ([x, y, z]) => ({
+                    x: at.x + x,
+                    y: at.y - y * view.tilt - (z + height) * view.rise
+                })
+            )
+            faces[lit > 0.5 ? 0 : lit > -0.05 ? 1 : 2] += polygon(corners)
+        }
+    }
+    return faces
+}
+
+function normalize([x, y, z]: Vec3): Vec3 {
+    const length = Math.hypot(x, y, z) || 1
+    return [x / length, y / length, z / length]
+}
+
+// The Tower, as on its card: lightning strikes, the tower's stones fly and tumble across the table,
+// its crown is knocked off the top, and flames fall.
 const BOLT = 0.13 * TEMPO
 export function tower(at: Point, outline: Outline): DrawnEffect {
-    const AFTER = 0.75 * TEMPO
-    const reach = outlineReach(outline)
+    const AFTER = 1.05 * TEMPO
+    const GRAVITY = 1050
     const random = fx.seeded(Math.round(at.x * 7 + at.y * 13) + 41)
+    const between = (low: number, high: number) => low + (high - low) * random()
     const forked = (from: Point, to: Point, steps: number, wild: number): Point[] =>
         Array.from({ length: steps + 1 }, (_, step) => {
             const along = step / steps
@@ -240,8 +447,10 @@ export function tower(at: Point, outline: Outline): DrawnEffect {
                 y: from.y + (to.y - from.y) * along
             }
         })
-    const sky = { x: at.x + 46, y: at.y - 330 }
-    const bolts = [forked(sky, at, 9, 62), forked({ x: at.x - 30, y: at.y - 330 }, at, 9, 70)]
+    const bolts = [
+        forked({ x: at.x + 46, y: at.y - 330 }, at, 9, 62),
+        forked({ x: at.x - 30, y: at.y - 330 }, at, 9, 70)
+    ]
     const forks = bolts.map((bolt) =>
         [3, 5, 6].map((joint, index) => {
             const from = bolt[joint] ?? at
@@ -249,29 +458,74 @@ export function tower(at: Point, outline: Outline): DrawnEffect {
             return forked(from, { x: from.x + side * (46 + 20 * random()), y: from.y + 62 }, 4, 26)
         })
     )
-    const stones = Array.from({ length: 14 }, () => ({
-        angle: random() * Math.PI * 2,
-        far: 34 + 74 * random(),
-        up: 60 + 90 * random(),
-        size: 6 + 8 * random(),
-        turn: random() * 6
+    const BLOCKS = 13
+    const blocks: Block[] = Array.from({ length: BLOCKS }, (_, index) => {
+        const angle = (index / BLOCKS) * Math.PI * 2 + between(-0.25, 0.25)
+        const speed = between(70, 270)
+        const size = index < 5 ? between(11, 16) : between(5, 10)
+        return {
+            half: [size, size * between(0.6, 0.85), size * between(0.5, 0.75)],
+            velocity: [Math.cos(angle) * speed, Math.sin(angle) * speed, between(190, 430)],
+            height: between(4, 44),
+            axis: normalize([between(-1, 1), between(-1, 1), between(-0.6, 0.6)]),
+            spin: between(5, 13) * (random() < 0.5 ? -1 : 1),
+            start: between(0, 6),
+            from: { x: at.x + Math.cos(angle) * 16, y: at.y - Math.sin(angle) * 11 }
+        }
+    })
+    // Flames falling as on the card, and more left burning a moment where the tower stood.
+    const falling = Array.from({ length: 10 }, () => ({
+        x: between(-108, 108),
+        top: between(80, 195),
+        start: between(0, 0.32),
+        size: between(23, 36),
+        phase: between(0, 6)
     }))
+    const burning = Array.from({ length: 7 }, (_, index) => ({
+        x: (index - 3) * 19 + between(-6, 6),
+        y: between(-10, 18),
+        start: between(0.02, 0.12),
+        size: between(30, 52),
+        phase: between(0, 6)
+    }))
+    // Where a block is `s` seconds after it is thrown: up and down, a lower bounce, then sliding.
+    const thrown = ({ velocity, height }: Block, s: number) => {
+        const [vx, vy, vz] = velocity
+        const lands = (vz + Math.sqrt(vz * vz + 2 * GRAVITY * height)) / GRAVITY
+        const again = (0.62 * vz) / GRAVITY
+        const flown = Math.min(s, lands) + 0.5 * Math.min(Math.max(0, s - lands), again)
+        const slid = 0.16 * (1 - Math.exp(-7 * Math.max(0, s - lands - again)))
+        const hop = s - lands
+        return {
+            x: vx * (flown + slid),
+            y: vy * (flown + slid),
+            z:
+                s < lands
+                    ? height + vz * s - 0.5 * GRAVITY * s * s
+                    : hop < again
+                      ? 0.31 * vz * hop - 0.5 * GRAVITY * hop * hop
+                      : 0,
+            turns: flown + slid
+        }
+    }
     return {
         kind: 'drawn',
         length: BOLT + AFTER,
         lead: BOLT,
         paints: {
             wash: { fill: '#ffd34d' },
-            wide: { stroke: '#ff8a1f' },
+            wide: { fill: '#d8cfbf', stroke: '#8d8474', width: 1.2 },
             line: { stroke: '#fff3c0' },
             glow: { fill: '#ffdf6b' },
             core: { stroke: '#ffc928', width: 13 },
             sparks: { stroke: '#fffdf0', width: 5 },
-            bits: { fill: '#6d6674', stroke: '#1d1a22', width: 1 },
-            bitsLight: { fill: '#ff9b2e', stroke: '#7a2b05', width: 0.8 }
+            bits: { fill: '#8f8475', stroke: '#241f1a', width: 1.2 },
+            bitsLight: { fill: '#c9bda8', stroke: '#241f1a', width: 1.2 },
+            extra: { fill: '#574e44', stroke: '#241f1a', width: 1.2 }
         },
+        inks: [...CROWN_PARTS.map((part) => CROWN_INKS[part]), ...FIRE.map(({ ink }) => ink)],
         draw(t, pen, view) {
-            // Down in a flash, then twice more, each fainter, by another way.
+            // Down in a flash, then again by another way, fainter.
             const after = t - BOLT
             const down = through(t, 0, BOLT)
             const flicker = after < 0 ? 0 : Math.floor(after / (0.07 * TEMPO))
@@ -291,92 +545,139 @@ export function tower(at: Point, outline: Outline): DrawnEffect {
                 lit ? starPath(at, 44 + 60 * easeOut(u), 20 + 16 * u, 9, 0.3) : '',
                 0.8 * (1 - u) ** 1.4
             )
-            const ring = lit ? loop(at, outline, view, 6 + 52 * easeOut(u)) : ''
-            pen('wide', ring, 0.6 * (1 - u), 9)
-            pen('line', ring, 1 - u, 3)
-            let stone = ''
-            let flame = ''
-            const v = after / AFTER
-            if (v > 0 && v < 1) {
-                stones.forEach(({ angle, far, up, size, turn }, index) => {
-                    const from = onTable(at, reach * 0.25 + far * easeOut(v), angle, view)
-                    const high = Math.max(0, up * 4 * v * (1 - v * 1.15)) * view.rise
-                    const place = { x: from.x, y: from.y - high }
-                    const shrink = size * (1 - through(v, 0.75, 0.25))
-                    if (index % 3 === 0) flame += dot(place.x, place.y, shrink * 0.8)
-                    else {
-                        stone += polygon(
-                            [0, 1, 2, 3, 4].map((corner) => {
-                                const a = turn + v * 7 + (corner / 5) * Math.PI * 2
-                                const r = shrink * (corner % 2 ? 0.8 : 1.1)
-                                return {
-                                    x: place.x + r * Math.cos(a),
-                                    y: place.y + r * Math.sin(a)
-                                }
-                            })
-                        )
-                    }
-                })
+            pen('line', lit ? loop(at, outline, view, 6 + 52 * easeOut(u)) : '', 1 - u, 3)
+
+            // Dust rolling out over the table.
+            const settling = through(after, 0, 0.75 * TEMPO)
+            let dust = ''
+            for (let index = 0; index < 18 && after > 0 && settling < 1; index++) {
+                const angle = (index / 18) * Math.PI * 2 + (index % 2) * 0.2
+                const out = (index % 3 === 0 ? 62 : 92) * easeOut(settling) + 18
+                const puff = onTable(at, out, angle, view)
+                dust += dot(
+                    puff.x,
+                    puff.y - 8 * settling,
+                    (8 + 4 * (index % 3)) * Math.min(1, settling * 7) * (1 - easeIn(settling))
+                )
             }
-            pen('bits', stone)
-            pen('bitsLight', flame)
+            pen('wide', dust, 0.85)
+
+            const v = after / AFTER
+            const flying = v > 0 && v < 1
+            const share = 1 - easeIn(through(v, 0.8, 0.2))
+            const faces: [string, string, string] = ['', '', '']
+            if (flying) {
+                for (const block of blocks) {
+                    const { x, y, z, turns } = thrown(block, after)
+                    const place = { x: block.from.x + x, y: block.from.y - y * view.tilt }
+                    const low = Math.max(z, block.half[2] * share)
+                    blockFaces(
+                        block,
+                        place,
+                        low,
+                        block.start + block.spin * turns,
+                        share,
+                        view
+                    ).forEach((face, index) => (faces[index] = (faces[index] ?? '') + face))
+                }
+            }
+            pen('bitsLight', faces[0])
+            pen('bits', faces[1])
+            pen('extra', faces[2])
+
+            // The crown off the tower's top, end over end.
+            const tossed = through(after, 0, 0.8 * TEMPO)
+            const top = {
+                x: at.x + 118 * tossed,
+                y: at.y - (70 + 300 * tossed * (1 - tossed * 1.12)) * Math.max(0.35, view.rise)
+            }
+            const off = crown(top, 21 * (1 - easeIn(through(tossed, 0.82, 0.18))), tossed * 7.5)
+            CROWN_PARTS.forEach((part, index) => pen(index, flying && tossed < 1 ? off[part] : ''))
+
+            const fires = [
+                ...falling.flatMap(({ x, top, start, size, phase }) => {
+                    const w = through(after, start * TEMPO, 0.62 * TEMPO)
+                    if (w <= 0 || w >= 1) return []
+                    return [
+                        {
+                            foot: {
+                                x: at.x + x + 6 * Math.sin(w * 8 + phase),
+                                y: at.y - top * (1 - easeIn(w)) * Math.max(0.5, view.rise)
+                            },
+                            size: size * Math.min(1, w * 5) * (1 - easeIn(through(w, 0.7, 0.3))),
+                            sway: t * 17 + phase
+                        }
+                    ]
+                }),
+                ...burning.flatMap(({ x, y, start, size, phase }) => {
+                    const w = through(after, start * TEMPO, 0.8 * TEMPO)
+                    if (w <= 0 || w >= 1) return []
+                    const flicker = 0.88 + 0.12 * Math.sin(t * 31 + phase)
+                    return [
+                        {
+                            foot: { x: at.x + x, y: at.y + y * view.tilt },
+                            size: size * Math.min(1, w * 6) * (1 - easeIn(w)) * flicker,
+                            sway: t * 14 + phase
+                        }
+                    ]
+                })
+            ]
+            FIRE.forEach(({ share, opacity }, index) => {
+                pen(
+                    CROWN_PARTS.length + index,
+                    fires.map(({ foot, size, sway }) => flame(foot, size, share, sway)).join(''),
+                    opacity
+                )
+            })
         }
     }
 }
 
 // The Emperor's demand, over his attack: as many cards as he asks for are pulled out of the pyramid
-// struck and drawn to his own, under a crown.
+// struck, gather in a fan over his own under his crown, and are taken in.
 export function levy(from: Point, to: Point, count: number, start: number): DrawnEffect {
-    const EACH = 0.5 * TEMPO
+    const EACH = 0.48 * TEMPO
     const GAP = 0.1 * TEMPO
-    const CROWN = 0.4 * TEMPO
-    const arrive = start + (count - 1) * GAP + EACH
-    const crown = (at: Point, size: number): string => {
-        const teeth = [-1, -0.62, -0.5, 0, 0.5, 0.62, 1]
-        const tops = [-0.55, 0.05, 0, -0.85, 0, 0.05, -0.55]
-        return polygon([
-            { x: at.x - size * 0.8, y: at.y + size * 0.55 },
-            ...teeth.map((x, index) => ({
-                x: at.x + x * size,
-                y: at.y + (tops[index] ?? 0) * size
-            })),
-            { x: at.x + size * 0.8, y: at.y + size * 0.55 }
-        ])
-    }
+    const HOLD = 0.3 * TEMPO
+    const TAKE = 0.26 * TEMPO
+    const gathered = start + (count - 1) * GAP + EACH
+    const WIDTH = 33
+    const fan = { x: to.x, y: to.y - 34 }
     return {
         kind: 'drawn',
-        length: arrive + CROWN,
-        paints: {
-            extraLine: { stroke: '#ffcf4a' },
-            extra: { fill: '#f7c531', stroke: '#6b1c0c', width: 1.6 },
-            extraLight: { fill: '#fff7df', stroke: '#6b1c0c', width: 1.6 }
-        },
-        draw(t, pen) {
-            let cards = ''
-            let trails = ''
+        length: gathered + HOLD + TAKE,
+        backs: Array.from({ length: count }, () => ({})),
+        paints: {},
+        inks: CROWN_PARTS.map((part) => CROWN_INKS[part]),
+        backsAt: 0,
+        draw(t, pen, _view, lay) {
+            const taken = easeIn(through(t, gathered + HOLD, TAKE))
             for (let index = 0; index < count; index++) {
                 const v = through(t, start + index * GAP, EACH)
-                if (v <= 0 || v >= 1) continue
+                if (v <= 0 || taken >= 1) {
+                    lay(index)
+                    continue
+                }
                 const eased = v < 0.5 ? 2 * v * v : 1 - (-2 * v + 2) ** 2 / 2
-                const fan = (index - (count - 1) / 2) * 24
-                const place = (along: number) => ({
-                    x: from.x + (to.x - from.x) * along + fan * swell(along),
-                    y: from.y + (to.y - from.y) * along - 58 * swell(along)
+                const leaf = index - (count - 1) / 2
+                const place = { x: fan.x + leaf * 20, y: fan.y + Math.abs(leaf) * 4 }
+                const x = from.x + (place.x - from.x) * eased
+                const y = from.y + (place.y - from.y) * eased - 62 * swell(eased)
+                lay(index, {
+                    x: x + (to.x - x) * taken,
+                    y: y + (to.y - y) * taken,
+                    width: WIDTH * Math.min(1, 0.35 + v * 3) * (1 - 0.75 * taken),
+                    turn:
+                        leaf * 15 * eased + 200 * (1 - eased) * (index % 2 ? 1 : -1) * (1 - eased),
+                    opacity: Math.min(1, v * 6)
                 })
-                const at = place(eased)
-                cards += cardShape(
-                    at,
-                    42 * Math.min(1, v * 5) * (1 - 0.45 * through(v, 0.8, 0.2)),
-                    0.25 * Math.sin(v * 9 + index)
-                )
-                trails += polyline([place(Math.max(0, eased - 0.16)), at])
             }
-            pen('extraLine', trails, 0.7, 3)
-            pen('extraLight', cards)
-            const shown = through(t, start - 0.05 * TEMPO, 0.18 * TEMPO)
-            const gone = through(t, arrive + CROWN * 0.45, CROWN * 0.55)
-            const at = { x: to.x, y: to.y - 34 - 8 * easeOut(gone) }
-            pen('extra', shown > 0 && gone < 1 ? crown(at, 25 * easeOut(shown)) : '', 1 - gone)
+            const shown = through(t, start, 0.24 * TEMPO)
+            const pop = shown < 1 ? 1.18 * Math.sin((shown * Math.PI) / 1.7) : 1
+            const over = { x: to.x, y: fan.y - 47 + 30 * taken }
+            const worn =
+                shown > 0 && taken < 1 ? crown(over, 27 * pop * (1 - 0.6 * taken)) : undefined
+            CROWN_PARTS.forEach((part, index) => pen(index, worn?.[part] ?? ''))
         }
     }
 }
@@ -855,84 +1156,276 @@ export function gateway(
     }
 }
 
-// Justice: her scales stand over the minion, a hand of cards in each pan, one in each player's
-// colour; they tip, the hands cross over, and the scales come level.
+// Justice: her sword stands point up over the minion and her scales hang from it, a pan enamelled in
+// each player's colour with their hand in it, its cards edged alike. They tip; the hands cross over,
+// each into the other's pan; and they come level.
 export function justice(
     at: Point,
     base: Point,
     outline: Outline,
-    colors: [string, string]
+    colors: readonly [PyramidColor, PyramidColor]
 ): DrawnEffect {
-    const length = 1.35 * TEMPO
+    const length = 1.6 * TEMPO
+    const ARM = 74
+    const DROP = 56
+    const PAN = 34
+    const RIM = 8.5
+    const CARD = 27
+    const LEAVES = [-1, 0, 1]
+    const enamel = (color: PyramidColor): Shade => ({
+        angle: 90,
+        stops: [
+            [0, plasticColor(color, 'pale')],
+            [0.24, plasticColor(color, 'lit')],
+            [0.6, plasticColor(color, 'body')],
+            [1, plasticColor(color, 'deep')]
+        ]
+    })
+    const hollow = (color: PyramidColor): Shade => ({
+        angle: 90,
+        stops: [
+            [0, plasticColor(color, 'deep')],
+            [1, plasticColor(color, 'body')]
+        ]
+    })
+    const [mine, theirs] = colors
+    const STEEL = '#2f3850'
+    const INKS = {
+        hollowLeft: { fill: hollow(mine), stroke: GOLD_EDGE, width: 1.4 },
+        hollowRight: { fill: hollow(theirs), stroke: GOLD_EDGE, width: 1.4 },
+        chains: { stroke: '#7a4d0c', width: 1.2 },
+        links: { fill: '#f2c544', stroke: '#6b410a', width: 0.7 },
+        blade: {
+            fill: {
+                angle: 0,
+                stops: [
+                    [0, '#ffffff'],
+                    [1, '#c4d1e8']
+                ]
+            },
+            stroke: STEEL,
+            width: 1.5
+        },
+        bevel: {
+            fill: {
+                angle: 0,
+                stops: [
+                    [0, '#7f93b8'],
+                    [1, '#b9c7de']
+                ]
+            }
+        },
+        fuller: { stroke: '#5d6f94', width: 1.3 },
+        guard: { fill: GOLD, stroke: GOLD_EDGE, width: 1.5 },
+        grip: {
+            fill: {
+                angle: 0,
+                stops: [
+                    [0, '#8f2f2a'],
+                    [0.45, '#c9564a'],
+                    [1, '#54130f']
+                ]
+            },
+            stroke: '#3d0c0a',
+            width: 1.2
+        },
+        beam: { fill: GOLD_BAR, stroke: GOLD_EDGE, width: 1.6 },
+        boss: { fill: GOLD, stroke: GOLD_EDGE, width: 1.5 },
+        jewel: {
+            fill: {
+                angle: 55,
+                stops: [
+                    [0, '#ffffff'],
+                    [0.35, '#bfe6ff'],
+                    [1, '#2f78b8']
+                ]
+            },
+            stroke: '#1c3f63',
+            width: 1
+        },
+        gemLeft: { fill: enamel(mine), stroke: GOLD_EDGE, width: 1.3 },
+        gemRight: { fill: enamel(theirs), stroke: GOLD_EDGE, width: 1.3 },
+        bowlLeft: { fill: enamel(mine), stroke: GOLD_EDGE, width: 1.5 },
+        bowlRight: { fill: enamel(theirs), stroke: GOLD_EDGE, width: 1.5 },
+        rims: { fill: GOLD_BAR, stroke: GOLD_EDGE, width: 1.1 },
+        gleam: { fill: '#ffffff' }
+    } satisfies Record<string, Ink>
+    type Part = keyof typeof INKS
+    const isPart = (name: string): name is Part => name in INKS
+    const PARTS = Object.keys(INKS).filter(isPart)
     return {
         kind: 'drawn',
         length,
+        backs: colors.flatMap((color) => LEAVES.map(() => ({ edge: plasticColor(color, 'body') }))),
+        backsAt: PARTS.indexOf('bowlLeft'),
+        inks: PARTS.map((part) => INKS[part]),
         paints: {
-            line: { stroke: '#fff2c4' },
-            glow: { stroke: '#5f470d', width: 6 },
-            core: { stroke: '#f3cf5b', width: 3 },
-            bits: { fill: colors[0], stroke: '#1b1620', width: 1.2 },
-            bitsLight: { fill: colors[1], stroke: '#1b1620', width: 1.2 }
+            wash: { fill: '#fff3c9' },
+            line: { stroke: '#fff2c4' }
         },
-        draw(t, pen, view) {
-            const up = easeOut(through(t, 0, 0.22 * TEMPO))
-            const gone = through(t, length - 0.25 * TEMPO, 0.25 * TEMPO)
-            const settle = through(t, 0.15 * TEMPO, 0.95 * TEMPO)
-            const tip = 0.42 * Math.cos(settle * Math.PI * 3.5) * (1 - settle) ** 0.9
-            const pivot = { x: at.x, y: at.y - 84 * up }
-            const arm = 62 * up
-            const pan = (side: number) => {
-                const end = {
-                    x: pivot.x + side * arm * Math.cos(tip),
-                    y: pivot.y + side * arm * Math.sin(tip)
-                }
-                return { end, dish: { x: end.x, y: end.y + 40 * up } }
-            }
-            const left = pan(-1)
-            const right = pan(1)
-            const dish = ({ end, dish }: ReturnType<typeof pan>) =>
-                polyline([{ x: dish.x - 20, y: dish.y }, end, { x: dish.x + 20, y: dish.y }]) +
-                `M${round(dish.x - 23)} ${round(dish.y)}Q${round(dish.x)} ${round(dish.y + 19)} ${round(dish.x + 23)} ${round(dish.y)}Z`
-            const scales =
-                gone < 1
-                    ? polyline([{ x: at.x, y: at.y + 2 }, pivot]) +
-                      polyline([left.end, right.end]) +
-                      dish(left) +
-                      dish(right) +
-                      dot(pivot.x, pivot.y, 3)
-                    : ''
-            pen('glow', scales, 0.9 * (1 - gone), 8)
-            pen('core', scales, 1 - gone, 4)
-            // The hands cross between the pans, one over the other.
-            const cross = through(t, 0.38 * TEMPO, 0.42 * TEMPO)
-            const v = cross < 0.5 ? 2 * cross * cross : 1 - (-2 * cross + 2) ** 2 / 2
-            const hand = (from: Point, to: Point, lift: number) =>
-                [-1, 0, 1]
-                    .map((leaf) =>
-                        cardShape(
-                            {
-                                x: from.x + (to.x - from.x) * v + leaf * 9,
-                                y:
-                                    from.y +
-                                    (to.y - from.y) * v -
-                                    14 -
-                                    lift * swell(v) +
-                                    Math.abs(leaf) * 1.5
-                            },
-                            32 * up * (1 - gone),
-                            leaf * 0.28
-                        )
+        draw(t, pen, view, lay) {
+            const up = easeOut(through(t, 0, 0.26 * TEMPO))
+            const gone = through(t, length - 0.24 * TEMPO, 0.24 * TEMPO)
+            const shown = 1 - gone
+            const settle = through(t, 0.12 * TEMPO, 1.1 * TEMPO)
+            const tip = 0.34 * Math.cos(settle * Math.PI * 3.5) * (1 - settle) ** 0.8
+            const visible = up > 0.05 && gone < 1
+            const ink = (part: Part, d: string, opacity = 1) =>
+                pen(PARTS.indexOf(part), visible ? d : '', opacity * shown)
+
+            const foot = { x: at.x, y: at.y + 6 }
+            const place = (x: number, y: number) => ({ x: foot.x + x * up, y: foot.y - y * up })
+            const pivot = place(0, 118)
+            const spot = ({ x, y }: Point, r: number) => dot(x, y, r * up)
+
+            // The sword: its blade's two faces, its guard curling up at the ends, a bound grip.
+            ink(
+                'blade',
+                polygon([
+                    place(-7, 30),
+                    place(-5.5, 142),
+                    place(0, 160),
+                    place(5.5, 142),
+                    place(7, 30)
+                ])
+            )
+            ink('bevel', polygon([place(0, 30), place(0, 158), place(4.6, 141.5), place(6, 30)]))
+            ink('fuller', polyline([place(0, 34), place(0, 132)]), 0.8)
+            const guard = [
+                [-27, 35],
+                [-25, 28],
+                [-15, 25.5],
+                [-6, 23],
+                [6, 23],
+                [15, 25.5],
+                [25, 28],
+                [27, 35],
+                [21, 33.5],
+                [12, 32],
+                [0, 34],
+                [-12, 32],
+                [-21, 33.5]
+            ] as const
+            ink('guard', polygon(guard.map(([x, y]) => place(x, y))) + spot(place(0, 1), 6))
+            ink(
+                'grip',
+                polygon([
+                    place(-3.6, 24),
+                    place(-4.4, 14),
+                    place(-3.6, 5),
+                    place(3.6, 5),
+                    place(4.4, 14),
+                    place(3.6, 24)
+                ])
+            )
+
+            // The beam, swelling at its middle, its ends curling up to where the chains hang.
+            const along = (x: number, y: number) => ({
+                x: pivot.x + (x * Math.cos(tip) - y * Math.sin(tip)) * up,
+                y: pivot.y + (x * Math.sin(tip) + y * Math.cos(tip)) * up
+            })
+            const STEPS = 20
+            const edge = (sign: number) =>
+                Array.from({ length: STEPS + 1 }, (_, step) => {
+                    const x = -ARM + (step / STEPS) * ARM * 2
+                    const share = Math.abs(x) / ARM
+                    const thick =
+                        2.3 + 4.6 * (1 - share) ** 2 + 1.5 * Math.sin(share * Math.PI * 3) ** 2
+                    return along(x, -9 * share ** 3 + sign * thick)
+                })
+            ink('beam', polygon([...edge(-1), ...edge(1).reverse()]))
+            ink('boss', spot(pivot, 11))
+            ink('jewel', spot(pivot, 6.3))
+            const ends = [along(-ARM, -9), along(ARM, -9)] as const
+            const [leftEnd, rightEnd] = ends
+            ink('gemLeft', spot(leftEnd, 6))
+            ink('gemRight', spot(rightEnd, 6))
+
+            // The pans hang plumb however the beam tips.
+            const pans = [
+                { x: leftEnd.x, y: leftEnd.y + DROP * up },
+                { x: rightEnd.x, y: rightEnd.y + DROP * up }
+            ] as const
+            const [left, right] = pans
+            const r = PAN * up
+            const rim = RIM * up
+            const mouth = ({ x, y }: Point) =>
+                `M${round(x - r)} ${round(y)}A${round(r)} ${round(rim)} 0 1 1 ${round(x + r)} ${round(y)}A${round(r)} ${round(rim)} 0 1 1 ${round(x - r)} ${round(y)}Z`
+            const bowl = ({ x, y }: Point) =>
+                `M${round(x - r)} ${round(y)}A${round(r)} ${round(rim)} 0 0 0 ${round(x + r)} ${round(y)}` +
+                `C${round(x + r * 0.82)} ${round(y + 27 * up)} ${round(x - r * 0.82)} ${round(y + 27 * up)} ${round(x - r)} ${round(y)}Z`
+            const lip = ({ x, y }: Point) =>
+                `M${round(x - r - 1.5)} ${round(y - 1)}A${round(r + 1.5)} ${round(rim)} 0 0 0 ${round(x + r + 1.5)} ${round(y - 1)}` +
+                `L${round(x + r + 1.5)} ${round(y + 3.4 * up)}A${round(r + 1.5)} ${round(rim)} 0 0 1 ${round(x - r - 1.5)} ${round(y + 3.4 * up)}Z`
+            const shine = ({ x, y }: Point) =>
+                `M${round(x - r * 0.66)} ${round(y + 12.5 * up)}Q${round(x - r * 0.42)} ${round(y + 18.5 * up)} ${round(x - r * 0.05)} ${round(y + 20 * up)}` +
+                `Q${round(x - r * 0.38)} ${round(y + 14.5 * up)} ${round(x - r * 0.66)} ${round(y + 12.5 * up)}Z`
+            ink('hollowLeft', mouth(left))
+            ink('hollowRight', mouth(right))
+            ink('bowlLeft', bowl(left))
+            ink('bowlRight', bowl(right))
+            ink('rims', lip(left) + lip(right))
+            ink('gleam', shine(left) + shine(right), 0.6)
+            const chains = ends.flatMap((end, index) => {
+                const pan = pans[index === 0 ? 0 : 1]
+                return [-0.97, 0, 0.97].map((share) => ({
+                    end,
+                    to: { x: pan.x + share * r, y: pan.y - (share === 0 ? rim : 0) }
+                }))
+            })
+            ink('chains', chains.map(({ end, to }) => polyline([end, to])).join(''))
+            const LINKS = 7
+            ink(
+                'links',
+                chains
+                    .flatMap(({ end, to }) =>
+                        Array.from({ length: LINKS }, (_, link) => {
+                            const share = (link + 1) / (LINKS + 0.6)
+                            return dot(
+                                end.x + (to.x - end.x) * share,
+                                end.y + (to.y - end.y) * share,
+                                1.7 * up
+                            )
+                        })
                     )
                     .join('')
-            pen('bits', hand(left.dish, right.dish, 34), 1)
-            pen('bitsLight', hand(right.dish, left.dish, -4), 1)
-            const level = through(t, 0.95 * TEMPO, 0.35 * TEMPO)
+            )
+
+            // The hands cross, one over the other, closing up as they go.
+            const cross = through(t, 0.44 * TEMPO, 0.52 * TEMPO)
+            const v = cross < 0.5 ? 2 * cross * cross : 1 - (-2 * cross + 2) ** 2 / 2
+            colors.forEach((_, hand) => {
+                const from = pans[hand === 0 ? 0 : 1]
+                const to = pans[hand === 0 ? 1 : 0]
+                const lift = hand === 0 ? 74 : 16
+                LEAVES.forEach((leaf, index) => {
+                    const back = hand * LEAVES.length + index
+                    if (!visible) {
+                        lay(back)
+                        return
+                    }
+                    const spread = 1 - 0.7 * swell(v)
+                    lay(back, {
+                        x: from.x + (to.x - from.x) * v + leaf * 12 * spread * up,
+                        y:
+                            from.y +
+                            (to.y - from.y) * v -
+                            (17 - Math.abs(leaf) * 2.5 + lift * swell(v)) * up,
+                        width: CARD * up,
+                        turn: leaf * 17 * spread,
+                        opacity: shown
+                    })
+                })
+            })
+            const level = through(t, 1.05 * TEMPO, 0.4 * TEMPO)
+            const lit = level > 0 && level < 1
             pen(
                 'line',
-                level > 0 && level < 1 ? loop(base, outline, view, 4 + 32 * easeOut(level)) : '',
+                lit ? loop(base, outline, view, 4 + 36 * easeOut(level)) : '',
                 1 - level,
                 2.5
             )
+            pen('wash', lit ? loop(base, outline, view, 14) : '', 0.5 * swell(level))
         }
     }
 }

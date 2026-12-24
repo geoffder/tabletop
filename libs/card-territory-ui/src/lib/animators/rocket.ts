@@ -7,7 +7,7 @@ import { TEMPO } from './tempo.js'
 // A standing pyramid flown like a rocket: it lifts off its base, tips its nose the way it is going,
 // swings upright again over where it lands, and comes down tail first.
 
-export const ROCKET_TIME = 1.05 * TEMPO
+export const ROCKET_TIME = 0.8 * TEMPO
 
 // How high it flies, in the board's units, over the tallest pyramid standing in its way.
 const HEIGHT = 96

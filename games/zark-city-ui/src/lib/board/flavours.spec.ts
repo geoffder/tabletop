@@ -40,15 +40,45 @@ describe("Zark City's own flavours", () => {
                 effect.draw(
                     t,
                     (layer, d, opacity = 1, width = 1) => {
-                        expect(effect.paints[layer], `${layer} is painted`).toBeDefined()
+                        const painted =
+                            typeof layer === 'number' ? effect.inks?.[layer] : effect.paints[layer]
+                        expect(painted, `${layer} is painted`).toBeDefined()
                         expect(d).not.toMatch(/NaN|undefined|Infinity/)
                         expect(Number.isFinite(opacity) && Number.isFinite(width)).toBe(true)
                         if (d !== '' && opacity > 0) shown++
                     },
-                    boardView(false)
+                    boardView(false),
+                    (index, laid) => {
+                        expect(index).toBeLessThan(effect.backs?.length ?? 0)
+                        expect(Object.values(laid ?? {}).every(Number.isFinite)).toBe(true)
+                    }
                 )
             }
             expect(shown).toBeGreaterThan(20)
         })
     }
+})
+
+describe("an attack's blades", () => {
+    const shooter = (x: number, size: number, near = false) => ({ at: { x, y: 0 }, near, size })
+    const target = { x: 100, y: 0 }
+
+    it('fly first from the clearest shot, then the same card, then the largest pyramid', () => {
+        const behind = shooter(-100, 3)
+        const small = shooter(200, 1)
+        const large = shooter(210, 3)
+        const near = shooter(130, 1, true)
+        const all = [behind, small, large, near]
+        const ranked = flavours.shooters(all, [{ x: 0, y: 0 }], target)
+        expect(ranked).toEqual([near, large, small, behind])
+    })
+
+    it('are dealt round the pyramids in turn, side by side from the same one', () => {
+        const from = [
+            { x: 0, y: 0 },
+            { x: 200, y: 0 }
+        ]
+        expect(flavours.volley(from, target, 3)).toEqual([from[0], from[1], { x: 0, y: 9 }])
+        expect(flavours.volley([], target, 3)).toEqual([])
+    })
 })

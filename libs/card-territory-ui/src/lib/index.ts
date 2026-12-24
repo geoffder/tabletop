@@ -58,7 +58,14 @@ export * from './animators/rocket.js'
 export * from './animators/boardAnimator.svelte.js'
 export * from './animators/effects/powerEffects.svelte.js'
 export * from './animators/effects/majorEffects.js'
-export type { DrawnEffect, Paint, Pen } from './animators/effects/drawnEffect.js'
+export type {
+    DrawnEffect,
+    Ink,
+    LayBack,
+    Paint,
+    Pen,
+    Shade
+} from './animators/effects/drawnEffect.js'
 export * as fx from './animators/effects/shapes.js'
 export { default as Board } from './components/Board.svelte'
 export * from './components/viewToggles.js'

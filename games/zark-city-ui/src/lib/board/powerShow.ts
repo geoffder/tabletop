@@ -1,5 +1,5 @@
 import type { GameAction } from '@tabletop/common'
-import type { Space } from '@tabletop/card-territory'
+import { areNeighbours, sameSpace, type Space } from '@tabletop/card-territory'
 import {
     FLY_TIME as FLY,
     MOVE_TIME as MOVE,
@@ -7,11 +7,13 @@ import {
     type PowerScene,
     type PowerShow,
     ROCKET_TIME,
-    type RocketFlight
+    type RocketFlight,
+    TEMPO
 } from '@tabletop/card-territory-ui'
 import { SUIT_COLOURS } from '$lib/model/suits.js'
-import { exhaust, HAND_REACH, HATCHES, hatching, powerBlock, wings } from './flavours.js'
+import { exhaust, hatching, hatchling, powerBlock, shooters, volley, wings } from './flavours.js'
 import {
+    attackTotal,
     type HydratedZarkCityGameState,
     isAttack,
     isBuild,
@@ -24,6 +26,9 @@ import {
     suitOf,
     STOCK
 } from '@tabletop/zark-city'
+
+// How long after one blade the next flies.
+const BLADE_GAP = 0.075 * TEMPO
 
 type Scene = PowerScene<HydratedZarkCityGameState>
 
@@ -118,7 +123,7 @@ function optionShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
             effect: hatching(placed.at, height(placed), round(placed)),
             charges: [],
             landing: territory.cardId,
-            appears: { pieceId, at: HATCHES }
+            appears: hatchling(pieceId, height(placed), round(placed))
         }
     }
     if (isBuild(action) || isPlaceStarter(action)) return laid(action)
@@ -136,14 +141,36 @@ function optionShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
                 charges: []
             }
         }
+        // As many blades as the cards spent are worth, from the player's pyramids round the target.
+        const standing = [...before.values()].filter(({ pyramid }) => pyramid.id !== action.pieceId)
+        const own = standing
+            .filter(({ pyramid }) => STOCK.factionOf(pyramid.id) === action.factionId)
+            .filter(
+                ({ pyramid }) =>
+                    sameSpace(pyramid, target.pyramid) || areNeighbours(pyramid, target.pyramid)
+            )
+            .map((placed) => ({
+                at: placed.at,
+                near: sameSpace(placed.pyramid, target.pyramid),
+                size: STOCK.sizeOf(placed.pyramid.id),
+                body: body(placed)
+            }))
+        const ranked = shooters(
+            own,
+            standing.map(({ at }) => at),
+            target.at
+        )
+        const blades = volley(
+            ranked.map((shooter) => shooter.body),
+            body(target),
+            attackTotal(action.cardIds)
+        )
         return {
             effect: {
                 kind: 'strike',
-                // A blade from the player's hand for each card spent.
-                from: action.cardIds.map((_, index) => ({
-                    x: target.at.x + (index - (action.cardIds.length - 1) / 2) * 90,
-                    y: target.at.y + HAND_REACH
-                })),
+                from: blades,
+                stagger: BLADE_GAP,
+                breadth: 1.9,
                 to: body(target),
                 base: target.at,
                 outline: round(target),
