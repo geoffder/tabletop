@@ -27,10 +27,11 @@ export type KeepOff = {
 // came. A few arrangements are laid out from the room the pyramids take as they lie or stand:
 // over the whole card, then in each of the widest parts of it clear of what they keep off. The
 // most promising are nudged a pyramid at a time, in ever smaller steps, while that helps
-// (refine), to crowd least: a pyramid over the coins counting most, then one over or close by
-// another, then over the name, and reaching past the card's edge least. A space holds at most
+// (refine), to crowd least: a pyramid over the coins counting most, then one reaching past the
+// card's edge, then one over or close by another, and over the name least. A space holds at most
 // three pyramids, and three large ones fit clear of a major's coins at the settled piece scale,
-// however they lie.
+// however they lie; with the coins drawn larger they stand partly before one another and over the
+// name rather than off the card.
 //
 // Working a space out takes a few milliseconds and a board holds many, so each is kept by what it
 // was worked out from: a move, its animation or a view change works out again only the spaces it
@@ -182,25 +183,27 @@ const STARTS = 8
 // What crowding costs: a pyramid's foot over the coins most, which it hides; rising, as seen, from
 // in front of them across them less, as only its top hides them (one behind them they cover, the
 // board drawing far things first, so its foot may come right up to them), and close by them a
-// little, so it stands off them where there is room; its foot over another's its share, and
-// rising, as seen, over another more, as a pyramid hidden behind another's body is as lost as one
-// under its foot, and within GAP of one a little, so they stand apart where there is room; over
-// the name, its foot and as it rises, less than over another, so a crowded card covers its name
-// before its pyramids each other, but more than rising off the card, so a pyramid alone moves off
-// it where there is room on the card, if only behind the coins; its foot past the card's edge more
-// than over another, where it would stand over the card beside, its coins and pyramids unseen
-// here, a lying pyramid's narrowing tip by as much of it as is over (more for each part of it, so
-// it does not hang far off before it covers a name); and its rise past the card's far edge, over
-// the card behind, a little, as much as is seen of it there, its narrowing top.
-const OVER_CLEAR = 8
+// little, so it stands off them where there is room. Next its foot past the card's edge, where it
+// would stand over the card beside, its coins and pyramids unseen here: a lying pyramid's
+// narrowing tip by as much of it as is over, so a tip may just reach over, but past the first
+// TIP_EASE of its length as a side reaching over, so it does not hang far off the card. Then its
+// foot over another's, and rising, as seen, over another, as a pyramid behind another's body is
+// partly hidden, and within GAP of one a little, so they stand apart where there is room: a
+// crowded card stands one partly before another rather than off its edge. Least, over the name,
+// its foot and as it rises, so a crowded card covers its name before its pyramids each other or
+// its edge, but more than rising off the card, so a pyramid alone moves off it where there is
+// room on the card, if only behind the coins; and its rise past the card's far edge, over the
+// card behind, a little, as much as is seen of it there, its narrowing top.
+const OVER_CLEAR = 14
 const RISING_OVER_CLEAR = 1.2
 const NEAR_CLEAR = 0.4
 const OVER_SPARE = 0.35
-const RISING_OVER_SPARE = 3
-const OFF_CARD = 2
+const RISING_OVER_SPARE = 1
+const OFF_CARD = 4
 const TIP_OFF_CARD = 3
-const SEEN_OVER = 3
-const RISE_PAST = 0.2
+const TIP_EASE = 0.2
+const SEEN_OVER = 1.5
+const RISE_PAST = 0.05
 const GAP = 10
 const NEAR_ANOTHER = 0.2
 
@@ -325,13 +328,15 @@ function offCard(
 
 // What reaching `past` one edge costs, for a pyramid `length` long towards it and `breadth`
 // along it. Past the side a lying pyramid's tip points to, it narrows to nothing: only the
-// triangle past the edge is over the card beside, so a tip just over costs little and a pyramid
-// far over nearly as much as its whole breadth.
+// triangle past the edge is over the card beside, so a tip just over costs little; past TIP_EASE
+// of its length each further unit costs as a side reaching over does, so a pyramid far over costs
+// as much as it covers of the card beside.
 function offSide(past: number, length: number, breadth: number, tipward: boolean): number {
     if (past <= 0) return 0
     if (!tipward) return past * breadth * OFF_CARD
     const over = Math.min(past, length)
-    return ((over * over) / (2 * length)) * breadth * TIP_OFF_CARD
+    const far = Math.max(0, past - TIP_EASE * length)
+    return ((over * over) / (2 * length)) * breadth * TIP_OFF_CARD + far * breadth * OFF_CARD
 }
 
 // A pyramid's foot, `near` to `far`, over `zone`, weighed `foot`, and its body as it is seen
