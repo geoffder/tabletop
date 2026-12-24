@@ -1,5 +1,6 @@
 import type { GameAction } from '@tabletop/common'
 import {
+    carriesPlay,
     type HydratedGnosticaGameState,
     isActivateCard,
     isCardFrame,
@@ -37,6 +38,12 @@ export function inPlayOf(state: HydratedGnosticaGameState, actions: readonly Gam
             came.unshift({ cardId: action.cardId, copy: false })
             break
         } else if (isActivateCard(action) || isEndTurn(action)) break
+        // The first step taken with a card played from the hand carries the play
+        if (carriesPlay(action)) {
+            played = action.play
+            came.unshift({ cardId: action.play, copy: false })
+            break
+        }
     }
     // A card copied is in play over the hand only when the card copying it was.
     const cards: number[] = []

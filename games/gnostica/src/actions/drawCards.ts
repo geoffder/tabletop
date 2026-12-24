@@ -6,6 +6,7 @@ import { CardId, HAND_LIMIT } from '../model/cards.js'
 import type { HydratedGnosticaGameState } from '../model/gameState.js'
 import { FactionId } from '../model/pyramids.js'
 import { isTurnFaction } from './acting.js'
+import { CarriedPlay, playCarried } from './playCard.js'
 
 export type DrawCardsMetadata = Type.Static<typeof DrawCardsMetadata>
 export const DrawCardsMetadata = Type.Object({
@@ -27,7 +28,8 @@ export const DrawCards = Type.Evaluate(
             discards: Type.Array(CardId, { maxItems: HAND_LIMIT }),
             drawCount: Type.Integer({ minimum: 0, maximum: HAND_LIMIT }),
             metadata: Type.Optional(DrawCardsMetadata)
-        })
+        }),
+        CarriedPlay
     ])
 )
 
@@ -44,6 +46,7 @@ export class HydratedDrawCards extends HydratableAction<typeof DrawCards> implem
     declare discards: number[]
     declare drawCount: number
     declare metadata?: DrawCardsMetadata
+    declare play?: number
 
     constructor(data: DrawCards) {
         super(data, DrawCardsValidator)
@@ -62,6 +65,7 @@ export class HydratedDrawCards extends HydratableAction<typeof DrawCards> implem
     }
 
     apply(state: HydratedGnosticaGameState) {
+        playCarried(state, this)
         if (!this.isValid(state)) throw Error('Invalid DrawCards action')
         const faction = state.faction(this.factionId)
         faction.takeFromHand(this.discards)

@@ -22,24 +22,12 @@
     import { pyramidColor } from '$lib/board/placement.js'
     import type { PyramidColor } from '$lib/board/pyramid.js'
     import { createdColor, createdWords } from '$lib/model/useChoices.js'
-    import type { Attachment } from 'svelte/attachments'
     import type { Choice } from '$lib/model/session.svelte.js'
 
     const session = getGameSession()
 
-    // While a card in play is swapped for another from the hand, the panel holds a still copy of
-    // what it showed (session.svelte.ts swapPlay), so the turn's opening prompt in between does not
-    // flash up before the new card's. The copy is made as the swap begins, before the card is
-    // taken back: the panel's own nodes, cloned, never its markup parsed again.
-    let live: HTMLElement | undefined = $state()
-    const holdStill: Attachment<HTMLElement> = (node) => {
-        if (!live) return
-        const copies = [...live.childNodes].map((child) => child.cloneNode(true))
-        node.replaceChildren(...copies)
-        for (const named of node.querySelectorAll('[id]')) named.removeAttribute('id')
-    }
-
-    const game = $derived(session.gameState)
+    // The turn as the player decides it: with a card staged to play, its powers' prompts.
+    const game = $derived(session.turnState)
     const machineState = $derived(game.machineState)
 
     const ended = $derived(
@@ -157,11 +145,7 @@
 {/snippet}
 
 <div class="panel" {@attach holdTallest}>
-    {#if session.swapping}
-        <!-- The panel as it showed as the swap began, copied from itself. -->
-        <div class="still" inert {@attach holdStill}></div>
-    {/if}
-    <div class="live" bind:this={live} hidden={session.swapping}>
+    <div class="live">
         {#if ended}
             <GameEnd />
         {:else if !acting}
@@ -388,15 +372,9 @@
 
 <style>
     /* The prompt and its buttons as one run of text, so the buttons follow its last words on
-       their line where there is room rather than dropping to a line of their own; the still copy
-       held while a card in play is swapped lays out the same. */
-    .live,
-    .still {
+       their line where there is room rather than dropping to a line of their own. */
+    .live {
         display: block;
-    }
-
-    .live[hidden] {
-        display: none;
     }
 
     .panel {
