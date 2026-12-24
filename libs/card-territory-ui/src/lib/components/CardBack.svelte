@@ -2,7 +2,14 @@
     import backUrl from '../images/card-back.webp'
     import { cardRules } from '../board/cardRules.js'
     import { INK } from '../board/icons.js'
-    import { BACK_EDGE, BACK_PAPER, type BackLook, EMBLEM_SHARE } from '../board/cardBacks.js'
+    import {
+        aboveBolt,
+        BACK_EDGE,
+        BACK_PAPER,
+        type BackLook,
+        boltShape,
+        EMBLEM_SHARE
+    } from '../board/cardBacks.js'
 
     // A card's back inside an SVG, centred on 0,0 and upright: the tarot's, or white or black
     // with the title's emblem (board/cardBacks.ts), or in the title's design if it has one
@@ -34,6 +41,9 @@
     // Either side of the slash from the top right corner to the bottom left, through the middle.
     const above = $derived(`${left},${top} ${-left},${top} ${left},${-top}`)
     const below = $derived(`${-left},${top} ${-left},${-top} ${left},${-top}`)
+    // The bolt and the split along it, drawn in a tarot card's units scaled to this card.
+    const bolt = $derived(design?.bolt ? boltShape(design.bolt) : '')
+    const cardUnits = $derived(`translate(${left} ${top}) scale(${width / 140} ${height / 240})`)
     const ringPath = $derived.by(() => {
         const ring = design?.ring
         if (!ring) return ''
@@ -56,11 +66,35 @@
 </defs>
 {#if emblem && design}
     <g clip-path="url(#back-{uid})">
-        {#if typeof design.fill === 'string'}
+        {#if design.split && design.bolt}
+            <rect x={left} y={top} {width} {height} fill={design.split[1]}></rect>
+            <polygon points={aboveBolt(design.bolt)} fill={design.split[0]} transform={cardUnits}
+            ></polygon>
+        {:else if typeof design.fill === 'string'}
             <rect x={left} y={top} {width} {height} fill={design.fill}></rect>
         {:else}
             <polygon points={above} fill={design.fill[0]}></polygon>
             <polygon points={below} fill={design.fill[1]}></polygon>
+        {/if}
+        <!-- The bolt and the band round the ring as one shape: their outline, then their colour
+             over it, so the bolt runs into the ring unbroken. -->
+        {#if design.bolt}
+            <polygon
+                points={bolt}
+                transform={cardUnits}
+                fill={design.bolt.outline.color}
+                stroke={design.bolt.outline.color}
+                stroke-width={design.bolt.outline.width * 2}
+                stroke-linejoin="miter"
+                stroke-miterlimit="12"
+            ></polygon>
+        {/if}
+        {#if design.halo}
+            <circle r={size / 2 + unit * design.halo.width} fill={design.halo.color}></circle>
+        {/if}
+        {#if design.bolt}
+            <polygon points={bolt} transform={cardUnits} fill={design.bolt.color}></polygon>
+            <circle r={size / 2 - unit * 0.5} fill={design.bolt.color}></circle>
         {/if}
     </g>
     <image href={emblem} x={-size / 2} y={-size / 2} width={size} height={size}></image>
@@ -98,7 +132,7 @@
             height={height - line}
             rx={Math.max(corner - line / 2, 1)}
             fill="none"
-            stroke={INK}
+            stroke={design.edgeColor ?? INK}
             stroke-width={line}
         ></rect>
     {/if}
