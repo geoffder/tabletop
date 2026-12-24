@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Point } from '@tabletop/common'
     import { isMajor, isRoyalty, majorOf, rankOf, suitOf } from '@tabletop/card-territory'
-    import { cardRules } from '../board/cardRules.js'
+    import { cardRules, drawnAsMajor } from '../board/cardRules.js'
     import { coinRadius, coinSlots } from '../board/coins.js'
     import type { CoinPlace } from '../board/cardRules.js'
     import { squareness } from '../board/geometry.js'
@@ -75,11 +75,15 @@
         if (value === 0) return '0'
         return ROMAN_TENS[Math.floor(value / 10)] + (value % 10 ? ROMAN[value % 10] : '')
     }
+    const extra = $derived(cardRules.extraCard(cardId))
     const mark = $derived(
-        isMajor(cardId) ? roman(cardId) : (RANK_MARKS[(rankOf(cardId) ?? 1) - 1] ?? '')
+        extra?.mark ??
+            (isMajor(cardId) ? roman(cardId) : RANK_MARKS[(rankOf(cardId) ?? 1) - 1]) ??
+            ''
     )
     const suit = $derived(suitOf(cardId))
     const major = $derived(majorOf(cardId))
+    const majorStyle = $derived(drawnAsMajor(cardId))
     const royal = $derived(isRoyalty(cardId))
     const power = $derived(suit !== undefined ? suitIcon(suit) : undefined)
     // Only the majors are named: a minor card, pip or royal, reads by its number and suit.
@@ -148,10 +152,12 @@
         })
     }
     const emblem: Emblem = $derived(
-        power !== undefined ? coinEmblem(power) : MAJOR_EMBLEMS[major ?? 0]
+        extra?.emblem ?? (power !== undefined ? coinEmblem(power) : MAJOR_EMBLEMS[major ?? 0])
     )
     // A major's emblem grown to fill about as much of the card as the rest, its lines kept.
-    const grown = $derived(major !== undefined ? (MAJOR_SCALE[major] ?? 1) : 1)
+    const grown = $derived(
+        extra?.emblemScale ?? (major !== undefined ? MAJOR_SCALE[major] : undefined) ?? 1
+    )
 
     // Where each part goes, upright or on a square tile, in the card's units.
     const between = (upright: number, onSquare: number) => upright + (onSquare - upright) * square
@@ -168,7 +174,7 @@
     // a major's numeral, level with it, set in from the top right corner as far as it is from the
     // top, clear of the coins down the left, and again upside down in the bottom left, as a
     // playing card's index.
-    const numberFont = $derived(major !== undefined ? nameFont : layout.name.font)
+    const numberFont = $derived(majorStyle ? nameFont : layout.name.font)
 
     function paint(part: EmblemPart, thin = 1) {
         const ink = figure
@@ -238,7 +244,7 @@
     {/if}
 </g>
 
-{#if major === undefined}
+{#if !majorStyle}
     {#each [0, 180] as turn (turn)}
         <g
             transform="rotate({turn}) translate({width / 2 -

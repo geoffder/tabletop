@@ -26,6 +26,8 @@ export type FaceCircle = { x: number; y: number; r: number; weight: number }
 // its suit's pips' or royalty's, shared by every pip or every royal card of the suit.
 export function dodgeSet(cardId: number, plain: boolean): readonly DodgeCircle[] {
     if (cardRules.dodge) return cardRules.dodge(cardId, plain)
+    const extra = cardRules.extraCard(cardId)?.dodge
+    if (extra) return plain ? extra.minimal : extra.art
     if (!plain) return TAROT_DODGE[cardId] ?? []
     if (isMajor(cardId)) return MINIMAL_MAJOR_DODGE[cardId] ?? []
     const suit = suitOf(cardId)

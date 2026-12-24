@@ -8,8 +8,8 @@ import {
     type BackDesign,
     suitIcon
 } from '@tabletop/card-territory-ui'
-import { cardName, cardPower, GATEWAY, isExtraCard, Power } from '@tabletop/zarcana'
-import { extraArtUrl } from './extraArt.js'
+import { cardName, cardPower, Power } from '@tabletop/zarcana'
+import { extraArtUrl, extraCard } from './extraCards.js'
 
 // A card laid face down on the board is drawn under a key of its own, past every card's id: the
 // hidden card's id beyond FACE_DOWN.
@@ -103,14 +103,14 @@ const LIGHTNING_BACK: BackDesign = {
     edgeLine: 5
 }
 
-// Tells the shared card drawing about Zarcana's cards: their coins, the names and art of the
-// Gateway and the Doppelganger, and those laid face down.
+// Tells the shared card drawing about Zarcana's cards: their coins, the Gateway
+// and the Doppelganger, and those laid face down.
 export function useZarcanaCards() {
     setCardRules({
         coinFaces: zarcanaCoinFaces,
         cardName: (cardId) => (isFaceDownKey(cardId) ? 'Face down' : cardName(cardId)),
-        artUrl: (cardId) =>
-            isExtraCard(cardId) ? extraArtUrl(cardId === GATEWAY) : CARD_URLS[cardId],
+        artUrl: (cardId) => extraArtUrl(cardId) ?? CARD_URLS[cardId],
+        extraCard,
         faceDown: isFaceDownKey,
         backEmblem,
         backDesign: LIGHTNING_BACK,
