@@ -7,7 +7,6 @@ export type ToggleIcon =
     | 'wash'
     | 'names'
     | 'index'
-    | 'coins'
     | 'coinSize'
     | 'recent'
     | 'auto'

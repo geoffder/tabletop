@@ -2,6 +2,7 @@
     import { cardRules } from '../board/cardRules.js'
     import { coinSlots, coinSpots } from '../board/coins.js'
     import type { CoinPlace } from '../board/cardRules.js'
+    import type { CornerNumbers } from '../board/indexFigures.js'
     import CardDrawing from './CardDrawing.svelte'
     import SpaceLetter from './SpaceLetter.svelte'
 
@@ -12,7 +13,7 @@
         cardId,
         plain,
         pipNames = true,
-        indices = false,
+        indices,
         choosable = false,
         chosen = false,
         offered = false,
@@ -27,7 +28,8 @@
         plain: boolean
         // Whether a pip card shows a name banner, which its tarot art lacks.
         pipNames?: boolean
-        indices?: boolean
+        // How a pip's number is drawn in its corners on the tarot art, if it is.
+        indices?: CornerNumbers
         choosable?: boolean
         chosen?: boolean
         // Raised as one of the cards a tap may choose, while the others stay down.

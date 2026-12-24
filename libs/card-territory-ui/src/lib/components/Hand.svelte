@@ -506,7 +506,7 @@
                     {cardId}
                     plain={session.plainFaces}
                     pipNames={session.pipNames}
-                    indices={session.cornerIndices}
+                    indices={session.cornerNumbers}
                     place={session.coinPlaceInHand(cardId, true)}
                     choosable={offeredInPlay(cardId)}
                     offered={offeredInPlay(cardId)}
@@ -598,7 +598,7 @@
                                     {cardId}
                                     plain={session.plainFaces}
                                     pipNames={session.pipNames}
-                                    indices={session.cornerIndices}
+                                    indices={session.cornerNumbers}
                                     place={session.coinPlaceInHand(cardId, false)}
                                     choosable={out
                                         ? offeredInPlay(cardId)
@@ -639,7 +639,7 @@
                                                 cardId={above}
                                                 plain={session.plainFaces}
                                                 pipNames={session.pipNames}
-                                                indices={session.cornerIndices}
+                                                indices={session.cornerNumbers}
                                                 choosable={offeredInPlay(above)}
                                                 offered={offeredInPlay(above)}
                                                 onclick={() => session.tapDiscard(above)}
@@ -665,7 +665,7 @@
                             {cardId}
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
-                            indices={session.cornerIndices}
+                            indices={session.cornerNumbers}
                             choosable
                             chosen={session.picks.includes(cardId)}
                             onclick={() => session.tapDiscard(cardId)}
@@ -683,7 +683,7 @@
                             {cardId}
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
-                            indices={session.cornerIndices}
+                            indices={session.cornerNumbers}
                             choosable={session.canTakePool}
                             chosen={session.picks.includes(cardId)}
                             onclick={() => session.tapPoolCard(cardId)}
@@ -717,7 +717,7 @@
                             {cardId}
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
-                            indices={session.cornerIndices}
+                            indices={session.cornerNumbers}
                         />
                     </div>
                 {/each}
@@ -770,7 +770,7 @@
                                             {cardId}
                                             plain={session.plainFaces}
                                             pipNames={session.pipNames}
-                                            indices={session.cornerIndices}
+                                            indices={session.cornerNumbers}
                                             lifted={frontCard === cardId}
                                             choosable={offering &&
                                                 session.offeredDiscards.has(cardId)}

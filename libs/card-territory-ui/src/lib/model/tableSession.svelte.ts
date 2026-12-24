@@ -23,7 +23,9 @@ import {
     type MinionValues,
     type PyramidSize,
     type Space,
-    type TableViewValues
+    TAROT_VIEW_DEFAULTS,
+    type TableViewValues,
+    type TarotViewValues
 } from '@tabletop/card-territory'
 import { CardFlights } from '../animators/cardFlights.svelte.js'
 import { HandMotion } from '../animators/handMotion.svelte.js'
@@ -52,6 +54,7 @@ import {
     territoryOn
 } from '../board/tableBoard.js'
 import { ranksAbove } from './minionChoosing.svelte.js'
+import type { CornerNumbers } from '../board/indexFigures.js'
 import type { PowerScene, PowerShow } from '../animators/powerScene.js'
 import { pyramidPlayerColorPalette } from '../definitions/playerColors.js'
 
@@ -91,11 +94,13 @@ export type CardPool = { label: string; cards: number[] }
 // What the draw pile does when tapped now, if anything.
 export type DeckAction = 'draw' | 'turnOver' | 'lay' | undefined
 
-// The view menu's settings, as the shared table reads and writes them.
-// With Auto-pick minions, for the titles whose powers minions use (MINION_PREFERENCES).
+// The view menu's settings, as the shared table reads and writes them. With the tarot cards'
+// settings, for the titles played with them (TAROT_VIEW_PREFERENCES), and Auto-pick minions, for
+// the titles whose powers minions use (MINION_PREFERENCES); a title without them keeps neither,
+// and reads as their defaults.
 export interface TableViewPreferenceStore {
-    readonly values: TableViewValues & Partial<MinionValues>
-    set(values: Partial<TableViewValues & MinionValues>): unknown
+    readonly values: TableViewValues & Partial<TarotViewValues> & Partial<MinionValues>
+    set(values: Partial<TableViewValues & TarotViewValues & MinionValues>): unknown
 }
 
 export type CardFaces = 'tarot' | 'light' | 'dark'
@@ -183,11 +188,19 @@ export abstract class CardTableSession<
     darkFaces: boolean = $derived(this.viewPreferences().values.darkFaces)
     // The cards' faces: the art, or the minimal faces, light or dark.
     faces: CardFaces = $derived(this.plainFaces ? (this.darkFaces ? 'dark' : 'light') : 'tarot')
-    pipNames: boolean = $derived(this.viewPreferences().values.pipNames)
-    colourWash: boolean = $derived(this.viewPreferences().values.colourWash)
-    flatCoins: boolean = $derived(this.viewPreferences().values.flatCoins)
-    cornerIndices: boolean = $derived(this.viewPreferences().values.cornerIndices)
-    coinSize: number = $derived(this.viewPreferences().values.coinSize)
+    // The tarot cards' settings, as the title keeps them.
+    private tarotView: TarotViewValues = $derived({
+        ...TAROT_VIEW_DEFAULTS,
+        ...this.viewPreferences().values
+    })
+    pipNames: boolean = $derived(this.tarotView.pipNames)
+    colourWash: boolean = $derived(this.tarotView.colourWash)
+    cornerIndices: boolean = $derived(this.tarotView.cornerIndices)
+    // The corner numbers shown, if any.
+    cornerNumbers: CornerNumbers | undefined = $derived(
+        this.cornerIndices ? (this.tarotView.romanIndices ? 'numerals' : 'figures') : undefined
+    )
+    coinSize: number = $derived(this.tarotView.coinSize)
     recentTurnMarks: boolean = $derived(this.viewPreferences().values.recentTurns)
 
     view: BoardView = $derived(boardView(this.flatBoard))
@@ -235,12 +248,20 @@ export abstract class CardTableSession<
         this.viewPreferences().set({ pipNames: !this.pipNames })
     }
 
+    // The corner numbers, figures or numerals as last shown (figures if never), or none.
     toggleCornerIndices() {
         this.viewPreferences().set({ cornerIndices: !this.cornerIndices })
     }
 
-    toggleFlatCoins() {
-        this.viewPreferences().set({ flatCoins: !this.flatCoins })
+    // The corner numbers as figures or numerals, or none when those already shown are picked.
+    pickCornerNumbers(numbers: CornerNumbers) {
+        if (this.cornerNumbers === numbers) this.viewPreferences().set({ cornerIndices: false })
+        else {
+            this.viewPreferences().set({
+                cornerIndices: true,
+                romanIndices: numbers === 'numerals'
+            })
+        }
     }
 
     setCoinSize(size: number) {

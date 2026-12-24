@@ -14,7 +14,13 @@
     import CardBack from './CardBack.svelte'
     import PowerCoin, { type CoinTable } from './PowerCoin.svelte'
     import { coinLook } from '../board/coinLook.svelte.js'
-    import { INDEX_EDGE, indexColours, indexMark, indexPlace } from '../board/indexFigures.js'
+    import {
+        type CornerNumbers,
+        INDEX_EDGE,
+        indexColours,
+        indexMark,
+        indexPlace
+    } from '../board/indexFigures.js'
 
     // A card's face inside an SVG, centred on 0,0 and upright: the tarot art with the powers'
     // coins in its upper left corner, as the stickers go, or a minimal face (MinimalFace). A
@@ -27,7 +33,7 @@
         plain = false,
         look = minimalLook,
         pipNames = true,
-        indices = false,
+        indices,
         coins,
         table,
         drawCoins = true,
@@ -43,8 +49,8 @@
         // Whether a pip card, whose art has no name banner, gets one drawn; on a minimal face,
         // whether any minor card, pip or royal, is named.
         pipNames?: boolean
-        // Whether a minor card's number is drawn in its corners on the tarot art (indexLook).
-        indices?: boolean
+        // How a pip's number is drawn in its corners on the tarot art, if it is (indexFigures).
+        indices?: CornerNumbers
         coins?: readonly Point[]
         // How the card lies on the table, so a coin's edge shows towards the viewer.
         table?: CoinTable
@@ -315,7 +321,7 @@
     // left, turned, where a card in the fan, the next covering its right half, still shows it; not
     // there when a name banner at its foot names the card. Placed as the minimal faces' numbers
     // (MinimalFace) and lettered as the banners are (board/indexFigures).
-    const indexText = $derived(indices ? indexMark(cardId) : undefined)
+    const indexText = $derived(indices ? indexMark(cardId, indices) : undefined)
     const index = $derived.by(() => {
         if (indexText === undefined) return undefined
         const between = (upright: number, onSquare: number) =>
