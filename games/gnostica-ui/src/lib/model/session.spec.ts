@@ -37,6 +37,7 @@ import {
 import { GnosticaGameColorizer } from '$lib/definitions/colorizer.js'
 import { UiDefinition } from '$lib/definitions/definition.js'
 import { GnosticaGameSession } from './session.svelte.js'
+import { inPlayOf } from './inPlay.js'
 
 const HARNESS_USER = 'harness-user'
 
@@ -231,6 +232,18 @@ describe('staging a card to play', () => {
         await settled(session.undo())
         expect(session.stagedCard).toBeUndefined()
         expect(session.turnState.machineState).toBe(MachineState.ChoosingOption)
+    })
+
+    it('keeps the card out through a reconciliation of the position it was staged in', async () => {
+        const { session, first } = await withHand()
+        await staged(session, first)
+        const out = (kind: string) => {
+            const shown = session.handTarget(kind, session.gameState, session.actions)
+            return inPlayOf(shown.state, shown.actions).played
+        }
+        expect(out('reconciliation')).toBe(first)
+        expect(out('other-action')).toBeUndefined()
+        expect(out('history')).toBeUndefined()
     })
 
     it('puts the card down on a tap off once something was done with it', async () => {

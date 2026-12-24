@@ -488,6 +488,7 @@
     onclick={tapOff}
     bind:this={fit}
     {@attach noTextSelection}
+    {@attach session.handMotion.attach}
 >
     <div
         class="in-play"

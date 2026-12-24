@@ -312,8 +312,7 @@ export class GnosticaGameSession extends GameSession<
     // it is sent only with the first thing done with it, a power used or skipped, the Fool's
     // turn-over or the High Priestess's draw, which carries it (`play`). Other players never see
     // a card tried and put back. It holds only in the state it was staged in.
-    private staged:
-        { playerId: string; factionId: number; cardId: number; at: number } | undefined = $state()
+    private staged: Stage | undefined = $state()
 
     stagedCard: number | undefined = $derived.by(() => {
         const staged = this.staged
@@ -369,8 +368,7 @@ export class GnosticaGameSession extends GameSession<
     // card, already seen, is staged again once the state before it shows, its powers offered as
     // before, and the next Undo puts it back. Kept until a state other than an Undo's shows (a
     // hosted Undo shows twice). A tap off puts the card down instead (`letGo`).
-    private restaging:
-        { playerId: string; factionId: number; cardId: number; at: number } | undefined
+    private restaging: Stage | undefined
 
     override willUndo(action: GameAction) {
         super.willUndo(action)
@@ -389,19 +387,25 @@ export class GnosticaGameSession extends GameSession<
     }
     private putDownOnUndo = false
 
-    // The card an Undo showing `to` stages again, if any.
-    private restagingAt(kind: string, to: HydratedGnosticaGameState) {
-        const restaging = this.restaging
-        if (kind !== 'undo' || !restaging || to.actionCount !== restaging.at) return undefined
-        return restaging.playerId === this.myPlayer?.id ? restaging : undefined
+    // The card `to` shows staged once a change of `kind` leads there, if any: after an Undo of
+    // the action that carried it, that card again (`restaging`); after a reconciliation that
+    // leaves the position as it was, as when the host accepts the action before the card was
+    // staged or the connection comes back, the card staged still.
+    private stageFor(kind: string, to: HydratedGnosticaGameState): Stage | undefined {
+        const stage =
+            kind === 'undo' ? this.restaging : kind === 'reconciliation' ? this.staged : undefined
+        if (!stage || to.actionCount !== stage.at) return undefined
+        return stage.playerId === this.myPlayer?.id ? stage : undefined
     }
 
-    // What the hand shows a change lead to: with the card an Undo stages again already out, so it
-    // stays where it is rather than sinking and rising again.
+    // The stage the state being published keeps (`stageFor`), noted as the selections are let go.
+    private keptStage: Stage | undefined
+
+    // What the hand shows a change lead to: with the card the change leaves staged already out,
+    // so it stays where it is rather than sinking and rising again.
     handTarget(kind: string, to: HydratedGnosticaGameState, toActions: readonly GameAction[]) {
-        const restaging = this.restagingAt(kind, to)
-        const staged =
-            restaging && this.withPlay(to, toActions, restaging.factionId, restaging.cardId)
+        const stage = this.stageFor(kind, to)
+        const staged = stage && this.withPlay(to, toActions, stage.factionId, stage.cardId)
         return staged
             ? { state: staged.state, actions: staged.actions }
             : { state: to, actions: [...toActions] }
@@ -601,7 +605,9 @@ export class GnosticaGameSession extends GameSession<
         })
     }
 
-    override keepsLocalSelections(_transition: PresentedTransition): boolean {
+    override keepsLocalSelections({ kind }: PresentedTransition): boolean {
+        const incoming = this.incomingGameState
+        this.keptStage = incoming && this.stageFor(kind, incoming)
         return false
     }
 
@@ -612,9 +618,8 @@ export class GnosticaGameSession extends GameSession<
 
     override beforeNewState(transition: PresentedTransition) {
         super.beforeNewState(transition)
-        const incoming = this.incomingGameState
-        const restaging = incoming && this.restagingAt(transition.kind, incoming)
-        if (restaging) this.staged = { ...restaging }
+        if (this.keptStage) this.staged = { ...this.keptStage }
+        this.keptStage = undefined
         if (transition.kind !== 'undo') this.restaging = undefined
         this.publishing = true
         void tick().then(() => (this.publishing = false))
@@ -1934,6 +1939,10 @@ export class GnosticaGameSession extends GameSession<
     // Whether the player is choosing: nothing of theirs on its way, and nothing playing out.
     choosing: boolean = $derived(!this.sending && !this.updatingVisibleState)
 }
+
+// A card of the hand staged to play (GnosticaGameSession.stagedCard): by whom, for which colour,
+// and the state it was staged in, by its action count.
+type Stage = { playerId: string; factionId: number; cardId: number; at: number }
 
 // What is done first with a staged card, which sends it (`stagedCard`).
 const CARRIERS: ReadonlySet<string> = new Set([

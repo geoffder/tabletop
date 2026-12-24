@@ -141,19 +141,15 @@ export class HandMotion {
     // The restage waiting for its change to render, if any.
     private restaging: object | undefined
 
+    // Finishes a staged card's motion, if any, every card by the hand where it now shows.
     private endLocal() {
-        const local = this.local
-        const waiting = this.restaging !== undefined
-        this.restaging = undefined
-        if (!local) {
-            if (waiting) this.settle()
-            return
-        }
-        this.local = undefined
-        local.progress(1)
-        local.kill()
+        if (!this.local && this.restaging === undefined) return
+        this.local?.progress(1)
         this.settle()
     }
+
+    // The hand as drawn, which a staged card's motion moves: when it goes, so does the motion.
+    readonly attach: Attachment<HTMLElement> = () => () => this.endLocal()
 
     // Notes where each card by the hand shows now, before a change shows.
     look() {
@@ -349,8 +345,12 @@ export class HandMotion {
         }
     }
 
-    // Ends the change by the hand: every card where the incoming state draws it.
+    // Ends the change by the hand, or a staged card's motion: every card where the incoming state
+    // draws it.
     settle() {
+        this.local?.kill()
+        this.local = undefined
+        this.restaging = undefined
         for (const element of this.touched) {
             gsap.killTweensOf(element)
             gsap.set(element, { clearProps: 'transform,transformOrigin,opacity' })
