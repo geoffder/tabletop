@@ -134,10 +134,10 @@
 
     async function drawCompare() {
         const styles = { ...GLASS_STYLES, ...HABITAT_STYLES }
-        for (const style of Object.keys(styles).filter(
-            (key) => key === 'deep' || key in HABITAT_STYLES
-        )) {
-            for (const view of [TILTED_VIEW, FLAT_VIEW]) {
+        const wanted = (params.get('styles') ?? 'bead,jewel,bubble').split(',')
+        const views = params.has('tilted') ? [TILTED_VIEW] : [TILTED_VIEW, FLAT_VIEW]
+        for (const style of Object.keys(styles).filter((key) => wanted.includes(key))) {
+            for (const view of views) {
                 for (const guild of GUILDS) {
                     const url = composed(view, guild, style)
                     shown = [

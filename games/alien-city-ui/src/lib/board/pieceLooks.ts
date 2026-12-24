@@ -2,7 +2,7 @@
 // them at once. Sizes and places are in the sheet's pixels, perSquare to a square.
 import sheetUrl from '../images/looks/pieces.webp'
 
-export const LOOK_SHEET = { url: sheetUrl, width: 2035, height: 624, perSquare: 160 }
+export const LOOK_SHEET = { url: sheetUrl, width: 2004, height: 645, perSquare: 160 }
 
 export type LookSheet = { url: string; width: number; height: number; perSquare: number }
 
@@ -79,32 +79,32 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -25.509960629311006,
         width: 43,
         height: 51,
-        sheetX: 1214,
-        sheetY: 522
+        sheetX: 1592,
+        sheetY: 523
     },
     'emblem-blue': {
         x: -31.32,
         y: -23.509960629311006,
         width: 63,
         height: 47,
-        sheetX: 1269,
-        sheetY: 522
+        sheetX: 1647,
+        sheetY: 523
     },
     'emblem-green': {
         x: -33.32,
         y: -24.509960629311006,
         width: 67,
         height: 47,
-        sheetX: 1344,
-        sheetY: 522
+        sheetX: 1722,
+        sheetY: 523
     },
     'emblem-black': {
         x: -31.32,
         y: -25.509960629311006,
         width: 63,
         height: 43,
-        sheetX: 1423,
-        sheetY: 522
+        sheetX: 1801,
+        sheetY: 523
     },
     'tower-red-flat': {
         x: -83.33230204035323,
@@ -135,16 +135,16 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -47.789445636891784,
         width: 96,
         height: 96,
-        sheetX: 534,
-        sheetY: 393
+        sheetX: 1092,
+        sheetY: 523
     },
     'cap-black-flat': {
         x: -47.789445636891784,
         y: -47.789445636891784,
         width: 96,
         height: 96,
-        sheetX: 642,
-        sheetY: 393
+        sheetX: 1200,
+        sheetY: 523
     },
     'shadow-tower-flat': {
         x: -92.53230204035323,
@@ -162,264 +162,264 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 799,
         sheetY: 6
     },
-    'emblem-red-flat': { x: -21.32, y: -34.32, width: 43, height: 69, sheetX: 930, sheetY: 522 },
-    'emblem-blue-flat': { x: -31.32, y: -31.32, width: 63, height: 63, sheetX: 1064, sheetY: 522 },
-    'emblem-green-flat': { x: -33.32, y: -33.32, width: 67, height: 64, sheetX: 985, sheetY: 522 },
-    'emblem-black-flat': { x: -31.32, y: -33.32, width: 63, height: 56, sheetX: 1139, sheetY: 522 },
+    'emblem-red-flat': { x: -21.32, y: -34.32, width: 43, height: 69, sheetX: 1308, sheetY: 523 },
+    'emblem-blue-flat': { x: -31.32, y: -31.32, width: 63, height: 63, sheetX: 1442, sheetY: 523 },
+    'emblem-green-flat': { x: -33.32, y: -33.32, width: 67, height: 64, sheetX: 1363, sheetY: 523 },
+    'emblem-black-flat': { x: -31.32, y: -33.32, width: 63, height: 56, sheetX: 1517, sheetY: 523 },
     'dome-red-on-red': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 750,
-        sheetY: 393
-    },
-    'dome-red-on-blue': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 882,
-        sheetY: 393
-    },
-    'dome-red-on-green': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 1014,
-        sheetY: 393
-    },
-    'dome-red-on-black': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 1146,
-        sheetY: 393
-    },
-    'dome-blue-on-red': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 1278,
-        sheetY: 393
-    },
-    'dome-blue-on-blue': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 1410,
-        sheetY: 393
-    },
-    'dome-blue-on-green': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 1542,
-        sheetY: 393
-    },
-    'dome-blue-on-black': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 1674,
-        sheetY: 393
-    },
-    'dome-green-on-red': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 1806,
-        sheetY: 393
-    },
-    'dome-green-on-blue': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 6,
-        sheetY: 522
-    },
-    'dome-green-on-green': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 138,
-        sheetY: 522
-    },
-    'dome-green-on-black': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 270,
-        sheetY: 522
-    },
-    'dome-black-on-red': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 402,
-        sheetY: 522
-    },
-    'dome-black-on-blue': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 534,
-        sheetY: 522
-    },
-    'dome-black-on-green': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 666,
-        sheetY: 522
-    },
-    'dome-black-on-black': {
-        x: -58,
-        y: -51.18221783047842,
-        width: 120,
-        height: 96,
-        sheetX: 798,
-        sheetY: 522
-    },
-    'dome-red-on-red-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
+        x: -72,
+        y: -74.94901573277508,
+        width: 136,
+        height: 120,
         sheetX: 457,
         sheetY: 227
     },
+    'dome-red-on-blue': {
+        x: -72,
+        y: -74.94901573277508,
+        width: 136,
+        height: 120,
+        sheetX: 605,
+        sheetY: 227
+    },
+    'dome-red-on-green': {
+        x: -72,
+        y: -74.94901573277508,
+        width: 136,
+        height: 120,
+        sheetX: 753,
+        sheetY: 227
+    },
+    'dome-red-on-black': {
+        x: -72,
+        y: -74.94901573277508,
+        width: 136,
+        height: 120,
+        sheetX: 901,
+        sheetY: 227
+    },
+    'dome-blue-on-red': {
+        x: -72,
+        y: -74.94901573277508,
+        width: 136,
+        height: 120,
+        sheetX: 1049,
+        sheetY: 227
+    },
+    'dome-blue-on-blue': {
+        x: -72,
+        y: -74.94901573277508,
+        width: 136,
+        height: 120,
+        sheetX: 1197,
+        sheetY: 227
+    },
+    'dome-blue-on-green': {
+        x: -72,
+        y: -74.94901573277508,
+        width: 136,
+        height: 120,
+        sheetX: 1345,
+        sheetY: 227
+    },
+    'dome-blue-on-black': {
+        x: -72,
+        y: -74.94901573277508,
+        width: 136,
+        height: 120,
+        sheetX: 1493,
+        sheetY: 227
+    },
+    'dome-green-on-red': {
+        x: -62,
+        y: -51.94901573277508,
+        width: 126,
+        height: 97,
+        sheetX: 430,
+        sheetY: 523
+    },
+    'dome-green-on-blue': {
+        x: -72,
+        y: -68.94901573277508,
+        width: 136,
+        height: 114,
+        sheetX: 137,
+        sheetY: 523
+    },
+    'dome-green-on-green': {
+        x: -72,
+        y: -72.94901573277508,
+        width: 136,
+        height: 118,
+        sheetX: 1641,
+        sheetY: 227
+    },
+    'dome-green-on-black': {
+        x: -69,
+        y: -60.94901573277508,
+        width: 133,
+        height: 106,
+        sheetX: 285,
+        sheetY: 523
+    },
+    'dome-black-on-red': {
+        x: -55,
+        y: -51.94901573277508,
+        width: 119,
+        height: 97,
+        sheetX: 568,
+        sheetY: 523
+    },
+    'dome-black-on-blue': {
+        x: -55,
+        y: -51.94901573277508,
+        width: 119,
+        height: 97,
+        sheetX: 699,
+        sheetY: 523
+    },
+    'dome-black-on-green': {
+        x: -55,
+        y: -51.94901573277508,
+        width: 119,
+        height: 97,
+        sheetX: 830,
+        sheetY: 523
+    },
+    'dome-black-on-black': {
+        x: -55,
+        y: -51.94901573277508,
+        width: 119,
+        height: 97,
+        sheetX: 961,
+        sheetY: 523
+    },
+    'dome-red-on-red-flat': {
+        x: -72,
+        y: -57.599999999999994,
+        width: 136,
+        height: 118,
+        sheetX: 1789,
+        sheetY: 227
+    },
     'dome-red-on-blue-flat': {
-        x: -58,
+        x: -72,
         y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 589,
-        sheetY: 227
-    },
-    'dome-red-on-green-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 721,
-        sheetY: 227
-    },
-    'dome-red-on-black-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 853,
-        sheetY: 227
-    },
-    'dome-blue-on-red-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 985,
-        sheetY: 227
-    },
-    'dome-blue-on-blue-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 1117,
-        sheetY: 227
-    },
-    'dome-blue-on-green-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 1249,
-        sheetY: 227
-    },
-    'dome-blue-on-black-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 1381,
-        sheetY: 227
-    },
-    'dome-green-on-red-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 1513,
-        sheetY: 227
-    },
-    'dome-green-on-blue-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 1645,
-        sheetY: 227
-    },
-    'dome-green-on-green-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 1777,
-        sheetY: 227
-    },
-    'dome-green-on-black-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 1909,
-        sheetY: 227
-    },
-    'dome-black-on-red-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
+        width: 136,
+        height: 118,
         sheetX: 6,
         sheetY: 393
     },
-    'dome-black-on-blue-flat': {
-        x: -58,
+    'dome-red-on-green-flat': {
+        x: -72,
         y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 138,
+        width: 136,
+        height: 118,
+        sheetX: 154,
+        sheetY: 393
+    },
+    'dome-red-on-black-flat': {
+        x: -72,
+        y: -57.599999999999994,
+        width: 136,
+        height: 118,
+        sheetX: 302,
+        sheetY: 393
+    },
+    'dome-blue-on-red-flat': {
+        x: -72,
+        y: -57.599999999999994,
+        width: 136,
+        height: 118,
+        sheetX: 450,
+        sheetY: 393
+    },
+    'dome-blue-on-blue-flat': {
+        x: -72,
+        y: -57.599999999999994,
+        width: 136,
+        height: 118,
+        sheetX: 598,
+        sheetY: 393
+    },
+    'dome-blue-on-green-flat': {
+        x: -72,
+        y: -57.599999999999994,
+        width: 136,
+        height: 118,
+        sheetX: 746,
+        sheetY: 393
+    },
+    'dome-blue-on-black-flat': {
+        x: -72,
+        y: -57.599999999999994,
+        width: 136,
+        height: 118,
+        sheetX: 894,
+        sheetY: 393
+    },
+    'dome-green-on-red-flat': {
+        x: -62,
+        y: -57.599999999999994,
+        width: 126,
+        height: 118,
+        sheetX: 1042,
+        sheetY: 393
+    },
+    'dome-green-on-blue-flat': {
+        x: -72,
+        y: -57.599999999999994,
+        width: 136,
+        height: 118,
+        sheetX: 1180,
+        sheetY: 393
+    },
+    'dome-green-on-green-flat': {
+        x: -72,
+        y: -57.599999999999994,
+        width: 136,
+        height: 118,
+        sheetX: 1328,
+        sheetY: 393
+    },
+    'dome-green-on-black-flat': {
+        x: -65,
+        y: -57.599999999999994,
+        width: 129,
+        height: 118,
+        sheetX: 1476,
+        sheetY: 393
+    },
+    'dome-black-on-red-flat': {
+        x: -55,
+        y: -55.599999999999994,
+        width: 119,
+        height: 116,
+        sheetX: 1617,
+        sheetY: 393
+    },
+    'dome-black-on-blue-flat': {
+        x: -55,
+        y: -55.599999999999994,
+        width: 119,
+        height: 116,
+        sheetX: 1748,
         sheetY: 393
     },
     'dome-black-on-green-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 270,
+        x: -55,
+        y: -55.599999999999994,
+        width: 119,
+        height: 116,
+        sheetX: 1879,
         sheetY: 393
     },
     'dome-black-on-black-flat': {
-        x: -58,
-        y: -57.599999999999994,
-        width: 120,
-        height: 117,
-        sheetX: 402,
-        sheetY: 393
+        x: -55,
+        y: -55.599999999999994,
+        width: 119,
+        height: 116,
+        sheetX: 6,
+        sheetY: 523
     }
 }
