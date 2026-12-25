@@ -1017,8 +1017,10 @@
     }
 
     /* The size of a card in play, for the card played from the hand to grow to. */
+    /* Stands up from the hand's foot: hanging below it, it would let the table scroll. */
     .sizer {
         position: absolute;
+        bottom: 0;
         width: var(--ct-card-width);
         aspect-ratio: 144 / var(--ct-place-long, 244);
         visibility: hidden;
