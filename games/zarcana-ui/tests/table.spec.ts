@@ -68,3 +68,23 @@ test('a stack says how many cards it holds, and opens to look through', async ({
     await page.locator('.panel').click()
     await expect(view).toBeHidden()
 })
+
+for (const [screen, viewport] of [
+    ['phone', { width: 390, height: 640 }],
+    ['desktop', { width: 1280, height: 800 }]
+] as const) {
+    test(`on a ${screen} the table ends at the hand, with nothing to scroll to below`, async ({
+        page
+    }) => {
+        await page.setViewportSize(viewport)
+        await openScenario(page, 'Middle game')
+        const spare = () =>
+            page
+                .locator('.game-column')
+                .evaluate((column) => column.scrollHeight - column.clientHeight)
+        await expect.poll(spare).toBe(0)
+        await page.locator('.fan .slot .hit').first().dispatchEvent('click')
+        await expect(page.locator('.panel')).not.toContainText('Play or activate a card')
+        await expect.poll(spare).toBe(0)
+    })
+}
