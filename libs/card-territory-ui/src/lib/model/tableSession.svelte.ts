@@ -114,7 +114,7 @@ export interface TableViewPreferenceStore {
 
 export type CardFaces = 'tarot' | 'light' | 'dark'
 
-const NO_SPACES: ReadonlySet<string> = new Set()
+const NOTHING_WON: ReadonlyMap<string, PyramidColor> = new Map()
 const NO_FACINGS: ReadonlyMap<number, Facing> = new Map()
 
 const NO_CARDS: readonly number[] = []
@@ -1022,9 +1022,10 @@ export abstract class CardTableSession<
     abstract readonly markedMinion: number | undefined
     // The letters on the board's cards a choice is picked by, by space.
     abstract readonly cardSpaces: ReadonlyMap<string, string>
-    // The spaces that won the game, marked on the board, such as a power block. A getter, not a
+    // The spaces that won the game, marked on the board, each in its winner's colour, or in gold if
+    // the title gives none, as for a power block. A getter, not a
     // field, so a title's own (a $derived, an accessor) is not hidden by one on the instance.
-    get wonSpaces(): ReadonlySet<string> {
-        return NO_SPACES
+    get wonSpaces(): ReadonlyMap<string, PyramidColor | undefined> {
+        return NOTHING_WON
     }
 }

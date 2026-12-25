@@ -466,11 +466,11 @@ export class ZarkCityGameSession extends CardTableSession<
     }
 
     // The power block that won, marked on the board.
-    private winningBlock: ReadonlySet<string> = $derived(
-        new Set((this.gameState.win?.block ?? []).map(spaceKey))
+    private winningBlock: ReadonlyMap<string, undefined> = $derived(
+        new Map((this.gameState.win?.block ?? []).map((space) => [spaceKey(space), undefined]))
     )
 
-    override get wonSpaces(): ReadonlySet<string> {
+    override get wonSpaces(): ReadonlyMap<string, undefined> {
         return this.winningBlock
     }
 

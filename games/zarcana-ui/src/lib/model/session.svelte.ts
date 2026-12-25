@@ -15,6 +15,8 @@ import {
     pieceTargetKey,
     type PowerScene,
     type PowerShow,
+    type PyramidColor,
+    spacesWon,
     spaceTargetKey,
     targetPiece,
     targetSpace,
@@ -66,6 +68,7 @@ import {
 } from '@tabletop/zarcana'
 import { faceDownKey } from '$lib/board/cardFaces.js'
 import { devilShow, powerShowOf } from '$lib/board/powerShow.js'
+import { winnersOf } from '$lib/board/winners.js'
 import { inPlayOf } from './inPlay.js'
 import { bidsShownBy, describeAction } from '$lib/history/describe.js'
 import { type UseChoice, useChoice } from './useChoices.js'
@@ -893,6 +896,14 @@ export class ZarcanaGameSession extends CardTableSession<
             return undefined
         }
         return super.actionFactionOf(action)
+    }
+
+    private winningTerritories: ReadonlyMap<string, PyramidColor> = $derived(
+        spacesWon(winnersOf(this.gameState))
+    )
+
+    override get wonSpaces(): ReadonlyMap<string, PyramidColor> {
+        return this.winningTerritories
     }
 
     powerShowOf(

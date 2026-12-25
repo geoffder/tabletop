@@ -6,6 +6,7 @@ import type { TablePyramid, TableTerritory } from '../board/tableBoard.js'
 import type { BoardView } from '../board/view.js'
 import type { RocketFlight } from './rocket.js'
 import { TEMPO } from './tempo.js'
+import type { DrawnEffect } from './effects/drawnEffect.js'
 import type { Charge, Flavour, Outline } from './effects/powerEffects.svelte.js'
 
 // How long a pyramid takes to move, a pyramid to turn and a card to fly on the board.
@@ -29,6 +30,8 @@ export type PowerShow = Flavour & {
     // A standing pyramid flown to its space like a rocket (rocket.ts).
     rocket?: RocketFlight
     appears?: Appearance
+    // Played over the board at rest once the change has shown, as the game's end is.
+    after?: DrawnEffect
 }
 
 // How a pyramid new to the board comes up: `t` seconds in, whether it shows, how far up the screen

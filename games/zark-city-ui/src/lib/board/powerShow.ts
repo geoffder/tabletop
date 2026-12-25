@@ -2,11 +2,9 @@ import type { GameAction } from '@tabletop/common'
 import { areNeighbours, sameSpace, type Space } from '@tabletop/card-territory'
 import {
     FLY_TIME as FLY,
-    MOVE_TIME as MOVE,
     POWER_TINTS,
     type PowerScene,
     type PowerShow,
-    ROCKET_TIME,
     type RocketFlight,
     TEMPO
 } from '@tabletop/card-territory-ui'
@@ -45,7 +43,7 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
         const territory = scene.territoryAt(scene.to, space)
         return territory ? [{ at: scene.centreOf(space), outline: scene.card(territory) }] : []
     })
-    return { charges: [], ...show, extra: powerBlock(cards, show?.rocket ? ROCKET_TIME : MOVE) }
+    return { charges: [], ...show, after: powerBlock(cards, 0) }
 }
 
 function optionShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
