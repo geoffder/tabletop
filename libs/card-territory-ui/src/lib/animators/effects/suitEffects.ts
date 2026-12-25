@@ -33,8 +33,8 @@ import { noSword, sword, SWORD_INKS, SWORD_PARTS, swordShape } from './wares.js'
 // - a sword flies from each minion to what it attacks, and sinks into it in a burst of sparks;
 // - a rod sprouts: a vine grows along the way a piece or card goes, and sheds its leaves;
 // - a cup's new piece or card lands in a crown of water, and ripples spread over the table;
-// - a disc opens as a golden pentacle under a pyramid grown, and stars rise from it; a territory
-//   grown is sealed with a pentagram, traced in light.
+// - a disc is flipped onto a territory it grows, the coin its cards show, and a pentagram traced round
+//   a pyramid it grows; a title without the tarot's discs has a gold coin with a star (`glint`).
 
 // How long a sword flies, which the move waits for before the blow lands.
 export const STRIKE = 0.2 * TEMPO
@@ -595,14 +595,18 @@ const SIGNS: readonly (readonly Line[])[] = [
     ]
 ]
 
-const TRACE = 0.56 * TEMPO
-const SEALED = 1.24 * TEMPO
+// The ritual goes to a quicker beat than the table, so that a second's drawing is done in 0.8.
+const BEAT = 0.76 * TEMPO
+const TRACE = 0.56 * BEAT
+const SEALED = 1.24 * BEAT
 
-// A territory grown: a circle is struck on it, its signs lighting as it closes; a spark traces a
+// A pyramid grown: a circle is struck round its foot, its signs lighting as it closes; a spark traces a
 // pentagram in one line, each of its points taking flame, its lines passing over and under each
-// other; and it flares and burns away.
+// other; and as it flares the pyramid grows, and it burns away.
 export function seal({ at, outline, height, when }: Landing): DrawnEffect {
-    const wide = outlineReach(outline) * 0.94
+    const wide = Math.max(52, outlineReach(outline) * 1.85)
+    // Its lines are finer on a smaller circle.
+    const fine = Math.max(0.72, Math.min(1, wide / 66))
     const INNER = 0.75
     const { inks, at: part } = kit({
         glow: { fill: halo('255, 120, 40', 0.95), under: true },
@@ -627,6 +631,11 @@ export function seal({ at, outline, height, when }: Landing): DrawnEffect {
         overEdge: { stroke: '#1d0714', width: 1.8, under: true },
         over: { stroke: '#ffc93c', width: 4, under: true },
         overLight: { stroke: '#fff6cc', width: 1.2, under: true },
+        flamesBack: { fill: '#e8501c', stroke: '#6b1408', width: 0.9, under: true },
+        flamesLitBack: { fill: '#ffc23a', under: true },
+        flamesHeartBack: { fill: '#fffbe0', under: true },
+        sparkBack: { fill: halo('255, 236, 160', 1), under: true },
+        sparkHeartBack: { fill: '#ffffff', under: true },
         flames: { fill: '#e8501c', stroke: '#6b1408', width: 0.9 },
         flamesLit: { fill: '#ffc23a' },
         flamesHeart: { fill: '#fffbe0' },
@@ -642,18 +651,23 @@ export function seal({ at, outline, height, when }: Landing): DrawnEffect {
     return {
         kind: 'drawn',
         length: when + SEALED,
+        lead: TRACE + 0.04 * BEAT,
         inks,
         draw(t, pen, view) {
             const after = t - when
             const shown = after > 0 && after < SEALED
-            const gone = through(after, SEALED - 0.34 * TEMPO, 0.34 * TEMPO)
-            const flare = swell(through(after, TRACE + 0.06 * TEMPO, 0.36 * TEMPO))
+            const gone = through(after, SEALED - 0.34 * BEAT, 0.34 * BEAT)
+            const flare = swell(through(after, TRACE + 0.06 * BEAT, 0.36 * BEAT))
             const fade = 1 - easeIn(gone)
-            const r = wide * (0.9 + 0.1 * easeOut(through(after, 0, 0.2 * TEMPO)) + 0.05 * gone)
+            const r = wide * (0.9 + 0.1 * easeOut(through(after, 0, 0.2 * BEAT)) + 0.05 * gone)
             const spot = (out: number, angle: number) => onTable(at, r * out, angle, view)
-            const ink = (name: Parameters<typeof part>[0], d: string, opacity = 1) =>
-                pen(part(name), shown ? d : '', opacity * fade)
-            const open = easeOut(through(after, 0, 0.24 * TEMPO))
+            const ink = (
+                name: Parameters<typeof part>[0],
+                d: string,
+                opacity = 1,
+                width?: number
+            ) => pen(part(name), shown ? d : '', opacity * fade, width && width * fine)
+            const open = easeOut(through(after, 0, 0.24 * BEAT))
             const round = (size: number) => loop(at, { kind: 'round', reach: size }, view, 0)
             ink('ground', round(r * 1.04 * open))
             ink('glow', round(r * 1.75), 0.35 * open + 0.65 * flare)
@@ -687,7 +701,7 @@ export function seal({ at, outline, height, when }: Landing): DrawnEffect {
                 }).join('')
             )
 
-            const traced = eased(through(after, 0.08 * TEMPO, TRACE)) * 5
+            const traced = eased(through(after, 0.08 * BEAT, TRACE)) * 5
             const along = (each: number, v: number): Point => {
                 const from = spot(INNER, corners[each] ?? 0)
                 const to = spot(INNER, corners[each + 1] ?? 0)
@@ -697,10 +711,10 @@ export function seal({ at, outline, height, when }: Landing): DrawnEffect {
             const path = Array.from({ length: head + 1 }, (_, each) => along(each, 0))
             path.push(along(head, traced - head))
             const star = traced > 0 ? polyline(path) : ''
-            ink('heat', star, 0.6 + 0.4 * flare)
-            ink('lineEdge', star)
-            ink('line', star)
-            ink('lineLight', star, 0.5 + 0.5 * flare)
+            ink('heat', star, 0.6 + 0.4 * flare, 10)
+            ink('lineEdge', star, 1, 7.4)
+            ink('line', star, 1, 4)
+            ink('lineLight', star, 0.5 + 0.5 * flare, 1.2)
             // Woven: each line lies over the first it meets, its edges drawn across it, and under the
             // second.
             const crossings = Array.from({ length: 5 }, (_, each) => {
@@ -715,7 +729,7 @@ export function seal({ at, outline, height, when }: Landing): DrawnEffect {
                         if (!from || !to) return []
                         const long = Math.hypot(to.x - from.x, to.y - from.y) || 1
                         const n = { x: -(to.y - from.y) / long, y: (to.x - from.x) / long }
-                        return [-2.9, 2.9].map((off) =>
+                        return [-2.9 * fine, 2.9 * fine].map((off) =>
                             polyline(
                                 [from, to].map(({ x, y }) => ({
                                     x: x + n.x * off,
@@ -727,11 +741,21 @@ export function seal({ at, outline, height, when }: Landing): DrawnEffect {
                     .join('')
             )
             const over = crossings.map(polyline).join('')
-            ink('over', over)
-            ink('overLight', over, 0.5 + 0.5 * flare)
+            ink('over', over, 1, 4)
+            ink('overLight', over, 0.5 + 0.5 * flare, 1.2)
 
-            // A flame at each point, lit as the line comes to it.
-            const drawn = { flames: '', flamesLit: '', flamesHeart: '', embers: '', embersLit: '' }
+            // A flame at each point, lit as the line comes to it: those behind the pyramid burn behind
+            // it.
+            const drawn = {
+                flames: '',
+                flamesLit: '',
+                flamesHeart: '',
+                flamesBack: '',
+                flamesLitBack: '',
+                flamesHeartBack: '',
+                embers: '',
+                embersLit: ''
+            }
             for (let point = 0; point < 5; point++) {
                 const lit = easeOut(through(traced, point + 0.02, 0.5)) * fade
                 if (!shown || traced <= 0 || lit <= 0.02) continue
@@ -741,13 +765,14 @@ export function seal({ at, outline, height, when }: Landing): DrawnEffect {
                 const lean = 1.6 * Math.sin(t * 19 + point * 3)
                 const tongue = (size: number) =>
                     drop({ x: foot.x + lean * size, y: foot.y - tall * 0.55 * size }, tall * size)
-                drawn.flames += tongue(1)
-                drawn.flamesLit += tongue(0.68)
-                drawn.flamesHeart += tongue(0.36)
+                const side = foot.y < at.y ? 'Back' : ''
+                drawn[`flames${side}`] += tongue(1)
+                drawn[`flamesLit${side}`] += tongue(0.68)
+                drawn[`flamesHeart${side}`] += tongue(0.36)
             }
             // Embers rising off the lines as it flares and burns away.
             for (let index = 0; index < 18; index++) {
-                const v = through(after, TRACE + (0.04 + 0.012 * index) * TEMPO, 0.38 * TEMPO)
+                const v = through(after, TRACE + (0.04 + 0.012 * index) * BEAT, 0.38 * BEAT)
                 if (v <= 0 || v >= 1) continue
                 const from = along(index % 5, (index * 0.618) % 1)
                 const each = dot(
@@ -762,6 +787,9 @@ export function seal({ at, outline, height, when }: Landing): DrawnEffect {
                 'flames',
                 'flamesLit',
                 'flamesHeart',
+                'flamesBack',
+                'flamesLitBack',
+                'flamesHeartBack',
                 'embers',
                 'embersLit'
             ] as const)
@@ -769,13 +797,133 @@ export function seal({ at, outline, height, when }: Landing): DrawnEffect {
 
             const tip = along(head, traced - head)
             const drawing = shown && traced > 0 && traced < 5
-            pen(part('spark'), drawing ? dot(tip.x, tip.y, 17) : '')
-            pen(part('sparkHeart'), drawing ? sparkle(tip.x, tip.y, 11) : '')
-            const spread = through(after, TRACE + 0.06 * TEMPO, 0.5 * TEMPO)
+            for (const side of ['', 'Back'] as const) {
+                const here = drawing && (tip.y < at.y ? 'Back' : '') === side
+                pen(part(`spark${side}`), here ? dot(tip.x, tip.y, 17 * fine) : '')
+                pen(part(`sparkHeart${side}`), here ? sparkle(tip.x, tip.y, 11 * fine) : '')
+            }
+            const spread = through(after, TRACE + 0.06 * BEAT, 0.5 * BEAT)
             const ring =
                 spread > 0 && spread < 1 ? loop(at, outline, view, 2 + 40 * easeOut(spread)) : ''
             pen(part('ring'), ring, 0.85 * (1 - spread))
             pen(part('ringLight'), ring, 1 - spread)
+        }
+    }
+}
+
+const TOSS = 0.34 * TEMPO
+const MINTED = 0.98 * TEMPO
+
+// A territory grown, as the cards draw their discs: a yellow coin in the woodcut's black ink, a line
+// within its rim and a pentagram in one stroke. It spins down behind any pyramids to lie on the card
+// under them, rocks as it settles, and throws off the short white rays that stand round the Ace's.
+export function pentacle({ at, outline, when }: Landing): DrawnEffect {
+    const INK = '#15110d'
+    const wide = outlineReach(outline) * 0.86
+    const { inks, at: part } = kit({
+        shade: { fill: 'rgba(8, 4, 16, 0.32)', under: true },
+        rays: { fill: '#fffdf4', stroke: 'rgba(40, 28, 14, 0.75)', width: 0.8, under: true },
+        ...ringInks('232, 190, 60', '#fffbe0'),
+        edge: { fill: '#b98a1e', stroke: INK, width: 3, under: true },
+        face: {
+            fill: {
+                round: { x: 0.38, y: 0.3, r: 0.8 },
+                stops: [
+                    [0, '#fdf09a'],
+                    [0.55, '#f3dc55'],
+                    [1, '#dcb636']
+                ]
+            },
+            stroke: INK,
+            width: 3.2,
+            under: true
+        },
+        within: { stroke: INK, width: 2.2, under: true },
+        star: { stroke: INK, width: 2.6, under: true },
+        glints: { fill: '#ffffff', stroke: 'rgba(40, 28, 14, 0.6)', width: 0.6 }
+    })
+    return {
+        kind: 'drawn',
+        length: when + MINTED,
+        inks,
+        draw(t, pen, view) {
+            const after = t - when
+            const shown = after > 0 && after < MINTED
+            const tossed = through(after, 0, TOSS)
+            const rest = through(after, TOSS, 0.36 * TEMPO)
+            const gone = easeIn(through(after, MINTED - 0.24 * TEMPO, 0.24 * TEMPO))
+            const ink = (name: Parameters<typeof part>[0], d: string, opacity = 1) =>
+                pen(part(name), shown ? d : '', opacity * (1 - gone))
+            // Over and over as it falls, a face up as it lands, then rocking flatter and flatter.
+            const turn = (1 - tossed) ** 1.25 * Math.PI * 3
+            const rock = 0.5 * Math.abs(Math.sin(rest * Math.PI * 3)) * (1 - rest) ** 1.6
+            const lie = Math.cos(turn + (tossed >= 1 ? rock : 0))
+            const r = wide * (0.62 + 0.38 * easeOut(tossed)) * (1 + 0.05 * gone)
+            const high =
+                (150 * (1 - easeIn(tossed)) + 7 * swell(through(rest, 0, 0.45))) *
+                Math.max(0.35, view.rise)
+            const middle = { x: at.x, y: at.y - high }
+            const deep = 3 + 7 * (1 - Math.abs(lie))
+            const flat = view.tilt * lie
+            const place = (out: number, angle: number, low = 0): Point => ({
+                x: middle.x + r * out * Math.cos(angle),
+                y: middle.y + r * out * Math.sin(angle) * flat + low
+            })
+            const circle = (out: number, low = 0) =>
+                polygon(
+                    Array.from({ length: 48 }, (_, step) =>
+                        place(out, (step / 48) * Math.PI * 2, low)
+                    )
+                )
+            // Its thickness, swept from the face down to the back.
+            const rimLow = Array.from({ length: 25 }, (_, step) =>
+                place(1, (step / 24) * Math.PI * (flat < 0 ? -1 : 1), deep)
+            )
+            ink('edge', polygon([place(1, Math.PI), place(1, 0), ...rimLow]))
+            ink('face', circle(1))
+            ink('within', circle(0.84))
+            const corners = [0, 2, 4, 1, 3].map((index) =>
+                place(0.7, -Math.PI / 2 + (index / 5) * Math.PI * 2)
+            )
+            ink('star', polygon(corners))
+            const low = 1 - (high / 190) * 0.55
+            ink(
+                'shade',
+                loop(
+                    { x: at.x + 5 + high * 0.08, y: at.y + 7 },
+                    { kind: 'round', reach: r * low },
+                    view,
+                    0
+                ),
+                tossed * (1 - gone)
+            )
+            // The Ace's rays: short strokes standing off its rim, thrown outward as it lands.
+            const burst = through(after, TOSS, 0.5 * TEMPO)
+            let rays = ''
+            for (let index = 0; index < 40 && burst > 0 && burst < 1; index++) {
+                const angle = (index / 40) * Math.PI * 2 + 0.04
+                const from = wide * (1.1 + 0.34 * easeOut(burst)) + (index % 2) * 2
+                const long = (index % 2 === 0 ? 15 : 10) * swell(Math.min(1, burst * 0.75 + 0.25))
+                const wideness = 1.7 / from
+                rays += polygon([
+                    onTable(at, from, angle - wideness, view),
+                    onTable(at, from + long, angle - wideness * 0.7, view),
+                    onTable(at, from + long, angle + wideness * 0.7, view),
+                    onTable(at, from, angle + wideness, view)
+                ])
+            }
+            pen(part('rays'), rays, 1 - easeIn(burst))
+            const ring =
+                burst > 0 && burst < 1 ? loop(at, outline, view, 2 + 36 * easeOut(burst)) : ''
+            pen(part('ring'), ring, 0.8 * (1 - burst))
+            pen(part('ringLight'), ring, 1 - burst)
+            let glints = ''
+            for (let index = 0; index < 5; index++) {
+                const v = through(after, TOSS + index * 0.06 * TEMPO, 0.34 * TEMPO)
+                const spot = place(0.93, index * 2.4 - 0.6)
+                if (v > 0 && v < 1) glints += sparkle(spot.x, spot.y, 12 * swell(v))
+            }
+            pen(part('glints'), glints)
         }
     }
 }
