@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { Color, type Point } from '@tabletop/common'
 import { Facing, FACINGS, PyramidSize, PYRAMID_SIZES } from '@tabletop/card-territory'
 import { poseOfFacing } from './poses.js'
-import { drawPyramid, pyramidSlots, solid, type Pip, type RestingPose } from './pyramid.js'
+import {
+    drawPyramid,
+    plasticColor,
+    pyramidSlots,
+    solid,
+    type Pip,
+    type PyramidPose,
+    type RestingPose
+} from './pyramid.js'
 import { project, TILTED_VIEW, FLAT_VIEW, type BoardView } from './view.js'
 
 const RESTING = FACINGS.map(poseOfFacing).filter((pose) => pose.kind !== 'turning')
@@ -194,7 +202,7 @@ describe('pips', () => {
         }
     })
 
-    it('take the same share of the base on every face, however it is turned', () => {
+    it('take the same share of the base on every face, however the pyramid lies', () => {
         for (const view of [TILTED_VIEW, FLAT_VIEW]) {
             for (const size of PYRAMID_SIZES) {
                 const shares = RESTING.flatMap((pose) =>
@@ -252,11 +260,61 @@ describe('pips', () => {
                             (point.x - from.x) * up.y - (point.y - from.y) * up.x
                         const end = across(toScreen(pip, { x: 1, y: 0 })) / across(to)
                         expect(end).toBeGreaterThan(0.54)
-                        expect(end).toBeLessThan(0.63)
+                        expect(end).toBeLessThan(view.flat || pip.steepness > 0 ? 0.66 : 0.63)
                     }
                 }
             }
         }
+    })
+
+    it('are drawn out as tall teardrops on a pyramid pointing away', () => {
+        const [away] = drawPyramid(
+            TILTED_VIEW,
+            Color.Blue,
+            PyramidSize.Small,
+            poseOfFacing(Facing.North)
+        ).pips
+        const { across, point } = axesOf(away!)
+        expect(Math.hypot(point.x, point.y) / Math.hypot(across.x, across.y)).toBeCloseTo(0.75, 2)
+    })
+
+    it('are lit about the round end on lying pyramids, and on every one from above', () => {
+        for (const view of [TILTED_VIEW, FLAT_VIEW]) {
+            for (const pose of RESTING.filter(({ kind }) => view.flat || kind === 'ship')) {
+                const { pips } = drawPyramid(view, Color.Green, PyramidSize.Small, pose)
+                for (const pip of pips.filter(({ steepness }) => steepness === 0))
+                    expect(pip.lightward.y).toBeGreaterThan(0.85)
+            }
+        }
+    })
+
+    it("have darker hollows on a standing pyramid's side, as on a lying one, but not its front", () => {
+        const { pips } = drawPyramid(
+            TILTED_VIEW,
+            Color.Red,
+            PyramidSize.Small,
+            poseOfFacing(Facing.Up)
+        )
+        const [side, front] = pips.toSorted((a, b) => a.x - b.x)
+        const deep = plasticColor(Color.Red, 'deep')
+        expect(front!.walls.shadow).toBe(deep)
+        expect(side!.walls.shadow).not.toBe(deep)
+        expect(side!.lightward.y).toBeGreaterThan(0.85)
+    })
+
+    it('change smoothly as a pyramid turns from standing to pointing away', () => {
+        const [from, to] = [poseOfFacing(Facing.Up), poseOfFacing(Facing.North)]
+        if (from.kind === 'turning' || to.kind === 'turning') throw Error('Not a resting pose')
+        const steepest = Array.from({ length: 501 }, (_, step) => {
+            const pose: PyramidPose = { kind: 'turning', from, to, t: step / 500 }
+            const { pips } = drawPyramid(TILTED_VIEW, Color.Blue, PyramidSize.Small, pose)
+            return Math.max(...pips.map((pip) => pip.steepness))
+        })
+        expect(steepest[0]).toBe(0)
+        expect(steepest.at(-1)).toBe(1)
+        steepest.slice(1).forEach((steepness, index) => {
+            expect(Math.abs(steepness - steepest[index]!)).toBeLessThan(0.1)
+        })
     })
 
     it('keep a turning piece to the same elements in every pose', () => {
