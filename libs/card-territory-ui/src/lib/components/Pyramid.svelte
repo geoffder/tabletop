@@ -51,10 +51,8 @@
             {#each slots as slot, index (index)}
                 {#if slot.tag === 'polygon'}
                     <polygon {...slot.attrs}></polygon>
-                {:else if slot.tag === 'path'}
-                    <path {...slot.attrs}></path>
                 {:else}
-                    <circle {...slot.attrs}></circle>
+                    <path {...slot.attrs}></path>
                 {/if}
             {/each}
         </g>
