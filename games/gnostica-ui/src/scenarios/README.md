@@ -90,11 +90,11 @@ Alice holds the Fool, the Hermit, the Sun, the Chariot, the World and Justice; t
 
 Alice holds the Hierophant, the Devil, the Empress, Judgement and the Hanged Man, with three pyramids on a 3×3 board: her large and medium both point at Bob's medium, her small at Bob's small. Twelve cards lie in the discard pile; Bob holds three.
 
-- Play the Hierophant: Alice's pyramids are marked, asking which minion replaces; turn on **Auto-pick minions** in the view menu and Bob's medium and small are marked at once instead, with no minion to choose ("replace an enemy pyramid a minion targets"). Tap the medium and pick a facing: a beam of pale light comes down and Alice's medium takes its place in it, the large minion flashing (the largest of the two reaching it).
-- Play the Devil with **Auto-pick minions** on: Alice's three pyramids and Bob's two are marked ("turn a minion, or a pyramid a minion targets"). Turn Bob's small: a crimson cord runs from Alice's small to it and a comet circles its foot the way it turns. Turn one of Alice's own: the comet without the cord.
-- Play the Empress: its first power turns a minion itself, which circles with the comet alone.
-- Play the Hanged Man, skip its rod and trade: a light in each colour passes between the minion and Bob's pyramid, and the hands swap.
-- Play Judgement with the large pyramid (picked for you with **Auto-pick minions** on) and take a card from the discard pile: it flies into the hand, and orange waves rise from the minion.
+- Play the Hierophant: Alice's pyramids are marked, asking which minion replaces; turn on **Auto-pick minions** in the view menu and Bob's medium and small are marked at once instead, with no minion to choose ("replace an enemy pyramid a minion targets"). Tap the medium and pick a facing: his staff comes down behind it, light falls from its cross and Alice's medium takes its place in it, the large minion flashing (the largest of the two reaching it).
+- Play the Devil with **Auto-pick minions** on: Alice's three pyramids and Bob's two are marked ("turn a minion, or a pyramid a minion targets"). Turn Bob's small: a chain runs from Alice's small to a shackle round it and fire circles its foot the way it turns. Turn one of Alice's own: the fire without the chain.
+- Play the Empress: its first power turns a minion itself, which fire circles, without the chain.
+- Play the Hanged Man, skip its rod and trade: a hand of cards edged in each colour crosses between the minion and Bob's pyramid, and the hands swap.
+- Play Judgement with the large pyramid (picked for you with **Auto-pick minions** on) and take a card from the discard pile: it flies into the hand, and a trumpet sounds over the minion.
 
 ## Shortcuts
 
