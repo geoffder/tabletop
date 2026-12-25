@@ -58,6 +58,20 @@
     // coins go with it, drawn with the card under the pyramids.
     const coinsLifted = $derived(animator.shown === undefined)
 
+    // The spaces holding cards under their top one, or the viewer's own card laid face down.
+    const stacks = $derived(
+        shownBoard.territories.flatMap((space) => {
+            const cards = session.stackAt(shown, space)
+            const own = cards.at(-1)?.face !== undefined
+            // A stack a move changes is marked once the move is over.
+            const settled =
+                animator.shown === undefined ||
+                session.stackAt(session.gameState, space).length === cards.length
+            return settled && (cards.length > 1 || own) ? [{ space, count: cards.length }] : []
+        })
+    )
+    // The edges drawn under a card at most, so a deep stack stays within its space.
+    const STACK_EDGES = 2
     // Where the first card goes, the one open space of a bare table.
     const MIDDLE: Space = { x: 0, y: 0 }
     const bare = $derived(session.spacesInPlayOf(shown).length === 0)
@@ -347,6 +361,16 @@
         )
     }
 
+    // The mark on a stack as large on screen however far the board is drawn back.
+    const stackMarkSize = $derived(
+        viewSize && viewSize.width > 0 && viewSize.height > 0
+            ? Math.max(
+                  1.25,
+                  0.95 / Math.min(viewSize.width / bounds.width, viewSize.height / bounds.height)
+              )
+            : 1.25
+    )
+
     // Everything the facing picker draws: its halo, arrows and tick.
     function pickerBox(facing: { pieceId?: number; space: Space }, growth: number): Box {
         const centre = pickerCentre(facing)
@@ -513,11 +537,24 @@
 
 <!-- A tap here on nothing choosable is caught by the table round the board, which lets go. -->
 <!-- A flavour's own shapes, under its card backs or over them, each drawn by the effect alone. -->
-{#snippet inks(over: boolean)}
-    {#each animator.effects.inks.filter((each) => each.over === over) as { ink, index } (index)}
+{#snippet inks(place: 'under' | 'behind' | 'over')}
+    {#each animator.effects.inks.filter((each) => each.place === place) as { ink, index } (index)}
         {@const shade = typeof ink.fill === 'object' ? ink.fill : undefined}
-        {#if shade}
-            {@const angle = (shade.angle * Math.PI) / 180}
+        {#if shade?.round}
+            <radialGradient
+                id="{ids}-ink-{index}"
+                fx={shade.round.x}
+                fy={shade.round.y}
+                cx={(shade.round.x + 0.5) / 2}
+                cy={(shade.round.y + 0.5) / 2}
+                r={shade.round.r ?? 0.62}
+            >
+                {#each shade.stops as [at, color] (at)}
+                    <stop offset={at} stop-color={color}></stop>
+                {/each}
+            </radialGradient>
+        {:else if shade}
+            {@const angle = ((shade.angle ?? 90) * Math.PI) / 180}
             <linearGradient
                 id="{ids}-ink-{index}"
                 x1={0.5 - Math.cos(angle) / 2}
@@ -568,6 +605,29 @@
                     rx="8"
                 ></rect>
             </g>
+        {/each}
+
+        <!-- The edges of the cards under a space's top one. -->
+        {#each stacks as { space, count } (spaceKey(space))}
+            {@const centre = centreOf(space)}
+            {@const box = cardBox(layout, space)}
+            {#each { length: Math.min(count - 1, STACK_EDGES) } as _, index (index)}
+                {@const depth = Math.min(count - 1, STACK_EDGES) - index}
+                <g
+                    transform="translate({centre.x + depth * 3.6} {centre.y +
+                        depth * 4.2}) scale(1 {view.tilt}) rotate({box.turn})"
+                >
+                    <rect
+                        class="stack-edge"
+                        class:dark={session.faces === 'dark'}
+                        x={-box.width / 2}
+                        y={-box.height / 2}
+                        width={box.width}
+                        height={box.height}
+                        rx={Math.min(box.width, box.height) * 0.06}
+                    ></rect>
+                </g>
+            {/each}
         {/each}
 
         {#each cards as territory (territory.cardId)}
@@ -837,6 +897,7 @@
                 <path class="fx-wide" fill="none"></path>
                 <path class="fx-line" fill="none"></path>
                 <path class="fx-charge" fill="none"></path>
+                {@render inks('under')}
             </g>
         {/if}
 
@@ -991,7 +1052,7 @@
                 <path class="fx-sparks" fill="none" stroke-linecap="round"></path>
                 <path class="fx-bits"></path>
                 <path class="fx-bits-light"></path>
-                {@render inks(false)}
+                {@render inks('behind')}
                 {#each animator.effects.backs as { edge }, index (index)}
                     <!-- Placed and moved by the effect alone (effects/powerEffects). -->
                     <g class="fx-back" {@attach animator.effects.back(index)}>
@@ -1012,7 +1073,7 @@
                         ></rect>
                     </g>
                 {/each}
-                {@render inks(true)}
+                {@render inks('over')}
                 <path class="fx-extra-line" fill="none" stroke-linecap="round"></path>
                 <path class="fx-extra"></path>
                 <path class="fx-extra-light"></path>
@@ -1027,6 +1088,42 @@
                 {/each}
             </g>
         {/if}
+
+        <!-- On a stack's far right corner, clear of its coins, how many cards it holds; or, on the
+             viewer's own card laid face down, an eye. Either opens the cards to look through. -->
+        {#each stacks as { space, count } (spaceKey(space))}
+            {@const centre = centreOf(space)}
+            {@const foot = cardFootprint(layout, space)}
+            <g
+                class="stack-mark"
+                role="button"
+                tabindex="0"
+                aria-label={count > 1
+                    ? `${count} cards here: look through them`
+                    : 'Look at your face-down card'}
+                transform="translate({centre.x + foot.across / 2 - 5} {centre.y -
+                    (foot.deep / 2) * view.tilt +
+                    5}) scale({stackMarkSize})"
+                onclick={(event) => {
+                    event.stopPropagation()
+                    session.lookThrough(space, event.currentTarget.getBoundingClientRect())
+                }}
+                onkeydown={(event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return
+                    event.preventDefault()
+                    session.lookThrough(space, event.currentTarget.getBoundingClientRect())
+                }}
+            >
+                <circle class="stack-tap" r="17"></circle>
+                <circle class="stack-disc" r="11"></circle>
+                {#if count > 1}
+                    <text y="4.6">{count}</text>
+                {:else}
+                    <path class="eye" d="M-6.5 0Q0 -7.5 6.5 0Q0 7.5 -6.5 0Z"></path>
+                    <circle class="pupil" r="2.1"></circle>
+                {/if}
+            </g>
+        {/each}
 
         <!-- Over the pyramids, each space the offered cards go to, lettered as the cards are. -->
         {#if marking}
@@ -1205,6 +1302,64 @@
     }
 
     .fx {
+        pointer-events: none;
+    }
+
+    .stack-edge {
+        fill: #e9e1cd;
+        stroke: rgb(30 22 12 / 0.85);
+        stroke-width: 1.2;
+    }
+
+    .stack-edge.dark {
+        fill: #1c1a17;
+        stroke: #b9b0a0;
+    }
+
+    .stack-mark {
+        cursor: pointer;
+        outline: none;
+    }
+
+    .stack-tap {
+        fill: transparent;
+    }
+
+    .stack-disc {
+        fill: var(--ct-panel);
+        stroke: var(--ct-gold);
+        stroke-width: 1.5;
+    }
+
+    .stack-mark:focus-visible .stack-disc {
+        stroke: white;
+        stroke-width: 2.5;
+    }
+
+    @media (hover: hover) {
+        .stack-mark:hover .stack-disc {
+            stroke: var(--ct-ink);
+            stroke-width: 2.2;
+        }
+    }
+
+    .stack-mark text {
+        fill: var(--ct-ink);
+        font-size: 13px;
+        font-weight: 700;
+        text-anchor: middle;
+        pointer-events: none;
+    }
+
+    .stack-mark .eye {
+        fill: none;
+        stroke: var(--ct-ink);
+        stroke-width: 1.4;
+        pointer-events: none;
+    }
+
+    .stack-mark .pupil {
+        fill: var(--ct-ink);
         pointer-events: none;
     }
 

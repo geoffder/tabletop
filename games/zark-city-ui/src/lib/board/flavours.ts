@@ -17,19 +17,19 @@ import {
 // The flavours only Zark City has: an egg hatching, an ace's wings under a card, and the light
 // that runs along a power block.
 
-const { easeIn, easeOut, loop, outlineReach, round, sparkle, starPath } = fx
-
-function through(t: number, start: number, time: number): number {
-    return Math.max(0, Math.min(1, (t - start) / time))
-}
-
-function eased(v: number): number {
-    return v < 0.5 ? 2 * v * v : 1 - (-2 * v + 2) ** 2 / 2
-}
-
-function polygon(points: readonly Point[]): string {
-    return `M${points.map(({ x, y }) => `${round(x)} ${round(y)}`).join('L')}Z`
-}
+const {
+    eased,
+    easeIn,
+    easeOut,
+    loop,
+    outlineReach,
+    polygon,
+    ribbon,
+    round,
+    sparkle,
+    starPath,
+    through
+} = fx
 
 // An egg on the card just laid rocks and cracks; the pyramid in it pushes up, wearing the top of the
 // shell for a hat, tips it off, and the rest of the shell falls open round it as it steps down.
@@ -40,6 +40,47 @@ const DOFFS = RISEN + 0.14 * TEMPO
 const OPENS = DOFFS + 0.16 * TEMPO
 const STANDS = OPENS + 0.26 * TEMPO
 const HATCHED = OPENS + 0.55 * TEMPO
+
+// An eggshell lit from the upper left, its inside in shade.
+const SHELL = {
+    round: { x: 0.34, y: 0.26, r: 0.85 },
+    stops: [
+        [0, '#fffdf6'],
+        [0.45, '#f8ecd2'],
+        [0.8, '#dcc49a'],
+        [1, '#b39768']
+    ]
+} as const
+const SHELL_EDGE = '#6b5736'
+const EGG = fx.kit({
+    inside: {
+        fill: {
+            angle: 90,
+            stops: [
+                [0, '#8d7348'],
+                [1, '#d9c295']
+            ]
+        },
+        stroke: SHELL_EDGE,
+        width: 1.4,
+        under: true
+    },
+    burst: {
+        fill: {
+            round: { x: 0.5, y: 0.5, r: 0.5 },
+            stops: [
+                [0, 'rgba(255, 250, 214, 1)'],
+                [0.6, 'rgba(255, 222, 120, 0.85)'],
+                [1, 'rgba(255, 190, 60, 0.2)']
+            ]
+        }
+    },
+    shell: { fill: SHELL, stroke: SHELL_EDGE, width: 1.8 },
+    speckles: { fill: 'rgba(150, 112, 62, 0.75)' },
+    shine: { fill: 'rgba(255, 255, 255, 0.8)' },
+    crack: { stroke: '#4a3818', width: 2.2 },
+    hat: { fill: SHELL, stroke: SHELL_EDGE, width: 1.8 }
+})
 
 type Egg = { wide: number; tall: number; rises: number }
 
@@ -124,15 +165,10 @@ export function hatching(at: Point, height: number, outline: Outline): DrawnEffe
         kind: 'drawn',
         length: HATCHED,
         paints: {
-            wash: { fill: '#d8c6a2', stroke: '#7a6748', width: 1.4 },
             wide: { stroke: '#e2b84a' },
-            line: { stroke: '#fff6d8' },
-            glow: { fill: '#fff0b0' },
-            core: { fill: '#fbf3df', stroke: '#7a6748', width: 1.8 },
-            sparks: { stroke: '#5c4a2e' },
-            bits: { fill: '#fbf3df', stroke: '#7a6748', width: 1.8 },
-            bitsLight: { fill: '#c9a97a' }
+            line: { stroke: '#fff6d8' }
         },
+        inks: EGG.inks,
         draw(t, pen, view) {
             const laid = spring(through(t, FLY_TIME, LAID - FLY_TIME))
             const middle = { x: at.x, y: at.y - tall * 0.72 * view.rise }
@@ -169,11 +205,11 @@ export function hatching(at: Point, height: number, outline: Outline): DrawnEffe
                     })
                     .join('')
             }
-            pen('core', shell, 1 - easeIn(through(open, 0.7, 0.3)))
+            pen(EGG.at('shell'), shell, 1 - easeIn(through(open, 0.7, 0.3)))
             // The inside of the shell, behind the pyramid standing in it.
             const inside = popped && open < 0.25
             pen(
-                'wash',
+                EGG.at('inside'),
                 inside
                     ? loop(
                           middle,
@@ -188,7 +224,7 @@ export function hatching(at: Point, height: number, outline: Outline): DrawnEffe
                 x: middle.x + x * Math.cos(lean) - y * Math.sin(lean),
                 y: middle.y + x * Math.sin(lean) + y * Math.cos(lean)
             }))
-            pen('sparks', cracked > 0 && !popped ? polygon(run).slice(0, -1) : '', 1, 2.2)
+            pen(EGG.at('crack'), cracked > 0 && !popped ? polygon(run).slice(0, -1) : '', 1, 2.2)
 
             // The top of the shell, worn as a hat and then tipped off.
             const hat = {
@@ -200,7 +236,7 @@ export function hatching(at: Point, height: number, outline: Outline): DrawnEffe
                     58 * easeIn(doff)
             }
             pen(
-                'bits',
+                EGG.at('hat'),
                 popped && doff < 1
                     ? placed(
                           cap,
@@ -213,7 +249,7 @@ export function hatching(at: Point, height: number, outline: Outline): DrawnEffe
             )
             const marks = popped ? speckles.filter(({ y }) => y > tall * 0.16) : speckles
             pen(
-                'bitsLight',
+                EGG.at('speckles'),
                 laid > 0 && open === 0
                     ? marks
                           .map(({ x, y, r }) =>
@@ -229,7 +265,7 @@ export function hatching(at: Point, height: number, outline: Outline): DrawnEffe
             )
             const burst = through(t, POPS, 0.36 * TEMPO)
             pen(
-                'glow',
+                EGG.at('burst'),
                 burst > 0 && burst < 1
                     ? starPath(
                           { x: middle.x, y: middle.y - tall * 0.3 },
@@ -240,6 +276,18 @@ export function hatching(at: Point, height: number, outline: Outline): DrawnEffe
                       )
                     : '',
                 0.8 * (1 - burst)
+            )
+            // The light on the shell, while it is whole.
+            const shine = Array.from({ length: 14 }, (_, step) => {
+                const angle = (step / 14) * Math.PI * 2
+                return {
+                    x: -wide * 0.42 + Math.cos(angle) * wide * 0.15,
+                    y: -tall * 0.48 + Math.sin(angle) * tall * 0.2
+                }
+            })
+            pen(
+                EGG.at('shine'),
+                laid > 0 && !popped ? placed(shine, middle, lean + 0.35, laid) : ''
             )
             const lands = through(t, STANDS, 0.36 * TEMPO)
             const ring =
@@ -256,6 +304,55 @@ export function wings(from: Point, to: Point, outline: Outline, color: string): 
     const FOLD = 0.26 * TEMPO
     const FEATHER = 0.75 * TEMPO
     const half = outline.kind === 'card' ? outline.width / 2 : outline.reach
+    const plumage = fx.kit({
+        flight: {
+            fill: {
+                angle: 90,
+                stops: [
+                    [0, '#ffffff'],
+                    [0.55, '#e3e8f2'],
+                    [1, '#a9b4cb']
+                ]
+            },
+            stroke: '#3a4258',
+            width: 1.2
+        },
+        quills: { stroke: 'rgba(70, 82, 112, 0.5)', width: 0.9 },
+        covert: {
+            fill: {
+                angle: 90,
+                stops: [
+                    [0, '#ffffff'],
+                    [1, '#d3dbea']
+                ]
+            },
+            stroke: '#4a5470',
+            width: 1
+        },
+        shoulder: { fill: color, stroke: '#2a2a36', width: 1 },
+        edge: {
+            fill: {
+                angle: 90,
+                stops: [
+                    [0, '#ffffff'],
+                    [1, '#ccd5e6']
+                ]
+            },
+            stroke: '#3a4258',
+            width: 1.2
+        },
+        shed: {
+            fill: {
+                angle: 90,
+                stops: [
+                    [0, '#ffffff'],
+                    [1, '#cfd7e6']
+                ]
+            },
+            stroke: '#6a7288',
+            width: 0.9
+        }
+    })
     // A feather from its root, `long` along `angle`, a little curved.
     const feather = (root: Point, angle: number, long: number, wide: number): string => {
         const tip = { x: root.x + Math.cos(angle) * long, y: root.y + Math.sin(angle) * long }
@@ -270,13 +367,8 @@ export function wings(from: Point, to: Point, outline: Outline, color: string): 
     return {
         kind: 'drawn',
         length: MOVE_TIME + FEATHER,
-        paints: {
-            wide: { stroke: color },
-            line: { stroke: '#ffffff' },
-            bits: { fill: color, stroke: '#2a2a36', width: 1.2 },
-            core: { fill: '#fdfcf6', stroke: '#3a3a4a', width: 1.4 },
-            bitsLight: { fill: '#fdfcf6', stroke: '#6a6a7a', width: 0.9 }
-        },
+        paints: { wide: { stroke: color }, line: { stroke: '#ffffff' } },
+        inks: plumage.inks,
         draw(t, pen, view) {
             const v = eased(through(t, 0, MOVE_TIME))
             const here = { x: from.x + (to.x - from.x) * v, y: from.y + (to.y - from.y) * v }
@@ -284,22 +376,46 @@ export function wings(from: Point, to: Point, outline: Outline, color: string): 
                 easeOut(through(t, 0, OPEN)) *
                 (1 - easeIn(through(t, MOVE_TIME + 0.05 * TEMPO, FOLD)))
             const beat = Math.sin(t * 25) * 0.42
-            let white = ''
-            let tinted = ''
+            // Three rows a wing: long flight feathers, those over them, and small ones in the ace's
+            // colour at the shoulder, the wing's leading edge above them all.
+            const rows = { flight: '', quills: '', covert: '', shoulder: '', edge: '' }
             if (open > 0.03) {
                 for (const side of [-1, 1]) {
-                    const root = { x: here.x + side * half * 0.86, y: here.y - 6 }
-                    for (let index = 0; index < 6; index++) {
-                        const spread = -1.05 + index * 0.3 + beat * (1 - index * 0.09)
-                        const angle = side === 1 ? spread : Math.PI - spread
-                        const long = (92 - index * 9) * open
-                        white += feather(root, angle, long, 9)
-                        if (index < 5) tinted += feather(root, angle + side * 0.13, long * 0.52, 7)
+                    const root = { x: here.x + side * half * 0.84, y: here.y - 8 }
+                    const way = (turn: number) => (side === 1 ? turn : Math.PI - turn)
+                    const along = (turn: number, far: number) => ({
+                        x: root.x + Math.cos(way(turn)) * far,
+                        y: root.y + Math.sin(way(turn)) * far
+                    })
+                    const lift = -1.12 + beat
+                    for (let index = 0; index < 8; index++) {
+                        const share = index / 7
+                        const from = along(lift, (1 - share) * 34 * open)
+                        const turn = lift + 0.08 + share * (1.5 - beat * 0.5)
+                        const long = (86 - share * 34) * open
+                        rows.flight += feather(from, way(turn), long, 9.5)
+                        const tip = {
+                            x: from.x + Math.cos(way(turn)) * long * 0.86,
+                            y: from.y + Math.sin(way(turn)) * long * 0.86
+                        }
+                        rows.quills += `M${round(from.x)} ${round(from.y)}L${round(tip.x)} ${round(tip.y)}`
+                        if (index < 7)
+                            rows.covert += feather(from, way(turn + 0.07), long * 0.6, 8.5)
+                        if (index < 6)
+                            rows.shoulder += feather(from, way(turn + 0.14), long * 0.34, 7.5)
                     }
+                    const edge = Array.from({ length: 9 }, (_, step) =>
+                        along(
+                            lift - 0.1 * Math.sin((step / 8) * Math.PI),
+                            (1 - step / 8) * 46 * open
+                        )
+                    )
+                    rows.edge += ribbon([...edge].reverse(), 13 * open)
                 }
             }
-            pen('core', white)
-            pen('bits', tinted)
+            for (const name of ['flight', 'quills', 'covert', 'shoulder', 'edge'] as const) {
+                pen(plumage.at(name), rows[name])
+            }
             let shed = ''
             for (let index = 0; index < 11; index++) {
                 const along = (index + 0.5) / 11
@@ -322,7 +438,7 @@ export function wings(from: Point, to: Point, outline: Outline, color: string): 
                     4
                 )
             }
-            pen('bitsLight', shed)
+            pen(plumage.at('shed'), shed)
             const land = through(t, MOVE_TIME * 0.95, 0.42 * TEMPO)
             const gust = land > 0 && land < 1 ? loop(to, outline, view, 4 + 40 * easeOut(land)) : ''
             pen('wide', gust, 0.5 * (1 - land), 8)
@@ -330,6 +446,56 @@ export function wings(from: Point, to: Point, outline: Outline, color: string): 
         }
     }
 }
+
+const BURN = {
+    outer: {
+        angle: 90,
+        stops: [
+            [0, '#ffb52e'],
+            [0.5, '#ff6a1c'],
+            [1, '#d92a10']
+        ]
+    },
+    inner: {
+        angle: 90,
+        stops: [
+            [0, '#fff3a6'],
+            [1, '#ffb01f']
+        ]
+    }
+} as const
+const ENGINE = fx.kit({
+    smoke: { fill: '#d3cec6', stroke: 'rgba(112, 106, 118, 0.7)', width: 1, under: true },
+    smokeLit: { fill: '#f6f3ee', under: true },
+    pool: {
+        fill: {
+            round: { x: 0.5, y: 0.5, r: 0.5 },
+            stops: [
+                [0, '#fff6b8'],
+                [0.45, '#ff9a24'],
+                [1, '#d92a10']
+            ]
+        },
+        stroke: '#8f2408',
+        width: 1,
+        under: true
+    },
+    poolInner: {
+        fill: {
+            round: { x: 0.5, y: 0.5, r: 0.5 },
+            stops: [
+                [0, '#fffdea'],
+                [1, '#ffca3a']
+            ]
+        },
+        under: true
+    },
+    outerUnder: { fill: BURN.outer, stroke: '#8f2408', width: 1.1, under: true },
+    innerUnder: { fill: BURN.inner, under: true },
+    outer: { fill: BURN.outer, stroke: '#8f2408', width: 1.1 },
+    inner: { fill: BURN.inner },
+    heart: { fill: '#fffef0' }
+})
 
 // A pyramid flown as a rocket: it blasts off in a ring of smoke, burns low as it crosses, and brakes
 // on its flame as it comes down.
@@ -347,14 +513,8 @@ export function exhaust(flight: RocketFlight, foot: Outline): DrawnEffect {
     return {
         kind: 'drawn',
         length: ROCKET_TIME + SMOKE,
-        paints: {
-            wash: { fill: '#e9e5dc', stroke: '#8f8b98', width: 1.2 },
-            wide: { fill: '#ff5a1f', stroke: '#8f2408', width: 1.2 },
-            line: { fill: '#ffb21f' },
-            core: { fill: '#ff5a1f', stroke: '#8f2408', width: 1.2 },
-            bits: { fill: '#ffb21f' },
-            bitsLight: { fill: '#fffbe0' }
-        },
+        paints: {},
+        inks: ENGINE.inks,
         draw(t, pen, view) {
             const u = t / ROCKET_TIME
             const { over, up, tail, nose } = rocketAt(flight, view, Math.min(1, u))
@@ -405,13 +565,20 @@ export function exhaust(flight: RocketFlight, foot: Outline): DrawnEffect {
                           t * 3
                       )
                     : ''
-            pen('core', facing ? outer : '')
-            pen('bits', facing ? inner : '')
-            pen('bitsLight', facing ? flame(width * 0.65, width * 0.17) : '')
-            pen('wide', pool(1.25) + (facing ? '' : outer))
-            pen('line', pool(0.92) + (facing ? '' : inner))
+            pen(ENGINE.at('outer'), facing ? outer : '')
+            pen(ENGINE.at('inner'), facing ? inner : '')
+            pen(ENGINE.at('heart'), facing ? flame(width * 0.65, width * 0.17) : '')
+            pen(ENGINE.at('outerUnder'), facing ? '' : outer)
+            pen(ENGINE.at('pool'), pool(1.25))
+            pen(ENGINE.at('innerUnder'), facing ? '' : inner)
+            pen(ENGINE.at('poolInner'), pool(0.92) + pool(0.55))
             // Puffs left along the way, spreading as they thin.
             let puffs = ''
+            let lit = ''
+            const puff = (x: number, y: number, size: number) => {
+                puffs += fx.dot(x, y, size)
+                lit += fx.dot(x - size * 0.09, y - size * 0.12, size * 0.84)
+            }
             for (let index = 0; index < PUFFS; index++) {
                 const born = 0.08 + (index / PUFFS) * 0.78
                 const age = (t - born * ROCKET_TIME) / SMOKE
@@ -425,14 +592,9 @@ export function exhaust(flight: RocketFlight, foot: Outline): DrawnEffect {
                 )
                 const spread = ((index * 0.618) % 1) - 0.5
                 const r = width * (0.11 + 0.17 * easeOut(age)) * (1 - easeIn(age))
-                puffs += fx.dot(
-                    place.x + spread * 13,
-                    Math.min(place.y, then.over.y + 6) - 9 * age,
-                    r
-                )
+                puff(place.x + spread * 13, Math.min(place.y, then.over.y + 6) - 9 * age, r)
             }
             // Smoke rolling out over the table as it leaves, and as it lands.
-            let dust = ''
             for (const [at, start] of [
                 [flight.from, 0.02],
                 [flight.to, 0.84]
@@ -443,7 +605,7 @@ export function exhaust(flight: RocketFlight, foot: Outline): DrawnEffect {
                     const angle = (index / 11) * Math.PI * 2 + 0.3 * (index % 2)
                     const out =
                         outlineReach(foot) * 0.6 + (width * 0.75 + 6 * (index % 3)) * easeOut(age)
-                    dust += fx.dot(
+                    puff(
                         at.x + Math.cos(angle) * out,
                         at.y + Math.sin(angle) * out * view.tilt,
                         width *
@@ -453,12 +615,23 @@ export function exhaust(flight: RocketFlight, foot: Outline): DrawnEffect {
                     )
                 }
             }
-            pen('wash', puffs + dust, 0.95)
+            pen(ENGINE.at('smoke'), puffs)
+            pen(ENGINE.at('smokeLit'), lit)
         }
     }
 }
 
-// The three cards of a power block light one after another.
+const LAURELS = fx.kit({
+    glow: { fill: 'rgba(255, 226, 122, 0.45)' },
+    shade: { stroke: '#8a5608', width: 9 },
+    gold: { stroke: '#f3bd33', width: 6.4 },
+    shine: { stroke: '#fff3b8', width: 2 },
+    glints: { fill: '#fffbe8', stroke: '#a87608', width: 1.1 },
+    stars: { fill: '#e79a12', stroke: '#7a4806', width: 1.5 },
+    starsLit: { fill: '#ffe877', stroke: '#7a4806', width: 0.7 }
+})
+
+// The three cards of a power block light one after another, a star over each.
 export function powerBlock(
     cards: readonly { at: Point; outline: Outline }[],
     start: number
@@ -469,21 +642,30 @@ export function powerBlock(
     return {
         kind: 'drawn',
         length: end + HOLD,
-        paints: {
-            extraLine: { stroke: '#ffd23e' },
-            extra: { fill: '#ffe27a' },
-            extraLight: { fill: '#fffbe8', stroke: '#a87608', width: 1.2 }
-        },
+        paints: {},
+        inks: LAURELS.inks,
         draw(t, pen, view) {
             let rings = ''
             let glow = ''
             let light = ''
+            const stars = { lit: '', shaded: '' }
             const gone = through(t, end + HOLD * 0.55, HOLD * 0.45)
             cards.forEach(({ at, outline }, index) => {
                 const lit = through(t, start + index * STEP, 0.3 * TEMPO)
                 if (lit <= 0) return
                 rings += loop(at, outline, view, 3 + 16 * (1 - easeOut(lit)))
                 if (lit < 1) glow += loop(at, outline, view, 0)
+                // A star pops up over each card as it lights.
+                const up = spring(through(t, start + index * STEP + 0.06 * TEMPO, 0.34 * TEMPO))
+                const cut = fx.cutStar(
+                    { x: at.x, y: at.y - (16 + 34 * up) },
+                    27 * up * (1 - 0.7 * easeIn(gone)),
+                    11 * up,
+                    5,
+                    -Math.PI / 2 + 0.12 * Math.sin(t * 7 + index)
+                )
+                stars.lit += cut.lit
+                stars.shaded += cut.shaded
                 for (let glint = 0; glint < 6; glint++) {
                     const v = through(t, start + index * STEP + glint * 0.03 * TEMPO, 0.55 * TEMPO)
                     if (v <= 0 || v >= 1) continue
@@ -496,9 +678,13 @@ export function powerBlock(
                     )
                 }
             })
-            pen('extraLine', rings, 1 - gone, 6)
-            pen('extra', glow, 0.45)
-            pen('extraLight', light)
+            pen(LAURELS.at('shade'), rings, 1 - gone)
+            pen(LAURELS.at('gold'), rings, 1 - gone)
+            pen(LAURELS.at('shine'), rings, 1 - gone)
+            pen(LAURELS.at('glow'), glow)
+            pen(LAURELS.at('glints'), light)
+            pen(LAURELS.at('stars'), stars.shaded, 1 - gone)
+            pen(LAURELS.at('starsLit'), stars.lit, 1 - gone)
         }
     }
 }

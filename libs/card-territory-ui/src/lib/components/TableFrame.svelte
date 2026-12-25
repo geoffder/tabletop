@@ -12,6 +12,7 @@
     import Board from './Board.svelte'
     import Hand from './Hand.svelte'
     import CardFlights from './CardFlights.svelte'
+    import StackView from './StackView.svelte'
     import { cardRules } from '../board/cardRules.js'
     import { coinLook } from '../board/coinLook.svelte.js'
     import { fetchAllLooks } from '../board/lookImages.js'
@@ -650,6 +651,7 @@
                     {#snippet footer()}
                         {#if expanded}
                             <Hand />
+                            <StackView />
                             <CardFlights />
                         {/if}
                     {/snippet}
@@ -664,7 +666,7 @@
             </div>
         {/snippet}
     </DefaultTableLayout>
-    {#if !expanded}<CardFlights />{/if}
+    {#if !expanded}<StackView /><CardFlights />{/if}
 </div>
 
 <style>

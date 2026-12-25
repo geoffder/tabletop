@@ -85,6 +85,10 @@ export interface TableState extends HydratedGameState {
 // Where a pyramid moved twice in one go stops between: the board as it stands there.
 export type TwoLegStop = { pieceId: number; board: TableBoard }
 
+// A card of a stack on the board: as the board draws it, and, face down, its face where the viewer
+// may see it.
+export type StackedCard = { cardId: number; face?: number }
+
 // A pyramid whose facing is being picked, on the space it stands on or is going to.
 export type FacingChoice = { pieceId?: number; space: Space; required: boolean }
 
@@ -886,9 +890,32 @@ export abstract class CardTableSession<
 
     // The board of a state, hydrated or as recorded.
     abstract boardOf(state: T): TableBoard
-    // The cards lying under others on the board, in a title that lays cards on cards.
-    coveredCards(_state: U): readonly number[] {
+    // The cards lying on a space from the bottom up, in a title that lays cards on cards or face
+    // down.
+    stackAt(_state: U, _space: Space): readonly StackedCard[] {
         return []
+    }
+    // The cards lying under others on the board.
+    coveredCards(state: U): readonly number[] {
+        return this.boardOf(state).territories.flatMap((space) =>
+            this.stackAt(state, space)
+                .slice(0, -1)
+                .map(({ cardId }) => cardId)
+        )
+    }
+    // The space whose cards are laid out to look through (StackView), and where on screen from:
+    // until the state shown changes.
+    lookedThrough: { space: Space; from: DOMRect } | undefined = $derived.by(() => {
+        void this.gameState
+        return undefined
+    })
+    lookThrough(space: Space, from: DOMRect) {
+        const again = this.lookedThrough
+        const same = again && again.space.x === space.x && again.space.y === space.y
+        this.lookedThrough = same ? undefined : { space, from }
+    }
+    closeStack() {
+        this.lookedThrough = undefined
     }
     // Makes a choice that turns pyramids on the board, playing their turns: the board's own, while
     // it is drawn.
