@@ -1,6 +1,7 @@
 import type { GameAction } from '@tabletop/common'
 import {
     type HydratedGnosticaGameState,
+    isEndTurn,
     isUsePower,
     PowerKind,
     pieceSize,
@@ -19,9 +20,12 @@ import {
     type PowerShow,
     type TwoLegStop,
     TURN_TIME as TURN,
-    FLY_TIME as FLY
+    FLY_TIME as FLY,
+    victory
 } from '@tabletop/card-territory-ui'
 import { pyramidColor } from '$lib/board/placement.js'
+import { PIERCED } from '$lib/board/victory.js'
+import { winnersOf } from '$lib/board/winners.js'
 import { powerTint } from '$lib/board/cardFaces.js'
 import { destinationOf } from '$lib/model/useChoices.js'
 
@@ -36,6 +40,11 @@ function isMajorTint(kind: string): kind is keyof typeof MAJOR_TINTS {
 // and the ring each minion that acts flashes. A card it lands is named, so the flavour waits for
 // its flight.
 export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
+    if (isEndTurn(action) && scene.to.result !== undefined) {
+        const { territories } = scene.to.board
+        const winners = winnersOf(scene.to, action.factionId)
+        return { charges: [], after: victory(scene, territories, winners, PIERCED) }
+    }
     if (!isUsePower(action)) return undefined
     const { before, after, via, layout, round, card, body, height, tip, centreOf } = scene
     const territoryAt = scene.territoryAt

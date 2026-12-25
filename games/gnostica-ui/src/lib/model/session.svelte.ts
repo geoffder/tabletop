@@ -47,6 +47,7 @@ import {
     zodiacChoices
 } from '@tabletop/gnostica'
 import { chariotStopOf, powerShowOf } from '$lib/board/powerShow.js'
+import { winnersOf } from '$lib/board/winners.js'
 import { type Half, isCombined, shortcutHalves } from './shortcuts.js'
 import {
     CardTableSession,
@@ -56,6 +57,8 @@ import {
     MinionChoosing,
     type PowerScene,
     type PowerShow,
+    type PyramidColor,
+    spacesWon,
     type TableBoard,
     type TwoLegStop
 } from '@tabletop/card-territory-ui'
@@ -208,6 +211,16 @@ export class GnosticaGameSession extends CardTableSession<
 
     endsTurn(action: GameAction): boolean {
         return isEndTurn(action)
+    }
+
+    // The End turn that ended the game is the challenger's.
+    private winningTerritories: ReadonlyMap<string, PyramidColor> = $derived.by(() => {
+        const ending = this.actions.findLast((action) => isEndTurn(action))
+        return spacesWon(isEndTurn(ending) ? winnersOf(this.gameState, ending.factionId) : [])
+    })
+
+    override get wonSpaces(): ReadonlyMap<string, PyramidColor> {
+        return this.winningTerritories
     }
 
     powerShowOf(
