@@ -9,13 +9,15 @@ import smooth from '$lib/images/boards/dry-smooth.webp'
 // ?board=earth|limestone|sandstone|granite&gate=notch|weir|culvert|spout&water=plain|line
 // &dry=cracked|paving|smooth, and how strongly each texture shows, 0 to 1:
 // &dryLevel=0.3&boardLevel=0.3, and the cracked earth's colour:
-// &earth=clay|pale|terracotta|ochre|grey. To be removed once one is chosen.
+// &earth=clay|pale|terracotta|ochre|grey, and the grit a wall pushes out as it seats in its slot:
+// &grit=dust|ring|none. To be removed once one is chosen.
 
 const BOARDS = ['earth', 'limestone', 'sandstone', 'granite'] as const
 type Board = (typeof BOARDS)[number]
 const GATES = ['notch', 'weir', 'culvert', 'spout'] as const
 const WATERS = ['plain', 'line'] as const
 const DRIES = ['cracked', 'paving', 'smooth'] as const
+const GRITS = ['dust', 'ring', 'none'] as const
 
 function pick<T extends string>(value: string | null, options: readonly T[], fallback: T): T {
     return options.find((option) => option === value) ?? fallback
@@ -76,6 +78,7 @@ export const TRIAL = {
     boardLevel: level('boardLevel', board === 'earth' ? level('dryLevel', 0.3) : 0.35),
     // On the earth board a region its gates share is left as the bare ground it already is.
     drawDry: board !== 'earth',
+    grit: pick(params.get('grit'), GRITS, 'dust'),
     // How long a region takes to fill once its last stick lands, in seconds: &fill=1.25.
     fill: seconds('fill')
 }

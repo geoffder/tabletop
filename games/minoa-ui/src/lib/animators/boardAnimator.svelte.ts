@@ -9,8 +9,10 @@ import type {
 import { isPlaceStick, type HydratedMinoaGameState, type Stick } from '@tabletop/minoa'
 import type { MinoaGameSession, MoveInterrupter } from '$lib/model/session.svelte.js'
 import { StickPose, type StickPart } from './stickPose.js'
-import { DROP, FLOOD, JET_FLOW, QUICK, SPLASH } from './motion.js'
-import { lineMiddle, SPACING } from '$lib/board/geometry.js'
+import { DROP, FLOOD, GRIND, JET_FLOW, QUICK, SPLASH } from './motion.js'
+import { lineEndsOnPlane, lineMiddle, SPACING, WALL } from '$lib/board/geometry.js'
+import { LOOK_DESIGN } from '$lib/board/stickLooks.js'
+import { gritRing } from '$lib/board/sticks.js'
 import { floodedBy, poolsOf, type DrawnPool } from '$lib/board/water.js'
 import { jetShape, type Jet } from '$lib/board/pool.js'
 import { WATER_LEVEL } from '$lib/board/geometry.js'
@@ -55,6 +57,9 @@ export class BoardAnimator implements MoveInterrupter {
         return landed !== undefined && landed.from === shown ? landed.to : shown
     })
 
+    // The walls dropping into their slots while a move plays, which throw grit as they grind in.
+    dropping: Stick[] = $state.raw([])
+
     // The sticks drawn, in the order they were placed.
     sticks: Stick[] = $derived(this.moving?.sticks ?? this.shownBoard.board.sticks)
     // The sealed regions, each a pool of its owner's colour.
@@ -63,6 +68,9 @@ export class BoardAnimator implements MoveInterrupter {
     private readonly poses = new Map<number, StickPose>()
     private readonly poolNodes = new Map<string, Set<SVGElement>>()
     private readonly jets = new WeakMap<SVGElement, Jet>()
+    private readonly gritNodes = new Map<string, Set<SVGElement>>()
+    private readonly gritLines = new WeakMap<SVGElement, number>()
+    private readonly dustNodes = new Map<string, Set<SVGElement>>()
     private readonly markNodes = new Set<SVGElement>()
     private readonly listener = (step: Step) => this.onGameStateChange(step)
     // The move playing, and how to put the board as it leaves it.
@@ -110,6 +118,24 @@ export class BoardAnimator implements MoveInterrupter {
     // layer of the board's size.
     poolPart(pool: string, role: PoolRole): Attachment<SVGElement> {
         return keep(this.poolNodes, `${pool}|${role}`)
+    }
+
+    // A blob of the dust a dropping wall throws up as it grinds into its slot.
+    dust(id: number): Attachment<SVGElement> {
+        return keep(this.dustNodes, `${id}`)
+    }
+
+    // The grit a dropping wall on `line` pushes out round its foot as it grinds into its slot.
+    grit(id: number, line: number): Attachment<SVGElement> {
+        const kept = keep(this.gritNodes, `${id}`)
+        return (node) => {
+            this.gritLines.set(node, line)
+            const release = kept(node)
+            return () => {
+                this.gritLines.delete(node)
+                release?.()
+            }
+        }
     }
 
     // A jet through a notch of a pool, drawn while the pool fills into the group's two paths:
@@ -223,6 +249,7 @@ export class BoardAnimator implements MoveInterrupter {
             sticks: [...before, ...appeared],
             pools: [...poolsBefore, ...poolsIn]
         }
+        this.dropping = !quick && LOOK_DESIGN === 'walls' ? appeared : []
         await tick()
         const motion = gsap.timeline()
         this.motion = motion
@@ -278,6 +305,7 @@ export class BoardAnimator implements MoveInterrupter {
                 for (const node of this.markNodes) gsap.set(node, { opacity: 0 })
             }
             this.moving = undefined
+            this.dropping = []
             // A switch of view while the move played has already shown another state, or is
             // about to, which this move's board must not cover.
             if (landing === 'abandoned' || this.session.gameState !== shown) return
@@ -301,10 +329,13 @@ export class BoardAnimator implements MoveInterrupter {
         return sticks.toSorted((a, b) => turn(a.line) - turn(b.line)).map((stick) => stick.id)
     }
 
-    // A placed stick drops in from above and bounces as it lands; returns when it has settled.
+    // A placed stick drops in from above and bounces as it lands; returns when it has settled. A
+    // wall instead catches between its hubs and grinds down into its slot.
     private drop(id: number, at: number, motion: Timeline): number {
         const pose = this.poseOf(id)
         const immediateRender = true
+        const grinds = LOOK_DESIGN === 'walls'
+        const caught = grinds ? WALL.height * GRIND.catch : 0
         motion.fromTo(
             pose,
             { opacity: 0 },
@@ -314,15 +345,143 @@ export class BoardAnimator implements MoveInterrupter {
         motion.fromTo(
             pose,
             { lift: DROP.height },
-            { lift: 0, duration: DROP.fall, ease: 'power2.in', immediateRender },
+            { lift: caught, duration: DROP.fall, ease: 'power2.in', immediateRender },
             at
         )
+        if (grinds) return this.grind(id, pose, at + DROP.fall, motion)
         DROP.wobble.forEach((height, bounce) => {
             const up = at + DROP.fall + bounce * DROP.settle * 2
             motion.to(pose, { lift: height, duration: DROP.settle, ease: 'power1.out' }, up)
             motion.to(pose, { lift: 0, duration: DROP.settle, ease: 'power1.in' }, up + DROP.settle)
         })
         return at + DROP.fall + DROP.wobble.length * DROP.settle * 2
+    }
+
+    // A wall caught between its hubs knocks back, then grinds down into its slot in judders,
+    // shaking along its line as it slides, grit puffing out at the hubs; returns when it is in.
+    private grind(id: number, pose: StickPose, caughtAt: number, motion: Timeline): number {
+        const stick = this.moving?.sticks.find((one) => one.id === id)
+        if (stick !== undefined) {
+            const view = this.session.view
+            const [a, b] = lineEndsOnPlane(stick.line).map((point) => view.project(point))
+            const length = Math.hypot(b.x - a.x, b.y - a.y) || 1
+            pose.along = { x: (b.x - a.x) / length, y: (b.y - a.y) / length }
+        }
+        const caught = WALL.height * GRIND.catch
+        const knock = { up: GRIND.knockTime, down: GRIND.knockTime }
+        motion.to(
+            pose,
+            { lift: caught + GRIND.knock, duration: knock.up, ease: 'power1.out' },
+            caughtAt
+        )
+        motion.to(
+            pose,
+            { lift: caught, duration: knock.down, ease: 'power1.in' },
+            caughtAt + knock.up
+        )
+        const grindAt = caughtAt + knock.up + knock.down + GRIND.pause
+        const step = GRIND.seconds / GRIND.steps
+        // How far down it has ground, and whether it is sliding, at fraction p of the grind.
+        const ground = (p: number) => {
+            const beat = Math.min(Math.floor(p * GRIND.steps), GRIND.steps - 1)
+            const into = Math.min((p * GRIND.steps - beat) / GRIND.slide, 1)
+            const eased = 0.5 - Math.cos(Math.PI * into) / 2
+            return { down: (beat + eased) / GRIND.steps, sliding: into < 1 }
+        }
+        const clock = { p: 0 }
+        motion.to(
+            clock,
+            {
+                p: 1,
+                duration: GRIND.seconds,
+                ease: 'none',
+                onUpdate: () => {
+                    const { down, sliding } = ground(clock.p)
+                    const time = clock.p * GRIND.seconds
+                    const shake = sliding
+                        ? GRIND.shake * Math.sin(2 * Math.PI * GRIND.rate * time)
+                        : 0
+                    pose.place(caught * (1 - down), clock.p === 1 ? 0 : shake)
+                }
+            },
+            grindAt
+        )
+        // Grit pushed out round its foot: a little as it catches, more as it seats.
+        const seatedAt = grindAt + GRIND.seconds - step * (1 - GRIND.slide)
+        for (const ring of this.gritNodes.get(`${id}`) ?? []) {
+            const line = this.gritLines.get(ring)
+            if (line === undefined) continue
+            const seats = ring.dataset.beat === 'seat'
+            const reach = SPACING * (seats ? GRIND.ring : GRIND.ring * 0.5)
+            const strength = seats ? 1 : 0.6
+            const view = this.session.view
+            const spread = { p: 0 }
+            // It spreads fast and slows, and fades evenly as it goes.
+            const draw = () => {
+                const { p } = spread
+                const out = 1 - (1 - p) ** 3
+                ring.setAttribute('d', gritRing(line, view, reach * (0.1 + 0.9 * out)))
+                ring.setAttribute('stroke-width', `${4 * (1 - out) + 0.5}`)
+                ring.style.opacity = `${strength * (1 - p)}`
+            }
+            motion.to(
+                spread,
+                {
+                    p: 1,
+                    duration: GRIND.grit,
+                    ease: 'none',
+                    onStart: draw,
+                    onUpdate: draw
+                },
+                seats ? seatedAt : caughtAt
+            )
+        }
+        // Dust squeezed out at the hubs as it catches and on each slide, and billowing along its
+        // foot as it seats: each blob swells and drifts up off the wall, quickly thick, slowly
+        // thinning away.
+        const tilt = this.session.view.tilt
+        for (const blob of this.dustNodes.get(`${id}`) ?? []) {
+            const beat = Number(blob.dataset.beat)
+            const start =
+                beat === 0 ? caughtAt : beat <= GRIND.steps ? grindAt + (beat - 1) * step : seatedAt
+            const x = Number(blob.dataset.x)
+            const y = Number(blob.dataset.y)
+            const r = Number(blob.dataset.r)
+            const lasts = GRIND.dust * (beat > GRIND.steps ? 1.3 : 1)
+            motion.fromTo(
+                blob,
+                { attr: { cx: x, cy: y, rx: r * 0.25, ry: r * 0.25 * tilt } },
+                {
+                    attr: {
+                        cx: x + Number(blob.dataset.dx),
+                        cy: y + Number(blob.dataset.dy),
+                        rx: r,
+                        ry: r * (0.5 + 0.5 * tilt)
+                    },
+                    duration: lasts,
+                    ease: 'power3.out',
+                    immediateRender: false
+                },
+                start
+            )
+            motion.fromTo(
+                blob,
+                { opacity: 0 },
+                {
+                    opacity: GRIND.dustStrength,
+                    duration: lasts * 0.12,
+                    ease: 'power1.out',
+                    immediateRender: false
+                },
+                start
+            )
+            motion.to(
+                blob,
+                { opacity: 0, duration: lasts * 0.88, ease: 'power1.in' },
+                start + lasts * 0.12
+            )
+        }
+        return grindAt + GRIND.seconds
     }
 
     // A stick put back by a step forward drops in quickly.

@@ -4,6 +4,7 @@ import {
     lineMiddle,
     outwardOf,
     planeOf,
+    SPACING,
     STICK,
     STONE,
     WALL,
@@ -230,4 +231,134 @@ export function shade(hex: string, amount: number): string {
         Math.round(channel + (target - channel) * Math.min(1, Math.abs(amount)))
     )
     return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
+}
+
+// A soft blob of dust thrown up as a wall grinds into its slot: where it starts on screen, which
+// way and how far it billows, how big it grows, and on which beat of the grind: 0 as the wall
+// catches, 1 to `beats` on each slide, and `beats + 1` as it seats.
+export type DustBlob = {
+    key: string
+    x: number
+    y: number
+    dx: number
+    dy: number
+    r: number
+    beat: number
+}
+
+// The dust a wall on `line` throws up on one side of it, the side facing the viewer or the far
+// side: a puff squeezed out of the joint at each hub as it catches and on each slide, and as it
+// seats, a billow along its whole foot as well. Each puff a few blobs drifting a little apart,
+// off the wall's face and up.
+export function wallDust(
+    line: number,
+    view: BoardView,
+    beats: number,
+    side: 'near' | 'far'
+): DustBlob[] {
+    const [a, b] = lineEndsOnPlane(line)
+    const length = Math.hypot(b.x - a.x, b.y - a.y)
+    const along = { x: (b.x - a.x) / length, y: (b.y - a.y) / length }
+    const normal = { x: -along.y, y: along.x }
+    const toward = normal.x * view.towards.x + normal.y * view.towards.y < 0 ? -1 : 1
+    const facing = side === 'near' ? toward : -toward
+    const front = { x: normal.x * facing, y: normal.y * facing }
+    const middle = lineMiddle(line)
+    // A point by how far along the wall from its middle, off the face on this side and up.
+    const at = (u: number, off: number, up: number) =>
+        view.project(
+            {
+                x: middle.x + along.x * u + front.x * (WALL.width / 2 + off),
+                y: middle.y + along.y * u + front.y * (WALL.width / 2 + off)
+            },
+            up
+        )
+    const half = WALL.length / 2
+    // Where puffs come from on each beat: along the wall, which way along it they lean, and how
+    // big they are.
+    const sources = (beat: number) => {
+        const joints = [
+            { u: -half, lean: -1 },
+            { u: half, lean: 1 }
+        ]
+        if (beat === 0) return joints.map((joint) => ({ ...joint, size: 1 }))
+        if (beat <= beats) return joints.map((joint) => ({ ...joint, size: 0.75 }))
+        return [
+            ...joints.map((joint) => ({ ...joint, size: 1.1 })),
+            ...[-0.3, 0, 0.3].map((share) => ({ u: half * 2 * share, lean: share, size: 0.9 }))
+        ]
+    }
+    return Array.from({ length: beats + 2 }, (_, beat) =>
+        sources(beat).flatMap(({ u, lean, size }, source) =>
+            BLOBS.map((blob, index) => {
+                const wobble = jitter(beat * 31 + source * 7 + index + (side === 'far' ? 101 : 0))
+                const start = at(u + blob.along * SPACING * 0.02, 0, WALL.height * 0.15)
+                const end = at(
+                    u + (lean * 0.08 + blob.along * 0.07 + wobble * 0.03) * SPACING,
+                    SPACING * (0.06 + blob.off * 0.09),
+                    WALL.height * (0.5 + blob.up * 0.9 + wobble * 0.15)
+                )
+                return {
+                    key: `${side}:${beat}:${source}:${index}`,
+                    x: round(start.x),
+                    y: round(start.y),
+                    dx: round(end.x - start.x),
+                    dy: round(end.y - start.y),
+                    r: round(SPACING * 0.1 * size * blob.size * (1 + wobble * 0.15)),
+                    beat
+                }
+            })
+        )
+    ).flat()
+}
+
+// The blobs of one puff: how far each drifts along the wall, off it and up, as shares, and how
+// big it grows.
+const BLOBS = [
+    { along: 0, off: 0.6, up: 0.5, size: 1 },
+    { along: -0.8, off: 0.3, up: 0.9, size: 0.75 },
+    { along: 0.8, off: 1, up: 0.2, size: 0.7 }
+]
+
+// A steady stand-in for chance, between -1 and 1.
+function jitter(seed: number): number {
+    const value = Math.sin(seed * 12.9898) * 43758.5453
+    return (value - Math.floor(value)) * 2 - 1
+}
+
+// The grit a wall pushes out round its foot as it grinds into its slot: the outline of its foot
+// on the board, grown by `grow` all round, its corners rounded.
+export function gritRing(line: number, view: BoardView, grow: number): string {
+    const [a, b] = lineEndsOnPlane(line)
+    const length = Math.hypot(b.x - a.x, b.y - a.y)
+    const along = { x: (b.x - a.x) / length, y: (b.y - a.y) / length }
+    const middle = lineMiddle(line)
+    const half = WALL.length / 2
+    const side = WALL.width / 2
+    // Round each corner of the foot, a quarter turn of points `grow` out from it.
+    const points = [
+        { u: half, v: -side, turn: -0.5 },
+        { u: half, v: side, turn: 0 },
+        { u: -half, v: side, turn: 0.5 },
+        { u: -half, v: -side, turn: 1 }
+    ].flatMap(({ u, v, turn }) =>
+        [0, 1, 2, 3].map((step) => {
+            const angle = (turn + step / 6) * Math.PI
+            const du = u + grow * Math.cos(angle)
+            const dv = v + grow * Math.sin(angle)
+            return view.project({
+                x: middle.x + along.x * du - along.y * dv,
+                y: middle.y + along.y * du + along.x * dv
+            })
+        })
+    )
+    return (
+        points
+            .map((point, index) => `${index === 0 ? 'M' : 'L'}${round(point.x)} ${round(point.y)}`)
+            .join('') + 'Z'
+    )
+}
+
+function round(value: number): number {
+    return Math.round(value * 100) / 100
 }

@@ -32,9 +32,15 @@
     } from '$lib/board/geometry.js'
     import { LOOK_DESIGN } from '$lib/board/stickLooks.js'
     import { TRIAL } from '$lib/board/trial.js'
-    import { hubLooks, stickLook, type HubLook, type StickLook } from '$lib/board/sticks.js'
+    import {
+        hubLooks,
+        stickLook,
+        wallDust,
+        type HubLook,
+        type StickLook
+    } from '$lib/board/sticks.js'
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
-    import { SPLASH } from '$lib/animators/motion.js'
+    import { GRIND, SPLASH } from '$lib/animators/motion.js'
     import { loadLookSheet } from '$lib/board/lookSheet.svelte.js'
     import StickBody from './StickBody.svelte'
     import LookImage from './LookImage.svelte'
@@ -107,6 +113,7 @@
         | { kind: 'stick'; key: string; stick: Stick; look: StickLook }
         | { kind: 'hub'; key: string; look: HubLook }
     const hubs = $derived(hubLooks(view))
+    const droppingIds = $derived(new Set(animator.dropping.map((stick) => stick.id)))
     const pieces: Piece[] = $derived(
         [
             ...animator.sticks.map((stick): Piece => ({
@@ -254,7 +261,33 @@
         ></path>
     {/if}
 
+    {#snippet dust(stick: Stick, side: 'near' | 'far')}
+        {#each wallDust(stick.line, view, GRIND.steps, side) as blob (blob.key)}
+            <ellipse
+                {@attach animator.dust(stick.id)}
+                cx={blob.x}
+                cy={blob.y}
+                rx="0"
+                ry="0"
+                data-x={blob.x}
+                data-y={blob.y}
+                data-dx={blob.dx}
+                data-dy={blob.dy}
+                data-r={blob.r}
+                data-beat={blob.beat}
+                fill="url(#minoa-dust)"
+                class="dust"
+            ></ellipse>
+        {/each}
+    {/snippet}
+
     <defs>
+        <!-- A soft blob of stone dust, thickest in its middle. -->
+        <radialGradient id="minoa-dust">
+            <stop offset="0" class="dust-thick"></stop>
+            <stop offset="0.5" class="dust-thin"></stop>
+            <stop offset="1" class="dust-none"></stop>
+        </radialGradient>
         <pattern
             id="minoa-dry-figure"
             patternUnits="userSpaceOnUse"
@@ -362,6 +395,17 @@
         <LastMove />
     {/if}
 
+    <!-- Grit pushed out along the ground round a wall's foot as it grinds into its slot: as it
+         catches, and as it seats. -->
+    {#if TRIAL.grit !== 'none'}
+        {#each animator.dropping as stick (stick.id)}
+            {#each ['catch', 'seat'] as beat (beat)}
+                <path {@attach animator.grit(stick.id, stick.line)} data-beat={beat} class="grit"
+                ></path>
+            {/each}
+        {/each}
+    {/if}
+
     {#each pieces as piece (piece.key)}
         <g transform="translate({piece.look.at.x} {piece.look.at.y})" class="stick-shadow">
             {#if piece.kind === 'stick'}
@@ -375,6 +419,11 @@
     {/each}
 
     {#each pieces as piece (piece.key)}
+        <!-- A dropping wall's dust on its far side, behind it: seen where it rises over the wall
+             or past its ends. -->
+        {#if piece.kind === 'stick' && TRIAL.grit !== 'none' && droppingIds.has(piece.stick.id)}
+            {@render dust(piece.stick, 'far')}
+        {/if}
         {#if piece.kind === 'stick'}
             <g
                 transform="translate({piece.look.at.x} {piece.look.at.y})"
@@ -420,6 +469,14 @@
             ></path>
         {/each}
     {/each}
+
+    <!-- Dust thrown up where a dropping wall grinds into its slot, on its near side: over its
+         face, so drawn over everything. -->
+    {#if TRIAL.grit !== 'none'}
+        {#each animator.dropping as stick (stick.id)}
+            {@render dust(stick, 'near')}
+        {/each}
+    {/if}
 
     <!-- The jets forced out through the notches as a pool fills, over the gates they leave, and
          the water splashing where they land. Drawn by the animator while the pool fills. -->
@@ -607,6 +664,34 @@
         fill: none;
         stroke-width: 0.9;
         stroke-dasharray: 2 3.5;
+    }
+
+    /* Stone dust ground off a wall as it goes into its slot. */
+    .dust {
+        opacity: 0;
+        pointer-events: none;
+    }
+    .dust-thick {
+        stop-color: #aaa49b;
+        stop-opacity: 0.55;
+    }
+    .dust-thin {
+        stop-color: #b7b1a8;
+        stop-opacity: 0.28;
+    }
+    .dust-none {
+        stop-color: #c4beb4;
+        stop-opacity: 0;
+    }
+
+    /* Grit pushed out round a wall's foot as it grinds into its slot. */
+    .grit {
+        opacity: 0;
+        fill: #8f897e;
+        fill-opacity: 0.22;
+        stroke: #8f897e;
+        stroke-linejoin: round;
+        pointer-events: none;
     }
 
     /* A ring thrown out where a jet lands. */

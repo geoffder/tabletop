@@ -1,5 +1,27 @@
 // A placed stick drops in from about a stick's length above and bounces twice.
 export const DROP = { fall: 0.26, height: 46, wobble: [3, 1], settle: 0.06 }
+// A wall drops onto its hubs and catches between them, `catch` of its height still standing
+// proud, knocks back up by `knock`, then grinds down into its slot in `steps` judders, each a
+// quick slide (`slide` of the step) and a stop, shaking along its length by up to `shake` as it
+// slides, `rate` times a second. Grit spreads `ring` of the board's spacing out round its foot
+// over `grit` seconds as it seats, half as far as it catches, and dust billows up over `dust`
+// seconds at `dustStrength` of its full thickness. Lengths in seconds, sizes in board
+// units.
+export const GRIND = {
+    catch: 0.55,
+    knock: 1.2,
+    knockTime: 0.05,
+    pause: 0.06,
+    seconds: 0.36,
+    steps: 4,
+    slide: 0.4,
+    shake: 0.6,
+    rate: 32,
+    grit: 0.5,
+    ring: 0.16,
+    dust: 0.7,
+    dustStrength: 0.7
+}
 // Undo and history steps without an action take no longer than this.
 export const QUICK = 0.18
 // A sealed region's water, as fractions of the flood's length: jets shoot in over the notches,
