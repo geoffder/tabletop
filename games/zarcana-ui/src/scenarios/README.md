@@ -14,6 +14,8 @@ and Judgement.
 - Turn on **Auto-pick minions** in the view menu and play the Emperor: the Three of Rods and Alice's
   large on the Seven of Swords are marked at once, with no pyramid to choose; tap one and the
   pyramid that reaches it attacks.
+- Tap the 2 on the Sun's corner: the stack opens beside it, the Sun first, then the Eight of Rods; a
+  tap anywhere else puts it away.
 - Play the Fool: turn over two cards, each played if any pyramid can.
 - Play the Emperor with a pyramid lying towards Bob's: attack and demand cards; Bob chooses which.
 - Play the Queen of Swords: royalty from the hand is wild, any suit's power.

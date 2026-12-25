@@ -1,5 +1,6 @@
 import type { Point } from '@tabletop/common'
 import type { BoardView } from '../../board/view.js'
+import type { Ink } from './drawnEffect.js'
 
 // Shapes the board's flavours are drawn from, as SVG path data in the board's units.
 
@@ -162,6 +163,92 @@ export function passing(ease: (t: number) => number, along: number): number {
 
 export function midpoint(a: Point, b: Point): Point {
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+}
+
+// A flavour's own shapes by name: its inks in the order they are drawn, and each one's number.
+export function kit<Part extends string>(inks: Readonly<Record<Part, Ink>>) {
+    const names: readonly string[] = Object.keys(inks)
+    return { inks: Object.values<Ink>(inks), at: (part: Part) => names.indexOf(part) }
+}
+
+// How far through a stretch of time `t` is, held to between 0 and 1.
+export function through(t: number, start: number, time: number): number {
+    return Math.max(0, Math.min(1, (t - start) / time))
+}
+
+// Up from nothing and back again over 0 to 1.
+export function swell(u: number): number {
+    return Math.sin(Math.PI * Math.max(0, Math.min(1, u)))
+}
+
+// Slow, fast, slow.
+export function eased(v: number): number {
+    return v < 0.5 ? 2 * v * v : 1 - (-2 * v + 2) ** 2 / 2
+}
+
+export function polygon(points: readonly Point[]): string {
+    if (points.length < 3) return ''
+    return `M${points.map(({ x, y }) => `${round(x)} ${round(y)}`).join('L')}Z`
+}
+
+export function polyline(points: readonly Point[]): string {
+    if (points.length < 2) return ''
+    return `M${points.map(({ x, y }) => `${round(x)} ${round(y)}`).join('L')}`
+}
+
+// A ribbon through points, `width` wide at its first and tapering to its last.
+export function ribbon(points: readonly Point[], width: number): string {
+    const left: Point[] = []
+    const right: Point[] = []
+    points.forEach((point, index) => {
+        const before = points[index - 1] ?? point
+        const after = points[index + 1] ?? point
+        const length = Math.hypot(after.x - before.x, after.y - before.y) || 1
+        const half = (width / 2) * (1 - index / Math.max(1, points.length - 1))
+        const nx = (-(after.y - before.y) / length) * half
+        const ny = ((after.x - before.x) / length) * half
+        left.push({ x: point.x + nx, y: point.y + ny })
+        right.push({ x: point.x - nx, y: point.y - ny })
+    })
+    return polygon([...left, ...right.reverse()])
+}
+
+// A star cut like a gem: each of its arms in a lit half and a shaded one.
+export function cutStar(
+    at: Point,
+    outer: number,
+    inner: number,
+    points: number,
+    turn: number
+): { lit: string; shaded: string } {
+    if (outer <= 0.6) return { lit: '', shaded: '' }
+    const corner = (index: number): Point => {
+        const angle = turn + (index / (points * 2)) * Math.PI * 2
+        const short = points % 2 === 0 && points > 4 && index % 4 === 2 ? 0.66 : 1
+        const r = index % 2 === 0 ? outer * short : inner
+        return { x: at.x + r * Math.cos(angle), y: at.y + r * Math.sin(angle) }
+    }
+    let lit = ''
+    let shaded = ''
+    for (let arm = 0; arm < points; arm++) {
+        const tip = corner(arm * 2)
+        lit += polygon([at, corner(arm * 2 - 1), tip])
+        shaded += polygon([at, tip, corner(arm * 2 + 1)])
+    }
+    return { lit, shaded }
+}
+
+// A flat ring on the table, seen as the table is tilted: `inner` to `outer` from its centre.
+export function band(at: Point, outer: number, inner: number, view: BoardView): string {
+    if (outer <= 0.5) return ''
+    const STEPS = 40
+    const circle = (r: number) =>
+        Array.from({ length: STEPS }, (_, step) => {
+            const angle = (step / STEPS) * Math.PI * 2
+            return { x: at.x + r * Math.cos(angle), y: at.y + r * Math.sin(angle) * view.tilt }
+        })
+    // The hole goes round the other way, so it is left unfilled.
+    return polygon(circle(outer)) + (inner > 0.5 ? polygon(circle(inner).reverse()) : '')
 }
 
 export function easeOut(t: number): number {

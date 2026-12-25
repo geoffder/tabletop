@@ -19,7 +19,8 @@ import {
     targetPiece,
     targetSpace,
     type TableBoard,
-    type BidsShown
+    type BidsShown,
+    type StackedCard
 } from '@tabletop/card-territory-ui'
 import {
     ActionType,
@@ -851,12 +852,17 @@ export class ZarcanaGameSession extends CardTableSession<
 
     // ---- What the shared board reads ----
 
-    override coveredCards(state: HydratedZarcanaGameState): readonly number[] {
-        return state.board.territories.flatMap(({ layers }) =>
-            layers
-                .slice(0, -1)
-                .map((layer) => (isFaceDown(layer) ? faceDownKey(layer.hiddenId) : layer))
-        )
+    override stackAt(state: HydratedZarcanaGameState, space: Space): readonly StackedCard[] {
+        const territory = state.board.territoryAt(space)
+        return (territory?.layers ?? []).map((layer) => {
+            if (!isFaceDown(layer)) return { cardId: layer }
+            const cardId = faceDownKey(layer.hiddenId)
+            const hidden = state.hiddenCards.find((card) => card.id === layer.hiddenId)
+            // Only whoever laid it may look at it.
+            return hidden && hidden.playerId === this.myPlayer?.id
+                ? { cardId, face: hidden.cardId }
+                : { cardId }
+        })
     }
 
     // The top card of each space: face up, or a face-down card by its own key.

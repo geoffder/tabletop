@@ -55,3 +55,16 @@ test('the Devil turns as many pyramids as the player likes, each undone in turn'
     await page.getByText('History', { exact: true }).click()
     await expect(page.locator('body')).toContainText('turned 2 pyramids')
 })
+
+test('a stack says how many cards it holds, and opens to look through', async ({ page }) => {
+    await openScenario(page, 'Middle game')
+    const view = page.getByRole('dialog', { name: 'Cards on this space, the top one first' })
+    await page.getByRole('button', { name: '2 cards here: look through them' }).click()
+    await expect(view).toContainText('Stack · 2')
+    const cards = view.locator('button.hit')
+    await expect(cards).toHaveCount(2)
+    await expect(cards.first()).toHaveAttribute('aria-label', 'The Sun')
+    await expect(cards.last()).toHaveAttribute('aria-label', 'Eight of Rods')
+    await page.locator('.panel').click()
+    await expect(view).toBeHidden()
+})

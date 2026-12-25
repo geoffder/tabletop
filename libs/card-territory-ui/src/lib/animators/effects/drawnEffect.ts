@@ -19,12 +19,22 @@ export type Layer = (typeof LAYERS)[number]
 
 export type Paint = { fill?: string; stroke?: string; width?: number }
 
-// A shading from one edge of a shape to the other, at an angle from left to right in degrees, by
-// colours and how far across each is.
-export type Shade = { angle: number; stops: readonly (readonly [at: number, color: string])[] }
+// A shading by colours and how far along each is: from one edge of a shape to the other, at an angle
+// from left to right in degrees, or outward from a bright spot, as a ball is lit.
+export type Shade = {
+    angle?: number
+    round?: { x: number; y: number; r?: number }
+    stops: readonly (readonly [at: number, color: string])[]
+}
 
 // One of a flavour's own shapes: its fill, plain or shaded, and its outline.
-export type Ink = { fill?: string | Shade; stroke?: string; width?: number }
+export type Ink = {
+    fill?: string | Shade
+    stroke?: string
+    width?: number
+    // Lying on the table, under the pyramids.
+    under?: boolean
+}
 
 // Draws one layer, or one of the flavour's own inks by number, afresh: SVG path data in the board's
 // units, how opaque it is, and how wide its stroke, if it has one.

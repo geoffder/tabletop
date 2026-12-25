@@ -165,8 +165,9 @@ export class PowerEffects {
     // The card backs of the flavour about to play, and their nodes.
     backs: readonly { edge?: string }[] = $state([])
     private readonly backNodes = new Map<number, SVGGElement>()
-    // Its own inks, those under the backs and those over them, by number.
-    inks: readonly { ink: Ink; index: number; over: boolean }[] = $state([])
+    // Its own inks, by number: on the table under the pyramids, or over them, behind the card
+    // backs or in front.
+    inks: readonly { ink: Ink; index: number; place: 'under' | 'behind' | 'over' }[] = $state([])
     private readonly inkNodes = new Map<number, SVGPathElement>()
     private under: SVGGElement | undefined
     private over: SVGGElement | undefined
@@ -239,7 +240,7 @@ export class PowerEffects {
         this.inks = (own?.inks ?? []).map((ink, index) => ({
             ink,
             index,
-            over: index >= (own?.backsAt ?? Infinity)
+            place: ink.under ? 'under' : index >= (own?.backsAt ?? Infinity) ? 'over' : 'behind'
         }))
         const piece = effect?.kind === 'strike' ? effect.piece : undefined
         this.shards = !piece ? [] : piece.shatter ? shardsOf(piece, view) : chipsOf(piece, view)
