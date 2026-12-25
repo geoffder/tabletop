@@ -287,7 +287,7 @@ export class BoardAnimator {
         })
         const power =
             quick || !action ? undefined : this.powerOf(action, from, to, before, after, stop?.at)
-        if (power) this.effects.show(power.effect, this.session.view, power.extra)
+        if (power) this.effects.show(power, this.session.view)
         const hops = this.planHops(before, after, stop?.pyramid.id)
         for (const pieceId of hops.keys()) this.airborne.add(pieceId)
         if (power?.rocket) {
@@ -445,11 +445,11 @@ export class BoardAnimator {
         whole.add(timeline, leadOf(power?.effect))
         if (power) {
             const effect = power.effect
-            if (effect && (effect.kind === 'splash' || effect.kind === 'glint')) {
+            if (effect && 'when' in effect) {
                 if (power.landing !== undefined) effect.when = landings.get(power.landing) ?? FLY
                 else if (effect.kind === 'splash') effect.when = LAND_TIME
             }
-            this.effects.play(whole, effect, power.charges, this.session.view, power.extra)
+            this.effects.play(whole, power, this.session.view)
         }
         this.running = whole
         animationContext.actionTimeline.add(whole, 0)
@@ -544,7 +544,8 @@ export class BoardAnimator {
                 const node = this.leavingCardNodes.get(flight.cardId)
                 if (node) {
                     this.touched.push(node)
-                    timeline.to(node, { opacity: 0, duration: fade, ease: 'none' }, at)
+                    // Whole under the flying card until that has faded in over it.
+                    timeline.set(node, { opacity: 0 }, at + fade)
                 }
                 toPile.set(flight.cardId, at + FLY)
             }
@@ -785,21 +786,13 @@ export class BoardAnimator {
         if (turned.length === 0) return
         for (const { placed, start } of turned) this.turning.set(placed.pyramid.id, start)
         const show = showOf(this.sceneOf(state, state, before, after))
-        if (show) this.effects.show(show.effect, this.session.view, show.extra)
+        if (show) this.effects.show(show, this.session.view)
         const token = (this.turningNow = {})
         void tick().then(() => {
             if (this.turningNow !== token) return
             const timeline = gsap.timeline({ onComplete: () => this.stopTurning() })
             for (const { placed, start } of turned) this.turn(timeline, placed, start, TURN)
-            if (show) {
-                this.effects.play(
-                    timeline,
-                    show.effect,
-                    show.charges,
-                    this.session.view,
-                    show.extra
-                )
-            }
+            if (show) this.effects.play(timeline, show, this.session.view)
             this.local = timeline
         })
     }

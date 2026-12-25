@@ -115,34 +115,86 @@ export function loop(centre: Point, outline: Outline, view: BoardView, grow: num
         const ry = rx * view.tilt
         return `M${round(centre.x - rx)} ${round(centre.y)}a${round(rx)} ${round(ry)} 0 1 0 ${round(rx * 2)} 0a${round(rx)} ${round(ry)} 0 1 0 ${round(-rx * 2)} 0`
     }
-    // A card's corners rounded by how far the ring has spread, turned as the card lies and
-    // laid back with the table.
+    return polygon(cardRim(centre, outline, view, grow))
+}
+
+// A card's outline on the table, spread out by `grow`: its corners rounded by how far it has spread,
+// turned as the card lies and laid back with the table.
+function cardRim(centre: Point, outline: Card, view: BoardView, grow: number): Point[] {
     const halfWidth = outline.width / 2 + grow
     const halfHeight = outline.height / 2 + grow
     const corner = Math.min(halfWidth, halfHeight, 6 + grow)
     const turn = (outline.turn * Math.PI) / 180
-    const points: Point[] = []
     const corners = [
         { x: halfWidth - corner, y: -halfHeight + corner, from: -Math.PI / 2 },
         { x: halfWidth - corner, y: halfHeight - corner, from: 0 },
         { x: -halfWidth + corner, y: halfHeight - corner, from: Math.PI / 2 },
         { x: -halfWidth + corner, y: -halfHeight + corner, from: Math.PI }
     ]
-    for (const { x, y, from } of corners) {
-        for (let step = 0; step <= 4; step++) {
+    return corners.flatMap(({ x, y, from }) =>
+        Array.from({ length: 5 }, (_, step) => {
             const angle = from + (step / 4) * (Math.PI / 2)
-            points.push({ x: x + corner * Math.cos(angle), y: y + corner * Math.sin(angle) })
-        }
-    }
-    return (
-        points
-            .map(({ x, y }, index) => {
-                const tx = x * Math.cos(turn) - y * Math.sin(turn)
-                const ty = x * Math.sin(turn) + y * Math.cos(turn)
-                return `${index === 0 ? 'M' : 'L'}${round(centre.x + tx)} ${round(centre.y + ty * view.tilt)}`
-            })
-            .join('') + 'Z'
+            const px = x + corner * Math.cos(angle)
+            const py = y + corner * Math.sin(angle)
+            return {
+                x: centre.x + px * Math.cos(turn) - py * Math.sin(turn),
+                y: centre.y + (px * Math.sin(turn) + py * Math.cos(turn)) * view.tilt
+            }
+        })
     )
+}
+
+// `count` points spaced evenly round the outline of a piece or card, spread out by `grow`.
+export function rim(
+    centre: Point,
+    outline: Outline,
+    view: BoardView,
+    grow: number,
+    count: number
+): Point[] {
+    const way =
+        outline.kind === 'round'
+            ? Array.from({ length: 64 }, (_, step) =>
+                  onTable(centre, outline.reach + grow, (step / 64) * Math.PI * 2, view)
+              )
+            : cardRim(centre, outline, view, grow)
+    const lengths = way.map((point, index) => {
+        const next = way[(index + 1) % way.length] ?? point
+        return Math.hypot(next.x - point.x, next.y - point.y)
+    })
+    const whole = lengths.reduce((sum, length) => sum + length, 0)
+    let side = 0
+    let passed = 0
+    return Array.from({ length: count }, (_, index) => {
+        const target = (index / count) * whole
+        while (side < way.length - 1 && passed + (lengths[side] ?? 0) < target) {
+            passed += lengths[side] ?? 0
+            side++
+        }
+        const from = way[side] ?? centre
+        const to = way[(side + 1) % way.length] ?? from
+        const along = (target - passed) / (lengths[side] || 1)
+        return { x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along }
+    })
+}
+
+// A point on the table round `at`: `r` out at `angle`, laid back with the table.
+export function onTable(at: Point, r: number, angle: number, view: BoardView): Point {
+    return { x: at.x + r * Math.cos(angle), y: at.y + r * Math.sin(angle) * view.tilt }
+}
+
+// The outline at a share of its size.
+export function scaled(outline: Outline, share: number): Outline {
+    return outline.kind === 'round'
+        ? { ...outline, reach: outline.reach * share }
+        : { ...outline, width: outline.width * share, height: outline.height * share }
+}
+
+// Where a thing's own points come on the board, with its middle at `at`, turned by `turn` and sized.
+export function placer(at: Point, turn: number, size = 1): (x: number, y: number) => Point {
+    const cos = Math.cos(turn) * size
+    const sin = Math.sin(turn) * size
+    return (x, y) => ({ x: at.x + x * cos - y * sin, y: at.y + x * sin + y * cos })
 }
 
 export function outlineReach(outline: Outline): number {
@@ -219,14 +271,16 @@ export function cutStar(
     outer: number,
     inner: number,
     points: number,
-    turn: number
+    turn: number,
+    // Lying on the table, as far as it is tilted, rather than facing the viewer.
+    tilt = 1
 ): { lit: string; shaded: string } {
     if (outer <= 0.6) return { lit: '', shaded: '' }
     const corner = (index: number): Point => {
         const angle = turn + (index / (points * 2)) * Math.PI * 2
-        const short = points % 2 === 0 && points > 4 && index % 4 === 2 ? 0.66 : 1
+        const short = points % 4 === 0 && points > 4 && index % 4 === 2 ? 0.66 : 1
         const r = index % 2 === 0 ? outer * short : inner
-        return { x: at.x + r * Math.cos(angle), y: at.y + r * Math.sin(angle) }
+        return { x: at.x + r * Math.cos(angle), y: at.y + r * Math.sin(angle) * tilt }
     }
     let lit = ''
     let shaded = ''
@@ -270,4 +324,17 @@ export function seeded(seed: number): () => number {
         state = (state * 16807) % 2147483647
         return (state - 1) / 2147483646
     }
+}
+
+// A drop of light, fire or water, its point up, `size` from its middle to its tip.
+export function drop(at: Point, size: number): string {
+    if (size <= 0.4) return ''
+    const { x, y } = at
+    const w = size * 0.52
+    return (
+        `M${round(x)} ${round(y - size)}` +
+        `C${round(x + w * 0.35)} ${round(y - size * 0.35)} ${round(x + w)} ${round(y)} ${round(x + w)} ${round(y + size * 0.28)}` +
+        `C${round(x + w)} ${round(y + size * 0.92)} ${round(x - w)} ${round(y + size * 0.92)} ${round(x - w)} ${round(y + size * 0.28)}` +
+        `C${round(x - w)} ${round(y)} ${round(x - w * 0.35)} ${round(y - size * 0.35)} ${round(x)} ${round(y - size)}Z`
+    )
 }

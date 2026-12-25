@@ -51,6 +51,18 @@
     }}
 />
 
+<!-- A small pile of cards, the one at this end of it picked out. -->
+{#snippet pile(end: 'top' | 'bottom')}
+    <svg class="pile" viewBox="0 0 20 16" aria-hidden="true">
+        {#each [10.5, 7.5, 4.5] as y, index (y)}
+            <path
+                class:picked={index === (end === 'top' ? 2 : 0)}
+                d="M10 {y - 4}L19 {y}L10 {y + 4}L1 {y}Z"
+            ></path>
+        {/each}
+    </svg>
+{/snippet}
+
 {#if opened && cards.length > 0}
     <div
         class="stack-view"
@@ -63,11 +75,25 @@
         style:top="{place.top}px"
         style:visibility={width > 0 ? undefined : 'hidden'}
     >
-        <div class="title">
-            {cards.length > 1 ? `Stack · ${cards.length}` : 'Your face-down card'}
-        </div>
+        {#if cards.length > 1}
+            <!-- Which way the pile runs, whatever room there is and however far it is scrolled. -->
+            <div class="order">
+                {@render pile('top')}
+                <span>Top</span>
+                <svg class="run" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M0 0.8L100 3.4V4.6L0 7.2Z"></path>
+                </svg>
+                <svg class="head" viewBox="0 0 7 8" aria-hidden="true">
+                    <path d="M0 0.4L7 4L0 7.6Z"></path>
+                </svg>
+                <span>Bottom</span>
+                {@render pile('bottom')}
+            </div>
+        {:else}
+            <div class="title">Your face-down card</div>
+        {/if}
         <div class="cards">
-            {#each cards as { cardId, face }, index (cardId)}
+            {#each cards as { cardId, face } (cardId)}
                 <div class="card">
                     <div role="presentation" onclick={(event) => tapCard(event, cardId)}>
                         <HandCard
@@ -79,10 +105,11 @@
                             lifted={lifted === cardId}
                         />
                     </div>
-                    <span class="note" class:top={index === 0 && cards.length > 1}
-                        >{#if face !== undefined}Face down: only you see it{:else if cardRules.faceDown(cardId)}Face
-                            down{:else if index === 0}On top{/if}</span
-                    >
+                    {#if face !== undefined}
+                        <span class="note">Face down: only you see it</span>
+                    {:else if cardRules.faceDown(cardId)}
+                        <span class="note">Face down</span>
+                    {/if}
                 </div>
             {/each}
         </div>
@@ -130,15 +157,58 @@
         gap: 5px;
     }
 
+    .order {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ct-ink-quiet);
+    }
+
+    /* The line between the two takes whatever room is left, thinning towards the bottom. */
+    .run {
+        flex: 1 1 12px;
+        min-width: 12px;
+        height: 8px;
+        margin-right: -7px;
+    }
+
+    .head {
+        flex: none;
+        width: 7px;
+        height: 8px;
+    }
+
+    .run path,
+    .head path {
+        fill: var(--ct-ink-quiet);
+        opacity: 0.7;
+    }
+
+    .pile {
+        flex: none;
+        width: 20px;
+        height: 16px;
+    }
+
+    .pile path {
+        fill: var(--ct-panel);
+        stroke: var(--ct-ink-quiet);
+        stroke-width: 1;
+        stroke-linejoin: round;
+    }
+
+    .pile .picked {
+        fill: var(--ct-gold);
+        stroke: var(--ct-gold);
+    }
+
     .note {
-        min-height: 1.2em;
         font-size: 11px;
         line-height: 1.2;
         text-align: center;
         color: var(--ct-ink-quiet);
-    }
-
-    .note.top {
-        color: var(--ct-ink);
     }
 </style>

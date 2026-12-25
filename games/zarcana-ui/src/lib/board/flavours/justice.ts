@@ -2,16 +2,28 @@ import type { Point } from '@tabletop/common'
 import {
     type DrawnEffect,
     fx,
-    type Ink,
     type Outline,
     plasticColor,
     type PyramidColor,
     type Shade,
     TEMPO
 } from '@tabletop/card-territory-ui'
-import { GOLD, GOLD_BAR, GOLD_EDGE } from './parts.js'
 
-const { dot, eased, easeOut, loop, polygon, polyline, round, swell, through } = fx
+const {
+    dot,
+    eased,
+    easeOut,
+    kit,
+    loop,
+    polygon,
+    polyline,
+    round,
+    swell,
+    through,
+    GOLD,
+    GOLD_BAR,
+    GOLD_EDGE
+} = fx
 
 // Justice: her sword stands point up over the minion and her scales hang from it, a pan enamelled in
 // each player's colour with their hand in it, its cards edged alike. They tip; the hands cross over,
@@ -47,7 +59,9 @@ export function justice(
     })
     const [mine, theirs] = colors
     const STEEL = '#2f3850'
-    const INKS = {
+    const { inks, at: part } = kit({
+        wash: { fill: '#fff3c9', under: true },
+        ring: { stroke: '#fff2c4', width: 2.5, under: true },
         hollowLeft: { fill: hollow(mine), stroke: GOLD_EDGE, width: 1.4 },
         hollowRight: { fill: hollow(theirs), stroke: GOLD_EDGE, width: 1.4 },
         chains: { stroke: '#7a4d0c', width: 1.2 },
@@ -106,20 +120,13 @@ export function justice(
         bowlRight: { fill: enamel(theirs), stroke: GOLD_EDGE, width: 1.5 },
         rims: { fill: GOLD_BAR, stroke: GOLD_EDGE, width: 1.1 },
         gleam: { fill: '#ffffff' }
-    } satisfies Record<string, Ink>
-    type Part = keyof typeof INKS
-    const isPart = (name: string): name is Part => name in INKS
-    const PARTS = Object.keys(INKS).filter(isPart)
+    })
     return {
         kind: 'drawn',
         length,
         backs: colors.flatMap((color) => LEAVES.map(() => ({ edge: plasticColor(color, 'body') }))),
-        backsAt: PARTS.indexOf('bowlLeft'),
-        inks: PARTS.map((part) => INKS[part]),
-        paints: {
-            wash: { fill: '#fff3c9' },
-            line: { stroke: '#fff2c4' }
-        },
+        backsAt: part('bowlLeft'),
+        inks,
         draw(t, pen, view, lay) {
             const up = easeOut(through(t, 0, 0.26 * TEMPO))
             const gone = through(t, length - 0.24 * TEMPO, 0.24 * TEMPO)
@@ -127,8 +134,8 @@ export function justice(
             const settle = through(t, 0.12 * TEMPO, 1.1 * TEMPO)
             const tip = 0.34 * Math.cos(settle * Math.PI * 3.5) * (1 - settle) ** 0.8
             const visible = up > 0.05 && gone < 1
-            const ink = (part: Part, d: string, opacity = 1) =>
-                pen(PARTS.indexOf(part), visible ? d : '', opacity * shown)
+            const ink = (name: Parameters<typeof part>[0], d: string, opacity = 1) =>
+                pen(part(name), visible ? d : '', opacity * shown)
 
             const foot = { x: at.x, y: at.y + 6 }
             const place = (x: number, y: number) => ({ x: foot.x + x * up, y: foot.y - y * up })
@@ -277,12 +284,11 @@ export function justice(
             const level = through(t, 1.05 * TEMPO, 0.4 * TEMPO)
             const lit = level > 0 && level < 1
             pen(
-                'line',
+                part('ring'),
                 lit ? loop(base, outline, view, 4 + 36 * easeOut(level)) : '',
-                1 - level,
-                2.5
+                1 - level
             )
-            pen('wash', lit ? loop(base, outline, view, 14) : '', 0.5 * swell(level))
+            pen(part('wash'), lit ? loop(base, outline, view, 14) : '', 0.5 * swell(level))
         }
     }
 }

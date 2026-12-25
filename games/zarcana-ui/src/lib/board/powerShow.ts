@@ -188,6 +188,19 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
                     gated: use.minionId
                 }
             }
+            if (result?.power === Power.Hermit) {
+                return {
+                    effect: {
+                        kind: 'lantern',
+                        from: start.at,
+                        to: end.at,
+                        fromOutline: round(start),
+                        toOutline: round(end),
+                        time: MOVE
+                    },
+                    charges
+                }
+            }
             return {
                 effect: {
                     kind: 'trail',
@@ -221,7 +234,7 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
             }
             return {
                 effect: {
-                    kind: 'glint',
+                    kind: 'seal',
                     at: centre,
                     outline: card(territory),
                     height: 40,

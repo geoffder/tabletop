@@ -170,7 +170,6 @@ function optionShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
                 kind: 'strike',
                 from: blades,
                 stagger: BLADE_GAP,
-                breadth: 1.9,
                 to: body(target),
                 base: target.at,
                 outline: round(target),

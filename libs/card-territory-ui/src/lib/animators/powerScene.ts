@@ -6,8 +6,7 @@ import type { TablePyramid, TableTerritory } from '../board/tableBoard.js'
 import type { BoardView } from '../board/view.js'
 import type { RocketFlight } from './rocket.js'
 import { TEMPO } from './tempo.js'
-import type { DrawnEffect } from './effects/drawnEffect.js'
-import type { Charge, Outline, PowerEffect } from './effects/powerEffects.svelte.js'
+import type { Charge, Flavour, Outline } from './effects/powerEffects.svelte.js'
 
 // How long a pyramid takes to move, a pyramid to turn and a card to fly on the board.
 export const MOVE_TIME = 0.42 * TEMPO
@@ -23,10 +22,7 @@ export const GATE_TIME = 0.8 * TEMPO
 // pyramid a blow shatters, and the card it lands, whose flight the flavour waits for. A title's
 // own flavour may play over the effect (`extra`), and a pyramid may go through a gate rather than
 // cross the table, or appear where it stands, as `appears` has it, rather than drop there.
-export type PowerShow = {
-    effect?: PowerEffect
-    extra?: DrawnEffect
-    charges: Charge[]
+export type PowerShow = Flavour & {
     shattered?: number
     landing?: number
     gated?: number

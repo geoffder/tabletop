@@ -7,9 +7,9 @@ import {
     TEMPO,
     type Vec3
 } from '@tabletop/card-territory-ui'
-import { crown, CROWN_INKS, CROWN_PARTS, onTable } from './parts.js'
+import { crown, CROWN_INKS, CROWN_PARTS } from './parts.js'
 
-const { dot, easeIn, easeOut, loop, polygon, polyline, starPath, through } = fx
+const { dot, easeIn, easeOut, kit, loop, polygon, polyline, starPath, through, onTable } = fx
 
 // A tongue of flame `size` tall over its foot, its tip licking about; `share` of it, for the hotter
 // flames within.
@@ -31,12 +31,30 @@ function flame(foot: Point, size: number, share: number, sway: number): string {
 
 // Fire, from its red edge to its white heart: how much of a flame each is.
 const FIRE = [
-    { ink: { fill: '#ffb84a' }, share: 1.28, opacity: 0.28 },
-    { ink: { fill: '#e8391a', stroke: '#8c1a08', width: 1 }, share: 1, opacity: 1 },
-    { ink: { fill: '#ff8a1c' }, share: 0.76, opacity: 1 },
-    { ink: { fill: '#ffd23f' }, share: 0.53, opacity: 1 },
-    { ink: { fill: '#fffbe0' }, share: 0.29, opacity: 0.95 }
+    { part: 'fireGlow', share: 1.28, opacity: 0.28 },
+    { part: 'fireEdge', share: 1, opacity: 1 },
+    { part: 'fire', share: 0.76, opacity: 1 },
+    { part: 'fireWithin', share: 0.53, opacity: 1 },
+    { part: 'fireHeart', share: 0.29, opacity: 0.95 }
 ] as const
+
+const STORM = kit({
+    wash: { fill: '#ffd34d', under: true },
+    dust: { fill: '#d8cfbf', stroke: '#8d8474', width: 1.2, under: true },
+    ring: { stroke: '#fff3c0', width: 3, under: true },
+    flash: { fill: '#ffdf6b' },
+    boltGlow: { stroke: '#ffc928', width: 13 },
+    bolt: { stroke: '#fffdf0', width: 4.5 },
+    shade: { fill: '#574e44', stroke: '#241f1a', width: 1.2 },
+    plain: { fill: '#8f8475', stroke: '#241f1a', width: 1.2 },
+    bright: { fill: '#c9bda8', stroke: '#241f1a', width: 1.2 },
+    ...CROWN_INKS,
+    fireGlow: { fill: '#ffb84a' },
+    fireEdge: { fill: '#e8391a', stroke: '#8c1a08', width: 1 },
+    fire: { fill: '#ff8a1c' },
+    fireWithin: { fill: '#ffd23f' },
+    fireHeart: { fill: '#fffbe0' }
+})
 
 // A block of masonry thrown through the air: its faces towards the viewer, lit from above.
 type Block = {
@@ -194,18 +212,7 @@ export function tower(at: Point, outline: Outline): DrawnEffect {
         kind: 'drawn',
         length: BOLT + AFTER,
         lead: BOLT,
-        paints: {
-            wash: { fill: '#ffd34d' },
-            wide: { fill: '#d8cfbf', stroke: '#8d8474', width: 1.2 },
-            line: { stroke: '#fff3c0' },
-            glow: { fill: '#ffdf6b' },
-            core: { stroke: '#ffc928', width: 13 },
-            sparks: { stroke: '#fffdf0', width: 5 },
-            bits: { fill: '#8f8475', stroke: '#241f1a', width: 1.2 },
-            bitsLight: { fill: '#c9bda8', stroke: '#241f1a', width: 1.2 },
-            extra: { fill: '#574e44', stroke: '#241f1a', width: 1.2 }
-        },
-        inks: [...CROWN_PARTS.map((part) => CROWN_INKS[part]), ...FIRE.map(({ ink }) => ink)],
+        inks: STORM.inks,
         draw(t, pen, view) {
             // Down in a flash, then again by another way, fainter.
             const after = t - BOLT
@@ -217,17 +224,17 @@ export function tower(at: Point, outline: Outline): DrawnEffect {
             const shown = bolt.slice(0, Math.max(2, Math.ceil(bolt.length * down)))
             let path = bright > 0 && t > 0 ? polyline(shown) : ''
             if (down >= 1 && bright > 0) path += (forks[which] ?? []).map(polyline).join('')
-            pen('core', path, 0.65 * bright, 13)
-            pen('sparks', path, bright, 4.5)
+            pen(STORM.at('boltGlow'), path, 0.65 * bright)
+            pen(STORM.at('bolt'), path, bright)
             const u = through(after, 0, 0.42 * TEMPO)
             const lit = after > 0 && u < 1
-            pen('wash', lit ? loop(at, outline, view, 4) : '', 0.75 * (1 - u))
+            pen(STORM.at('wash'), lit ? loop(at, outline, view, 4) : '', 0.75 * (1 - u))
             pen(
-                'glow',
+                STORM.at('flash'),
                 lit ? starPath(at, 44 + 60 * easeOut(u), 20 + 16 * u, 9, 0.3) : '',
                 0.8 * (1 - u) ** 1.4
             )
-            pen('line', lit ? loop(at, outline, view, 6 + 52 * easeOut(u)) : '', 1 - u, 3)
+            pen(STORM.at('ring'), lit ? loop(at, outline, view, 6 + 52 * easeOut(u)) : '', 1 - u)
 
             // Dust rolling out over the table.
             const settling = through(after, 0, 0.75 * TEMPO)
@@ -242,7 +249,7 @@ export function tower(at: Point, outline: Outline): DrawnEffect {
                     (8 + 4 * (index % 3)) * Math.min(1, settling * 7) * (1 - easeIn(settling))
                 )
             }
-            pen('wide', dust, 0.85)
+            pen(STORM.at('dust'), dust, 0.85)
 
             const v = after / AFTER
             const flying = v > 0 && v < 1
@@ -263,9 +270,9 @@ export function tower(at: Point, outline: Outline): DrawnEffect {
                     ).forEach((face, index) => (faces[index] = (faces[index] ?? '') + face))
                 }
             }
-            pen('bitsLight', faces[0])
-            pen('bits', faces[1])
-            pen('extra', faces[2])
+            pen(STORM.at('bright'), faces[0])
+            pen(STORM.at('plain'), faces[1])
+            pen(STORM.at('shade'), faces[2])
 
             // The crown off the tower's top, end over end.
             const tossed = through(after, 0, 0.8 * TEMPO)
@@ -274,7 +281,9 @@ export function tower(at: Point, outline: Outline): DrawnEffect {
                 y: at.y - (70 + 300 * tossed * (1 - tossed * 1.12)) * Math.max(0.35, view.rise)
             }
             const off = crown(top, 21 * (1 - easeIn(through(tossed, 0.82, 0.18))), tossed * 7.5)
-            CROWN_PARTS.forEach((part, index) => pen(index, flying && tossed < 1 ? off[part] : ''))
+            CROWN_PARTS.forEach((part) =>
+                pen(STORM.at(part), flying && tossed < 1 ? off[part] : '')
+            )
 
             const fires = [
                 ...falling.flatMap(({ x, top, start, size, phase }) => {
@@ -304,9 +313,9 @@ export function tower(at: Point, outline: Outline): DrawnEffect {
                     ]
                 })
             ]
-            FIRE.forEach(({ share, opacity }, index) => {
+            FIRE.forEach(({ part, share, opacity }) => {
                 pen(
-                    CROWN_PARTS.length + index,
+                    STORM.at(part),
                     fires.map(({ foot, size, sway }) => flame(foot, size, share, sway)).join(''),
                     opacity
                 )

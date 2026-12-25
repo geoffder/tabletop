@@ -57,16 +57,9 @@ export * from './animators/powerScene.js'
 export * from './animators/rocket.js'
 export * from './animators/boardAnimator.svelte.js'
 export * from './animators/effects/powerEffects.svelte.js'
-export * from './animators/effects/majorEffects.js'
-export type {
-    DrawnEffect,
-    Ink,
-    LayBack,
-    Paint,
-    Pen,
-    Shade
-} from './animators/effects/drawnEffect.js'
-export * as fx from './animators/effects/shapes.js'
+export { MAJOR_TINTS } from './animators/effects/majorEffects.js'
+export type { DrawnEffect, Ink, LayBack, Pen, Shade } from './animators/effects/drawnEffect.js'
+export * as fx from './animators/effects/fx.js'
 export { default as Board } from './components/Board.svelte'
 export * from './components/viewToggles.js'
 export { default as TableFrame } from './components/TableFrame.svelte'

@@ -34,15 +34,13 @@ const DRAWN: Record<string, DrawnEffect> = {
 
 describe("Zark City's own flavours", () => {
     for (const [name, effect] of Object.entries(DRAWN)) {
-        it(`draws ${name} cleanly from start to end, on painted layers only`, () => {
+        it(`draws ${name} cleanly from start to end, in its own inks only`, () => {
             let shown = 0
             for (let t = 0; t <= effect.length + 0.05; t += 1 / 60) {
                 effect.draw(
                     t,
-                    (layer, d, opacity = 1, width = 1) => {
-                        const painted =
-                            typeof layer === 'number' ? effect.inks?.[layer] : effect.paints[layer]
-                        expect(painted, `${layer} is painted`).toBeDefined()
+                    (ink, d, opacity = 1, width = 1) => {
+                        expect(effect.inks[ink], `ink ${ink} is its own`).toBeDefined()
                         expect(d).not.toMatch(/NaN|undefined|Infinity/)
                         expect(Number.isFinite(opacity) && Number.isFinite(width)).toBe(true)
                         if (d !== '' && opacity > 0) shown++

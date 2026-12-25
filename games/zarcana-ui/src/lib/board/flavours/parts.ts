@@ -1,21 +1,9 @@
 import type { Point } from '@tabletop/common'
-import { type BoardView, fx, type Ink, type Outline, type Shade } from '@tabletop/card-territory-ui'
+import { fx, type Ink, type Outline } from '@tabletop/card-territory-ui'
 
 // What Zarcana's flavours are drawn from besides the shared shapes (fx).
 
-const { dot, polygon, round } = fx
-
-// A point on the table round `at`: `r` out at `angle`, laid back with the table.
-export function onTable(at: Point, r: number, angle: number, view: BoardView): Point {
-    return { x: at.x + r * Math.cos(angle), y: at.y + r * Math.sin(angle) * view.tilt }
-}
-
-// The outline at a share of its size.
-export function scaled(outline: Outline, share: number): Outline {
-    return outline.kind === 'round'
-        ? { ...outline, reach: outline.reach * share }
-        : { ...outline, width: outline.width * share, height: outline.height * share }
-}
+const { dot, GOLD, GOLD_BAR, GOLD_EDGE, polygon, round } = fx
 
 // How far out along `angle`, on the table, the outline reaches.
 export function edgeAt(outline: Outline, angle: number): number {
@@ -56,27 +44,6 @@ export function crescentMoon(at: Point, r: number, turn = -0.35): string {
         `A${round(r * 0.86)} ${round(r * 0.86)} 0 1 1 ${round(top.x)} ${round(top.y)}Z`
     )
 }
-
-// Gold, lit from above: a face of it, and one in shade.
-export const GOLD: Shade = {
-    angle: 90,
-    stops: [
-        [0, '#fff3b0'],
-        [0.3, '#f8cf3f'],
-        [0.68, '#dd9a1a'],
-        [1, '#a8650c']
-    ]
-}
-export const GOLD_BAR: Shade = {
-    angle: 90,
-    stops: [
-        [0, '#c9860f'],
-        [0.28, '#ffe98a'],
-        [0.6, '#eab02a'],
-        [1, '#94560a']
-    ]
-}
-export const GOLD_EDGE = '#5a3306'
 
 // A crown `size` from its middle to its side: five points tipped with pearls, over a red lining, on
 // a band set with jewels.
@@ -171,17 +138,4 @@ export function crown(at: Point, size: number, turn = 0): Crown {
             .join(''),
         jewels: jewel(-0.48, 0.09) + jewel(0, 0.12) + jewel(0.48, 0.09)
     }
-}
-
-// A drop of light or fire, its point up, `size` from its middle to its tip.
-export function drop(at: Point, size: number): string {
-    if (size <= 0.4) return ''
-    const { x, y } = at
-    const w = size * 0.52
-    return (
-        `M${round(x)} ${round(y - size)}` +
-        `C${round(x + w * 0.35)} ${round(y - size * 0.35)} ${round(x + w)} ${round(y)} ${round(x + w)} ${round(y + size * 0.28)}` +
-        `C${round(x + w)} ${round(y + size * 0.92)} ${round(x - w)} ${round(y + size * 0.92)} ${round(x - w)} ${round(y + size * 0.28)}` +
-        `C${round(x - w)} ${round(y)} ${round(x - w * 0.35)} ${round(y - size * 0.35)} ${round(x)} ${round(y - size)}Z`
-    )
 }
