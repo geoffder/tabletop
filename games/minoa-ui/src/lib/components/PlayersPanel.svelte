@@ -55,7 +55,7 @@
                 <div class="rows">
                     <span class="count">{left}</span>
                     <span class="what">
-                        <span class="icon"><StickIcon color={player.sticks} size={9} /></span>
+                        <span class="icon"><StickIcon color={player.sticks} size={11} /></span>
                         {left === 1 ? 'stick' : 'sticks'} left of {perPlayer}
                     </span>
 

@@ -598,9 +598,10 @@
         pointer-events: none;
     }
 
-    /* The water in front of a piece's foot lets a little of it show through. */
+    /* The water in front of a piece's foot is clear: its stone shows through, so a gate's face
+       runs on under the water and its notch reads as a dip in its top. */
     .submerged {
-        fill-opacity: 0.7;
+        fill-opacity: 0.38;
         pointer-events: none;
     }
 
@@ -614,9 +615,9 @@
         pointer-events: none;
     }
 
-    /* Water standing in a notch: the pool running on into it, the stone a little through it. */
+    /* Water standing in a notch: the pool running on into it, the stone of its floor through it. */
     .notch-water {
-        fill-opacity: 0.8;
+        fill-opacity: 0.42;
         pointer-events: none;
     }
 

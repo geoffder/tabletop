@@ -40,6 +40,7 @@ export const WALL = {
 // The notch across a gate's top the water comes in by, as wide as it is round: its floor this far
 // below the top. A filled region's water stands half way up it.
 export const NOTCH = { width: SPACING * 0.13, depth: SPACING * 0.07 }
+// The water stands half way up a gate's notch.
 export const WATER_LEVEL = WALL.height - NOTCH.depth / 2
 // The white board reaches this far beyond the edge line.
 const BOARD_MARGIN = SPACING * 0.36

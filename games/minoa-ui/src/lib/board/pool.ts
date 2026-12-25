@@ -326,7 +326,8 @@ export function jetShape(
 // across, cut down to its depth from the top.
 function notchHalfWidth(): number {
     const radius = NOTCH.width / 2
-    const below = radius - NOTCH.depth / 2
+    const deep = WATER_LEVEL - (WALL.height - NOTCH.depth)
+    const below = radius - deep
     return Math.sqrt(Math.max(radius ** 2 - below ** 2, 0))
 }
 
