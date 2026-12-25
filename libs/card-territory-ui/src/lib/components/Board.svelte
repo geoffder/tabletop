@@ -72,6 +72,10 @@
     )
     // The edges drawn under a card at most, so a deep stack stays within its space.
     const STACK_EDGES = 2
+    const EDGE = { x: 3.6, y: 4.2 }
+    const stacked = $derived(
+        new Set(stacks.filter(({ count }) => count > 1).map(({ space }) => spaceKey(space)))
+    )
     // Where the first card goes, the one open space of a bare table.
     const MIDDLE: Space = { x: 0, y: 0 }
     const bare = $derived(session.spacesInPlayOf(shown).length === 0)
@@ -535,6 +539,19 @@
     }
 </script>
 
+<!-- A card's shadow, falling down the screen to the right whichever way the card lies. -->
+{#snippet cardShadow(box: ReturnType<typeof cardBox>)}
+    <rect
+        class="card-shadow"
+        transform="translate(4 {6 * view.tilt}) scale(1 {view.tilt}) rotate({box.turn})"
+        x={-box.width / 2}
+        y={-box.height / 2}
+        width={box.width}
+        height={box.height}
+        rx="10"
+    ></rect>
+{/snippet}
+
 <!-- A tap here on nothing choosable is caught by the table round the board, which lets go. -->
 <!-- A flavour's own shapes, under its card backs or over them, each drawn by the effect alone. -->
 {#snippet inks(place: 'under' | 'behind' | 'over')}
@@ -607,15 +624,21 @@
             </g>
         {/each}
 
-        <!-- The edges of the cards under a space's top one. -->
+        <!-- The edges of the cards under a space's top one, the lowest casting the pile's shadow. -->
         {#each stacks as { space, count } (spaceKey(space))}
             {@const centre = centreOf(space)}
             {@const box = cardBox(layout, space)}
-            {#each { length: Math.min(count - 1, STACK_EDGES) } as _, index (index)}
-                {@const depth = Math.min(count - 1, STACK_EDGES) - index}
+            {@const edges = Math.min(count - 1, STACK_EDGES)}
+            {#if edges > 0}
+                <g transform="translate({centre.x + edges * EDGE.x} {centre.y + edges * EDGE.y})">
+                    {@render cardShadow(box)}
+                </g>
+            {/if}
+            {#each { length: edges } as _, index (index)}
+                {@const depth = edges - index}
                 <g
-                    transform="translate({centre.x + depth * 3.6} {centre.y +
-                        depth * 4.2}) scale(1 {view.tilt}) rotate({box.turn})"
+                    transform="translate({centre.x + depth * EDGE.x} {centre.y +
+                        depth * EDGE.y}) scale(1 {view.tilt}) rotate({box.turn})"
                 >
                     <rect
                         class="stack-edge"
@@ -635,15 +658,8 @@
             {@const box = cardBox(layout, territory)}
             <g transform="translate({centre.x} {centre.y})">
                 <g {@attach animator.card(territory.cardId)}>
+                    {#if !stacked.has(spaceKey(territory))}{@render cardShadow(box)}{/if}
                     <g transform="scale(1 {view.tilt}) rotate({box.turn})">
-                        <rect
-                            class="card-shadow"
-                            x={-box.width / 2 + 4}
-                            y={-box.height / 2 + 6}
-                            width={box.width}
-                            height={box.height}
-                            rx="10"
-                        ></rect>
                         <CardDrawing
                             cardId={territory.cardId}
                             width={box.width}
@@ -664,15 +680,8 @@
             {@const box = cardBox(layout, leaving.territory)}
             <g transform="translate({leaving.at.x} {leaving.at.y})">
                 <g {@attach animator.leavingCard(leaving.territory.cardId)}>
+                    {@render cardShadow(box)}
                     <g transform="scale(1 {view.tilt}) rotate({box.turn})">
-                        <rect
-                            class="card-shadow"
-                            x={-box.width / 2 + 4}
-                            y={-box.height / 2 + 6}
-                            width={box.width}
-                            height={box.height}
-                            rx="10"
-                        ></rect>
                         <CardDrawing
                             cardId={leaving.territory.cardId}
                             width={box.width}
@@ -692,15 +701,8 @@
             {@const box = cardBox(layout, arriving.territory)}
             <g transform="translate({arriving.at.x} {arriving.at.y})">
                 <g {@attach animator.arrivingCard(arriving.territory.cardId)}>
+                    {@render cardShadow(box)}
                     <g transform="scale(1 {view.tilt}) rotate({box.turn})">
-                        <rect
-                            class="card-shadow"
-                            x={-box.width / 2 + 4}
-                            y={-box.height / 2 + 6}
-                            width={box.width}
-                            height={box.height}
-                            rx="10"
-                        ></rect>
                         <CardDrawing
                             cardId={arriving.territory.cardId}
                             width={box.width}
@@ -892,11 +894,7 @@
 
         <!-- A power's flavour on the table, under the pyramids: its rings, ripples and wash. -->
         {#if animator.effects.drawn}
-            <g class="fx" {@attach animator.effects.underAt}>
-                <path class="fx-wash"></path>
-                <path class="fx-wide" fill="none"></path>
-                <path class="fx-line" fill="none"></path>
-                <path class="fx-charge" fill="none"></path>
+            <g class="fx">
                 {@render inks('under')}
             </g>
         {/if}
@@ -1046,12 +1044,7 @@
 
         <!-- A power's flavour over the pyramids: blades, sparks, shards, drops, leaves and glints. -->
         {#if animator.effects.drawn}
-            <g class="fx" {@attach animator.effects.overAt}>
-                <path class="fx-glow"></path>
-                <path class="fx-core"></path>
-                <path class="fx-sparks" fill="none" stroke-linecap="round"></path>
-                <path class="fx-bits"></path>
-                <path class="fx-bits-light"></path>
+            <g class="fx">
                 {@render inks('behind')}
                 {#each animator.effects.backs as { edge }, index (index)}
                     <!-- Placed and moved by the effect alone (effects/powerEffects). -->
@@ -1074,9 +1067,6 @@
                     </g>
                 {/each}
                 {@render inks('over')}
-                <path class="fx-extra-line" fill="none" stroke-linecap="round"></path>
-                <path class="fx-extra"></path>
-                <path class="fx-extra-light"></path>
                 {#each animator.effects.shards as shard (shard.key)}
                     <!-- Placed and moved by the effect alone (effects/powerEffects). -->
                     <polygon

@@ -53,6 +53,7 @@ const SHELL = {
 } as const
 const SHELL_EDGE = '#6b5736'
 const EGG = fx.kit({
+    ...fx.ringInks('226, 184, 74', '#fff6d8'),
     inside: {
         fill: {
             angle: 90,
@@ -164,10 +165,6 @@ export function hatching(at: Point, height: number, outline: Outline): DrawnEffe
     return {
         kind: 'drawn',
         length: HATCHED,
-        paints: {
-            wide: { stroke: '#e2b84a' },
-            line: { stroke: '#fff6d8' }
-        },
         inks: EGG.inks,
         draw(t, pen, view) {
             const laid = spring(through(t, FLY_TIME, LAID - FLY_TIME))
@@ -292,8 +289,8 @@ export function hatching(at: Point, height: number, outline: Outline): DrawnEffe
             const lands = through(t, STANDS, 0.36 * TEMPO)
             const ring =
                 lands > 0 && lands < 1 ? loop(at, outline, view, 3 + 30 * easeOut(lands)) : ''
-            pen('wide', ring, 0.5 * (1 - lands), 7)
-            pen('line', ring, 1 - lands, 2.4)
+            pen(EGG.at('ring'), ring, 1 - lands)
+            pen(EGG.at('ringLight'), ring, 1 - lands)
         }
     }
 }
@@ -305,6 +302,8 @@ export function wings(from: Point, to: Point, outline: Outline, color: string): 
     const FEATHER = 0.75 * TEMPO
     const half = outline.kind === 'card' ? outline.width / 2 : outline.reach
     const plumage = fx.kit({
+        gust: { stroke: color, width: 8, under: true },
+        gustLight: { stroke: '#ffffff', width: 2.4, under: true },
         flight: {
             fill: {
                 angle: 90,
@@ -367,7 +366,6 @@ export function wings(from: Point, to: Point, outline: Outline, color: string): 
     return {
         kind: 'drawn',
         length: MOVE_TIME + FEATHER,
-        paints: { wide: { stroke: color }, line: { stroke: '#ffffff' } },
         inks: plumage.inks,
         draw(t, pen, view) {
             const v = eased(through(t, 0, MOVE_TIME))
@@ -441,8 +439,8 @@ export function wings(from: Point, to: Point, outline: Outline, color: string): 
             pen(plumage.at('shed'), shed)
             const land = through(t, MOVE_TIME * 0.95, 0.42 * TEMPO)
             const gust = land > 0 && land < 1 ? loop(to, outline, view, 4 + 40 * easeOut(land)) : ''
-            pen('wide', gust, 0.5 * (1 - land), 8)
-            pen('line', gust, 1 - land, 2.4)
+            pen(plumage.at('gust'), gust, 0.5 * (1 - land))
+            pen(plumage.at('gustLight'), gust, 1 - land)
         }
     }
 }
@@ -513,7 +511,6 @@ export function exhaust(flight: RocketFlight, foot: Outline): DrawnEffect {
     return {
         kind: 'drawn',
         length: ROCKET_TIME + SMOKE,
-        paints: {},
         inks: ENGINE.inks,
         draw(t, pen, view) {
             const u = t / ROCKET_TIME
@@ -642,7 +639,6 @@ export function powerBlock(
     return {
         kind: 'drawn',
         length: end + HOLD,
-        paints: {},
         inks: LAURELS.inks,
         draw(t, pen, view) {
             let rings = ''

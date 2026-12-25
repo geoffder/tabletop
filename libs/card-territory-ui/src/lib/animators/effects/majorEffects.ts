@@ -1,52 +1,65 @@
 import type { Point } from '@tabletop/common'
-import type { BoardView } from '../../board/view.js'
 import { TEMPO } from '../tempo.js'
+import type { DrawnEffect } from './drawnEffect.js'
+import { GARLAND_INKS, GARLAND_PARTS, garland } from './foliage.js'
 import {
+    cutStar,
     dot,
+    eased,
+    easeIn,
     easeOut,
+    kit,
     loop,
+    onTable,
+    type Outline,
     outlineReach,
     passing,
-    round,
+    placer,
+    polygon,
+    ribbon,
+    rim,
     sparkle,
-    type Outline
+    swell,
+    through
 } from './shapes.js'
+import { GOLD_EDGE, halo, ringInks } from './tones.js'
+import {
+    lantern,
+    LANTERN_INKS,
+    LANTERN_LIGHT,
+    LANTERN_PARTS,
+    staff,
+    STAFF_INKS,
+    STAFF_PARTS,
+    trumpet,
+    TRUMPET_INKS,
+    TRUMPET_PARTS
+} from './wares.js'
 
-// The major arcana's own flavours, each in its card's colour, drawn as plain shapes like the
-// suits' (no filters: see docs/phone-rendering.md):
-// - the Devil compels: a cord snaps taut from its minion to the pyramid it turns, and a comet of
-//   crimson circles the pyramid's foot the way it turns, shedding embers (and any minion turning
-//   itself, for the Empress, Emperor, Tower or Star, circles in its own way the same, uncorded);
-// - the Hierophant consecrates: a beam of pale light comes down on the pyramid it replaces, the
-//   new one appearing in it, and spreads in a ring on the table;
-// - the Hermit's lantern: what it sends leaves in a glow, a trail of lantern motes floating up
-//   where it passes, and lands in a ring of warm light;
-// - the World echoes: rings close in on the territory it copies, which flashes violet and glints;
-// - Justice and the Hanged Man trade: a light in each colour passes between the minion and the
-//   pyramid it targets, crossing on the way, and each lands in a ring;
-// - Judgement calls: waves of sound rise from its minion, as the cards come back to the hand.
+// The major arcana's own flavours, from what their cards show:
+// - the Devil compels: a chain runs from his minion to a shackle on the pyramid he turns, and fire
+//   circles its foot the way it turns (any minion turning itself, for the Empress, Emperor, Tower
+//   or Star, has the fire without the chain);
+// - the Hierophant consecrates: his staff comes down behind the pyramid he replaces, and light falls
+//   from the three bars of its cross, the new one appearing in it;
+// - the Hermit's lantern, a star burning in it, goes over what he sends, shedding motes of light;
+// - the World's laurel wreath closes round the territory it copies;
+// - Justice and the Hanged Man trade: a hand of each colour's cards crosses to the other;
+// - Judgement calls: her trumpet sounds over its minion, as the cards come back to the hand.
 
 // A pyramid the Devil turns.
 export type Compelled = {
     at: Point
     outline: Outline
+    // The Devil's chain, from his minion to the middle of the pyramid turned. A minion turning
+    // itself has none.
     cord?: { from: Point; to: Point }
     clockwise: boolean
 }
 
 export type MajorEffect =
-    | {
-          kind: 'compel'
-          at: Point
-          outline: Outline
-          // The Devil's cord, from its minion to the middle of the pyramid it turns. A minion
-          // turning itself has none.
-          cord?: { from: Point; to: Point }
-          clockwise: boolean
-          time: number
-          // The others turned with it, for a title whose Devil turns several.
-          others?: Compelled[]
-      }
+    // The Devil's pyramids, for a title whose Devil turns several.
+    | (Compelled & { kind: 'compel'; time: number; others?: Compelled[] })
     | { kind: 'beam'; at: Point; outline: Outline; height: number }
     | {
           kind: 'lantern'
@@ -69,13 +82,9 @@ export type MajorEffect =
       }
     | { kind: 'call'; at: Point; outline: Outline; base: Point }
 
-const MAJOR_KINDS = new Set(['compel', 'beam', 'lantern', 'echo', 'swap', 'call'])
+type Major<Kind extends MajorEffect['kind']> = Extract<MajorEffect, { kind: Kind }>
 
-export function isMajorEffect(effect: { kind: string } | undefined): effect is MajorEffect {
-    return effect !== undefined && MAJOR_KINDS.has(effect.kind)
-}
-
-// Each major's colour, and the light at its heart.
+// Each major's colour, for the ring its minion flashes.
 export const MAJOR_TINTS = {
     devil: '#b3264a',
     hierophant: '#7f9cff',
@@ -85,490 +94,623 @@ export const MAJOR_TINTS = {
     judgement: '#d9542e'
 } as const
 
-const LIGHT = {
-    devil: '#ff8fb0',
-    hierophant: '#f4f7ff',
-    hermit: '#ffe39a',
-    world: '#e6dcff',
-    trade: '#ffffff',
-    judgement: '#ffe2b0'
-} as const
+const EMBER = 0.46 * TEMPO
 
-// How long the beam takes to come down before the pyramid under it is exchanged.
-export const BEAM_LEAD = 0.14 * TEMPO
-const BEAM = 0.8 * TEMPO
-const EMBER = 0.42 * TEMPO
-const MOTE = 0.6 * TEMPO
-const ARRIVE = 0.5 * TEMPO
-const ECHO = 0.8 * TEMPO
-const SWAP = 0.6 * TEMPO
-const WAVE = 0.6 * TEMPO
+// The fire's head is at its brightest within, and thins away behind.
+const FIRE = [
+    { behind: 'flameBack', before: 'flame', share: 1 },
+    { behind: 'heatBack', before: 'heat', share: 0.62 },
+    { behind: 'coreBack', before: 'core', share: 0.28 }
+] as const
 
-type Parts = Record<string, SVGPathElement | null>
-type SetPart = (part: SVGPathElement | null, d: string, opacity?: number) => void
-
-// How long the effect plays, from the start of its step.
-export function majorLength(effect: MajorEffect): number {
-    switch (effect.kind) {
-        case 'compel':
-            return effect.time + EMBER
-        case 'beam':
-            return BEAM
-        case 'lantern':
-            return effect.time + Math.max(ARRIVE, MOTE)
-        case 'echo':
-            return ECHO
-        case 'swap':
-            return 0.05 * TEMPO + SWAP + ARRIVE
-        case 'call':
-            return 0.24 * TEMPO + WAVE
-    }
-}
-
-// Colours the layers' paths for the effect.
-export function paintMajor(effect: MajorEffect, parts: Parts) {
-    const paint = (part: SVGPathElement | null, attributes: Record<string, string>) => {
-        for (const [name, value] of Object.entries(attributes)) part?.setAttribute(name, value)
-    }
-    const tint = (key: keyof typeof MAJOR_TINTS) => {
-        paint(parts.wash, { fill: MAJOR_TINTS[key] })
-        paint(parts.wide, { stroke: MAJOR_TINTS[key] })
-        paint(parts.line, { stroke: LIGHT[key] })
-        paint(parts.glow, { fill: MAJOR_TINTS[key] })
-        paint(parts.core, { fill: LIGHT[key] })
-        paint(parts.sparks, { stroke: LIGHT[key] })
-        paint(parts.bits, { fill: MAJOR_TINTS[key] })
-        paint(parts.bitsLight, { fill: LIGHT[key] })
-    }
-    switch (effect.kind) {
-        case 'compel':
-            return tint('devil')
-        case 'beam':
-            return tint('hierophant')
-        case 'lantern':
-            return tint('hermit')
-        case 'echo':
-            return tint('world')
-        case 'swap':
-            tint('trade')
-            paint(parts.bits, { fill: effect.colors[0] })
-            paint(parts.bitsLight, { fill: effect.colors[1] })
-            return
-        case 'call':
-            return tint('judgement')
-    }
-}
-
-export function drawMajor(
-    effect: MajorEffect,
-    t: number,
-    view: BoardView,
-    parts: Parts,
-    set: SetPart
-) {
-    switch (effect.kind) {
-        case 'compel':
-            return drawCompelled(effect, t, view, parts, set)
-        case 'beam':
-            return drawBeam(effect, t, view, parts, set)
-        case 'lantern':
-            return drawLantern(effect, t, view, parts, set)
-        case 'echo':
-            return drawEcho(effect, t, view, parts, set)
-        case 'swap':
-            return drawSwap(effect, t, view, parts, set)
-        case 'call':
-            return drawCall(effect, t, view, parts, set)
-    }
-}
-
-// The Devil turning one pyramid, or several at once: each drawn alike, on the same layers.
-function drawCompelled(
-    effect: Extract<MajorEffect, { kind: 'compel' }>,
-    t: number,
-    view: BoardView,
-    parts: Parts,
-    set: SetPart
-) {
-    const drawn = new Map<SVGPathElement, { d: string; opacity: number }>()
-    const gather: SetPart = (part, d, opacity = 1) => {
-        if (!part) return
-        const was = drawn.get(part)
-        drawn.set(part, {
-            d: (was?.d ?? '') + d,
-            opacity: d === '' ? (was?.opacity ?? 0) : Math.max(was?.opacity ?? 0, opacity)
-        })
-    }
-    for (const turned of [effect, ...(effect.others ?? [])]) {
-        drawCompel(
-            { kind: 'compel', time: effect.time, ...pickCompelled(turned) },
-            t,
-            view,
-            parts,
-            gather
-        )
-    }
-    for (const [part, { d, opacity }] of drawn) set(part, d, opacity)
-}
-
-function pickCompelled({ at, outline, cord, clockwise }: Compelled): Compelled {
-    return { at, outline, cord, clockwise }
-}
-
-// The Devil: the cord, then the comet round the pyramid's foot as it turns.
-function drawCompel(
-    effect: Extract<MajorEffect, { kind: 'compel' }>,
-    t: number,
-    view: BoardView,
-    parts: Parts,
-    set: SetPart
-) {
-    // The cord shoots from the minion, wavering, and pulls taut as the pyramid turns.
-    let cord = ''
-    let cordOpacity = 0
-    if (effect.cord) {
-        const shoot = Math.min(1, t / (0.16 * TEMPO))
-        const slack = Math.max(0, 1 - t / (effect.time * 0.5))
-        const { from, to } = effect.cord
-        const dx = to.x - from.x
-        const dy = to.y - from.y
-        const length = Math.hypot(dx, dy) || 1
-        const n = { x: -dy / length, y: dx / length }
-        const steps = 18
-        for (let step = 0; step <= steps; step++) {
-            const along = (step / steps) * easeOut(shoot)
-            const wave =
-                Math.sin(along * Math.PI * 3 + t * 30) * 5 * slack * Math.sin(Math.PI * along)
-            const x = from.x + dx * along + n.x * wave
-            const y = from.y + dy * along + n.y * wave
-            cord += `${step === 0 ? 'M' : 'L'}${round(x)} ${round(y)}`
-        }
-        cordOpacity = Math.max(0, Math.min(1, (effect.time * 0.95 - t) / (effect.time * 0.35)))
-    }
-    set(parts.sparks, cord, cordOpacity)
-    parts.sparks?.setAttribute('stroke-width', '2.2')
-
-    // The comet, once round the foot as the pyramid turns: the part behind the pyramid drawn
-    // under it, the part in front over it.
-    const u = t / effect.time
-    const rx = outlineReach(effect.outline) * 1.2 + 12
-    const ry = rx * view.tilt
-    const direction = effect.clockwise ? 1 : -1
-    const headAt = (v: number) =>
-        Math.PI / 2 + direction * Math.PI * 2 * (v < 0.5 ? 2 * v * v : 1 - (-2 * v + 2) ** 2 / 2)
-    const fade = u < 0.12 ? u / 0.12 : u > 0.8 ? Math.max(0, (1 - u) / 0.2) : 1
-    const behind = { band: '', core: '' }
-    const before = { band: '', core: '' }
-    if (u > 0 && u < 1) {
-        const head = headAt(u)
-        const tail = head - direction * 1.8
-        const steps = 24
-        const points = Array.from({ length: steps + 1 }, (_, step) => {
-            const along = step / steps
-            const angle = tail + (head - tail) * along
-            return { angle, thick: 9 * along ** 1.3 }
-        })
-        const band = (run: typeof points, share: number) => {
-            const at = (angle: number, r: number) =>
-                `${round(effect.at.x + r * Math.cos(angle))} ${round(effect.at.y + r * view.tilt * Math.sin(angle))}`
-            const outer = run.map(({ angle, thick }) => at(angle, rx + (thick * share) / 2))
-            const inner = run.map(({ angle, thick }) => at(angle, rx - (thick * share) / 2))
-            return `M${outer.join('L')}L${inner.reverse().join('L')}Z`
-        }
-        let run = [points[0]!]
-        const close = (front: boolean) => {
-            if (run.length < 2) return
-            const side = front ? before : behind
-            side.band += band(run, 1)
-            side.core += band(run, 0.38)
-        }
-        for (let index = 1; index < points.length; index++) {
-            const point = points[index]!
-            const front = Math.sin(run[0]!.angle) >= 0
-            run.push(point)
-            if (Math.sin(point.angle) >= 0 !== front || index === points.length - 1) {
-                close(front)
-                run = [point]
+export function compel(effect: Major<'compel'>): DrawnEffect {
+    const { time } = effect
+    const turned: Compelled[] = [effect, ...(effect.others ?? [])]
+    const flame = { fill: '#d42a1c', stroke: '#6b0d12', width: 1 }
+    const heat = { fill: '#ff9a26' }
+    const core = { fill: '#fff3b8' }
+    const { inks, at: part } = kit({
+        glow: { fill: halo('255, 70, 40', 0.7), under: true },
+        flameBack: { ...flame, under: true },
+        heatBack: { ...heat, under: true },
+        coreBack: { ...core, under: true },
+        shackleDark: { stroke: '#15131a', width: 9, under: true },
+        shackle: { stroke: '#8c8a99', width: 5.5, under: true },
+        shackleLight: { stroke: '#e6e4f0', width: 1.6, under: true },
+        linksDark: { stroke: '#15131a', width: 5.2 },
+        links: { stroke: '#9c9aaa', width: 2.8 },
+        linksLight: { stroke: '#f4f2ff', width: 0.9 },
+        flame,
+        heat,
+        core,
+        embers: { fill: '#ff6a2a' },
+        embersLit: { fill: '#ffe08a' }
+    })
+    return {
+        kind: 'drawn',
+        length: time + EMBER,
+        inks,
+        draw(t, pen, view) {
+            const drawn = {
+                glow: '',
+                flameBack: '',
+                heatBack: '',
+                coreBack: '',
+                flame: '',
+                heat: '',
+                core: '',
+                shackle: '',
+                links: '',
+                embers: '',
+                embersLit: ''
             }
+            const u = t / time
+            const burning = u > 0 && u < 1
+            for (const { at, outline, cord, clockwise } of turned) {
+                const reach = outlineReach(outline)
+                if (cord) {
+                    // Shot out link by link, slack and swinging, then hauled taut.
+                    const shot = easeOut(through(t, 0, 0.16 * TEMPO))
+                    const slack = 1 - easeOut(through(t, 0.1 * TEMPO, time * 0.45))
+                    const { from, to } = cord
+                    const long = Math.hypot(to.x - from.x, to.y - from.y) || 1
+                    const n = { x: -(to.y - from.y) / long, y: (to.x - from.x) / long }
+                    const spot = (v: number) => {
+                        const off = Math.sin(v * Math.PI * 2.6 + t * 26) * 9 * slack * swell(v)
+                        return {
+                            x: from.x + (to.x - from.x) * v + n.x * off,
+                            y: from.y + (to.y - from.y) * v + n.y * off + 12 * slack * swell(v)
+                        }
+                    }
+                    const LINK = 11
+                    const count = Math.max(4, Math.round(long / LINK))
+                    if (u < 1) {
+                        for (let index = 0; index < Math.floor(count * shot); index++) {
+                            const a = spot(index / count)
+                            const b = spot((index + 1) / count)
+                            const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+                            const place = placer(middle, Math.atan2(b.y - a.y, b.x - a.x))
+                            // Each link lies flat or stands on its edge, turn about.
+                            const wide = index % 2 === 0 ? 4.6 : 0.6
+                            drawn.links += polygon(
+                                Array.from({ length: 12 }, (_, step) => {
+                                    const angle = (step / 12) * Math.PI * 2
+                                    return place(
+                                        Math.cos(angle) * (LINK * 0.66),
+                                        Math.sin(angle) * wide
+                                    )
+                                })
+                            )
+                        }
+                    }
+                    const locked = through(t, 0.12 * TEMPO, 0.12 * TEMPO)
+                    if (locked > 0 && u < 1)
+                        drawn.shackle += loop(at, outline, view, 5 + 14 * (1 - easeOut(locked)))
+                }
+                // The fire, once round the foot as the pyramid turns: behind the pyramid it is drawn
+                // under it, and before it, over it.
+                const rx = reach * 1.2 + 14
+                const direction = clockwise ? 1 : -1
+                const headAt = (v: number) => Math.PI / 2 + direction * Math.PI * 2 * eased(v)
+                if (burning) {
+                    drawn.glow += loop(at, { kind: 'round', reach: rx * 1.6 }, view, 0)
+                    const head = headAt(u)
+                    const tail = head - direction * 2.3
+                    const STEPS = 30
+                    const points = Array.from({ length: STEPS + 1 }, (_, step) => {
+                        const along = step / STEPS
+                        const lick = 1 + 0.28 * Math.sin(along * 26 - t * 40)
+                        return {
+                            angle: tail + (head - tail) * along,
+                            thick: 19 * along ** 1.25 * lick * (along > 0.93 ? (1 - along) * 14 : 1)
+                        }
+                    })
+                    for (const { behind, before, share } of FIRE) {
+                        const strip = (run: typeof points) =>
+                            polygon([
+                                ...run.map(({ angle, thick }) => {
+                                    const place = onTable(at, rx, angle, view)
+                                    return { x: place.x, y: place.y - thick * share }
+                                }),
+                                ...run
+                                    .map(({ angle, thick }) => {
+                                        const place = onTable(at, rx, angle, view)
+                                        return { x: place.x, y: place.y + thick * share * 0.35 }
+                                    })
+                                    .reverse()
+                            ])
+                        let run = points.slice(0, 1)
+                        points.slice(1).forEach((point, index) => {
+                            const front = Math.sin(run[0]?.angle ?? 0) >= 0
+                            run.push(point)
+                            const crossed = Math.sin(point.angle) >= 0 !== front
+                            if (crossed || index === points.length - 2) {
+                                drawn[front ? before : behind] += strip(run)
+                                run = [point]
+                            }
+                        })
+                    }
+                }
+                // Embers shed from its head, rising and going out.
+                for (let index = 0; index < 13; index++) {
+                    const born = (index / 13) * time * 0.9
+                    const v = (t - born) / EMBER
+                    if (v <= 0 || v >= 1) continue
+                    const place = onTable(
+                        at,
+                        rx,
+                        headAt(born / time) + (index % 2 ? 0.2 : -0.2),
+                        view
+                    )
+                    const r = (index % 3 === 0 ? 3.4 : 2.4) * (1 - v * 0.8)
+                    const spark = dot(
+                        place.x + Math.sin(v * 9 + index) * 6,
+                        place.y - (6 + 46 * easeOut(v)) * view.rise,
+                        r
+                    )
+                    if (index % 2 === 0) drawn.embers += spark
+                    else drawn.embersLit += spark
+                }
+            }
+            const fade = Math.min(1, u / 0.1) * (1 - through(u, 0.84, 0.16))
+            pen(part('glow'), drawn.glow, 0.8 * fade)
+            for (const { behind, before } of FIRE) {
+                pen(part(behind), drawn[behind], fade)
+                pen(part(before), drawn[before], fade)
+            }
+            const held = 1 - through(u, 0.8, 0.2)
+            for (const name of ['shackleDark', 'shackle', 'shackleLight'] as const)
+                pen(part(name), drawn.shackle, held)
+            for (const name of ['linksDark', 'links', 'linksLight'] as const)
+                pen(part(name), drawn.links, held)
+            pen(part('embers'), drawn.embers)
+            pen(part('embersLit'), drawn.embersLit)
         }
     }
-    set(parts.wash, behind.band, 0.9 * fade)
-    set(parts.glow, before.band, 0.9 * fade)
-    set(parts.core, before.core, fade)
-    set(parts.line, '', 0)
-    set(parts.wide, '', 0)
-
-    // Embers shed from the comet's head, rising and going out.
-    let embers = ''
-    let light = ''
-    for (let index = 0; index < 9; index++) {
-        const born = (index / 9) * effect.time * 0.85
-        const v = (t - born) / EMBER
-        if (v <= 0 || v >= 1) continue
-        const angle = headAt(born / effect.time) + (index % 2 ? 0.2 : -0.2)
-        const x = effect.at.x + rx * Math.cos(angle) + ((index % 3) - 1) * 4 * v
-        const y = effect.at.y + ry * Math.sin(angle) - (6 + 30 * easeOut(v)) * view.rise
-        const r = (index % 3 === 0 ? 2.2 : 1.6) * (1 - v * 0.6)
-        if (index % 2 === 0) embers += dot(x, y, r)
-        else light += dot(x, y, r)
-    }
-    set(parts.bits, embers, 1)
-    set(parts.bitsLight, light, 1)
 }
 
-// The Hierophant: a beam comes down on the pyramid, holds while the new one appears in it, and
-// narrows away; a ring spreads on the table where it lands, and motes drift down in it.
-function drawBeam(
-    effect: Extract<MajorEffect, { kind: 'beam' }>,
-    t: number,
-    view: BoardView,
-    parts: Parts,
-    set: SetPart
-) {
-    const u = t / BEAM
-    const reach = outlineReach(effect.outline)
-    const base = effect.at.y
-    const top = base - (effect.height + 70) * view.rise
-    const down = Math.min(1, t / BEAM_LEAD)
-    const bottom = top + (base - top) * easeOut(down)
-    const narrow = u < 0.45 ? 1 : Math.max(0, 1 - (u - 0.45) / 0.55)
-    const shaft = (width: number) => {
-        const half = width * narrow
-        if (half <= 0.3) return ''
-        const ry = half * view.tilt
-        return (
-            `M${round(effect.at.x - half * 0.75)} ${round(top)}` +
-            `L${round(effect.at.x + half * 0.75)} ${round(top)}` +
-            `L${round(effect.at.x + half)} ${round(bottom)}` +
-            `A${round(half)} ${round(ry)} 0 0 1 ${round(effect.at.x - half)} ${round(bottom)}Z`
-        )
+// How long the light takes to come down before the pyramid under it is exchanged.
+export const BEAM_LEAD = 0.26 * TEMPO
+const BEAM = 1.1 * TEMPO
+
+export function beam({ at, outline, height }: Major<'beam'>): DrawnEffect {
+    const reach = outlineReach(outline)
+    const { inks, at: part } = kit({
+        pool: { fill: halo('214, 226, 255', 1), under: true },
+        ...ringInks('127, 156, 255', '#ffffff'),
+        shaft: {
+            fill: {
+                angle: 90,
+                stops: [
+                    [0, 'rgba(255, 246, 206, 0.85)'],
+                    [0.5, 'rgba(196, 212, 255, 0.5)'],
+                    [1, 'rgba(150, 178, 255, 0.35)']
+                ]
+            }
+        },
+        heart: {
+            fill: {
+                angle: 90,
+                stops: [
+                    [0, 'rgba(255, 255, 255, 0.95)'],
+                    [1, 'rgba(255, 255, 255, 0.3)']
+                ]
+            }
+        },
+        motes: { fill: '#ffffff' },
+        halo: { fill: halo('255, 236, 170', 0.95) },
+        rays: { fill: 'rgba(255, 246, 206, 0.75)' },
+        ...STAFF_INKS
+    })
+    return {
+        kind: 'drawn',
+        length: BEAM,
+        lead: BEAM_LEAD,
+        inks,
+        draw(t, pen, view) {
+            // The staff strikes the table behind the pyramid, its cross clear over it whichever way the
+            // table is seen, and rises away again at the end.
+            const tall = Math.max(104, (height + 58) * view.rise + 54)
+            const struck = easeIn(through(t, 0, BEAM_LEAD * 0.8))
+            const gone = through(t, BEAM - 0.24 * TEMPO, 0.24 * TEMPO)
+            const visible = t > 0 && gone < 1
+            const shiver = through(t, BEAM_LEAD * 0.8, 0.2 * TEMPO)
+            const foot = {
+                x: at.x + (shiver > 0 ? 1.6 * Math.sin(shiver * 22) * (1 - shiver) : 0),
+                y: at.y - 5 - 74 * (1 - struck) - 22 * easeIn(gone)
+            }
+            const stood = staff(foot, tall, 1)
+            for (const name of STAFF_PARTS)
+                pen(
+                    part(name),
+                    visible ? stood[name] : '',
+                    Math.min(1, struck * 5 + 0.2) * (1 - gone)
+                )
+            const over = { x: at.x, y: foot.y - tall + 22 }
+            const shone = easeOut(through(t, BEAM_LEAD * 0.7, 0.16 * TEMPO)) * (1 - gone)
+            pen(part('halo'), visible ? dot(over.x, over.y, 62 * shone) : '', shone)
+            pen(
+                part('rays'),
+                visible && shone > 0
+                    ? Array.from({ length: 12 }, (_, index) => {
+                          const angle = (index / 12) * Math.PI * 2 + 0.26
+                          const place = placer(over, angle, (index % 2 === 0 ? 62 : 46) * shone)
+                          return polygon([place(0.5, -0.05), place(1, 0), place(0.5, 0.05)])
+                      }).join('')
+                    : '',
+                shone
+            )
+            const down = easeOut(through(t, BEAM_LEAD * 0.8, 0.1 * TEMPO))
+            const narrow = 1 - easeIn(through(t, BEAM * 0.5, BEAM * 0.42))
+            const low = over.y + (at.y - over.y) * down
+            const shaft = (width: number) => {
+                const half = width * narrow
+                if (half <= 0.5 || down <= 0) return ''
+                return polygon([
+                    { x: at.x - half * 0.36, y: over.y },
+                    { x: at.x + half * 0.36, y: over.y },
+                    ...Array.from({ length: 13 }, (_, step) => {
+                        const place = onTable(at, half, (step / 12) * Math.PI, view)
+                        return { x: place.x, y: place.y - at.y + low }
+                    })
+                ])
+            }
+            pen(part('shaft'), shaft(reach * 1.5 + 8), 0.9)
+            pen(part('heart'), shaft(reach * 0.7 + 3), 0.55 * narrow)
+            const landed = through(t, BEAM_LEAD, BEAM - BEAM_LEAD)
+            const lit = landed > 0 && landed < 1
+            const ring = lit ? loop(at, outline, view, 4 + 42 * easeOut(landed)) : ''
+            pen(part('ring'), ring, 0.8 * (1 - landed))
+            pen(part('ringLight'), ring, 1 - landed)
+            pen(
+                part('pool'),
+                lit ? loop(at, { kind: 'round', reach: reach * 2.1 + 14 }, view, 0) : '',
+                swell(landed ** 0.6)
+            )
+            let motes = ''
+            for (let index = 0; index < 11; index++) {
+                const v = through(t, BEAM_LEAD * 0.6 + index * 0.05 * TEMPO, BEAM * 0.36)
+                if (v <= 0 || v >= 1) continue
+                const x = at.x + (((index * 0.37) % 1) - 0.5) * (reach * 2.1 + 10) * narrow
+                const y = over.y + (at.y - over.y) * (0.2 + 0.75 * v)
+                motes += sparkle(x, y, (6 + 2.5 * (index % 3)) * swell(v))
+            }
+            pen(part('motes'), motes)
+        }
     }
-    const fadeTop = Math.min(1, t / (0.06 * TEMPO))
-    set(parts.glow, shaft(reach * 1.25), 0.32 * fadeTop * (0.4 + 0.6 * narrow))
-    set(parts.core, shaft(reach * 0.55), 0.62 * fadeTop * narrow)
-    // Where it lands, a ring on the table and a pale pool.
-    const landed = (t - BEAM_LEAD) / (BEAM - BEAM_LEAD)
-    const ring =
-        landed > 0 && landed < 1
-            ? loop(effect.at, effect.outline, view, 4 + 34 * easeOut(landed))
-            : ''
-    set(parts.wide, ring, 0.35 * (1 - landed))
-    set(parts.line, ring, 0.85 * (1 - landed))
-    parts.wide?.setAttribute('stroke-width', '7')
-    parts.line?.setAttribute('stroke-width', String(1 + 1.8 * Math.max(0, 1 - landed)))
-    const pool = landed > 0 && landed < 1 ? loop(effect.at, effect.outline, view, 8) : ''
-    set(parts.wash, pool, 0.35 * Math.sin(Math.PI * Math.max(0, landed)))
-    // Motes drifting down the beam.
-    let motes = ''
-    for (let index = 0; index < 7; index++) {
-        const start = index * 0.05 * TEMPO
-        const v = (t - start) / (BEAM * 0.7)
-        if (v <= 0 || v >= 1) continue
-        const x = effect.at.x + (((index * 0.37) % 1) - 0.5) * reach * 1.3 * narrow
-        const y = top + (base - top) * (0.15 + 0.8 * v)
-        motes += sparkle(x, y, (2 + (index % 3)) * Math.sin(Math.PI * v))
-    }
-    set(parts.bitsLight, motes, 1)
-    set(parts.bits, '')
-    set(parts.sparks, '')
 }
 
-// The Hermit: a glow where what it sends leaves, lantern motes rising where it passes, and a ring
-// of warm light where it lands.
-function drawLantern(
-    effect: Extract<MajorEffect, { kind: 'lantern' }>,
-    t: number,
-    view: BoardView,
-    parts: Parts,
-    set: SetPart
-) {
-    const leave = t / (effect.time * 0.9)
-    const glow = leave < 1 ? loop(effect.from, effect.fromOutline, view, 6 - 6 * leave) : ''
-    set(parts.wash, glow, 0.45 * (1 - leave) ** 1.5)
-    const land = (t - effect.time * 0.9) / ARRIVE
-    const ring =
-        land > 0 && land < 1 ? loop(effect.to, effect.toOutline, view, 2 + 30 * easeOut(land)) : ''
-    set(parts.wide, ring, 0.4 * (1 - land))
-    set(parts.line, ring, 0.9 * (1 - land))
-    parts.wide?.setAttribute('stroke-width', '8')
-    parts.line?.setAttribute('stroke-width', String(1 + 2 * Math.max(0, 1 - land)))
-    // A mote left where the piece passes, as it is eased along its way.
-    const ease = (v: number) => (v < 0.5 ? 2 * v * v : 1 - (-2 * v + 2) ** 2 / 2)
-    const dx = effect.to.x - effect.from.x
-    const dy = effect.to.y - effect.from.y
-    const distance = Math.hypot(dx, dy)
-    const count = Math.max(10, Math.min(24, Math.round(distance / 11)))
-    let motes = ''
-    let light = ''
-    let halos = ''
-    for (let index = 0; index < count; index++) {
-        const along = (index + 0.5) / count
-        const born = passing(ease, along) * effect.time
-        const v = (t - born) / MOTE
-        if (v <= 0 || v >= 1) continue
-        const side = ((index * 0.618) % 1) - 0.5
-        const x = effect.from.x + dx * along + side * 18 + Math.sin(v * 6 + index) * 3
-        const y =
-            effect.from.y + dy * along + side * 8 * view.tilt - (4 + 34 * easeOut(v)) * view.rise
-        const r = (index % 3 === 0 ? 3.4 : 2.4) * Math.sin(Math.PI * Math.min(1, v * 1.4))
-        if (index % 2 === 0) motes += dot(x, y, r)
-        else light += dot(x, y, r)
-        halos += dot(x, y, r * 2.8)
+const MOTE = 0.7 * TEMPO
+
+export function lanternLit(effect: Major<'lantern'>): DrawnEffect {
+    const { from, to, fromOutline, toOutline, time } = effect
+    const AFTER = 0.62 * TEMPO
+    const { inks, at: part } = kit({
+        left: { fill: halo('255, 190, 80', 0.9), under: true },
+        pool: { fill: halo('255, 214, 120', 0.95), under: true },
+        ...ringInks('240, 160, 48', '#fff0c4'),
+        glow: { fill: halo('255, 206, 100', 0.95) },
+        beams: { fill: 'rgba(255, 236, 150, 0.85)' },
+        ...LANTERN_INKS,
+        motes: { fill: '#f0a030' },
+        motesLit: { fill: '#fff2b8' }
+    })
+    return {
+        kind: 'drawn',
+        length: time + Math.max(AFTER, MOTE),
+        inks,
+        draw(t, pen, view) {
+            const v = eased(through(t, 0, time))
+            const here = { x: from.x + (to.x - from.x) * v, y: from.y + (to.y - from.y) * v }
+            const up = easeOut(through(t, 0, 0.14 * TEMPO))
+            const gone = through(t, time + 0.3 * TEMPO, AFTER - 0.3 * TEMPO)
+            const visible = t > 0 && gone < 1
+            // Carried over what it sends, swinging back as it goes and forward as it stops.
+            const speed = Math.cos(Math.PI * through(t, 0, time)) * (v > 0 && v < 1 ? 1 : 0)
+            const still = through(t, time, 0.3 * TEMPO)
+            const side = to.x >= from.x ? 1 : -1
+            const swing =
+                side * (0.42 * speed + (still > 0 ? -0.3 * Math.sin(still * 9) * (1 - still) : 0))
+            const hook = { x: here.x, y: here.y - (92 + 25 * view.rise) * up }
+            const size = 1.25 * up
+            const light = placer(hook, swing, size)(0, LANTERN_LIGHT)
+            const lamp = lantern(hook, swing, size)
+            for (const name of LANTERN_PARTS) pen(part(name), visible ? lamp[name] : '', 1 - gone)
+            const flicker = 1 + 0.06 * Math.sin(t * 34)
+            pen(part('glow'), visible ? dot(light.x, light.y, 66 * size * flicker) : '', 1 - gone)
+            // Its light bursts out of its windows to either side, as on his card.
+            const rays = [-1, 1]
+                .flatMap((way) =>
+                    [-2, -1, 0, 1, 2].map((ray) => {
+                        const angle = (way > 0 ? 0 : Math.PI) + swing + ray * 0.36
+                        const long = (ray % 2 === 0 ? 47 : 37) * size * flicker
+                        const place = placer(light, angle, long)
+                        return polygon([place(0.42, -0.055), place(1, 0), place(0.42, 0.055)])
+                    })
+                )
+                .join('')
+            pen(part('beams'), visible ? rays : '', 1 - gone)
+            const reach = Math.max(34, outlineReach(toOutline) * 1.5)
+            pen(
+                part('pool'),
+                visible ? loop(here, { kind: 'round', reach: reach * 1.25 }, view, 0) : '',
+                up * (1 - gone)
+            )
+            const leave = through(t, 0, time * 0.9)
+            pen(
+                part('left'),
+                leave > 0 && leave < 1 ? loop(from, fromOutline, view, 14 * (1 - leave)) : '',
+                1 - leave
+            )
+            const land = through(t, time * 0.92, 0.5 * TEMPO)
+            const ring =
+                land > 0 && land < 1 ? loop(to, toOutline, view, 3 + 38 * easeOut(land)) : ''
+            pen(part('ring'), ring, 0.85 * (1 - land))
+            pen(part('ringLight'), ring, 1 - land)
+            // Motes of its light left along the way, rising as they go out.
+            const distance = Math.hypot(to.x - from.x, to.y - from.y)
+            const count = Math.max(12, Math.min(26, Math.round(distance / 10)))
+            let motes = ''
+            let lit = ''
+            for (let index = 0; index < count; index++) {
+                const along = (index + 0.5) / count
+                const w = (t - passing(eased, along) * time) / MOTE
+                if (w <= 0 || w >= 1) continue
+                const off = ((index * 0.618) % 1) - 0.5
+                const x = from.x + (to.x - from.x) * along + off * 38 + Math.sin(w * 6 + index) * 5
+                const y =
+                    from.y +
+                    (to.y - from.y) * along +
+                    off * 14 * view.tilt -
+                    (8 + 48 * easeOut(w)) * view.rise
+                const r = (index % 3 === 0 ? 4.6 : 3.2) * swell(Math.min(1, w * 1.2))
+                motes += dot(x, y, r)
+                lit += dot(x, y, r * 0.55)
+            }
+            pen(part('motes'), motes)
+            pen(part('motesLit'), lit)
+        }
     }
-    set(parts.bits, motes, 1)
-    set(parts.bitsLight, light, 1)
-    set(parts.glow, halos, 0.3)
 }
 
-// The World: rings close in on the territory copied, which flashes and glints.
-function drawEcho(
-    effect: Extract<MajorEffect, { kind: 'echo' }>,
-    t: number,
-    view: BoardView,
-    parts: Parts,
-    set: SetPart
-) {
-    let rings = ''
-    let fade = 0
-    for (const delay of [0, 0.1, 0.2]) {
-        const u = (t - delay * TEMPO) / (0.4 * TEMPO)
-        if (u <= 0 || u >= 1) continue
-        rings += loop(effect.at, effect.outline, view, 3 + 40 * (1 - easeOut(u)))
-        fade = Math.max(fade, Math.sin(Math.PI * u))
+const ECHO = 1.05 * TEMPO
+
+export function echo({ at, outline }: Major<'echo'>): DrawnEffect {
+    const { inks, at: part } = kit({
+        glow: { stroke: 'rgba(168, 132, 255, 0.5)', width: 16, under: true },
+        flash: { fill: 'rgba(206, 184, 255, 0.75)', under: true },
+        ...GARLAND_INKS,
+        ribbons: { fill: '#d5232f', stroke: '#5c0a12', width: 1, under: true },
+        gem: { fill: '#fff0a0', under: true },
+        gemShade: { fill: '#dd9a1a', stroke: GOLD_EDGE, width: 0.8, under: true },
+        glints: { fill: '#fbf7ff' }
+    })
+    return {
+        kind: 'drawn',
+        length: ECHO,
+        inks,
+        draw(t, pen, view) {
+            // The wreath grows as it closes in, holds a moment round the territory, and opens again.
+            const close = easeOut(through(t, 0, 0.4 * TEMPO))
+            const gone = easeIn(through(t, ECHO - 0.28 * TEMPO, 0.28 * TEMPO))
+            const visible = t > 0 && gone < 1
+            const grow = 12 + 34 * (1 - close) + 18 * gone
+            const size = 21 * (0.3 + 0.7 * close)
+            const COUNT = 38
+            const way = rim(at, outline, view, grow, COUNT)
+            const wreath = garland(way, size)
+            for (const name of GARLAND_PARTS)
+                pen(part(name), visible ? wreath[name] : '', Math.min(1, close * 1.8) * (1 - gone))
+            pen(part('glow'), visible ? loop(at, outline, view, grow) : '', close * (1 - gone))
+            // Bound with red ribbon at its head and its foot, as on her card, and set with stars.
+            const highest = way.reduce((best, point) => (point.y < best.y ? point : best), at)
+            const lowest = way.reduce((best, point) => (point.y > best.y ? point : best), at)
+            let ribbons = ''
+            for (const end of [
+                { x: at.x, y: highest.y },
+                { x: at.x, y: lowest.y }
+            ]) {
+                for (const turn of [0.75, -0.75]) {
+                    const place = placer(end, turn, close)
+                    ribbons += polygon([
+                        place(-15, -3.6),
+                        place(15, -3.6),
+                        place(15, 3.6),
+                        place(-15, 3.6)
+                    ])
+                }
+            }
+            pen(part('ribbons'), visible ? ribbons : '', close * (1 - gone))
+            const flash = through(t, 0.34 * TEMPO, 0.5 * TEMPO)
+            pen(
+                part('flash'),
+                flash > 0 && flash < 1 ? loop(at, outline, view, 2) : '',
+                0.8 * swell(flash)
+            )
+            let gems = ''
+            let shade = ''
+            let glints = ''
+            const wide = rim(at, outline, view, grow + 6, 12)
+            wide.forEach((point, index) => {
+                const v = through(t, (0.3 + (index % 4) * 0.06) * TEMPO, 0.5 * TEMPO)
+                if (v <= 0 || v >= 1) return
+                const place = { x: point.x, y: point.y - 26 * easeOut(v) * view.rise }
+                if (index % 2 === 0) {
+                    const each = cutStar(place, 13 * swell(v), 6 * swell(v), 5, -Math.PI / 2 + v)
+                    gems += each.lit
+                    shade += each.shaded
+                } else glints += sparkle(place.x, place.y, 13 * swell(v))
+            })
+            pen(part('gemShade'), shade)
+            pen(part('gem'), gems)
+            pen(part('glints'), glints)
+        }
     }
-    set(parts.wide, rings, 0.35 * fade)
-    set(parts.line, rings, 0.9 * fade)
-    parts.wide?.setAttribute('stroke-width', '6')
-    parts.line?.setAttribute('stroke-width', '1.8')
-    const flash = (t - 0.4 * TEMPO) / (0.4 * TEMPO)
-    const card = flash > 0 && flash < 1 ? loop(effect.at, effect.outline, view, 3) : ''
-    set(parts.wash, card, 0.45 * Math.sin(Math.PI * Math.max(0, flash)))
-    // Glints round the card's edge.
-    const reach = outlineReach(effect.outline) * 1.3
-    let glints = ''
-    let light = ''
-    for (let index = 0; index < 8; index++) {
-        const v = (t - (0.32 + (index % 4) * 0.06) * TEMPO) / (0.36 * TEMPO)
-        if (v <= 0 || v >= 1) continue
-        const turn = ((index * 0.618 + 0.1) % 1) * Math.PI * 2
-        const x = effect.at.x + reach * Math.cos(turn)
-        const y = effect.at.y + reach * Math.sin(turn) * view.tilt - 10 * v * view.rise
-        const size = (3 + 2.5 * (index % 3)) * Math.sin(Math.PI * v)
-        if (index % 2 === 0) glints += sparkle(x, y, size)
-        else light += sparkle(x, y, size)
-    }
-    set(parts.bits, glints, 1)
-    set(parts.bitsLight, light, 1)
 }
 
-// Justice and the Hanged Man: a light in each colour passes between minion and target on arcs
-// either side, and each lands in a ring.
-function drawSwap(
-    effect: Extract<MajorEffect, { kind: 'swap' }>,
-    t: number,
-    view: BoardView,
-    parts: Parts,
-    set: SetPart
-) {
-    const start = 0.05 * TEMPO
-    const raw = Math.max(0, Math.min(1, (t - start) / SWAP))
-    const p = raw < 0.5 ? 2 * raw * raw : 1 - (-2 * raw + 2) ** 2 / 2
-    const { a, b } = effect
-    const dx = b.x - a.x
-    const dy = b.y - a.y
-    const length = Math.hypot(dx, dy) || 1
-    const bow = Math.min(60, length * 0.32)
-    const n = { x: (-dy / length) * bow, y: (dx / length) * bow }
-    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-    const along = (from: Point, to: Point, side: number, v: number) => {
-        const c = { x: mid.x + n.x * side, y: mid.y + n.y * side }
-        const w = 1 - v
+const SWAP = 0.78 * TEMPO
+const HAND = [-1, 0, 1] as const
+
+export function swap(effect: Major<'swap'>): DrawnEffect {
+    const { a, b, aOutline, aBase, bOutline, bBase, colors } = effect
+    const FAN = 0.16 * TEMPO
+    const TAKE = 0.2 * TEMPO
+    const landed = FAN + SWAP
+    const { inks, at: part } = kit({
+        ...ringInks('150, 168, 220', '#ffffff'),
+        one: { fill: colors[0], stroke: 'rgba(255, 255, 255, 0.7)', width: 1 },
+        other: { fill: colors[1], stroke: 'rgba(255, 255, 255, 0.7)', width: 1 },
+        glints: { fill: '#ffffff' }
+    })
+    const long = Math.hypot(b.x - a.x, b.y - a.y) || 1
+    const bow = Math.max(38, Math.min(76, long * 0.4))
+    const n = { x: (-(b.y - a.y) / long) * bow, y: ((b.x - a.x) / long) * bow }
+    // Held over its pyramid, each hand crosses to the other's on its own side of the way.
+    const raised = (at: Point) => ({ x: at.x, y: at.y - 26 })
+    const crossing = (hand: number, v: number) => {
+        const [from, to] = hand === 0 ? [raised(a), raised(b)] : [raised(b), raised(a)]
+        const side = (hand === 0 ? -1 : 1) * swell(v)
         return {
-            x: w * w * from.x + 2 * w * v * c.x + v * v * to.x,
-            y: w * w * from.y + 2 * w * v * c.y + v * v * to.y
+            x: from.x + (to.x - from.x) * v + n.x * side,
+            y: from.y + (to.y - from.y) * v + n.y * side
         }
     }
-    let one = ''
-    let other = ''
-    let cores = ''
-    let halos = ''
-    if (t > start && raw < 1) {
-        for (let trail = 0; trail < 6; trail++) {
-            const v = p - trail * 0.035
-            if (v <= 0) continue
-            const r = 6.2 * (1 - trail * 0.14)
-            const x = along(a, b, 1, v)
-            const y = along(b, a, -1, v)
-            one += dot(x.x, x.y, r)
-            other += dot(y.x, y.y, r)
-            if (trail === 0) {
-                cores += dot(x.x, x.y, 2.6) + dot(y.x, y.y, 2.6)
-                halos += dot(x.x, x.y, 14) + dot(y.x, y.y, 14)
+    return {
+        kind: 'drawn',
+        length: landed + TAKE + 0.4 * TEMPO,
+        backs: colors.flatMap((edge) => HAND.map(() => ({ edge }))),
+        backsAt: inks.length - 1,
+        inks,
+        draw(t, pen, view, lay) {
+            const up = easeOut(through(t, 0, FAN))
+            const raw = through(t, FAN * 0.7, SWAP)
+            const v = eased(raw)
+            const taken = easeIn(through(t, landed, TAKE))
+            colors.forEach((_, hand) => {
+                const here = crossing(hand, v)
+                const base = hand === 0 ? b : a
+                HAND.forEach((leaf, index) => {
+                    const back = hand * HAND.length + index
+                    if (up <= 0 || taken >= 1) {
+                        lay(back)
+                        return
+                    }
+                    const spread = 1 - 0.6 * swell(v)
+                    lay(back, {
+                        x: here.x + leaf * 13 * spread * up + (base.x - here.x) * taken,
+                        y: here.y + Math.abs(leaf) * 2.5 + (base.y - here.y) * taken,
+                        width: 31 * up * (1 - 0.7 * taken),
+                        turn: leaf * 17 * spread + (hand === 0 ? 1 : -1) * 14 * swell(v),
+                        opacity: Math.min(1, up * 2)
+                    })
+                })
+                pen(
+                    part(hand === 0 ? 'one' : 'other'),
+                    raw > 0 && raw < 1
+                        ? ribbon(
+                              Array.from({ length: 14 }, (_, lag) =>
+                                  crossing(hand, v - lag * Math.min(0.03, v / 13))
+                              ),
+                              22 * swell(v)
+                          )
+                        : '',
+                    0.85
+                )
+            })
+            const land = through(t, landed + TAKE * 0.6, 0.42 * TEMPO)
+            const lit = land > 0 && land < 1
+            const rings = lit
+                ? loop(aBase, aOutline, view, 3 + 32 * easeOut(land)) +
+                  loop(bBase, bOutline, view, 3 + 32 * easeOut(land))
+                : ''
+            pen(part('ring'), rings, 1 - land)
+            pen(part('ringLight'), rings, 1 - land)
+            let glints = ''
+            for (let index = 0; index < 10 && lit; index++) {
+                const at = index % 2 === 0 ? aBase : bBase
+                const place = onTable(at, 34 + 16 * land, index * 1.9, view)
+                glints += sparkle(place.x, place.y - 26 * land * view.rise, 9 * swell(land))
             }
+            pen(part('glints'), glints)
         }
     }
-    set(parts.bits, one, 1)
-    set(parts.bitsLight, other, 1)
-    set(parts.core, cores, 1)
-    set(parts.glow, halos, 0.35)
-    const land = (t - start - SWAP) / ARRIVE
-    const rings =
-        land > 0 && land < 1
-            ? loop(effect.aBase, effect.aOutline, view, 2 + 26 * easeOut(land)) +
-              loop(effect.bBase, effect.bOutline, view, 2 + 26 * easeOut(land))
-            : ''
-    set(parts.wide, rings, 0.35 * (1 - land))
-    set(parts.line, rings, 0.9 * (1 - land))
-    parts.wide?.setAttribute('stroke-width', '7')
-    parts.line?.setAttribute('stroke-width', String(1 + 1.6 * Math.max(0, 1 - land)))
 }
 
-// Judgement: three waves rise from the minion's tip, widening as they go, over a ring on the
-// table.
-function drawCall(
-    effect: Extract<MajorEffect, { kind: 'call' }>,
-    t: number,
-    view: BoardView,
-    parts: Parts,
-    set: SetPart
-) {
-    let cores = ''
-    let glows = ''
-    for (const delay of [0, 0.12, 0.24]) {
-        const u = (t - delay * TEMPO) / WAVE
-        if (u <= 0 || u >= 1) continue
-        const r = 12 + 58 * easeOut(u)
-        const centre = { x: effect.at.x, y: effect.at.y - 10 * u }
-        const width = 7.5 * (1 - u * 0.7)
-        cores += wave(centre, r, width * 0.45)
-        glows += wave(centre, r, width)
-    }
-    set(parts.core, cores, 1)
-    set(parts.glow, glows, 0.85)
-    const u = t / WAVE
-    const ring = u > 0 && u < 1 ? loop(effect.base, effect.outline, view, 4 + 26 * easeOut(u)) : ''
-    set(parts.wide, ring, 0.3 * (1 - u))
-    set(parts.line, ring, 0.8 * (1 - u))
-    parts.wide?.setAttribute('stroke-width', '6')
-    parts.line?.setAttribute('stroke-width', String(1 + 1.4 * Math.max(0, 1 - u)))
-}
+const SOUND = 0.95 * TEMPO
 
-// An arc over `centre` of radius `r`, thickest at its top and pointed at its ends.
-function wave(centre: Point, r: number, width: number): string {
-    if (width <= 0.2) return ''
-    const from = (-155 * Math.PI) / 180
-    const to = (-25 * Math.PI) / 180
-    const steps = 14
-    const outer: string[] = []
-    const inner: string[] = []
-    for (let step = 0; step <= steps; step++) {
-        const along = step / steps
-        const angle = from + (to - from) * along
-        const thick = width * Math.sin(Math.PI * along)
-        const point = (radius: number) =>
-            `${round(centre.x + radius * Math.cos(angle))} ${round(centre.y + radius * Math.sin(angle) * 0.7)}`
-        outer.push(point(r + thick / 2))
-        inner.push(point(r - thick / 2))
+export function call({ at, outline, base }: Major<'call'>): DrawnEffect {
+    const RAISE = 0.18 * TEMPO
+    const LOWER = 0.24 * TEMPO
+    const length = RAISE + SOUND + LOWER * 0.4
+    const TURN = -0.52
+    const { inks, at: part } = kit({
+        ...ringInks('217, 84, 46', '#ffe9c8'),
+        glow: { fill: halo('255, 226, 150', 0.9) },
+        waves: { fill: '#e2662e', stroke: '#8c2a0c', width: 0.9 },
+        wavesLit: { fill: '#ffe6a4' },
+        ...TRUMPET_INKS,
+        glints: { fill: '#fffdf0' }
+    })
+    return {
+        kind: 'drawn',
+        length,
+        inks,
+        draw(t, pen, view) {
+            const up = easeOut(through(t, 0, RAISE))
+            const gone = through(t, length - LOWER, LOWER)
+            const visible = t > 0 && gone < 1
+            const lips = { x: at.x - 38, y: at.y - 6 - 34 * (1 - view.rise) }
+            // It swells a little with each of its three notes.
+            const NOTES = 3
+            const note = through(t, RAISE * 0.8, SOUND * 0.75) * NOTES
+            const blown = note > 0 && note < NOTES ? Math.abs(Math.sin(note * Math.PI)) : 0
+            const turn = TURN + 0.35 * (1 - up) - 0.04 * blown
+            const size = 1.04 * up * (1 + 0.04 * blown) * (1 - 0.3 * easeIn(gone))
+            const horn = trumpet(lips, turn, size, t * 9)
+            for (const name of TRUMPET_PARTS) pen(part(name), visible ? horn[name] : '', 1 - gone)
+            const mouth = placer(lips, turn, size)(91, 0)
+            pen(
+                part('glow'),
+                visible ? dot(mouth.x, mouth.y, (34 + 20 * blown) * up) : '',
+                (0.6 + 0.4 * blown) * (1 - gone)
+            )
+            // Waves of sound out of its bell, widening as they go.
+            let waves = ''
+            let lit = ''
+            const ahead = placer(mouth, turn)
+            for (let index = 0; index < NOTES * 2; index++) {
+                const u = through(t, RAISE * 0.8 + (index / (NOTES * 2)) * SOUND * 0.6, 0.5 * TEMPO)
+                if (u <= 0 || u >= 0.85) continue
+                const r = 14 + 74 * easeOut(u)
+                const arc = (thick: number) => {
+                    const side = (out: number) =>
+                        Array.from({ length: 15 }, (_, step) => {
+                            const along = step / 14
+                            const angle = (along - 0.5) * 1.75
+                            const edge = r + out * thick * Math.sin(Math.PI * along)
+                            return ahead(Math.cos(angle) * edge - 6, Math.sin(angle) * edge)
+                        })
+                    return polygon([...side(1), ...side(-1).reverse()])
+                }
+                const wide = (index % 2 === 0 ? 6.5 : 4) * (1 - u)
+                waves += arc(wide)
+                lit += arc(wide * 0.45)
+            }
+            pen(part('waves'), waves)
+            pen(part('wavesLit'), lit)
+            const spread = through(t, 0, 0.6 * TEMPO)
+            const ring =
+                spread > 0 && spread < 1 ? loop(base, outline, view, 4 + 34 * easeOut(spread)) : ''
+            pen(part('ring'), ring, 0.8 * (1 - spread))
+            pen(part('ringLight'), ring, 1 - spread)
+            let glints = ''
+            for (let index = 0; index < 9; index++) {
+                const v = through(t, RAISE + index * 0.07 * TEMPO, 0.45 * TEMPO)
+                if (v <= 0 || v >= 1) continue
+                const place = ahead(24 + 62 * easeOut(v), (((index * 0.618) % 1) - 0.5) * 90 * v)
+                glints += sparkle(place.x, place.y, (8 + 3 * (index % 3)) * swell(v))
+            }
+            pen(part('glints'), glints)
+        }
     }
-    return `M${outer.join('L')}L${inner.reverse().join('L')}Z`
 }

@@ -8,7 +8,7 @@ import {
     type Outline,
     TEMPO
 } from '@tabletop/card-territory-ui'
-import { crescentMoon, drop, GOLD_BAR, GOLD_EDGE, onTable } from './parts.js'
+import { crescentMoon } from './parts.js'
 
 // The flavours of the powers under the sky's cards, and of the Gateway.
 
@@ -27,28 +27,20 @@ const {
     ribbon,
     sparkle,
     swell,
-    through
+    through,
+    drop,
+    GARLAND_INKS,
+    GARLAND_PARTS,
+    garland,
+    halo,
+    leaf,
+    MOONLIGHT,
+    onTable,
+    rim,
+    rose,
+    ROSE_INKS,
+    ROSE_PARTS
 } = fx
-
-const halo = (color: string, strength = 0.8) =>
-    ({
-        round: { x: 0.5, y: 0.5, r: 0.5 },
-        stops: [
-            [0, `rgba(${color}, ${strength})`],
-            [0.5, `rgba(${color}, ${strength * 0.35})`],
-            [1, `rgba(${color}, 0)`]
-        ]
-    }) as const
-
-// Silver lit from the upper left, for a moon.
-const MOONLIGHT = {
-    round: { x: 0.3, y: 0.28, r: 0.85 },
-    stops: [
-        [0, '#ffffff'],
-        [0.45, '#f6ecc0'],
-        [1, '#b79a4c']
-    ]
-} as const
 
 // The Star: a great cut star opens over the minion among seven small ones, as on its card, and a star
 // falls from it to the hand for each card drawn.
@@ -74,7 +66,6 @@ export function star(at: Point, base: Point, outline: Outline, count: number): D
     return {
         kind: 'drawn',
         length,
-        paints: {},
         inks,
         draw(t, pen, view) {
             const open = easeOut(through(t, 0, OPEN))
@@ -134,30 +125,18 @@ export function star(at: Point, base: Point, outline: Outline, count: number): D
     }
 }
 
-// The High Priestess: her two pillars, one dark and one light, rise either side of the minion with her
-// veil hung between them, and the moon over it.
+// The High Priestess: her two pillars, one dark and one light, rise either side of the minion, and
+// the moon at her feet rises between them to be her crown, horns up round a full one, its light
+// falling on the minion.
 export function highPriestess(base: Point, tip: Point, outline: Outline): DrawnEffect {
-    const RISE = 0.36 * TEMPO
-    const length = 1.25 * TEMPO
-    const reach = outlineReach(outline) + 42
+    const RISE = 0.34 * TEMPO
+    const length = 1.4 * TEMPO
+    const reach = outlineReach(outline) + 44
     const { inks, at: part } = kit({
-        pool: { fill: halo('92, 150, 235', 0.75), under: true },
-        veil: {
-            fill: {
-                angle: 90,
-                stops: [
-                    [0, 'rgba(38, 74, 168, 0.92)'],
-                    [0.7, 'rgba(66, 116, 214, 0.72)'],
-                    [1, 'rgba(120, 170, 245, 0.35)']
-                ]
-            },
-            stroke: 'rgba(16, 30, 84, 0.8)',
-            width: 1.2,
-            under: true
-        },
-        folds: { stroke: 'rgba(190, 214, 255, 0.45)', width: 1.6, under: true },
-        fruit: { fill: '#e0533d', stroke: '#5c120c', width: 0.9, under: true },
-        rod: { fill: GOLD_BAR, stroke: GOLD_EDGE, width: 1.2 },
+        pool: { fill: halo('150, 190, 255', 0.95), under: true },
+        rings: { stroke: 'rgba(196, 216, 255, 0.8)', width: 2.4, under: true },
+        haloBehind: { fill: halo('186, 210, 255', 0.8), under: true },
+        crescentBehind: { fill: MOONLIGHT, stroke: '#6f5a24', width: 1.8, under: true },
         dark: {
             fill: {
                 angle: 0,
@@ -207,13 +186,35 @@ export function highPriestess(base: Point, tip: Point, outline: Outline): DrawnE
             width: 1.3
         },
         letters: { stroke: '#e8b53a', width: 2.4 },
-        halo: { fill: halo('190, 216, 255', 0.95) },
-        moon: { fill: MOONLIGHT, stroke: '#7d6428', width: 1.3 }
+        beam: {
+            fill: {
+                angle: 90,
+                stops: [
+                    [0, 'rgba(232, 240, 255, 0.75)'],
+                    [1, 'rgba(170, 200, 255, 0.08)']
+                ]
+            }
+        },
+        halo: { fill: halo('200, 220, 255', 0.95) },
+        crescent: { fill: MOONLIGHT, stroke: '#6f5a24', width: 1.8 },
+        orb: {
+            fill: {
+                round: { x: 0.36, y: 0.32, r: 0.75 },
+                stops: [
+                    [0, '#ffffff'],
+                    [0.6, '#eef3ff'],
+                    [1, '#a9bbe0']
+                ]
+            },
+            stroke: '#5a6a94',
+            width: 1.3
+        },
+        seas: { fill: 'rgba(140, 160, 204, 0.5)' },
+        dust: { fill: '#ffffff' }
     })
     return {
         kind: 'drawn',
         length,
-        paints: {},
         inks,
         draw(t, pen, view) {
             const up = easeOut(through(t, 0, RISE))
@@ -271,76 +272,82 @@ export function highPriestess(base: Point, tip: Point, outline: Outline): DrawnE
                     { x: b, y: mid + 8 }
                 ]) +
                     polyline([
-                        { x: j - 1, y: mid - 8 },
-                        { x: j + 4, y: mid - 8 },
-                        { x: j + 3, y: mid + 4.5 },
-                        { x: j, y: mid + 8 },
-                        { x: j - 4, y: mid + 5 }
+                        { x: j - 3, y: mid - 8 },
+                        { x: j + 5, y: mid - 8 },
+                        { x: j + 2, y: mid - 8 },
+                        { x: j + 2, y: mid + 4 },
+                        { x: j - 0.5, y: mid + 7.5 },
+                        { x: j - 4, y: mid + 5.5 }
                     ]),
                 written
             )
-            // The veil falls from a rod between them, its hem swaying.
-            const hung = easeOut(through(t, RISE * 0.55, 0.3 * TEMPO))
-            const rail = foot - tall + 13
-            const inside = reach - 10
-            const fall = (foot - 4 - rail) * hung
-            const hem = Array.from({ length: 25 }, (_, step) => {
-                const share = step / 24
-                return {
-                    x: base.x - inside + share * inside * 2,
-                    y: rail + fall + 4 * Math.sin(share * 19 + t * 6)
-                }
-            })
+            // The moon comes up from behind the minion, over it once it clears its tip.
+            const risen = eased(through(t, RISE * 0.45, 0.6 * TEMPO))
+            const r = 38 * easeOut(through(t, RISE * 0.45, 0.4 * TEMPO))
+            const low = foot - 4
+            const high = foot - tall - 4
+            const sky = { x: base.x, y: low + (high - low) * risen }
+            const over = risen > 0.62
+            const horns = crescentMoon(sky, r, -Math.PI / 2)
+            ink('crescentBehind', over ? '' : horns)
+            ink('crescent', over ? horns : '')
+            ink('haloBehind', over || r < 1 ? '' : dot(sky.x, sky.y, r * 1.9))
+            ink('halo', over ? dot(sky.x, sky.y, r * 2.1) : '')
+            // The full moon fills between its horns, as in her crown, and lights the minion.
+            const full = easeOut(through(t, RISE * 0.45 + 0.46 * TEMPO, 0.26 * TEMPO))
+            const orb = { x: sky.x, y: sky.y - r * 0.24 }
+            ink('orb', dot(orb.x, orb.y, r * 0.62 * full))
             ink(
-                'rod',
-                polygon([
-                    { x: base.x - inside, y: rail - 2.6 },
-                    { x: base.x + inside, y: rail - 2.6 },
-                    { x: base.x + inside, y: rail + 2.6 },
-                    { x: base.x - inside, y: rail + 2.6 }
-                ])
+                'seas',
+                full > 0.5
+                    ? dot(orb.x + r * 0.2, orb.y - r * 0.16, r * 0.13) +
+                          dot(orb.x - r * 0.1, orb.y + r * 0.2, r * 0.17) +
+                          dot(orb.x + r * 0.26, orb.y + r * 0.18, r * 0.08)
+                    : '',
+                full
             )
+            const wide = reach - 14
             ink(
-                'veil',
-                hung > 0
+                'beam',
+                full > 0
                     ? polygon([
-                          { x: base.x - inside, y: rail },
-                          { x: base.x + inside, y: rail },
-                          ...hem.toReversed()
-                      ])
-                    : ''
-            )
-            ink(
-                'folds',
-                hung > 0
-                    ? [3, 7, 11, 15, 19]
-                          .map((step) =>
-                              polyline([
-                                  { x: hem[step + 1]?.x ?? base.x, y: rail + 3 },
-                                  hem[step + 1] ?? base
-                              ])
+                          { x: orb.x - r * 0.5, y: orb.y },
+                          { x: orb.x + r * 0.5, y: orb.y },
+                          ...Array.from({ length: 11 }, (_, step) =>
+                              onTable(base, wide, (step / 10) * Math.PI, view)
                           )
-                          .join('')
-                    : ''
+                      ])
+                    : '',
+                full * 0.9
             )
             ink(
-                'fruit',
-                [-0.62, 0, 0.62]
-                    .flatMap((share) =>
-                        [0.3, 0.68].map((low, row) => ({
-                            x: base.x + (share + (row ? 0.31 : 0)) * inside * 0.95,
-                            y: rail + fall * low
-                        }))
-                    )
-                    .filter(({ x }) => Math.abs(x - base.x) < inside - 6)
-                    .map(({ x, y }) => dot(x, y, 4.2 * hung))
-                    .join('')
+                'pool',
+                loop(base, { kind: 'round', reach: reach + 34 }, view, 0),
+                Math.max(0.35 * up, full)
             )
-            const moon = easeOut(through(t, RISE * 0.7, 0.36 * TEMPO))
-            const sky = { x: base.x, y: foot - tall - 8 - 26 * moon }
-            ink('halo', moon > 0 ? dot(sky.x, sky.y, 52 * moon) : '')
-            ink('moon', moon > 0 ? crescentMoon(sky, 25 * moon, -Math.PI / 2) : '')
-            ink('pool', loop(base, { kind: 'round', reach: reach + 34 }, view, 0), up)
+            const spread = through(t, RISE * 0.45 + 0.5 * TEMPO, 0.6 * TEMPO)
+            ink(
+                'rings',
+                spread > 0 && spread < 1
+                    ? [0, 0.22]
+                          .map((lag) => Math.max(0, spread - lag))
+                          .map((v) => loop(base, outline, view, 4 + 44 * easeOut(v)))
+                          .join('')
+                    : '',
+                1 - spread
+            )
+            let dust = ''
+            for (let index = 0; index < 14; index++) {
+                const v = through(t, RISE * 0.45 + (0.46 + 0.035 * index) * TEMPO, 0.5 * TEMPO)
+                if (v <= 0 || v >= 1) continue
+                const x = base.x + (((index * 0.618) % 1) - 0.5) * wide * (0.8 + 0.8 * v)
+                dust += sparkle(
+                    x,
+                    orb.y + r + (base.y - orb.y - r) * v,
+                    (6 + 2.5 * (index % 3)) * swell(v)
+                )
+            }
+            ink('dust', dust)
         }
     }
 }
@@ -370,7 +377,6 @@ export function moon(
     return {
         kind: 'drawn',
         length: MOVE_TIME + AFTER,
-        paints: {},
         inks,
         draw(t, pen, view) {
             const v = eased(through(t, 0, MOVE_TIME))
@@ -449,8 +455,8 @@ export function moon(
     }
 }
 
-// The Gateway: a gilded gate opens under the minion and another where it goes, a whirlpool of light in
-// each and a shaft of it standing over them.
+// The Gateway: a wreath of roses, as grows round its card's arch, opens under the minion and another
+// where it goes, a whirlpool of light in each and a shaft of it standing over them.
 export function gateway(
     from: Point,
     to: Point,
@@ -481,25 +487,15 @@ export function gateway(
         }
     }
     const { inks, at: part } = kit({
-        glow: { fill: 'rgba(64, 214, 200, 0.3)', under: true },
+        glowHere: { fill: halo('64, 214, 200', 0.95), under: true },
+        glowThere: { fill: halo('64, 214, 200', 0.95), under: true },
         floorHere: floor,
         floorThere: floor,
         whirl: { fill: 'rgba(214, 255, 248, 0.75)', under: true },
-        depth: { fill: '#6b410a', stroke: GOLD_EDGE, width: 1, under: true },
-        rim: {
-            fill: {
-                angle: 55,
-                stops: [
-                    [0, '#fff0a8'],
-                    [0.4, '#eebb35'],
-                    [1, '#93590c']
-                ]
-            },
-            stroke: GOLD_EDGE,
-            width: 1.4,
-            under: true
-        },
-        runes: { stroke: '#127a74', width: 2.2, under: true },
+        ...GARLAND_INKS,
+        ...ROSE_INKS,
+        lilies: { fill: '#ffffff', stroke: '#5a5a48', width: 0.9, under: true },
+        lilyHearts: { fill: '#f0c83a', under: true },
         shaftHere: column,
         shaftThere: column,
         rays: { fill: 'rgba(240, 255, 252, 0.85)' }
@@ -507,13 +503,14 @@ export function gateway(
     return {
         kind: 'drawn',
         length,
-        paints: {},
         inks,
         draw(t, pen, view: BoardView) {
-            const drawn = { glow: '', whirl: '', depth: '', rim: '', runes: '', rays: '' }
-            for (const [at, outline, opens, shuts, ground, shaft] of [
-                [from, fromOutline, 0, GATE_TIME * 0.5, 'floorHere', 'shaftHere'],
-                [to, toOutline, GATE_TIME * 0.3, GATE_TIME, 'floorThere', 'shaftThere']
+            const drawn = { whirl: '', rays: '', lilies: '', lilyHearts: '' }
+            const wreath = { stem: '', back: '', shaded: '', lit: '' }
+            const roses = { petals: '', folds: '', bud: '' }
+            for (const [at, outline, opens, shuts, ground, shaft, glow] of [
+                [from, fromOutline, 0, GATE_TIME * 0.5, 'floorHere', 'shaftHere', 'glowHere'],
+                [to, toOutline, GATE_TIME * 0.3, GATE_TIME, 'floorThere', 'shaftThere', 'glowThere']
             ] as const) {
                 const open = easeOut(through(t, opens, 0.22 * TEMPO))
                 const shut = easeIn(through(t, shuts, 0.3 * TEMPO))
@@ -521,18 +518,31 @@ export function gateway(
                 if (wide <= 0.03) {
                     pen(part(ground), '')
                     pen(part(shaft), '')
+                    pen(part(glow), '')
                     continue
                 }
                 const r = (outlineReach(outline) * 1.35 + 20) * wide
                 pen(part(ground), band(at, r, 0, view))
-                drawn.glow += band(at, r * 1.5, r, view)
-                drawn.depth += band(
-                    { x: at.x, y: at.y + 5 * view.rise + 1 },
-                    r * 1.19,
-                    r * 0.97,
-                    view
-                )
-                drawn.rim += band(at, r * 1.19, r * 0.97, view)
+                pen(part(glow), band(at, r * 1.85, 0, view))
+                // The wreath, thick with leaves, roses set round it and lilies at its foot.
+                const way = rim(at, { kind: 'round', reach: r * 1.08 }, view, 0, 26)
+                const leaves = garland(way, 21 * wide, 0.8)
+                for (const name of GARLAND_PARTS) wreath[name] += leaves[name]
+                const ROSES = 9
+                for (let index = 0; index < ROSES; index++) {
+                    const angle = -Math.PI / 2 + (index / ROSES) * Math.PI * 2
+                    const sway = 1.08 + 0.05 * (index % 2 ? 1 : -1)
+                    const each = rose(onTable(at, r * sway, angle, view), 7.4 * wide, index * 1.3)
+                    for (const name of ROSE_PARTS) roses[name] += each[name]
+                }
+                for (const side of [-1, 1]) {
+                    const foot = onTable(at, r * 1.12, Math.PI / 2 + side * 0.62, view)
+                    for (const turn of [-0.55, 0.55, 0]) {
+                        const petal = leaf(foot, 18 * wide, -Math.PI / 2 - side * 0.5 + turn, 0.34)
+                        drawn.lilies += petal.lit + petal.shaded
+                    }
+                    drawn.lilyHearts += dot(foot.x, foot.y - 1.5 * wide, 1.8 * wide)
+                }
                 for (let arm = 0; arm < 4; arm++) {
                     drawn.whirl += ribbon(
                         Array.from({ length: 16 }, (_, step) => {
@@ -545,21 +555,6 @@ export function gateway(
                             )
                         }),
                         8 * wide
-                    )
-                }
-                for (let index = 0; index < 12; index++) {
-                    const angle = (index / 12) * Math.PI * 2 - t * 1.6
-                    drawn.runes += polyline(
-                        index % 2 === 0
-                            ? [
-                                  onTable(at, r * 1.03, angle, view),
-                                  onTable(at, r * 1.13, angle, view)
-                              ]
-                            : [
-                                  onTable(at, r * 1.03, angle - 0.05, view),
-                                  onTable(at, r * 1.12, angle, view),
-                                  onTable(at, r * 1.03, angle + 0.05, view)
-                              ]
                     )
                 }
                 const tall = 138 * wide
@@ -589,8 +584,10 @@ export function gateway(
                     )
                 }
             }
-            for (const name of ['glow', 'whirl', 'depth', 'rim', 'runes', 'rays'] as const)
+            for (const name of ['whirl', 'rays', 'lilies', 'lilyHearts'] as const)
                 pen(part(name), drawn[name])
+            for (const name of GARLAND_PARTS) pen(part(name), wreath[name])
+            for (const name of ROSE_PARTS) pen(part(name), roses[name])
         }
     }
 }

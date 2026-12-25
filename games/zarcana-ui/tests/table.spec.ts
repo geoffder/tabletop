@@ -60,7 +60,7 @@ test('a stack says how many cards it holds, and opens to look through', async ({
     await openScenario(page, 'Middle game')
     const view = page.getByRole('dialog', { name: 'Cards on this space, the top one first' })
     await page.getByRole('button', { name: '2 cards here: look through them' }).click()
-    await expect(view).toContainText('Stack · 2')
+    await expect(view).toContainText(/top.*bottom/i)
     const cards = view.locator('button.hit')
     await expect(cards).toHaveCount(2)
     await expect(cards.first()).toHaveAttribute('aria-label', 'The Sun')

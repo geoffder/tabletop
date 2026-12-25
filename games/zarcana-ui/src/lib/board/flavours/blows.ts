@@ -1,10 +1,24 @@
 import type { Point } from '@tabletop/common'
 import { type DrawnEffect, fx, type Outline, TEMPO } from '@tabletop/card-territory-ui'
-import { crown, CROWN_INKS, CROWN_PARTS, onTable, scaled } from './parts.js'
+import { crown, CROWN_INKS, CROWN_PARTS } from './parts.js'
 
 // The flavours of the powers that take something off the table.
 
-const { dot, eased, easeIn, easeOut, kit, loop, outlineReach, polygon, ribbon, swell, through } = fx
+const {
+    dot,
+    eased,
+    easeIn,
+    easeOut,
+    kit,
+    loop,
+    outlineReach,
+    polygon,
+    ribbon,
+    swell,
+    through,
+    onTable,
+    scaled
+} = fx
 
 // The Emperor's demand, over his attack: as many cards as he asks for are pulled out of the pyramid
 // struck, gather in a fan over his own under his crown, and are taken in.
@@ -20,7 +34,6 @@ export function levy(from: Point, to: Point, count: number, start: number): Draw
         kind: 'drawn',
         length: gathered + HOLD + TAKE,
         backs: Array.from({ length: count }, () => ({})),
-        paints: {},
         inks: CROWN_PARTS.map((part) => CROWN_INKS[part]),
         backsAt: 0,
         draw(t, pen, _view, lay) {
@@ -78,7 +91,6 @@ export function hangedMan(at: Point, outline: Outline): DrawnEffect {
         kind: 'drawn',
         length: LENGTH,
         lead: 0.16 * TEMPO,
-        paints: {},
         inks,
         draw(t, pen, view) {
             const u = t / LENGTH
@@ -146,23 +158,16 @@ export function hangedMan(at: Point, outline: Outline): DrawnEffect {
     }
 }
 
-// Death's two blows as one: his scythe swung back across after the sword.
+// Death's two blows as one: his scythe swung back across after the sword, cutting a great dark slash
+// through what it strikes, pale along its edge.
 export function scythe(at: Point, start: number): DrawnEffect {
     const RAISE = 0.1 * TEMPO
-    const SWEEP = 0.34 * TEMPO
-    const FADE = 0.26 * TEMPO
-    const LONG = 104
+    const SWEEP = 0.36 * TEMPO
+    const FADE = 0.3 * TEMPO
+    const LONG = 96
     const { inks, at: part } = kit({
-        wake: {
-            fill: {
-                angle: 0,
-                stops: [
-                    [0, 'rgba(236, 230, 255, 0.95)'],
-                    [0.45, 'rgba(150, 120, 214, 0.6)'],
-                    [1, 'rgba(60, 36, 110, 0)']
-                ]
-            }
-        },
+        slash: { fill: '#231638' },
+        slashEdge: { fill: '#f3efff' },
         handle: {
             fill: {
                 angle: 0,
@@ -194,16 +199,17 @@ export function scythe(at: Point, start: number): DrawnEffect {
     return {
         kind: 'drawn',
         length: start + SWEEP + FADE,
-        paints: {},
         inks,
         draw(t, pen) {
             const raised = through(t, start - RAISE, RAISE)
-            const sweep = eased(through(t, start, SWEEP))
-            const gone = through(t, start + SWEEP + FADE * 0.25, FADE * 0.75)
+            const sweep = easeOut(through(t, start, SWEEP))
+            const gone = through(t, start + SWEEP * 0.72, FADE * 0.7)
             const visible = raised > 0 && gone < 1
-            // Swung from the right round to the left, about a hand below what it strikes.
-            const pivot = { x: at.x + 12, y: at.y + 74 }
-            const angle = 1.15 - 2.35 * sweep
+            // Swung over from low on the right round to low on the left.
+            const pivot = { x: at.x + 4, y: at.y + 34 }
+            const FROM = 1.75
+            const ROUND = 3.5
+            const angle = FROM - ROUND * sweep
             const place = (x: number, y: number, turn = angle): Point => ({
                 x: pivot.x + x * Math.cos(turn) - y * Math.sin(turn),
                 y: pivot.y + (x * Math.sin(turn) + y * Math.cos(turn)) * 0.86
@@ -243,27 +249,23 @@ export function scythe(at: Point, start: number): DrawnEffect {
                     place(-5, -LONG + 14)
                 ])
             )
-            // The air it has cut, thinning behind the blade.
-            const trail = Math.min(1.25, 2.35 * sweep)
-            const wake = Array.from({ length: 19 }, (_, step) => {
-                const v = step / 18
-                const turn = angle + trail * v
-                const thick = 40 * (1 - v) ** 0.8
-                return [
-                    place(-16, -LONG + 34 - thick * 0.05 - 30, turn),
-                    place(-16, -LONG + 34 - 30 + thick, turn)
-                ] as const
-            })
-            ink(
-                'wake',
-                trail > 0.05
-                    ? polygon([
-                          ...wake.map(([outer]) => outer),
-                          ...wake.map(([, inner]) => inner).reverse()
-                      ])
-                    : '',
-                0.85 * (1 - through(t, start + SWEEP * 0.8, FADE))
-            )
+            // The slash it leaves, thickest behind the blade, its tail drawn after it as it goes.
+            const tail = easeIn(through(t, start + SWEEP * 0.5, SWEEP * 0.5 + FADE * 0.7))
+            const cut = (width: number) => {
+                if (sweep <= tail) return ''
+                const outer: Point[] = []
+                const inner: Point[] = []
+                for (let step = 0; step <= 26; step++) {
+                    const share = step / 26
+                    const turn = FROM - ROUND * (tail + (sweep - tail) * share)
+                    const thick = width * Math.sin(Math.PI * Math.min(1, share * 0.62 + 0.03))
+                    outer.push(place(-22, -LONG - 6, turn))
+                    inner.push(place(-22, -LONG - 6 + thick, turn))
+                }
+                return polygon([...outer, ...inner.reverse()])
+            }
+            pen(part('slash'), cut(46), 0.92 * (1 - tail * 0.5))
+            pen(part('slashEdge'), cut(10), 1 - tail * 0.5)
         }
     }
 }

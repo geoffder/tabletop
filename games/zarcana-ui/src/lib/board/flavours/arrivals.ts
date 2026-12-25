@@ -7,7 +7,7 @@ import {
     type Outline,
     TEMPO
 } from '@tabletop/card-territory-ui'
-import { edgeAt, GOLD_BAR, GOLD_EDGE, heart, onTable, scaled } from './parts.js'
+import { edgeAt, heart } from './parts.js'
 
 // The flavours of the powers that put something on the table.
 
@@ -23,7 +23,12 @@ const {
     ribbon,
     sparkle,
     swell,
-    through
+    through,
+    GOLD_BAR,
+    GOLD_EDGE,
+    halo,
+    onTable,
+    scaled
 } = fx
 
 // The Lovers: two lights, rose and gold, wind down round each other trailing their ribbons, and meet
@@ -43,21 +48,12 @@ export function lovers(at: Point, outline: Outline, height: number): DrawnEffect
         stroke: rim,
         width: 0.8
     })
-    const halo = (color: string) => ({
-        fill: {
-            round: { x: 0.5, y: 0.5, r: 0.5 },
-            stops: [
-                [0, `rgba(${color}, 0.75)`],
-                [1, `rgba(${color}, 0)`]
-            ] as const
-        }
-    })
     const { inks, at: part } = kit({
-        bloom: { ...halo('255, 170, 190'), under: true },
+        bloom: { fill: halo('255, 170, 190'), under: true },
         ring: { stroke: 'rgba(255, 110, 150, 0.55)', width: 8, under: true },
         ringLight: { stroke: '#fff0d6', width: 2.4, under: true },
-        roseHalo: halo('255, 90, 140'),
-        goldHalo: halo('255, 205, 90'),
+        roseHalo: { fill: halo('255, 90, 140') },
+        goldHalo: { fill: halo('255, 205, 90') },
         roseRibbon: { fill: 'rgba(255, 92, 140, 0.85)' },
         goldRibbon: { fill: 'rgba(255, 206, 92, 0.9)' },
         roseOrb: orb('#fff2f6', '#ff6f9c', '#b81a4e'),
@@ -71,7 +67,6 @@ export function lovers(at: Point, outline: Outline, height: number): DrawnEffect
     return {
         kind: 'drawn',
         length: LAND_TIME + HEARTS,
-        paints: {},
         inks,
         draw(t, pen, view) {
             const down = t / LAND_TIME
@@ -208,7 +203,6 @@ export function wheel(at: Point, outline: Outline): DrawnEffect {
     return {
         kind: 'drawn',
         length,
-        paints: {},
         inks,
         draw(t, pen, view) {
             const shown = easeOut(through(t, 0, 0.2 * TEMPO))
@@ -334,7 +328,6 @@ export function temperance(from: Point, at: Point, outline: Outline): DrawnEffec
     return {
         kind: 'drawn',
         length: FLY_TIME + AFTER,
-        paints: {},
         inks,
         draw(t, pen, view) {
             // The cup rises, tips as it pours, and rights itself as it goes.
@@ -477,7 +470,6 @@ export function sun(at: Point, outline: Outline): DrawnEffect {
     return {
         kind: 'drawn',
         length,
-        paints: {},
         inks,
         draw(t, pen, view) {
             const risen = easeOut(through(t, FLY_TIME * 0.35, FLY_TIME * 0.75))
