@@ -185,7 +185,7 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
             if (!placed) return { charges: chargesIn(PowerKind.Disc) }
             return {
                 effect: {
-                    kind: 'glint',
+                    kind: 'seal',
                     at: placed.at,
                     outline: round(placed),
                     height: height(placed),
@@ -199,7 +199,7 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
             if (!territory) return { charges: chargesIn(PowerKind.Disc) }
             return {
                 effect: {
-                    kind: 'seal',
+                    kind: 'pentacle',
                     at: centreOf(territory),
                     outline: card(territory),
                     height: 40,
