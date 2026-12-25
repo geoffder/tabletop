@@ -222,9 +222,12 @@ const PLASTIC: Record<PyramidColor, { body: Rgb; deep: Rgb; lit: Rgb }> = {
 
 const LIGHT: Vec3 = normalize([-0.5, 0.35, 0.8])
 
+function between(from: number, to: number, share: number): number {
+    return from + (to - from) * share
+}
+
 function mix(a: Rgb, b: Rgb, amount: number): Rgb {
-    const blend = (from: number, to: number) => from + (to - from) * amount
-    return [blend(a[0], b[0]), blend(a[1], b[1]), blend(a[2], b[2])]
+    return [between(a[0], b[0], amount), between(a[1], b[1], amount), between(a[2], b[2], amount)]
 }
 
 function css([r, g, b]: Rgb): string {
@@ -251,33 +254,54 @@ export function plasticColor(color: PyramidColor, tone: 'body' | 'deep' | 'lit' 
 }
 
 // The plastic of a pip's hollow: its far wall turned towards the light, its near wall away, and
-// its floor the face's colour, deeper.
-function hollowWalls(color: PyramidColor, normal: Vec3): PipWalls {
+// its floor the face's colour, deeper. As the style's `dark` says, the near wall and the floor are
+// darker than the plastic itself, or they would fade into a bright face, the wall by more so that
+// the hollow keeps its depth. Its `glint` lights the far wall even on a face turned from the light.
+function hollowWalls(
+    color: PyramidColor,
+    normal: Vec3,
+    steepness: number,
+    style: PipStyle
+): PipWalls {
+    const plastic = PLASTIC[color]
     const inFace = sub(LIGHT, scale(normal, dot(LIGHT, normal)))
     const lightward = normalize(inFace)
     const turned = (sign: number) =>
         add(scale(normal, Math.cos(WALL_TILT)), scale(lightward, sign * Math.sin(WALL_TILT)))
+    const dark = between(style.dark, STEEP_DARK, steepness)
+    const darkened = (tone: Rgb, blackness: number) =>
+        mix(tone, mix(plastic.deep, [0, 0, 0], blackness), dark)
+    const farWall = mix(faceRgb(color, turned(1)), plastic.body, STEEP_LIT_DULLED * steepness)
+    const unlit = Math.min(1, Math.max(0, -dot(normal, LIGHT)) / 0.4)
     return {
-        lit: faceColor(color, turned(1)),
-        shadow: faceColor(color, turned(-1)),
-        floor: css(mix(faceRgb(color, normal), PLASTIC[color].deep, FLOOR_DEPTH))
+        lit: css(mix(farWall, plastic.lit, UNLIT_LIGHTENED * style.glint * unlit)),
+        shadow: css(darkened(faceRgb(color, turned(-1)), WALL_BLACKNESS)),
+        floor: css(
+            darkened(mix(faceRgb(color, normal), plastic.deep, FLOOR_DEPTH), FLOOR_BLACKNESS)
+        )
     }
 }
 
 const WALL_TILT = (55 * Math.PI) / 180
 const FLOOR_DEPTH = 0.4
+const WALL_BLACKNESS = 0.45
+const FLOOR_BLACKNESS = 0.315
+const STEEP_DARK = 0.6
+const STEEP_LIT_DULLED = 0.25
+const UNLIT_LIGHTENED = 0.45
 
 export type Face = { points: string; fill: string; facing: boolean }
 export type PipWalls = { lit: string; shadow: string; floor: string }
 // A teardrop pressed into a face: its round end's centre on screen, the mapping of a unit
-// teardrop onto the screen, the way towards the light in the teardrop's own terms, and the
-// plastic of its walls.
+// teardrop onto the screen, the way towards the light in the teardrop's own terms, the plastic of
+// its walls, and how steeply its face is seen (`steepnessOf`).
 export type Pip = {
     x: number
     y: number
     axes: string
     lightward: Point
     walls: PipWalls
+    steepness: number
 }
 
 export type PyramidDrawing = {
@@ -312,19 +336,63 @@ function round(value: number): number {
 const PIP_LEAST_FACING = 0.08
 
 // One size on every pyramid, as in Looney Labs' drawings: the round end's radius, the gap between
-// neighbours, and how far the round end sits above the base, in table units. Larger than
-// Homeworlds draws them, whose pyramids are larger on screen.
-const PIP_RADIUS = 4
-const PIP_GAP = 0.8
-const PIP_LIFT = 3.5
-// As in the drawings: a Small's one pip centred, a longer row starting by the left corner and
-// leaving the right of the face empty. How far along the base its first pip sits, in table units,
-// the same however the face is turned.
-const PIP_ROW_START = 9.8
+// neighbours, and how far the round end sits above the base, in table units. A Small's one pip is
+// centred; a longer row starts by the left corner, `start` along the base to its first pip, and
+// leaves the right of the face empty.
+type PipRow = { radius: number; gap: number; lift: number; start: number }
+
+// The row with its pips `larger` times that size. Larger ones stand closer together and to the base,
+// and further along it, to stay as clear of the edge between two faces. So do those on a steep face,
+// for their points, longer up the face, to clear its side.
+function pipRow(larger: number, steepness: number): PipRow {
+    const more = larger - 1
+    return {
+        radius: 4 * larger,
+        gap: 0.8 - 1.5 * more,
+        lift: between(3.5 - 5.5 * more, 2.4, steepness),
+        start: between(9.8 + 6 * more, 11.8, steepness)
+    }
+}
+
+// How a pyramid's pips are drawn, to show as clearly whichever way it lies and is seen: how many
+// times the usual size, how dark the hollow is (from 0, the plastic's own deep tone, to 1), and how
+// far the glint is moved to sit full round the round end (0 to 1).
+type PipStyle = { larger: number; dark: number; glint: number }
+const LYING: PipStyle = { larger: 1, dark: 0.5, glint: 1 }
+const STANDING_FRONT: PipStyle = { larger: 1, dark: 0, glint: 0 }
+const STANDING_SIDE: PipStyle = LYING
+// From straight above, the same size on every pyramid.
+const LARGER_FROM_ABOVE = 1.05
+const STANDING_FROM_ABOVE: PipStyle = { larger: LARGER_FROM_ABOVE, dark: 0.75, glint: 1 }
+const LYING_FROM_ABOVE: PipStyle = { ...LYING, larger: LARGER_FROM_ABOVE }
+
+function styleBetween(from: PipStyle, to: PipStyle, share: number): PipStyle {
+    return {
+        larger: between(from.larger, to.larger, share),
+        dark: between(from.dark, to.dark, share),
+        glint: between(from.glint, to.glint, share)
+    }
+}
+
+// The style of a face turned to the viewer by `facing`, the cosine of the angle between: a standing
+// pyramid's front is above FRONT_FACING, its side below SIDE_FACING. Between styles on a pyramid
+// turning from standing to lying or back, by how far over its axis is.
+const FRONT_FACING = 0.72
+const SIDE_FACING = 0.58
+
+function pipStyleOf(view: BoardView, axis: Vec3, facing: number): PipStyle {
+    const over = Math.min(1, 1 - axis[2])
+    if (view.flat) return styleBetween(STANDING_FROM_ABOVE, LYING_FROM_ABOVE, over)
+    const turned = (FRONT_FACING - facing) / (FRONT_FACING - SIDE_FACING)
+    const side = Math.min(1, Math.max(0, turned))
+    return styleBetween(styleBetween(STANDING_FRONT, STANDING_SIDE, side), LYING, over)
+}
+
 // A face seen steeply squashes its teardrops flat, which no longer read as teardrops: each is drawn
-// out up its face to at least this share of its width. Any longer and the first one's point meets
-// the side of the face.
-const PIP_LEAST_TALL = 0.5
+// out up its face to at least this share of its width. Less from straight above, where every face of
+// a standing pyramid is that steep and longer ones crowd a Small.
+const PIP_LEAST_TALL = 0.75
+const PIP_LEAST_TALL_FROM_ABOVE = 0.5
 
 // The unit teardrop: a round end of radius 1 about the origin, its point TEARDROP_TIP up local y.
 const TEARDROP_TIP = 2.4
@@ -338,17 +406,39 @@ type Linear = { a: number; b: number; c: number; d: number }
 // Towards the light on screen, which falls from the upper left.
 const TOWARD_LIGHT: Point = { x: -0.6, y: -0.8 }
 
+// 1 on a face the tilted view sees as steeply as the top of a pyramid pointing away, 0 on the rest,
+// and between the two while a turning pyramid's face passes from one to the other, from the face's
+// along and up directions on screen (per table unit).
+function steepnessOf(view: BoardView, along: Point, up: Point): number {
+    const tall = Math.hypot(up.x, up.y) / Math.hypot(along.x, along.y)
+    return view.flat ? 0 : Math.min(1, Math.max(0, (0.65 - tall) / 0.1))
+}
+
 // How many times longer than the face's own foreshortening a teardrop is drawn up the face, from the
-// face's along and up directions on screen (per table unit). Never wider: a teardrop takes the same
-// share of its face's base however the face is turned, and so never meets its neighbours.
-function stretchUp(along: Point, up: Point): number {
-    return Math.max(1, (PIP_LEAST_TALL * Math.hypot(along.x, along.y)) / Math.hypot(up.x, up.y))
+// face's along and up directions on screen (per table unit). Never wider, so it never meets its
+// neighbours.
+function stretchUp(view: BoardView, along: Point, up: Point): number {
+    const least = view.flat ? PIP_LEAST_TALL_FROM_ABOVE : PIP_LEAST_TALL
+    return Math.max(1, (least * Math.hypot(along.x, along.y)) / Math.hypot(up.x, up.y))
 }
 
 function lightwardOf({ a, b, c, d }: Linear): Point {
     const det = a * d - b * c
     const x = (d * TOWARD_LIGHT.x - c * TOWARD_LIGHT.y) / det
     const y = (-b * TOWARD_LIGHT.x + a * TOWARD_LIGHT.y) / det
+    const length = Math.hypot(x, y)
+    return { x: x / length, y: y / length }
+}
+
+// Teardrops whose round ends lie towards the light have the glint slide thinly round one side. The
+// light is taken as falling on them from the point, as it does on the near side of a standing
+// pyramid, for as thick a glint about the round end.
+const FROM_POINT = { across: 0.42, up: 0.91 }
+
+function litFromPoint(light: Point, share: number): Point {
+    const across = Math.min(FROM_POINT.across, Math.max(-FROM_POINT.across, light.x))
+    const x = between(light.x, across, share)
+    const y = between(light.y, FROM_POINT.up, share)
     const length = Math.hypot(x, y)
     return { x: x / length, y: y / length }
 }
@@ -360,12 +450,12 @@ function pipsOn(
     from: Vec3,
     to: Vec3,
     apex: Vec3,
-    walls: PipWalls
+    style: PipStyle,
+    wallsAt: (steepness: number) => PipWalls
 ): Pip[] {
     const length = Math.hypot(...sub(to, from))
     const along = normalize(sub(to, from))
     const up = normalize(sub(apex, scale(add(from, to), 0.5)))
-    const spacing = PIP_RADIUS * 2 + PIP_GAP
     const onScreen = (offset: Vec3): Point => {
         const start = project(view, from)
         const end = project(view, add(from, offset))
@@ -373,20 +463,24 @@ function pipsOn(
     }
     const alongOnScreen = onScreen(along)
     const upOnScreen = onScreen(up)
-    const stretch = stretchUp(alongOnScreen, upOnScreen)
-    const height = PIP_LIFT + PIP_RADIUS * stretch
-    const first = size === PyramidSize.Small ? length / 2 : PIP_ROW_START
+    const stretch = stretchUp(view, alongOnScreen, upOnScreen)
+    const steepness = steepnessOf(view, alongOnScreen, upOnScreen)
+    const { radius, gap, lift, start } = pipRow(style.larger, steepness)
+    const spacing = radius * 2 + gap
+    const height = lift + radius * stretch
+    const first = size === PyramidSize.Small ? length / 2 : start
     const axes: Linear = {
-        a: alongOnScreen.x * PIP_RADIUS,
-        b: alongOnScreen.y * PIP_RADIUS,
-        c: upOnScreen.x * PIP_RADIUS * stretch,
-        d: upOnScreen.y * PIP_RADIUS * stretch
+        a: alongOnScreen.x * radius,
+        b: alongOnScreen.y * radius,
+        c: upOnScreen.x * radius * stretch,
+        d: upOnScreen.y * radius * stretch
     }
     const pip = {
         // Not a matrix offset: Firefox leaves one out of the CSS zoom the board is drawn under.
         axes: `matrix(${round(axes.a)} ${round(axes.b)} ${round(axes.c)} ${round(axes.d)} 0 0)`,
-        lightward: lightwardOf(axes),
-        walls
+        lightward: litFromPoint(lightwardOf(axes), style.glint * (1 - steepness)),
+        walls: wallsAt(steepness),
+        steepness
     }
     return Array.from({ length: size }, (_, index) => {
         const centre = add(add(from, scale(along, first + index * spacing)), scale(up, height))
@@ -456,14 +550,18 @@ export function drawPyramid(
     const toViewer = normalize(view.toViewer)
     const facingBy = sides.map((side) => dot(side.normal, toViewer))
     const most = Math.max(...facingBy)
+    const axis = normalize(sub(apex, centre))
     const pips = sides
         .filter((_, index) => {
             const facing = facingBy[index] ?? 0
             return facing > 0 && (facing >= PIP_LEAST_FACING || facing === most)
         })
-        .flatMap((side) =>
-            pipsOn(view, size, side.from, side.to, apex, hollowWalls(color, side.normal))
-        )
+        .flatMap(({ from, to, normal }) => {
+            const style = pipStyleOf(view, axis, dot(normal, toViewer))
+            return pipsOn(view, size, from, to, apex, style, (steepness) =>
+                hollowWalls(color, normal, steepness, style)
+            )
+        })
     const inner: Face[] = hollow.base.map((from, index) => {
         const to = hollow.base[(index + 1) % hollow.base.length]
         const side = sides[index]
@@ -507,6 +605,8 @@ export type PyramidSlot = {
     attrs: Readonly<Record<string, string | number>>
 }
 
+const OUTLINE_WIDTH = 1.5
+
 // The most pips a pyramid shows: every face's, of a Large.
 const MOST_PIPS = 4 * PyramidSize.Large
 
@@ -521,13 +621,25 @@ type Inset = { radius: number; up: number; lightward: number; tip: number }
 const GLINT: Inset = { radius: 0.9, up: 0.23, lightward: -0.09, tip: 2.4 }
 const NEAR_WALL: Inset = { radius: 0.77, up: 0.29, lightward: 0.09, tip: 2.08 }
 const FLOOR: Inset = { radius: 0.63, up: 0.63, lightward: -0.055, tip: 2.06 }
+// Higher on a face seen steeply, for a thicker light at the round end.
+const STEEP_NEAR_WALL: Inset = { radius: 0.77, up: 0.4, lightward: 0.11, tip: 2.1 }
+const STEEP_FLOOR: Inset = { radius: 0.62, up: 0.68, lightward: 0, tip: 2.07 }
+
+function insetPartway(from: Inset, to: Inset, share: number): Inset {
+    return {
+        radius: between(from.radius, to.radius, share),
+        up: between(from.up, to.up, share),
+        lightward: between(from.lightward, to.lightward, share),
+        tip: between(from.tip, to.tip, share)
+    }
+}
 
 function insetInHollow(light: Point, { radius, up, lightward, tip }: Inset): string {
     const x = light.x * lightward
     const y = up + light.y * lightward
     const c = -x / TEARDROP_TIP
     const d = (tip - y) / TEARDROP_TIP
-    return `${HOLLOW} translate(${round(x)} ${round(y)}) matrix(${radius} 0 ${round(c)} ${round(d)} 0 0)`
+    return `${HOLLOW} translate(${round(x)} ${round(y)}) matrix(${round(radius)} 0 ${round(c)} ${round(d)} 0 0)`
 }
 
 // A drawing as the elements Pyramid.svelte lays down, in order. Translucent plastic: the far
@@ -561,14 +673,17 @@ export function pyramidSlots(
         })
         const lightward = pip?.lightward ?? { x: 0, y: 0 }
         const walls = pip?.walls ?? { lit: body, shadow: deep, floor: body }
+        const steepness = pip?.steepness ?? 0
+        const nearWall = insetPartway(NEAR_WALL, STEEP_NEAR_WALL, steepness)
+        const floor = insetPartway(FLOOR, STEEP_FLOOR, steepness)
         // The cut's edge, then the hollow: its far wall lit, with a glint, thick at the round end
         // and a thin line up both sides to the point, its near wall in shadow, and its floor.
         return [
             teardrop('', body, 0.9),
             teardrop(HOLLOW, walls.lit, 1),
             teardrop(insetInHollow(lightward, GLINT), pale, 0.8),
-            teardrop(insetInHollow(lightward, NEAR_WALL), walls.shadow, 1),
-            teardrop(insetInHollow(lightward, FLOOR), walls.floor, 0.85)
+            teardrop(insetInHollow(lightward, nearWall), walls.shadow, 1),
+            teardrop(insetInHollow(lightward, floor), walls.floor, 0.85)
         ]
     }
     if (drawing.pips.length > MOST_PIPS) throw Error('A pyramid shows more pips than it has')
@@ -592,13 +707,14 @@ export function pyramidSlots(
             drawing.faces.filter((side) => side.facing),
             4
         ).map((side) => face(side, 0.5)),
+        // The far ones no wider than the outline, whose corners their round ends would show past.
         ...drawing.edges.map((edge): PyramidSlot => ({
             tag: 'path',
             attrs: {
                 d: edge.d,
                 stroke: edge.facing ? lit : deep,
                 'stroke-opacity': edge.facing ? 0.75 : 0.5,
-                'stroke-width': edge.facing ? 1.1 : 2.4,
+                'stroke-width': edge.facing ? 1.1 : OUTLINE_WIDTH,
                 'stroke-linecap': 'round',
                 fill: 'none'
             }
@@ -610,7 +726,7 @@ export function pyramidSlots(
                 points: drawing.outline,
                 fill: 'none',
                 stroke: deep,
-                'stroke-width': 1.5,
+                'stroke-width': OUTLINE_WIDTH,
                 'stroke-opacity': 0.95,
                 'stroke-linejoin': 'round'
             }
