@@ -292,6 +292,10 @@
         "packageId": "food-chain-magnate"
     },
     {
+        "gameId": "pax-pamir",
+        "packageId": "pax-pamir"
+    },
+    {
         "gameId": "coiffeur-jass",
         "packageId": "coiffeur-jass"
     },
@@ -306,6 +310,10 @@
     {
         "gameId": "amazons",
         "packageId": "amazons"
+    },
+    {
+        "gameId": "mexica",
+        "packageId": "mexica"
     },
     {
         "gameId": "zarcana",
