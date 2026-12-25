@@ -18,6 +18,7 @@ import {
     charged,
     glint,
     type Landing,
+    pentacle,
     seal,
     splash,
     strike,
@@ -57,6 +58,7 @@ export type PowerEffect =
     | (Landing & { kind: 'splash' })
     | (Landing & { kind: 'glint' })
     | (Landing & { kind: 'seal' })
+    | (Landing & { kind: 'pentacle' })
     | MajorEffect
     | DrawnEffect
 
@@ -72,6 +74,8 @@ function drawnOf(effect: PowerEffect): DrawnEffect {
             return glint(effect)
         case 'seal':
             return seal(effect)
+        case 'pentacle':
+            return pentacle(effect)
         case 'compel':
             return compel(effect)
         case 'beam':

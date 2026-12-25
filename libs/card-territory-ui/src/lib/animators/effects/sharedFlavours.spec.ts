@@ -3,7 +3,7 @@ import { boardView } from '../../board/view.js'
 import type { DrawnEffect } from './drawnEffect.js'
 import { beam, call, compel, echo, lanternLit, swap } from './majorEffects.js'
 import type { Outline } from './shapes.js'
-import { charged, glint, seal, splash, strike, trail } from './suitEffects.js'
+import { charged, glint, pentacle, seal, splash, strike, trail } from './suitEffects.js'
 
 const at = { x: 20, y: 30 }
 const to = { x: 260, y: -110 }
@@ -30,7 +30,8 @@ const DRAWN: Record<string, DrawnEffect> = {
     'a card splashed': splash({ at, outline: card, height: 20, when: 0.5 }),
     glint: glint({ at, outline: foot, height: 60, when: 0 }),
     'a card glinting': glint({ at, outline: card, height: 40, when: 0.5 }),
-    'a card sealed': seal({ at, outline: card, height: 40, when: 0.5 }),
+    'a pyramid sealed': seal({ at, outline: foot, height: 60, when: 0 }),
+    'a disc tossed on a card': pentacle({ at, outline: card, height: 40, when: 0.5 }),
     compel: compel({
         kind: 'compel',
         at: to,
