@@ -3,6 +3,7 @@ import {
     type BoardView,
     type DrawnEffect,
     fx,
+    type Ink,
     type Outline,
     TEMPO,
     type Vec3
@@ -13,7 +14,7 @@ const { dot, easeIn, easeOut, kit, loop, polygon, polyline, starPath, through, o
 
 // A tongue of flame `size` tall over its foot, its tip licking about; `share` of it, for the hotter
 // flames within.
-function flame(foot: Point, size: number, share: number, sway: number): string {
+export function flame(foot: Point, size: number, share: number, sway: number): string {
     if (size * share <= 0.6) return ''
     const STEPS = 11
     const side = (sign: number) =>
@@ -30,13 +31,21 @@ function flame(foot: Point, size: number, share: number, sway: number): string {
 }
 
 // Fire, from its red edge to its white heart: how much of a flame each is.
-const FIRE = [
+export const FIRE = [
     { part: 'fireGlow', share: 1.28, opacity: 0.28 },
     { part: 'fireEdge', share: 1, opacity: 1 },
     { part: 'fire', share: 0.76, opacity: 1 },
     { part: 'fireWithin', share: 0.53, opacity: 1 },
     { part: 'fireHeart', share: 0.29, opacity: 0.95 }
 ] as const
+
+export const FIRE_INKS = {
+    fireGlow: { fill: '#ffb84a' },
+    fireEdge: { fill: '#e8391a', stroke: '#8c1a08', width: 1 },
+    fire: { fill: '#ff8a1c' },
+    fireWithin: { fill: '#ffd23f' },
+    fireHeart: { fill: '#fffbe0' }
+} as const satisfies Record<string, Ink>
 
 const STORM = kit({
     wash: { fill: '#ffd34d', under: true },
@@ -49,11 +58,7 @@ const STORM = kit({
     plain: { fill: '#8f8475', stroke: '#241f1a', width: 1.2 },
     bright: { fill: '#c9bda8', stroke: '#241f1a', width: 1.2 },
     ...CROWN_INKS,
-    fireGlow: { fill: '#ffb84a' },
-    fireEdge: { fill: '#e8391a', stroke: '#8c1a08', width: 1 },
-    fire: { fill: '#ff8a1c' },
-    fireWithin: { fill: '#ffd23f' },
-    fireHeart: { fill: '#fffbe0' }
+    ...FIRE_INKS
 })
 
 // A block of masonry thrown through the air: its faces towards the viewer, lit from above.

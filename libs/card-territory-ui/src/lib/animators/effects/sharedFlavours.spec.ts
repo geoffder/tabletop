@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { Color } from '@tabletop/common'
 import { boardView } from '../../board/view.js'
 import type { DrawnEffect } from './drawnEffect.js'
 import { beam, call, compel, echo, lanternLit, swap } from './majorEffects.js'
 import type { Outline } from './shapes.js'
 import { charged, glint, pentacle, seal, splash, strike, trail } from './suitEffects.js'
+import { tally } from './victoryEffects.js'
 
 const at = { x: 20, y: 30 }
 const to = { x: 260, y: -110 }
@@ -12,6 +14,16 @@ const card: Outline = { kind: 'card', width: 140, height: 240, turn: -90 }
 const legs = { width: 60, time: 0.4, lift: 30 }
 
 const DRAWN: Record<string, DrawnEffect> = {
+    tally: tally(
+        {
+            color: Color.Red,
+            prizes: [
+                { at, outline: card, value: 9, top: at },
+                { at: to, outline: card, value: 21, top: to }
+            ]
+        },
+        { behind: (middle) => echo({ kind: 'echo', at: middle, outline: foot }) }
+    ),
     charges: charged([{ at, outline: foot, color: '#cc3a2c' }]),
     strike: strike({ kind: 'strike', from: [at], to, base: to, outline: foot }),
     'a strike from nowhere': strike({ kind: 'strike', from: [], to, base: to, outline: card }),

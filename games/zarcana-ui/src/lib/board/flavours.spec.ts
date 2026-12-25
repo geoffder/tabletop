@@ -21,6 +21,9 @@ const DRAWN: Record<string, DrawnEffect> = {
     highPriestess: flavours.highPriestess(at, to, foot),
     moon: flavours.moon(at, to, card, card),
     gateway: flavours.gateway(at, to, foot, foot),
+    'lightning on a territory': flavours.STRUCK.lights(at, 0.2),
+    'the total struck': flavours.STRUCK.over(at, Color.Red, 42, 0.2, 1),
+    'the total burning': flavours.STRUCK.behind(at, Color.Red, 42, 0.2, 1),
     justice: flavours.justice(at, to, foot, [Color.Red, Color.Blue])
 }
 

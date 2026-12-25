@@ -11,7 +11,8 @@ import {
     POWER_TINTS,
     type PowerScene,
     type PowerShow,
-    TURN_TIME as TURN
+    TURN_TIME as TURN,
+    victory
 } from '@tabletop/card-territory-ui'
 import {
     gateway,
@@ -23,12 +24,21 @@ import {
     moon,
     scythe,
     star,
+    STRUCK,
     sun,
     temperance,
     tower,
     wheel
 } from './flavours.js'
-import { type HydratedZarcanaGameState, isUsePower, Power, STOCK, UseKind } from '@tabletop/zarcana'
+import { winnersOf } from './winners.js'
+import {
+    type HydratedZarcanaGameState,
+    isScoreGame,
+    isUsePower,
+    Power,
+    STOCK,
+    UseKind
+} from '@tabletop/zarcana'
 
 type Scene = PowerScene<HydratedZarcanaGameState>
 
@@ -110,6 +120,10 @@ export function devilShow(
 // and the ring the minion using it flashes. A card it lands is named, so the flavour waits for
 // its flight.
 export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
+    if (isScoreGame(action)) {
+        const { territories } = scene.to.board
+        return { charges: [], after: victory(scene, territories, winnersOf(scene.to), STRUCK) }
+    }
     if (!isUsePower(action)) return undefined
     const { before, after, layout, round, card, body, height, tip, centreOf } = scene
     const use = action.use

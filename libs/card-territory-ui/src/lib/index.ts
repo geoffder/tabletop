@@ -57,6 +57,13 @@ export * from './animators/powerScene.js'
 export * from './animators/rocket.js'
 export * from './animators/boardAnimator.svelte.js'
 export * from './animators/effects/powerEffects.svelte.js'
+export {
+    type Ending,
+    spacesWon,
+    victory,
+    VICTORY_FADE,
+    type Winner
+} from './animators/effects/victoryEffects.js'
 export { MAJOR_TINTS } from './animators/effects/majorEffects.js'
 export type { DrawnEffect, Ink, LayBack, Pen, Shade } from './animators/effects/drawnEffect.js'
 export * as fx from './animators/effects/fx.js'

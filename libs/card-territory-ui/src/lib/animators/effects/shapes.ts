@@ -338,3 +338,20 @@ export function drop(at: Point, size: number): string {
         `C${round(x - w)} ${round(y)} ${round(x - w * 0.35)} ${round(y - size * 0.35)} ${round(x)} ${round(y - size)}Z`
     )
 }
+
+export function heart(at: Point, size: number, turn: number): string {
+    if (size <= 0.4) return ''
+    const points = Array.from({ length: 18 }, (_, index) => {
+        const a = (index / 18) * Math.PI * 2
+        const x = (16 * Math.sin(a) ** 3 * size) / 17
+        const y =
+            (-(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) *
+                size) /
+            17
+        return {
+            x: at.x + x * Math.cos(turn) - y * Math.sin(turn),
+            y: at.y + x * Math.sin(turn) + y * Math.cos(turn)
+        }
+    })
+    return polygon(points)
+}

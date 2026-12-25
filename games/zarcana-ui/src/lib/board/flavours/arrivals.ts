@@ -7,11 +7,12 @@ import {
     type Outline,
     TEMPO
 } from '@tabletop/card-territory-ui'
-import { edgeAt, heart } from './parts.js'
+import { edgeAt } from './parts.js'
 
 // The flavours of the powers that put something on the table.
 
 const {
+    heart,
     band,
     dot,
     easeIn,
