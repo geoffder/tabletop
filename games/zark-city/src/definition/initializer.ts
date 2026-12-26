@@ -41,6 +41,13 @@ export class ZarkCityGameInitializer
         assignment?: StartingPositionAssignment
     ): HydratedZarkCityGameState {
         const seated = game.players.map((player) => ({ playerId: player.id, color: Color.Gray }))
+        // The seats an ordinary game draws, read from a copy of the random state so the turn
+        // manager still makes the draw itself: colours and hands are dealt in this order, so an
+        // assigned order (a tournament's) moves players between seats and changes nothing else.
+        const ordinary = HydratedTurnManager.generate(
+            seated,
+            new Prng(structuredClone(state.prng)).random
+        ).turnOrder
         const turnManager = HydratedTurnManager.generate(
             seated,
             new Prng(state.prng).random,
@@ -51,7 +58,7 @@ export class ZarkCityGameInitializer
         assertExists(state.protectedPrng, 'Shuffling the deck needs protected randomness')
         const cards = [...ALL_CARDS]
         shuffle(cards, new Prng(state.protectedPrng).random)
-        const factions: Faction[] = turnManager.turnOrder.map((playerId, id) => {
+        const factions: Faction[] = ordinary.map((playerId, id) => {
             const color = FACTION_COLORS[id]
             assertExists(color, 'Every seat has a colour')
             const hand = cards.splice(0, STARTING_HAND)
