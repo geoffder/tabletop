@@ -5,6 +5,7 @@ import { CAP_SEAT, PyramidSize } from '../geometry.js'
 import {
     capLook,
     capShadowLook,
+    rimLook,
     DOME_COLORS,
     domeLook,
     EMBLEM_SETS,
@@ -31,6 +32,7 @@ import {
     tileRaster
 } from './city.js'
 import { FRAME_PIXELS, PIECE_PIXELS, TILE_PIXELS } from './light.js'
+import { rimRaster } from './rim.js'
 import type { Point } from '@tabletop/common'
 
 export type Look = { name: string; raster: Raster }
@@ -133,19 +135,27 @@ function shadowLooks(view: BoardView): { tower: Raster; cap: Raster } {
     return { tower: alone, cap: { ...both, rgba } }
 }
 
+// A look, and, as the icons show it tilted, its light edge.
+function* withRim(view: BoardView, name: string, raster: Raster): Generator<Look> {
+    yield { name, raster }
+    if (!view.flat) yield { name: rimLook(name), raster: rimRaster(raster) }
+}
+
 export function* pieceLooks(): Generator<Look> {
     for (const view of VIEWS) {
         for (const guild of TOWER_GUILDS) {
-            yield {
-                name: towerLook(guild, view),
-                raster: pyramidRaster(view, guild, PyramidSize.Large, 0)
-            }
+            yield* withRim(
+                view,
+                towerLook(guild, view),
+                pyramidRaster(view, guild, PyramidSize.Large, 0)
+            )
         }
         for (const side of ['white', 'black'] as const) {
-            yield {
-                name: capLook(side, view),
-                raster: pyramidRaster(view, side, PyramidSize.Small, CAP_SEAT)
-            }
+            yield* withRim(
+                view,
+                capLook(side, view),
+                pyramidRaster(view, side, PyramidSize.Small, CAP_SEAT)
+            )
         }
         const shadows = shadowLooks(view)
         yield { name: towerShadowLook(view), raster: shadows.tower }
@@ -171,10 +181,10 @@ export function* domeLooks(view: BoardView): Generator<Look> {
     const grounds: DomeGround[] = view.flat ? [...GUILDS] : [...GUILDS, 'panel']
     for (const color of DOME_COLORS) {
         for (const ground of grounds) {
-            yield {
-                name: domeLook(color, ground, view),
-                raster: domeRaster(view, color, ground, PIECE_PIXELS)
-            }
+            const name = domeLook(color, ground, view)
+            const raster = domeRaster(view, color, ground, PIECE_PIXELS)
+            if (ground === 'panel') yield* withRim(view, name, raster)
+            else yield { name, raster }
         }
     }
 }

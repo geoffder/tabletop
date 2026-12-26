@@ -5,12 +5,14 @@
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import PieceIcon from './PieceIcon.svelte'
 
-    // `named` false leaves off whose move it was, as a list of one player's own moves does.
+    // `named` false leaves off whose move it was, as a list of one player's own moves does. `rim`
+    // draws each piece with its light edge, for a line on the dark.
     let {
         entry,
         brief = false,
-        named = true
-    }: { entry: HistoryEntry; brief?: boolean; named?: boolean } = $props()
+        named = true,
+        rim = false
+    }: { entry: HistoryEntry; brief?: boolean; named?: boolean; rim?: boolean } = $props()
 
     const session = getGameSession()
 
@@ -40,6 +42,7 @@
                     kind={segment.structure}
                     color={segment.guild}
                     height={brief ? 21 : 18}
+                    {rim}
                 />{/if}{/each}</span
     >{/if}
 
@@ -48,9 +51,14 @@
         font-weight: 600;
     }
 
+    /* A lot in the ink of the panel it is on: --ac-line-lot on the dark. */
     .lot {
         font-weight: 600;
         letter-spacing: 0.04em;
-        color: #1f5fbf;
+        color: var(--ac-line-lot, #1f5fbf);
+    }
+
+    span :global(.piece-icon) {
+        margin: 0 0.2em 0 0.1em;
     }
 </style>

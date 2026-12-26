@@ -69,14 +69,14 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        color: var(--ac-ink);
+        color: var(--ac-table-ink);
     }
 
     .reason {
         font-size: 15px;
         letter-spacing: 0.03em;
         white-space: nowrap;
-        color: var(--ac-ink-quiet);
+        color: var(--ac-table-quiet);
     }
 
     .total {

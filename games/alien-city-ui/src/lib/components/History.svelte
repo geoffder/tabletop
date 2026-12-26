@@ -28,11 +28,11 @@
         class:none={entry.kind === 'call'}
     ></span>
     <span class="line text-left text-[16px] leading-snug">
-        <HistoryEntryLine {entry} />
+        <HistoryEntryLine {entry} rim />
     </span>
 {/snippet}
 
-<div class="history ac-panel h-full min-h-[300px] w-full overflow-auto rounded p-2">
+<div class="history ac-glass h-full min-h-[300px] w-full overflow-auto rounded-[12px] p-2">
     {#if session.gameState.result && !session.isViewingHistory}
         <div class="divider">Game over</div>
     {/if}
@@ -55,15 +55,20 @@
             </div>
         {/if}
     {:else}
-        <div class="none-yet p-3 text-center text-(--ac-ink-quiet)">No moves yet</div>
+        <div class="none-yet p-3 text-center text-(--ac-glass-quiet)">No moves yet</div>
     {/each}
 </div>
 
 <style>
+    /* On smoked glass, as the scoresheets are; the lots in the light blue of the dark. */
+    .history {
+        --ac-line-lot: var(--ac-table-lot);
+    }
+
     /* The side that played: a bead of its caps' colour. */
     .side-dot {
         background: radial-gradient(circle at 35% 30%, #55555c, #0c0c0e 70%);
-        box-shadow: 0 0 0 1px #59606e;
+        box-shadow: 0 0 0 1px #b3bdd3;
     }
 
     .side-dot.white {
@@ -83,11 +88,11 @@
     }
 
     .entry.replayable:hover {
-        background: rgb(20 30 50 / 0.08);
+        background: var(--ac-glass-hover);
     }
 
     .entry.replaying {
-        background: rgb(242 193 78 / 0.18);
+        background: rgb(242 193 78 / 0.22);
     }
 
     .line,
@@ -105,7 +110,7 @@
         font-size: 13px;
         letter-spacing: 0.18em;
         text-transform: uppercase;
-        color: var(--ac-ink-quiet);
+        color: var(--ac-glass-quiet);
     }
 
     .divider::before,
@@ -113,6 +118,6 @@
         content: '';
         flex: 1;
         height: 1px;
-        background: rgb(20 30 50 / 0.25);
+        background: var(--ac-glass-rule);
     }
 </style>

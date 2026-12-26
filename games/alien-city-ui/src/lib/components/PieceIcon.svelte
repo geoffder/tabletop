@@ -1,7 +1,7 @@
 <script lang="ts">
     import { StructureKind, type Guild, type Side } from '@tabletop/alien-city'
     import { LOOK_SHEET, PIECE_LOOKS } from '$lib/board/pieceLooks.js'
-    import { capLook, domeLook, towerLook } from '$lib/board/looks.js'
+    import { capLook, domeLook, rimLook, towerLook } from '$lib/board/looks.js'
     import { CELL, TILTED_VIEW } from '$lib/board/view.js'
     import { decodeImage } from '$lib/board/decodedImages.svelte.js'
     import LookImage from './LookImage.svelte'
@@ -9,16 +9,20 @@
     // A structure as the board shows it tilted, from the same looks: a tower, with its cap if
     // `capped`; a cap; or a dome, its glass on the panels' ceramic. `height` is a tower's, in
     // pixels; a cap or a dome alone is drawn smaller, as it stands lower, and the width follows.
+    // On the dark, `rim` draws its light edge behind it, so black caps and domes show; the edge
+    // spills past the icon's box and takes no room.
     let {
         kind,
         color,
         capped,
-        height = 24
+        height = 24,
+        rim = false
     }: {
         kind: StructureKind | 'cap'
         color: Guild | Side
         capped?: Side
         height?: number
+        rim?: boolean
     } = $props()
 
     void decodeImage(LOOK_SHEET.url)
@@ -57,6 +61,11 @@
     height={shown}
     aria-hidden="true"
 >
+    {#if rim}
+        {#each looks as look (look)}
+            <LookImage look={rimLook(look)} />
+        {/each}
+    {/if}
     {#each looks as look (look)}
         <LookImage {look} />
     {/each}

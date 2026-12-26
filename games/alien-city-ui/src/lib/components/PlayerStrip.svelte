@@ -4,6 +4,7 @@
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { ScoresheetAnimator } from '$lib/animators/scoresheetAnimator.svelte.js'
     import PieceIcon from './PieceIcon.svelte'
+    import { leadOf } from './lead.js'
 
     // On a phone, a chip for each builder above the turn row: their cap, name and score, the lead
     // beside the leader's, and, where the screen is tall enough that the board keeps its size,
@@ -20,22 +21,14 @@
         }))
     )
     const shownTotal = (sheet: ScoresheetAnimator) => sheet.counted ?? sheet.score.total
-    const best = $derived(Math.max(...sheets.map(({ sheet }) => shownTotal(sheet))))
-
-    function leadOf(sheet: ScoresheetAnimator): number {
-        const total = shownTotal(sheet)
-        const others = sheets
-            .filter((other) => other.sheet !== sheet)
-            .map((other) => shownTotal(other.sheet))
-        return total === best ? total - Math.max(...others) : 0
-    }
+    const totals = $derived(sheets.map(({ sheet }) => shownTotal(sheet)))
 </script>
 
 <div class="strip">
-    {#each sheets as { playerId, sheet } (playerId)}
+    {#each sheets as { playerId, sheet }, index (playerId)}
         {@const side = session.sideOf(playerId)}
         {@const total = shownTotal(sheet)}
-        {@const lead = leadOf(sheet)}
+        {@const lead = leadOf(totals, index)}
         {@const unbuilt = session.gameState.unbuilt(playerId)}
         {@const capsLeft = session.gameState.unusedCaps(playerId).length}
         {@const leftOf = (kind: StructureKind, guild: string) =>
@@ -46,14 +39,14 @@
                 : session.gameState.winningPlayerIds.includes(playerId)}
         <button
             type="button"
-            class="chip"
-            class:lit={active}
+            class="chip ac-glass"
+            class:ac-lit={active}
             aria-label={`${session.getPlayerName(playerId)}: ${total} points${lead > 0 ? `, ahead by ${lead}` : ''}. Show the scoresheets`}
             onclick={onopen}
             {@attach sheet.attach}
         >
             <span class="head">
-                <PieceIcon kind="cap" color={side} height={24} />
+                <PieceIcon kind="cap" color={side} height={24} rim />
                 <span class="name truncate">{session.getPlayerName(playerId)}</span>
                 <span class="score"
                     ><b class="count" {@attach sheet.totalAt}>{total}</b>{#if lead > 0}<span
@@ -69,6 +62,7 @@
                             kind={StructureKind.Tower}
                             color={guild}
                             height={15}
+                            rim
                         />{left}</span
                     >
                 {/each}
@@ -79,11 +73,12 @@
                             kind={StructureKind.Dome}
                             color={guild}
                             height={15}
+                            rim
                         />{left}</span
                     >
                 {/each}
                 <span class="left" class:spent={capsLeft === 0}
-                    ><PieceIcon kind="cap" color={side} height={15} />{capsLeft}</span
+                    ><PieceIcon kind="cap" color={side} height={15} rim />{capsLeft}</span
                 >
             </span>
         </button>
@@ -104,20 +99,8 @@
         gap: 2px;
         min-width: 0;
         padding: 3px 7px 4px 5px;
-        border-radius: 6px;
-        background: var(--ac-slab);
-        color: var(--ac-ink);
+        border-radius: 8px;
         font-family: var(--ac-face);
-        box-shadow:
-            inset 0 0 0 1px var(--ac-panel-edge),
-            0 2px 0 #6b707c;
-    }
-
-    /* The builder to play, and the winner, edged in amber as their scoresheet is. */
-    .chip.lit {
-        box-shadow:
-            inset 0 0 0 2px var(--ac-turn),
-            0 2px 0 var(--ac-turn-shade);
     }
 
     .head {

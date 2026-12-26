@@ -31,6 +31,12 @@ export function domeLook(color: GlassColor | Guild, ground: DomeGround, view: Bo
     return `dome-${color}-on-${ground}${suffix(view)}`
 }
 
+// A look's light edge, drawn behind it where it stands on the dark (art/rim.ts): the tilted
+// towers, caps and the domes on the panels, as the icons show them.
+export function rimLook(look: string): string {
+    return `${look}-rim`
+}
+
 // The piecepack suits the guilds wore first, or the Looney Labs edition's emblems.
 export type Emblems = 'suits' | 'looney'
 export const EMBLEM_SETS: readonly Emblems[] = ['suits', 'looney']
