@@ -1,7 +1,7 @@
 import type { PresentedTransition, TitlePreferences } from '@tabletop/frontend-components'
 import { hasManualStagedSelection } from '@tabletop/frontend-components'
 import type { GameAction } from '@tabletop/common'
-import { type Facing, FACINGS, type Space, spaceOf } from '@tabletop/card-territory'
+import { Facing, FACINGS, type Space, spaceOf } from '@tabletop/card-territory'
 import {
     CardTableSession,
     type CardPool,
@@ -57,6 +57,7 @@ import {
     type PowerUse,
     revealsCards,
     Reorient,
+    restrictionsOf,
     sameSuit,
     SkipPower,
     Start,
@@ -75,7 +76,7 @@ import { inPlayOf } from './inPlay.js'
 import { bidsShownBy, describeAction, describeMove } from '$lib/history/describe.js'
 import { zarcanaHistory } from '$lib/history/historyEntries.js'
 import { actionCoins } from '$lib/history/useCoins.js'
-import { type UseChoice, useChoice } from './useChoices.js'
+import { saysTheSame, territoryName, type UseChoice, useChoice } from './useChoices.js'
 import {
     chosenFacings,
     chosenChoice,
@@ -467,9 +468,9 @@ export class ZarcanaGameSession extends CardTableSession<
     private everyChoice: UseChoice[] = $derived.by(() => {
         if (!this.canUsePower) return []
         const state = this.turnState
-        return [...legalUses(state)].map((use) =>
-            useChoice(state, use, (id) => this.factionLabel(id))
-        )
+        return [...legalUses(state)]
+            .filter((use) => !saysTheSame(state, use))
+            .map((use) => useChoice(state, use, (id) => this.factionLabel(id)))
     })
 
     // Whether the power's targets are offered at once (Auto-pick minions): every power but a
@@ -479,17 +480,30 @@ export class ZarcanaGameSession extends CardTableSession<
     )
 
     // With targets offered at once, the uses alike but for their minion, by the key of the one
-    // standing for them all: the pyramid acted on itself where it is a minion, otherwise the
-    // strongest minion.
+    // standing for them all: the pyramid acted on itself where it is a minion, otherwise one
+    // already upright where the power stands its minion up, otherwise the strongest minion. The
+    // label is part of what they do: a sword shrinks or destroys by its minion's size.
     private alikeChoices: ReadonlyMap<string, UseChoice[]> = $derived.by(() => {
         if (!this.targetFirst) return new Map()
         return alikeUses(
             this.everyChoice,
-            (choice) => `${choice.target ?? ''} ${JSON.stringify(withoutMinion(choice.use))}`,
+            ({ target, label, use }) =>
+                [target ?? '', label, JSON.stringify(withoutMinion(use))].join(' '),
             (choice) => choice.key,
-            (choice, than) => this.actsBetter(rankingOf(choice), rankingOf(than))
+            (choice, than) => this.choiceBetter(choice, than)
         )
     })
+
+    private choiceBetter(choice: UseChoice, than: UseChoice): boolean {
+        const power = this.currentPower
+        if (power !== undefined && restrictionsOf(power).standUp) {
+            const upright = ({ minion }: UseChoice) =>
+                minion !== undefined &&
+                this.turnState.board.requirePyramid(minion).facing === Facing.Up
+            if (upright(choice) !== upright(than)) return upright(choice)
+        }
+        return this.actsBetter(rankingOf(choice), rankingOf(than))
+    }
 
     // What the power could do, each with the minion using it, or, with targets offered at once,
     // each alike once with none.
@@ -546,11 +560,32 @@ export class ZarcanaGameSession extends CardTableSession<
         this.selectedTarget ? this.chooser.targeted : this.chooser.untargeted
     )
 
+    // Where what is chosen may be sent, by space: the Moon's territory.
+    destinationChoices: ReadonlyMap<string, UseChoice> = $derived(
+        new Map(
+            this.offered.flatMap((choice) =>
+                choice.destination === undefined ? [] : [[choice.destination, choice] as const]
+            )
+        )
+    )
+
+    // The territory being sent, for the panel: "this card" where its own power sends it.
+    sentTerritory: string | undefined = $derived.by(() => {
+        const [choice] = this.destinationChoices.values()
+        if (choice?.use.kind !== UseKind.Transport) return undefined
+        const from = this.turnState.board.requirePyramid(choice.use.minionId)
+        const cardId = this.turnState.board.faceUpCard(from)
+        return cardId !== undefined && cardId === this.turnState.currentFrame()?.cardId
+            ? 'this card'
+            : territoryName(this.turnState, from)
+    })
+
     // The Emperor's blows: what an attack does to the pyramid, the cards it may demand besides
     // asked for after it (demandChoices).
     private blows: UseChoice[] = $derived.by(() => {
         const seen = new Map<string, UseChoice>()
         for (const choice of this.offered) {
+            if (choice.destination !== undefined) continue
             const key = blowOf(choice) ?? choice.key
             const held = seen.get(key)
             if (!held || (isAttack(held) && held.use.demand !== undefined)) seen.set(key, choice)
@@ -605,7 +640,7 @@ export class ZarcanaGameSession extends CardTableSession<
     private chooseTarget(target: string) {
         const choices = this.chooser.ofMinion.filter((choice) => choice.target === target)
         const [only] = choices
-        if (choices.length === 1 && only) {
+        if (choices.length === 1 && only && only.destination === undefined) {
             this.chooseUse(only)
             return
         }
@@ -633,6 +668,7 @@ export class ZarcanaGameSession extends CardTableSession<
     // The spaces and pyramids marked as choices, the spaces by their choice keys.
     private spaceChoices: ReadonlySet<string> = $derived.by(() => {
         if (this.canUsePower) {
+            if (this.destinationChoices.size > 0) return new Set(this.destinationChoices.keys())
             const marked = this.selectedMinion === undefined && this.minionChoices.length > 0
             return new Set([...this.targetChoices].filter((key) => targetSpace(key) && !marked))
         }
@@ -702,7 +738,9 @@ export class ZarcanaGameSession extends CardTableSession<
         const faction = this.myFaction
         if (!faction) return
         if (this.canUsePower) {
-            if (this.spaceChoices.has(key)) this.chooseTarget(key)
+            const destination = this.destinationChoices.get(key)
+            if (destination) this.chooseUse(destination)
+            else if (this.spaceChoices.has(key)) this.chooseTarget(key)
             return
         }
         if (this.startable.has(key)) {

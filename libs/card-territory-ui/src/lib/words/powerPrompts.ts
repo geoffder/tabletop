@@ -20,6 +20,11 @@ export interface PowerPrompts {
     where: string
     // Several ways to act on the target, offered as buttons; a single one goes unprompted.
     how: string
+    // The verbs of a power that acts on the minion itself or on what it targets: which of these
+    // the prompt names follows what is marked ("send a minion, or a territory a minion targets").
+    reach?: { self: string; others: string }
+    // Whether the minion is already chosen, and so spoken of as the player's own.
+    chosen?: boolean
     // The target prompts once the minion is chosen first (Auto-pick minions off), where they
     // differ from those for every minion's targets at once.
     minionFirst?: Partial<Pick<PowerPrompts, 'target' | 'pyramid' | 'territory'>>
@@ -60,7 +65,7 @@ export const SHARED_PROMPTS = {
     move: {
         minion: GENERIC_PROMPTS.minion,
         target: 'move a minion, or push what a minion targets',
-        minionFirst: { target: 'move your minion, or push what it targets' },
+        reach: { self: 'move', others: 'push' },
         where: 'move it where?',
         how: 'move how far?'
     },
@@ -95,15 +100,45 @@ export const SHARED_PROMPTS = {
 
 // The prompts for a power, for its targets offered at once or after the minion is chosen.
 export function withMinionFirst(prompts: PowerPrompts, minionFirst: boolean): PowerPrompts {
-    return minionFirst && prompts.minionFirst ? { ...prompts, ...prompts.minionFirst } : prompts
+    return minionFirst ? { ...prompts, ...prompts.minionFirst, chosen: true } : prompts
 }
 
-// What the board marks: pyramids and territories, whether every pyramid marked is at its lowest
-// level (small), and the one territory marked, named ("the Ten of Swords"), and whether it is
+// Any suit's power, naming the suits that could be used now.
+export function anySuitPrompt(suits: readonly string[]): string {
+    const last = suits.at(-1)
+    if (last === undefined) return SHARED_PROMPTS.any.target
+    const others = suits.slice(0, -1)
+    return `use a ${others.length > 0 ? `${others.join(', ')} or ${last}` : last}`
+}
+
+// "move a minion, or push a pyramid a minion targets", with only what is marked.
+function reachPrompt(
+    { self, others }: { self: string; others: string },
+    marked: Marked,
+    chosen: boolean
+) {
+    const acted = marked.others
+        ? marked.territories
+            ? 'a pyramid or territory'
+            : 'a pyramid'
+        : marked.territories
+          ? 'a territory'
+          : undefined
+    const itself = marked.minions ? `${self} ${chosen ? 'your' : 'a'} minion` : undefined
+    if (acted === undefined) return itself
+    const targeting = !chosen ? 'a minion targets' : itself ? 'it targets' : 'your minion targets'
+    const reached = `${others} ${acted} ${targeting}`
+    return itself === undefined ? reached : orCard(itself, reached)
+}
+
+// What the board marks: pyramids (minions able to act on themselves, or others) and territories,
+// whether every pyramid marked is at its lowest level (small), and the one territory marked, named ("the Ten of Swords"), and whether it is
 // (a pip card).
 export type Marked = {
     pyramids: boolean
     territories: boolean
+    minions?: boolean
+    others?: boolean
     lowestPyramids?: boolean
     named?: string
     lowestTerritory?: boolean
@@ -114,6 +149,8 @@ export type Marked = {
 // its lowest level said as destroying it.
 export function boardPrompt(asks: PowerPrompts, marked: Marked): string {
     const { pyramids, territories, named } = marked
+    const reached = asks.reach && reachPrompt(asks.reach, marked, asks.chosen === true)
+    if (reached !== undefined) return reached
     const verbOf = (lowest?: boolean) => (lowest && asks.lowest) || asks.verb
     const onPyramid = verbOf(marked.lowestPyramids)
     const onTerritory = verbOf(marked.lowestTerritory)
@@ -127,6 +164,10 @@ export function boardPrompt(asks: PowerPrompts, marked: Marked): string {
         return onPyramid && asks.pyramid ? `${onPyramid} a pyramid` : (asks.pyramid ?? asks.target)
     }
     if (territories && !pyramids) return asks.territory ?? asks.target
+    // Every pyramid destroyed, whatever the territories suffer.
+    if (territories && marked.lowestPyramids && asks.lowest && asks.territory) {
+        return orCard(`${asks.lowest} a pyramid`, asks.territory)
+    }
     return asks.target
 }
 
