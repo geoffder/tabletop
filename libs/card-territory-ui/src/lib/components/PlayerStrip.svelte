@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { Snippet } from 'svelte'
     import type { Color } from '@tabletop/common'
     import { PyramidSize } from '@tabletop/card-territory'
     import { getTableSession } from '../model/tableContext.svelte.js'
@@ -8,7 +9,8 @@
     import PyramidGlyph from './PyramidGlyph.svelte'
 
     // A phone's small player cards, above the game, one for each colour in turn order: its
-    // score, its hand and its stash. Each opens the players' column.
+    // score, its hand and its stash, and any mark of the title's own after the score. Each opens
+    // the players' column.
     let {
         factions,
         target,
@@ -19,6 +21,7 @@
         isTurn,
         isOut,
         isAlert,
+        mark,
         onopen
     }: {
         factions: readonly TableFaction[]
@@ -30,6 +33,7 @@
         isTurn: (factionId: number) => boolean
         isOut?: (factionId: number) => boolean
         isAlert?: (factionId: number) => boolean
+        mark?: Snippet<[number]>
         onopen: () => void
     } = $props()
 
@@ -62,6 +66,7 @@
                                 >{/if}</span
                         >
                     {/if}
+                    {@render mark?.(faction.id)}
                     <span class="hand">
                         <span class="fan" {@attach session.cardFlights.faction(faction.id)}
                             ><CardBackFan count={3} height={17} /></span
@@ -163,11 +168,11 @@
     }
 
     .standing {
-        gap: 12px;
+        gap: 9px;
     }
 
     .stash {
-        gap: 7px;
+        gap: 5px;
     }
 
     .hand,
@@ -193,6 +198,13 @@
 
     .pile.gone {
         opacity: 0.4;
+    }
+
+    /* On one row, a challenge's mark takes the room of the target. */
+    @container (width >= 150px) {
+        .alert .of {
+            display: none;
+        }
     }
 
     /* From three to the row, its stash goes under its score and hand. */
