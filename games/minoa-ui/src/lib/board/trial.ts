@@ -10,7 +10,8 @@ import smooth from '$lib/images/boards/dry-smooth.webp'
 // &dry=cracked|paving|smooth, and how strongly each texture shows, 0 to 1:
 // &dryLevel=0.3&boardLevel=0.3, and the cracked earth's colour:
 // &earth=clay|pale|terracotta|ochre|grey, and the grit a wall pushes out as it seats in its slot:
-// &grit=dust|ring|none. To be removed once one is chosen.
+// &grit=dust|ring|none, the table and its panels: &panels=fresco|stone and the cards'
+// border: &rim=raised|flat. To be removed once one is chosen.
 
 const BOARDS = ['earth', 'limestone', 'sandstone', 'granite'] as const
 type Board = (typeof BOARDS)[number]
@@ -18,6 +19,8 @@ const GATES = ['notch', 'weir', 'culvert', 'spout'] as const
 const WATERS = ['plain', 'line'] as const
 const DRIES = ['cracked', 'paving', 'smooth'] as const
 const GRITS = ['dust', 'ring', 'none'] as const
+const PANELS = ['fresco', 'stone'] as const
+const RIMS = ['raised', 'flat'] as const
 
 function pick<T extends string>(value: string | null, options: readonly T[], fallback: T): T {
     return options.find((option) => option === value) ?? fallback
@@ -79,6 +82,11 @@ export const TRIAL = {
     // On the earth board a region its gates share is left as the bare ground it already is.
     drawDry: board !== 'earth',
     grit: pick(params.get('grit'), GRITS, 'dust'),
+    // The table and its panels: the fresco's plaster and spirals, or the board's earth and stone.
+    panels: pick(params.get('panels'), PANELS, 'fresco'),
+    // The player's colour round the card: standing up round the plate as a rim ('raised'), or
+    // flat ('flat').
+    rim: pick(params.get('rim'), RIMS, 'raised'),
     // How long a region takes to fill once its last stick lands, in seconds: &fill=1.25.
     fill: seconds('fill')
 }

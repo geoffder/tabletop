@@ -31,10 +31,10 @@
     <span class="minoa-rail-rule"></span>
     <HistoryControls
         orientation="vertical"
-        enabledColor="text-[#2c2118]"
-        disabledColor="text-[#c2b294]"
-        borderClass="rounded-lg border-2 border-[#c9b48e]"
-        bgClass="rounded-lg bg-[#fbf6ea] shadow-sm"
+        enabledColor="text-(--minoa-ink)"
+        disabledColor="text-(--minoa-ink-faint)"
+        borderClass="rounded-lg border-2 border-(--minoa-panel-edge)"
+        bgClass="rounded-lg bg-(--minoa-panel) shadow-sm"
     />
 </div>
 

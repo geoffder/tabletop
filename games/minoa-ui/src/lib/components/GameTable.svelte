@@ -153,14 +153,14 @@
     </div>
 {/snippet}
 
-<div class="minoa-table" data-minoa-board={TRIAL.board}>
+<div class="minoa-table" data-minoa-board={TRIAL.board} data-minoa-panels={TRIAL.panels}>
     <DefaultTableLayout bind:sideFolded={() => sideFolded, foldSide}>
         {#snippet mobileControlsContent()}
             <HistoryControls
-                enabledColor="text-[#2c2118]"
-                disabledColor="text-[#c2b294]"
-                borderClass="border-[#c9b48e] border-b-2"
-                bgClass="bg-[#fbf6ea]"
+                enabledColor="text-(--minoa-ink)"
+                disabledColor="text-(--minoa-ink-faint)"
+                borderClass="border-(--minoa-panel-edge) border-b-2"
+                bgClass="bg-(--minoa-panel)"
             />
         {/snippet}
         {#snippet foldedSideContent()}
@@ -169,16 +169,16 @@
         {#snippet sideContent()}
             <div class="max-sm:hidden">
                 <HistoryControls
-                    enabledColor="text-[#2c2118]"
-                    disabledColor="text-[#c2b294]"
-                    borderClass="rounded-lg border-2 border-[#c9b48e]"
-                    bgClass="rounded-lg bg-[#fbf6ea] shadow-sm"
+                    enabledColor="text-(--minoa-ink)"
+                    disabledColor="text-(--minoa-ink-faint)"
+                    borderClass="rounded-lg border-2 border-(--minoa-panel-edge)"
+                    bgClass="rounded-lg bg-(--minoa-panel) shadow-sm"
                 />
             </div>
             <DefaultTabs
                 bind:selectedTab={sideTab}
-                activeTabClass="py-1 px-3 bg-[#fbf6ea] border-2 border-transparent rounded-lg text-[#2c2118] shadow-sm"
-                inactiveTabClass="text-(--minoa-table-ink) py-1 px-3 rounded-lg border-2 border-transparent hover:border-[#b89f76]"
+                activeTabClass="py-1 px-3 bg-(--minoa-panel) border-2 border-transparent rounded-lg text-(--minoa-ink) shadow-sm"
+                inactiveTabClass="text-(--minoa-table-ink) py-1 px-3 rounded-lg border-2 border-transparent hover:border-(--minoa-panel-edge)"
             >
                 {#snippet playersPanel()}
                     <PlayersPanel />
@@ -192,10 +192,10 @@
                         messageTextColor="text-(--minoa-ink)"
                         composerTextColor="text-(--minoa-ink)"
                         messageHoverColor="hover:bg-(--minoa-panel-hover)"
-                        bgColor="bg-[#fbf6ea]"
-                        inputBgColor="bg-[#fbf6ea]"
-                        inputBorderColor="border-[#c9b48e]"
-                        borderColor="border-[#c9b48e]"
+                        bgColor="bg-(--minoa-panel)"
+                        inputBgColor="bg-(--minoa-panel)"
+                        inputBorderColor="border-(--minoa-panel-edge)"
+                        borderColor="border-(--minoa-panel-edge)"
                     />
                 {/snippet}
             </DefaultTabs>
