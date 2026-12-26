@@ -1,6 +1,6 @@
 import { coordinatesToNumber, type AxialCoordinates, type Point } from '@tabletop/common'
 import { BOARD_RADIUS, LINES, POSTS } from '@tabletop/minoa'
-import { PIPE_ON_MAT, planeOf, SPACING, VIEWS, type BoardView } from './geometry.js'
+import { planeOf, SPACING, VIEWS, type BoardView } from './geometry.js'
 
 // Posts are named as Abalone names its spaces: rows A (nearest) to I (farthest), each post
 // numbered by its diagonal, 1 to 9 from the left. A stick is named by the posts at its ends.
@@ -17,7 +17,7 @@ export type CoordinateLabel = {
 }
 
 // From an outer post to its label, beyond the coloured pieces on the edge and the pipes.
-const LABEL_REACH = SPACING * (PIPE_ON_MAT ? 0.8 : 1)
+const LABEL_REACH = SPACING * 0.8
 
 export function rowLetter(coords: AxialCoordinates): string {
     return String.fromCharCode(65 + BOARD_RADIUS - coords.r)

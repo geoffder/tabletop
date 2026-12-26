@@ -1,6 +1,5 @@
 import type { AxialCoordinates, Point } from '@tabletop/common'
 import { BOARD_RADIUS, LINES, POSTS, TRIANGLES } from '@tabletop/minoa'
-import { TRIAL } from './trial.js'
 
 export const SPACING = 60
 // The printed hexagons at the posts, the printed lines, and the sticks lying between the posts,
@@ -45,18 +44,19 @@ export const NOTCH = { width: SPACING * 0.13, depth: SPACING * 0.07 }
 export const WATER_LEVEL = WALL.height - NOTCH.depth / 2
 // The white board reaches this far beyond the edge line.
 export const BOARD_MARGIN = SPACING * 0.36
-// The pipes round the board (board/pipes.ts). The main's and a feed's radius, how far off what
-// it lies beside the main lies, a fitting's length along the main, and whether the main lies on
-// the mat, just behind the edge's hubs, rather than on the table round its foot.
-const PIPES_CLOSE = TRIAL.pipes === 'close'
-export const PIPE = PIPES_CLOSE
-    ? { main: SPACING * 0.07, feed: SPACING * 0.045, gap: SPACING * 0.01, fitting: SPACING * 0.1 }
-    : { main: SPACING * 0.09, feed: SPACING * 0.057, gap: SPACING * 0.01, fitting: SPACING * 0.16 }
-export const PIPE_ON_MAT = PIPES_CLOSE
+// The pipes round the board (board/pipes.ts), lying on the mat just behind the edge's hubs: the
+// main's and a feed's radius, how far off the hubs the main lies, and a fitting's length along
+// the main.
+export const PIPE = {
+    main: SPACING * 0.07,
+    feed: SPACING * 0.045,
+    gap: SPACING * 0.01,
+    fitting: SPACING * 0.1
+}
 // How far out from the edge line a hub on it reaches: a corner of its hexagon.
 const HUB_REACH = HUB.apothem / Math.cos(Math.PI / 6)
 // The main's middle, as far off the edge line as it lies.
-export const MAIN_OFFSET = (PIPE_ON_MAT ? HUB_REACH : BOARD_MARGIN) + PIPE.gap + PIPE.main
+export const MAIN_OFFSET = HUB_REACH + PIPE.gap + PIPE.main
 const FRAME_MARGIN = SPACING * 0.06
 // A coordinate label's reach either side of where it stands.
 const LABEL_HALF = { x: 11, y: 10 }
@@ -121,15 +121,14 @@ export class BoardView {
         )
     }
 
-    // The board's box: the pipes round the mat and their near side, and the coordinate labels
-    // when they show, each side fitted to what lies on that side.
+    // The board's box: the mat and its near edge, and the coordinate labels when they show, each
+    // side fitted to what lies on that side.
     frame(labels: readonly Point[] = []): Frame {
-        const reach = PIPE_ON_MAT ? boardOutline() : offsetHexagon(MAIN_OFFSET + PIPE.main)
-        const pipes = reach.map((point) => this.project(point))
+        const mat = boardOutline().map((point) => this.project(point))
         const below = MAT_SIDE
         const points = [
-            ...pipes.map((point) => ({ x: point.x, y: point.y + below })),
-            ...pipes,
+            ...mat.map((point) => ({ x: point.x, y: point.y + below })),
+            ...mat,
             ...labels.flatMap((at) => [
                 { x: at.x - LABEL_HALF.x, y: at.y - LABEL_HALF.y },
                 { x: at.x + LABEL_HALF.x, y: at.y + LABEL_HALF.y }

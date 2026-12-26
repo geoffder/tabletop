@@ -24,7 +24,6 @@
         lineHitArea,
         MAT_SIDE,
         planeOf,
-        PIPE_ON_MAT,
         PRINT_WIDTH,
         round,
         type PlanePoint,
@@ -317,15 +316,6 @@
         </g>
     {/snippet}
 
-    {#snippet farMains()}
-        {#each mains.filter((run) => !run.near) as run (run.key)}
-            {@render pipe(run)}
-        {/each}
-        {#each collars.filter((run) => !run.near) as run (run.key)}
-            {@render pipe(run)}
-        {/each}
-    {/snippet}
-
     {#snippet feed(run: FeedRun)}
         {@const inlet = feeding.get(run.line)}
         {@render pipe(run)}
@@ -341,10 +331,6 @@
             ></path>
         {/if}
     {/snippet}
-
-    {#if !PIPE_ON_MAT}
-        {@render farMains()}
-    {/if}
 
     <path d={matSide} class="mat-side" fill-rule="evenodd"></path>
     <path d={face} class="mat"></path>
@@ -431,23 +417,20 @@
         {/each}
     </defs>
 
-    {#if !PIPE_ON_MAT}
-        {#each feeds.filter((run) => !run.near) as run (run.key)}
-            {@render feed(run)}
-        {/each}
-    {/if}
-
     <path d={linesPath} class="printed" style:--print-width={PRINT_WIDTH}></path>
     <path d={edgePath} class="printed" style:--print-width={PRINT_WIDTH}></path>
     <path d={dotsPath} class="dot"></path>
 
-    <!-- Pipes lying on the mat: the far ones over the print, under the pieces. -->
-    {#if PIPE_ON_MAT}
-        {@render farMains()}
-        {#each feeds.filter((run) => !run.near) as run (run.key)}
-            {@render feed(run)}
-        {/each}
-    {/if}
+    <!-- The pipes on the far side of the board, over the print and under the pieces. -->
+    {#each mains.filter((run) => !run.near) as run (run.key)}
+        {@render pipe(run)}
+    {/each}
+    {#each collars.filter((run) => !run.near) as run (run.key)}
+        {@render pipe(run)}
+    {/each}
+    {#each feeds.filter((run) => !run.near) as run (run.key)}
+        {@render feed(run)}
+    {/each}
 
     <!-- The sealed regions' water, each region one pool, and the board's lines seen through it.
          While a pool fills it is clipped by a growing front (`wrap`). -->

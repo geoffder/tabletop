@@ -12,8 +12,8 @@ import smooth from '$lib/images/boards/dry-smooth.webp'
 // &earth=clay|pale|terracotta|ochre|grey, and the grit a wall pushes out as it seats in its slot:
 // &grit=dust|ring|none, the cards' border: &rim=raised|flat, the table under the board:
 // &table=earth|cracked|columns|mosaiko|grove|forest|hillside, where the cracked table is drawn:
-// &ground=page|board, how strongly it shows: &tableLevel=0.3, and where the pipes lie:
-// &pipes=apart|close. To be removed once one is chosen.
+// &ground=page|board, and how strongly it shows: &tableLevel=0.3. To be removed once one is
+// chosen.
 
 const BOARDS = ['earth', 'limestone', 'sandstone', 'granite'] as const
 type Board = (typeof BOARDS)[number]
@@ -23,7 +23,6 @@ const DRIES = ['cracked', 'paving', 'smooth'] as const
 const GRITS = ['dust', 'ring', 'none'] as const
 const RIMS = ['raised', 'flat'] as const
 const GROUNDS = ['page', 'board'] as const
-const PIPE_LAYOUTS = ['apart', 'close'] as const
 const TABLES = ['earth', 'cracked', 'columns', 'mosaiko', 'grove', 'forest', 'hillside'] as const
 
 function pick<T extends string>(value: string | null, options: readonly T[], fallback: T): T {
@@ -96,10 +95,6 @@ export const TRIAL = {
     // The cracked table behind the whole page, scrolling with the board ('page'), or drawn round
     // the board itself, zooming with it and fading into the plain table ('board').
     ground: pick(params.get('ground'), GROUNDS, 'page'),
-    // The pipes round the board: on the table round the mat's foot, a feed climbing the mat's
-    // margin to each gate ('apart'), or a slimmer main lying on the mat just behind the edge's
-    // hubs, a short level stub into each notch ('close').
-    pipes: pick(params.get('pipes'), PIPE_LAYOUTS, 'apart'),
     // How strongly the cracked table's figure shows over its colour, 0 to 1: &tableLevel=0.3.
     tableLevel: level('tableLevel', 0.3),
     // How long a region takes to fill once its last stick lands, in seconds: &fill=1.25.
