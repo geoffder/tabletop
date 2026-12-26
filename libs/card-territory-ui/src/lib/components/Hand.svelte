@@ -1197,8 +1197,13 @@
     }
 
     /* The draw pile's count rides with the pile as it rises. */
-    .back.live + .count {
+    .back.live ~ .count {
         transform: translateY(-6px);
+    }
+
+    /* Over the cards drawn too, as they hang waiting to fly (CardFlights, z-index 60). */
+    .instant .back ~ .count {
+        z-index: 61;
     }
 
     .back,
@@ -1382,7 +1387,7 @@
             transform: translateY(-9px);
         }
 
-        .back.live:hover + .count {
+        .back.live:hover ~ .count {
             transform: translateY(-9px);
         }
     }
