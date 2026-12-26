@@ -9,6 +9,7 @@
         ChoiceButtons,
         CardBackFan,
         GameEnd,
+        NoUndo,
         PowerCoin,
         PromptPanel,
         SuitCoins
@@ -93,10 +94,6 @@
     })
 </script>
 
-{#snippet noUndo()}
-    <em class="note">(can't be undone)</em>
-{/snippet}
-
 {#snippet skip()}
     {@render button('Skip', () => session.skipPower(), true)}
 {/snippet}
@@ -129,7 +126,8 @@
                 () => session.payTribute(),
                 false,
                 session.picks.length !== session.pickCount
-            )}</span
+            )}
+            <NoUndo /></span
         >
     {:else if session.pickMode === 'wild'}
         <span
@@ -152,7 +150,8 @@
     {:else if session.isChoosingOption}
         <span
             >Play or activate a card, or
-            {#if session.canDraw}{@render button('Draw', () => session.draw())}{/if}
+            {#if session.canDraw}{@render button('Draw', () => session.draw())}
+                <span class="roomy"><NoUndo /></span>{/if}
             {#if session.canReorient}{@render button('Turn pyramids', () =>
                     session.startReorient()
                 )}{/if}
@@ -169,6 +168,7 @@
         <span
             >You may {@render button('Draw', () => session.draw())}
             {session.drawRoom === 1 ? 'one' : 'two'} more
+            <NoUndo />
             {@render button(
                 state.turn?.drawing?.priestess ? 'Done' : 'End turn',
                 () => session.endTurn(),
@@ -209,7 +209,7 @@
             {:else if session.canTurnOver}
                 <!-- As in Gnostica: a tap on the draw pile turns the card over. -->
                 {ASK.turnOver}
-                {@render noUndo()}
+                <NoUndo />
             {:else if session.choosingSuit}
                 use it as which suit?
             {:else if session.choices.length === 0}
@@ -267,6 +267,7 @@
                         choices={session.listedChoices.map((choice) => ({
                             key: choice.key,
                             label: choice.label,
+                            final: session.reveals(choice),
                             ...pictureOf(choice)
                         }))}
                         {creating}
@@ -277,10 +278,6 @@
                     />
                     {#if frame.power === Power.HighPriestess && session.listedChoices.some((choice) => choice.use.kind === UseKind.Draw)}up
                         to {drawLimit(state, Power.HighPriestess)}{/if}
-                    <!-- A trade shows the other hand, so it is never taken back. -->
-                    {#if session.listedChoices.some((choice) => choice.use.kind === UseKind.Trade)}
-                        {@render noUndo()}
-                    {/if}
                 {/if}
                 {#if session.devilTurning && session.newFacings.length > 0}
                     {@render button('Done', () => session.turnAround())}
@@ -305,6 +302,13 @@
 
     @media (max-width: 639px) {
         .limits:not(.reason) {
+            display: none;
+        }
+    }
+
+    /* Left out on the narrowest phones, where it would take the prompt of every turn to a third line. */
+    @media (max-width: 379px) {
+        .roomy {
             display: none;
         }
     }

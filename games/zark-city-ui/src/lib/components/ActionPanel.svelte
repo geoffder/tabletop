@@ -1,6 +1,12 @@
 <script lang="ts">
     import { PyramidSize, sizeName } from '@tabletop/card-territory'
-    import { asPyramidColor, GameEnd, PromptPanel, PyramidGlyph } from '@tabletop/card-territory-ui'
+    import {
+        asPyramidColor,
+        GameEnd,
+        NoUndo,
+        PromptPanel,
+        PyramidGlyph
+    } from '@tabletop/card-territory-ui'
     import { attackTotal, cardName, STOCK } from '@tabletop/zark-city'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
 
@@ -17,10 +23,6 @@
     )
     const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 </script>
-
-{#snippet noUndo()}
-    <em class="note">(can't be undone)</em>
-{/snippet}
 
 {#snippet button(label: string, onclick: () => void, quiet = false, disabled = false)}
     <button type="button" class="inline" class:quiet {disabled} {onclick}>{label}</button>
@@ -67,7 +69,8 @@
                         `Convert to your ${sizeName(size)}`,
                         () => session.attack(size)
                     )}{/each}{/if}
-            {#if overpowering > 0}+{plural(overpowering, 'card')} for overpowering {@render noUndo()}{/if}</span
+            {#if overpowering > 0}+{plural(overpowering, 'card')} for overpowering <NoUndo
+                />{/if}</span
         >
     {:else if session.pickedFor === 'build'}
         <span
@@ -100,7 +103,8 @@
             >{session.canHatch
                 ? 'Build anywhere to hatch a small, or'
                 : 'Play a card, use a pyramid, or'}
-            {@render button('Draw 3', () => session.drawMore())}</span
+            {@render button('Draw 3', () => session.drawMore())}
+            <NoUndo /></span
         >
     {/if}
 </PromptPanel>
@@ -115,9 +119,5 @@
 
     .glyph {
         display: block;
-    }
-
-    .note {
-        opacity: 0.75;
     }
 </style>
