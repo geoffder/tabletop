@@ -417,7 +417,7 @@
 {/snippet}
 
 <div class="ct-table">
-    <DefaultTableLayout phoneColumns={{ sidePeekVw: 3 }}>
+    <DefaultTableLayout phoneColumns={{ sidePeekVw: 3, paged: true, sideWidth: '90dvw' }}>
         {#snippet mobileControlsContent()}
             <HistoryControls
                 enabledColor="text-(--ct-ink)"

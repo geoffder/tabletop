@@ -5,9 +5,11 @@ import { type Facing, FACINGS, type Space, spaceOf } from '@tabletop/card-territ
 import {
     CardTableSession,
     type CardPool,
+    type CoinFace,
     type CoinPlace,
     type DeckAction,
     type FacingChoice,
+    type HistoryRules,
     type InPlay,
     alikeUses,
     distinctUses,
@@ -70,7 +72,9 @@ import { faceDownKey } from '$lib/board/cardFaces.js'
 import { devilShow, powerShowOf } from '$lib/board/powerShow.js'
 import { winnersOf } from '$lib/board/winners.js'
 import { inPlayOf } from './inPlay.js'
-import { bidsShownBy, describeAction } from '$lib/history/describe.js'
+import { bidsShownBy, describeAction, describeMove } from '$lib/history/describe.js'
+import { zarcanaHistory } from '$lib/history/historyEntries.js'
+import { actionCoins } from '$lib/history/useCoins.js'
 import { type UseChoice, useChoice } from './useChoices.js'
 import {
     chosenFacings,
@@ -162,6 +166,18 @@ export class ZarcanaGameSession extends CardTableSession<
 
     protected describeAction(action: GameAction): string | undefined {
         return describeAction(action, this.describer)
+    }
+
+    get historyRules(): HistoryRules {
+        return zarcanaHistory(this.gameState.turn?.factionId)
+    }
+
+    moveWords(action: GameAction): string {
+        return describeMove(action, this.describer)
+    }
+
+    override moveCoins(action: GameAction): CoinFace[] {
+        return actionCoins(action)
     }
 
     canBid = $derived(this.canAct(ActionType.Bid))
