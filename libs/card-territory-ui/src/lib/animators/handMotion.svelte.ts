@@ -62,7 +62,10 @@ type Joining = {
 type Seen = { spot: Spot; element: HTMLElement; place: HandPlace }
 
 // Where a card leaving the hand's area goes, or a card arriving comes from.
-type Away = { kind: 'spot'; spot: SpotOf; fadeIn?: boolean } | { kind: 'board' } | { kind: 'fade' }
+type Away =
+    | { kind: 'spot'; spot: SpotOf; drawn?: 'fromPile' | 'fromLift' }
+    | { kind: 'board' }
+    | { kind: 'fade' }
 
 type Move =
     | { kind: 'ease'; cardId: number; was: Seen; rises: boolean }
@@ -208,6 +211,7 @@ export class HandMotion<U extends TableState = TableState> {
             if (spot) seen.set(cardId, { spot, element, place })
         }
         this.before = seen
+        this.session.cardFlights.lookAtLift()
     }
 
     // Where a card shows by the hand now, as it is seen before the change shows.
@@ -284,7 +288,11 @@ export class HandMotion<U extends TableState = TableState> {
                           key: move.key,
                           cardId: move.cardId,
                           shape: tallShape(),
-                          place: 'hand' as const
+                          place: 'hand' as const,
+                          turnsOver:
+                              move.kind === 'arrive' &&
+                              move.from.kind === 'spot' &&
+                              move.from.drawn === 'fromLift'
                       }
                   ]
                 : []
@@ -376,7 +384,7 @@ export class HandMotion<U extends TableState = TableState> {
             if (fromBoard && move.key) {
                 this.flyIn(timeline, move.key, fromBoard, to, element, passAt(), fly)
             } else if (move.from.kind === 'spot' && move.key) {
-                const at = move.from.fadeIn ? drawAt() : passAt()
+                const at = move.from.drawn ? drawAt() : passAt()
                 this.flyIn(
                     timeline,
                     move.key,
@@ -385,7 +393,7 @@ export class HandMotion<U extends TableState = TableState> {
                     element,
                     at,
                     fly,
-                    move.from.fadeIn
+                    move.from.drawn === 'fromPile'
                 )
             } else {
                 this.touched.push(element)
@@ -557,8 +565,10 @@ function originOf<U extends TableState>(
         if (pile) return { kind: 'spot', spot: pile }
     }
     if (to.deck.remaining < from.deck.remaining) {
+        const lifted = places.nextLiftedSpot()
+        if (lifted) return { kind: 'spot', spot: lifted, drawn: 'fromLift' }
         const deck = places.drawPileSpot()
-        if (deck) return { kind: 'spot', spot: deck, fadeIn: true }
+        if (deck) return { kind: 'spot', spot: deck, drawn: 'fromPile' }
     }
     if (partner !== undefined) {
         const fan = places.factionSpot(partner)

@@ -25,7 +25,14 @@ export type FlyingShape = { width: number; height: number; turn: number; tilt: n
 
 // A card in flight, drawn with the coins it shows where it leaves or lands (in a hand, or on the
 // board).
-export type Flight = { key: string; cardId: number; shape: FlyingShape; place?: CoinPlace }
+export type Flight = {
+    key: string
+    cardId: number
+    shape: FlyingShape
+    place?: CoinPlace
+    // Leaves showing its back, and turns over on its way.
+    turnsOver?: boolean
+}
 
 // A tall card's shape (a tarot card's, unless the title's deck is another, cardRules.tallLong).
 export function tallShape(): FlyingShape {
@@ -44,6 +51,12 @@ function reshaped(t: number): number {
     const u = Math.min(1, Math.max(0, (t - 0.1) / 0.75))
     return u * u * (3 - 2 * u)
 }
+// How much of a card turning over shows `t` of the way, its width against a card's lying flat:
+// below nothing while its back is up. Over by two thirds of the way, so its face is seen to land.
+function turnedOver(t: number): number {
+    const u = Math.min(1, t / 0.67)
+    return -Math.cos(Math.PI * u * u * (3 - 2 * u))
+}
 
 // Cards flying between the hand, the piles, a colour's player card and the board, drawn over
 // the whole table. The board's animator plans each flight and puts it on its timeline; the
@@ -51,13 +64,20 @@ function reshaped(t: number): number {
 export class CardFlights {
     flying: Flight[] = $state([])
 
-    private readonly factionCards = new Map<number, HTMLElement>()
+    private readonly factionCards = new Map<number, Set<HTMLElement>>()
     private readonly flyers = new Map<string, HTMLElement>()
+    private readonly liftedNodes = new Map<number, HTMLElement>()
     private drawPileNode: HTMLElement | undefined
     private discardPileNode: HTMLElement | undefined
 
     faction(factionId: number): Attachment<HTMLElement> {
-        return (node) => register(this.factionCards, factionId, node)
+        return (node) => {
+            const nodes = this.factionCards.get(factionId) ?? new Set()
+            this.factionCards.set(factionId, nodes.add(node))
+            return () => {
+                nodes.delete(node)
+            }
+        }
     }
 
     flyer(key: string): Attachment<HTMLElement> {
@@ -78,18 +98,28 @@ export class CardFlights {
         }
     }
 
-    // Where the cards lifted off the draw pile hung as they were drawn, which they fly from though
-    // the pile is whole again.
-    private lift: Spot | undefined
+    // A card lifted off the draw pile, by its place in their fan from the left.
+    lifted(index: number): Attachment<HTMLElement> {
+        return (node) => register(this.liftedNodes, index, node)
+    }
 
-    leaveFromLift() {
-        this.lift = this.drawPileNode && spotOf(this.drawPileNode)
+    // Where the lifted cards hang before a change shows, left to right: each drawn flies from its
+    // own, though the pile is whole again by then.
+    private lift: Spot[] = []
+
+    lookAtLift() {
+        this.lift = [...this.liftedNodes]
+            .toSorted(([a], [b]) => a - b)
+            .map(([, node]) => liftedSpot(node))
+    }
+
+    // The next lifted card's spot, each given once.
+    nextLiftedSpot(): SpotOf | undefined {
+        const spot = this.lift.shift()
+        return spot && (() => spot)
     }
 
     drawPileSpot(): SpotOf | undefined {
-        const lift = this.lift
-        this.lift = undefined
-        if (lift) return () => lift
         const node = this.drawPileNode
         return node ? () => spotOf(node) : undefined
     }
@@ -102,14 +132,17 @@ export class CardFlights {
     // The fan of card backs on a colour's player card, where the cards traded with it go and come
     // from; none where the player cards are not shown.
     factionFan(factionId: number): HTMLElement | undefined {
-        const node = this.factionCards.get(factionId)
-        return node && node.offsetWidth > 0 ? node : undefined
+        // A phone's colour has a small card above the game besides the one in the players' column.
+        const nodes = [...(this.factionCards.get(factionId) ?? [])].filter(
+            (node) => node.offsetWidth > 0
+        )
+        return nodes.find(onScreen) ?? nodes[0]
     }
 
     // A colour's player card, which a card played from a hand not shown comes from, small.
     factionSpot(factionId: number): SpotOf | undefined {
-        const node = this.factionCards.get(factionId)
-        if (!node || node.offsetWidth === 0) return undefined
+        const node = this.factionFan(factionId)
+        if (!node) return undefined
         return () => {
             const box = node.getBoundingClientRect()
             const width = Math.min(box.height * 0.9 * (140 / cardRules.tallLong), 40)
@@ -127,7 +160,7 @@ export class CardFlights {
     // Flies a card from one spot to another over `time` from `at`, rising a little on the way,
     // and changing shape between theirs, a tarot card's and a square tile's, its art never
     // stretched (CardDrawing). It shows from the start, or fades in from nothing as it leaves a
-    // place too small to show it.
+    // place too small to show it. A card that turns over hangs where it leaves from until then.
     fly(
         timeline: gsap.core.Timeline,
         key: string,
@@ -142,11 +175,13 @@ export class CardFlights {
         const write = () => {
             const start = from()
             const end = to()
-            if (start && end) draw(node, flight, flightAt(start, end, progress.t))
+            if (!start || !end) return
+            const over = flight.turnsOver ? turnedOver(progress.t) : 1
+            draw(node, flight, { ...flightAt(start, end, progress.t), over })
         }
         write()
         // Not shown before it leaves: until then the card is still where it leaves from.
-        gsap.set(node, { opacity: 0 })
+        gsap.set(node, { opacity: flight.turnsOver ? 1 : 0 })
         if (!fadeIn) timeline.set(node, { opacity: 1 }, at)
         timeline.to(
             progress,
@@ -189,7 +224,8 @@ export class CardFlights {
                 height: mix(start.height, end.height),
                 square: squareness(end.width, end.height),
                 turn: mix(start.turn, end.turn),
-                squash: mix(start.squash, end.squash)
+                squash: mix(start.squash, end.squash),
+                over: 1
             })
             // Everything but the board's area, a hole cut in the whole screen.
             clip.style.clipPath = board
@@ -206,7 +242,7 @@ export class CardFlights {
 }
 
 // Draws a flying card where and as it is on screen: its centre, its size upright, how square it
-// has come to be, and how it is turned and squashed.
+// has come to be, how it is turned and squashed, and how far it is turned over (turnedOver).
 function draw(
     node: HTMLElement,
     flight: Flight,
@@ -218,6 +254,7 @@ function draw(
         square: number
         turn: number
         squash: number
+        over: number
     }
 ) {
     // The drawing follows the shape in steps, not every frame, as each is laid out and painted
@@ -242,11 +279,17 @@ function draw(
         flight.shape = shape
     }
     const drawn = FLYER_WIDTH * tall
+    node.classList.toggle('face-down', at.over < 0)
     node.style.height = `${drawn}px`
     node.style.transform =
         `translate(${at.x - FLYER_WIDTH / 2}px, ${at.y - drawn / 2}px) ` +
         `scale(1, ${at.squash}) rotate(${at.turn}deg) ` +
-        `scale(${at.width / FLYER_WIDTH}, ${at.height / drawn})`
+        `scale(${(at.width / FLYER_WIDTH) * Math.abs(at.over)}, ${at.height / drawn})`
+}
+
+function onScreen(node: HTMLElement): boolean {
+    const { left, right } = node.getBoundingClientRect()
+    return right > 0 && left < window.innerWidth
 }
 
 function step(value: number, size: number): number {
@@ -300,6 +343,21 @@ function spotOf(node: HTMLElement, turn = 0): Spot {
         width: (node.offsetWidth * 140) / 144,
         height: (node.offsetHeight * cardRules.tallLong) / (cardRules.tallLong + 4),
         turn,
+        squash: 1
+    }
+}
+
+// The spot a card lifted off the draw pile hangs at, turned as it is fanned, its back filling
+// its box.
+function liftedSpot(node: HTMLElement): Spot {
+    const box = node.getBoundingClientRect()
+    const { a, b } = new DOMMatrixReadOnly(getComputedStyle(node).transform)
+    return {
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+        width: node.offsetWidth,
+        height: node.offsetHeight,
+        turn: (Math.atan2(b, a) * 180) / Math.PI,
         squash: 1
     }
 }
