@@ -100,7 +100,10 @@
 <CustomFont fontFamily="Alien City Exo" url={ExoFont} format="woff2" />
 
 <div class="alien-city-table">
-    <DefaultTableLayout bind:sideFolded={() => sideFolded, foldSide}>
+    <DefaultTableLayout
+        bind:sideFolded={() => sideFolded, foldSide}
+        phoneColumns={{ sidePeekVw: 0, paged: true, sideWidth: '90vw' }}
+    >
         {#snippet mobileControlsContent()}
             <!-- Faded controls in a colour that still shows on the panels. -->
             <HistoryControls
@@ -199,20 +202,6 @@
         background: var(--alien-city-table);
         touch-action: manipulation;
         color: var(--alien-city-table-ink);
-    }
-
-    /* DefaultTableLayout leaves a tenth of a phone screen showing the sidebar's edge.
-       The history controls sit above the table there, so the board takes all but a
-       sliver of the narrower player cards; the tabs drop their icons to fit. */
-    @media (width < 40rem) {
-        .alien-city-table :global(.game-column.game-column) {
-            min-width: calc(100vw - 20px);
-        }
-
-        .alien-city-table :global(div:has(+ .game-column)) {
-            width: 260px;
-            min-width: 260px;
-        }
     }
 
     .board-side {

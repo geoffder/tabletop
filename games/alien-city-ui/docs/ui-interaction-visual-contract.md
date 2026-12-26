@@ -7,7 +7,7 @@
 - **Choose a structure.** On the viewer's turn to build, the supply strip under the prompt lists their towers and domes left, each with its count; a kind that fits no lot now is shown spent. Choosing one (it gains an amber ring) outlines every lot it may take: the lot's square, a little inside its edges with rounded corners, in cyan over a dark band and washed faintly cyan inside. When only one kind can be built it is chosen already. The prompt reads "Choose a structure to build", then "Choose a lot for your ▲ red tower".
 - **Weigh a build.** A mouse or pen over a lot shows the structure standing there as a ghost, and the board as it would stand: each tower's badge shows its value after the build, ringed in cyan with a green +n or red −n chip where it changes; a tower being built shows its own value, its customers ringed in gold and the walk over the streets to its nearest rival as a red dashed line, with its formula ("3 × 4 = 12") over it. On a touch screen the first touch on a lot shows the same (the lot's outline washed cyan) and the prompt reads "Build the ▲ red tower on C3 [Build]"; a second touch on the lot, or the button, builds. A click builds at once, the pointer having weighed it already.
 - **Explain a tower.** A mouse or pen over any tower shows its customers ringed in gold, the walk to its nearest rival, its formula, and, for an uncapped green tower or a red or blue tower it pays a bonus to, a green dotted walk between them.
-- **Cap.** After a build, while caps and uncapped towers remain, every uncapped tower stands in a cyan ring and the prompt reads "Cap a tower (2 left) or [Skip]". A click caps; a touch first explains the tower ("Cap the ▲ red tower on C3 [Cap] or [Skip]").
+- **Cap.** After a build, while caps and uncapped towers remain, every uncapped tower stands in a cyan ring and the prompt reads "Choose a tower to cap (2 caps left) or [Skip capping]". A click caps; a touch first explains the tower ("Cap the ▲ red tower on C3 [Cap] or [Skip capping]").
 - **Builds and caps arriving.** A structure drops in from about a lot's height, gathering speed (0.26 s, `power2.in`), opaque within the first quarter of its fall, and settles with a small bounce; its shadow waits on the lot, faint and small, and darkens as it lands. A cap comes down onto its tower the same way from less high. Undo and history steps without an action lift a structure or cap off as it fades (0.18 s), or drop it in quickly.
 - **Tower values.** With Tower values on (the default), each tower carries a badge with its value now (customers × distance): dark for an uncapped tower, white or black for one capped by that builder.
 - **Scoresheets.** Each builder's card, pale ceramic for both, heads with their cap and total, then lists each tower they capped as a row: the capped tower and its lot, customers × distance = points, in columns headed so. Green bonuses paid them follow under "green bonus · 10 − 2 × distance", a row each: the green tower → the tower it pays, the distance, +points. A mouse or pen over a row explains its tower on the board, as pointing at the tower does, and the tower the board explains lights its rows amber. Under the rows, what the builder has left to build: towers and domes by guild, and caps, each with its count, spent ones faint.
@@ -17,6 +17,8 @@
 - **Passed over.** A builder who cannot build is passed over; the banner and the history say so ("; Alice cannot build").
 - **The end.** The action panel shows the winner ("Alice wins", "You win" or "A draw") and both totals.
 - **Board views.** The view menu at the board's bottom right lists Coordinates, Locked streets, Planned streets, Tower values, Looney Labs emblems and Top-down view, each a title preference.
+- **Reversal controls.** The turn header's right end holds Restart turn, UNDO and REDO, in the header's inscribed face, before the (?) chip. They stay on the page all game for whoever plays, unseen until one can be used; a control that cannot be used is dimmed after a quarter second, so Redo does not blink between presses. REDO becomes REPLAY once another move has been made instead. Holding, right-clicking or pressing ArrowDown on UNDO lists the moves it can take back, and on REDO or REPLAY the moves it can play again, each in the history's words without the player's name. Restart turn shows once a turn's cap or skip has been played while Undo still reaches its build (`turnRestart.ts`), and asks before taking back both; a turn restarted leaves nothing chosen. The lists and the question take the panels' ceramic.
+- **Phone columns.** Below the `sm` width the sidebar and the game column are pages, 90vw and full width, snapping one to a swipe (`phoneColumns.paged`).
 - **Rules reference.** A (?) chip in the header opens the goal, a turn, the streets, zoning, scoring and how the board shows them.
 - **Replay a turn.** A turn in the History panel is a button that replays it on the board. Called games are listed, not replayed.
 - **At rest.** Page loads, server syncs and view switches show the board as it is. Reduced motion shows every state at rest.
@@ -60,14 +62,15 @@
 
 ## Regression checklist
 
-| Check                                                                                                     | Verified                                 |
-| --------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| A turn builds, then caps or skips, and Undo takes back the build with its kind still chosen, then lets go | `tests/table.spec.ts`, `session.spec.ts` |
-| A touch shows a build before it is made; a second touch or a click builds                                 | `session.spec.ts`                        |
-| Pointing at a lot shows the ghost and the formula without building                                        | `tests/table.spec.ts`                    |
-| A click on a lot's centre builds there among towers                                                       | `tests/table.spec.ts`                    |
-| The last build ends the game with no cap offered                                                          | `tests/table.spec.ts`, `session.spec.ts` |
-| No `matrix()` with an offset, every node back at rest, in both views                                      | `tests/motion.spec.ts`                   |
-| Taps ignored while a step plays; a choice belongs to its maker                                            | `session.spec.ts`                        |
-| Domes read as glass, pieces look right on phones                                                          | manual                                   |
-| A scoresheet row pointed at explains its tower; the tower explained lights its rows                       | manual                                   |
+| Check                                                                                                     | Verified                                     |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| A turn builds, then caps or skips, and Undo takes back the build with its kind still chosen, then lets go | `tests/table.spec.ts`, `session.spec.ts`     |
+| Restart turn takes back a build and its skip, leaving nothing chosen, and Redo plays them again           | `tests/table.spec.ts`, `turnRestart.spec.ts` |
+| A touch shows a build before it is made; a second touch or a click builds                                 | `session.spec.ts`                            |
+| Pointing at a lot shows the ghost and the formula without building                                        | `tests/table.spec.ts`                        |
+| A click on a lot's centre builds there among towers                                                       | `tests/table.spec.ts`                        |
+| The last build ends the game with no cap offered                                                          | `tests/table.spec.ts`, `session.spec.ts`     |
+| No `matrix()` with an offset, every node back at rest, in both views                                      | `tests/motion.spec.ts`                       |
+| Taps ignored while a step plays; a choice belongs to its maker                                            | `session.spec.ts`                            |
+| Domes read as glass, pieces look right on phones                                                          | manual                                       |
+| A scoresheet row pointed at explains its tower; the tower explained lights its rows                       | manual                                       |

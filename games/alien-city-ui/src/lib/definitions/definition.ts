@@ -10,7 +10,7 @@ export const UiDefinition: GameUiDefinition<AlienCityGameState, HydratedAlienCit
     info: {
         ...AlienCityInfo,
         thumbnailUrl: coverImg,
-        clientCapabilities: gameClientCapabilities()
+        clientCapabilities: gameClientCapabilities({ replay: true })
     },
     runtime: async () => {
         return (await import('./runtime.js')).AlienCityUiRuntime

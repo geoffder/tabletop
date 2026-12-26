@@ -30,6 +30,7 @@ import {
     type AlienCitySelection
 } from './stagedSelection.js'
 import { towerValues, valueChanges, type TowerValue, type ValueChange } from './cityValues.js'
+import { turnRestart, type TurnRestart } from '$lib/history/turnRestart.js'
 
 // Lets the session stop the move the board animator is playing.
 export type MoveInterrupter = {
@@ -272,7 +273,27 @@ export class AlienCityGameSession extends GameSession<
     }
 
     override willUndo(action: GameAction): void {
-        this.undoingBuild = isBuild(action) ? action : undefined
+        // A turn taken back whole starts with nothing chosen.
+        const restarting = action.id === this.restartingFrom
+        this.restartingFrom = undefined
+        this.undoingBuild = isBuild(action) && !restarting ? action : undefined
+    }
+
+    // The turn Restart turn takes back: a build and the cap or skip after it, while Undo still
+    // reaches the build.
+    turnRestart: TurnRestart | undefined = $derived.by(() => {
+        if (this.isViewingHistory || this.myPlayer === undefined) return undefined
+        const reach = this.actions.length - this.undoableActions({ stopAtReveal: false }).length
+        return turnRestart(this.actions, reach, this.undoableAction)
+    })
+
+    private restartingFrom: string | undefined
+
+    async restartTurn() {
+        const target = this.turnRestart?.target
+        if (target === undefined || this.busy) return
+        this.restartingFrom = target.id
+        await this.undoCommittedAction(target)
     }
 
     // The state being presented, as no more than its identity: nothing may show it before it is

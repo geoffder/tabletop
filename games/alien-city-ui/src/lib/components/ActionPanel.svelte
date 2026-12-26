@@ -81,13 +81,16 @@
                 >Cap</button
             >
             or
-            <button type="button" class="inline" onclick={() => session.skipCap()}>Skip</button
+            <button type="button" class="inline" onclick={() => session.skipCap()}
+                >Skip capping</button
             ></span
         >
     {:else}
         <span class="line"
-            >Cap a tower ({capsLeft} left) or
-            <button type="button" class="inline" onclick={() => session.skipCap()}>Skip</button
+            >Choose a tower to cap ({capsLeft}
+            {capsLeft === 1 ? 'cap' : 'caps'} left) or
+            <button type="button" class="inline" onclick={() => session.skipCap()}
+                >Skip capping</button
             ></span
         >
     {/if}
