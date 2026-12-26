@@ -1,9 +1,12 @@
 <script lang="ts">
     import { untrack, type Snippet } from 'svelte'
     import type { Attachment } from 'svelte/attachments'
+    import { MediaQuery } from 'svelte/reactivity'
+    import { assertExists } from '@tabletop/common'
     import {
         DefaultTableLayout,
         DefaultTabs,
+        type DefaultTab,
         GameChat,
         HistoryControls,
         ScalingWrapper
@@ -23,7 +26,8 @@
 
     // A title's table: its turn header and action panel over the shared board, its players and
     // history beside it, and anything of its own drawn over the board, such as a wheel; and any
-    // view settings of its own, after the shared ones.
+    // view settings of its own, after the shared ones. Its players are drawn again as a phone's
+    // small cards when given what those open.
     let {
         header,
         actionPanel,
@@ -34,7 +38,7 @@
     }: {
         header: Snippet
         actionPanel: Snippet
-        players: Snippet
+        players: Snippet<[onopen?: () => void]>
         log: Snippet
         onBoard?: Snippet
         extraToggles?: ViewToggle[]
@@ -184,6 +188,20 @@
     // The hand's place on the page is held while it is away in full screen, so the board does not
     // grow into it and refit on the way back.
     let pageHandHeight = $state(0)
+
+    // Below 40rem DefaultTableLayout lies its columns side by side past the screen's edge. Only
+    // upright does the game column show the small player cards: held sideways, however narrow, the
+    // board keeps the height.
+    const uprightPhone = new MediaQuery('(width < 40rem) and (orientation: portrait)')
+    // The columns a phone swipes between, the players' the first.
+    let table: HTMLElement | undefined = $state()
+    let sideTab: DefaultTab | undefined = $state()
+    function showPlayers() {
+        sideTab = 'players'
+        const columns = table?.querySelector('.table-scroller')
+        assertExists(columns, 'The table lays its columns out in a scroller')
+        columns.scrollTo({ left: 0, behavior: 'smooth' })
+    }
 
     // The view toggles sit in a menu over the board's corner, which stays open until a tap
     // elsewhere or Escape, so several can be changed in one go.
@@ -405,8 +423,8 @@
     </svg>
 {/snippet}
 
-<div class="ct-table">
-    <DefaultTableLayout phoneColumns={{ sidePeekVw: 3, paged: true, sideWidth: '90dvw' }}>
+<div class="ct-table" bind:this={table}>
+    <DefaultTableLayout phoneColumns={{ sidePeekVw: 0, paged: true, sideWidth: '90vw' }}>
         {#snippet mobileControlsContent()}
             <HistoryControls
                 enabledColor="text-(--ct-ink)"
@@ -425,6 +443,7 @@
                 />
             </div>
             <DefaultTabs
+                bind:selectedTab={sideTab}
                 activeTabClass="py-1 px-3 max-sm:[&_svg]:hidden bg-(--ct-panel) shadow-(--ct-panel-shadow) ring-1 ring-(--ct-panel-edge) border-2 border-transparent rounded-lg text-(--ct-ink)"
                 inactiveTabClass="text-(--ct-table-ink) py-1 px-3 max-sm:[&_svg]:hidden rounded-lg border-2 border-transparent hover:border-[rgb(214_181_104/0.25)]"
             >
@@ -449,6 +468,9 @@
             </DefaultTabs>
         {/snippet}
         {#snippet gameContent()}
+            {#if uprightPhone.current}
+                <div class="shrink-0">{@render players(showPlayers)}</div>
+            {/if}
             <div class="shrink-0">
                 {@render header()}
                 {@render actionPanel()}

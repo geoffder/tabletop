@@ -15,18 +15,25 @@
     let {
         color,
         size,
-        destroyed = false
-    }: { color: PyramidColor; size: PyramidSize; destroyed?: boolean } = $props()
+        destroyed = false,
+        height = 24
+    }: {
+        color: PyramidColor
+        size: PyramidSize
+        destroyed?: boolean
+        // The height every glyph takes, a large pyramid's.
+        height?: number
+    } = $props()
     const uid = $props.id()
     const look = $derived(lookFor(TILTED_VIEW, color, size, poseOfFacing(Facing.Up)))
     const href = $derived(look ? LOOK_URLS[look.name] : undefined)
     const box = $derived(look ? lookBox(look) : undefined)
-    // Screen pixels per pyramid unit, and the height every glyph takes, a large pyramid's.
-    const SCALE = 0.26
-    const HEIGHT = 24
+    // The height every glyph takes in pyramid units, and screen pixels per unit.
+    const TALL = 24 / 0.26
+    const scale = $derived(height / TALL)
     // Centred on the pyramid's foot, its shadow cast off to the right spilling past the box.
     const half = $derived(box ? -box.x : 0)
-    const top = $derived(box ? box.y + box.height - HEIGHT / SCALE : 0)
+    const top = $derived(box ? box.y + box.height - TALL : 0)
 
     // Broken as the board breaks a pyramid taken off it in the recent turns: snapped across its
     // middle, the tip end knocked askew (board/snap.ts).
@@ -60,9 +67,9 @@
 {#if box && href}
     <svg
         class="glyph"
-        width={2 * half * SCALE}
-        height={HEIGHT}
-        viewBox="{-half} {top} {2 * half} {HEIGHT / SCALE}"
+        width={2 * half * scale}
+        {height}
+        viewBox="{-half} {top} {2 * half} {TALL}"
         aria-hidden="true"
     >
         {#if !destroyed}

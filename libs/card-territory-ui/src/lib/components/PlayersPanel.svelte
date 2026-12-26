@@ -13,11 +13,13 @@
     import { backLook, tarotBackground } from '../board/cardBacks.js'
     import BackPicture from './BackPicture.svelte'
     import { fanOutline, type FanCard } from './fanOutline.js'
+    import PlayerStrip from './PlayerStrip.svelte'
 
     // One card per colour in turn order: its score, against the target where there is one, its
     // hand, its stash and its standing. A title adds what else a colour shows beside its name
     // and along the card's foot, and, in a game without a score, what stands in the score's
-    // place (`side`), if anything.
+    // place (`side`), if anything. Given `onopen`, they are a phone's small cards instead, each
+    // calling it (PlayerStrip).
     let {
         factions,
         handLimit,
@@ -31,7 +33,8 @@
         isAlert,
         asides,
         foot,
-        side
+        side,
+        onopen
     }: {
         factions: readonly TableFaction[]
         handLimit: number
@@ -46,6 +49,7 @@
         asides?: Snippet<[number]>
         foot?: Snippet<[number]>
         side?: Snippet<[number]>
+        onopen?: () => void
     } = $props()
 
     const session = getTableSession()
@@ -111,115 +115,132 @@
     </div>
 {/snippet}
 
-<div class="players">
-    {#each factions as faction (faction.id)}
-        {@const palette = paletteOf(faction.color)}
-        {@const stash = stashOf(asPyramidColor(faction.color))}
-        {@const score = scoreOf?.(faction.id)}
-        {@const bidOnShow = session.bidsOnShow.get(faction.id)}
-        {@const empty = EMPTY[Math.min(faction.handCount, handLimit)]}
-        <div
-            class="card"
-            class:turn={isTurn(faction.id) || session.awaitsBid(faction.id)}
-            class:alert={isAlert?.(faction.id) ?? false}
-            class:out={isOut?.(faction.id) ?? false}
-            class:bare={score === undefined && !side}
-            style:--faction={palette?.fill}
-            style:--faction-ink={palette?.text}
-        >
-            {#if score !== undefined}
-                <div class="score-area">
-                    <div class="score" title="Score">
-                        <span class="value">{score}</span>{#if target !== undefined}<span class="of"
-                                >/ {target}</span
-                            >{/if}
+{#if onopen}
+    <PlayerStrip
+        {factions}
+        {target}
+        {scoreOf}
+        {stashCount}
+        {labelOf}
+        {paletteOf}
+        {isTurn}
+        {isOut}
+        {isAlert}
+        {onopen}
+    />
+{:else}
+    <div class="players">
+        {#each factions as faction (faction.id)}
+            {@const palette = paletteOf(faction.color)}
+            {@const stash = stashOf(asPyramidColor(faction.color))}
+            {@const score = scoreOf?.(faction.id)}
+            {@const bidOnShow = session.bidsOnShow.get(faction.id)}
+            {@const empty = EMPTY[Math.min(faction.handCount, handLimit)]}
+            <div
+                class="card"
+                class:turn={isTurn(faction.id) || session.awaitsBid(faction.id)}
+                class:alert={isAlert?.(faction.id) ?? false}
+                class:out={isOut?.(faction.id) ?? false}
+                class:bare={score === undefined && !side}
+                style:--faction={palette?.fill}
+                style:--faction-ink={palette?.text}
+            >
+                {#if score !== undefined}
+                    <div class="score-area">
+                        <div class="score" title="Score">
+                            <span class="value">{score}</span>{#if target !== undefined}<span
+                                    class="of">/ {target}</span
+                                >{/if}
+                        </div>
                     </div>
+                {:else if side}
+                    <div class="score-area">{@render side(faction.id)}</div>
+                {/if}
+                <div class="title">
+                    <div class="naming">
+                        <span class="name">{labelOf(faction.id)}</span>
+                        {#if session.bidding && (faction.hasBid || session.awaitsBid(faction.id))}
+                            <span class="aside caps">{faction.hasBid ? 'Bid in' : 'To bid'}</span>
+                        {/if}
+                        {@render asides?.(faction.id)}
+                    </div>
+                    {#if bidOnShow}<span class="aside">{bidOnShow}</span>{/if}
                 </div>
-            {:else if side}
-                <div class="score-area">{@render side(faction.id)}</div>
-            {/if}
-            <div class="title">
-                <div class="naming">
-                    <span class="name">{labelOf(faction.id)}</span>
-                    {#if session.bidding && (faction.hasBid || session.awaitsBid(faction.id))}
-                        <span class="aside caps">{faction.hasBid ? 'Bid in' : 'To bid'}</span>
-                    {/if}
-                    {@render asides?.(faction.id)}
-                </div>
-                {#if bidOnShow}<span class="aside">{bidOnShow}</span>{/if}
-            </div>
-            <div class="holdings">
-                <span class="slot hand" title="Cards in hand">
-                    <span
-                        class="fan"
-                        style:--back-width="{BACK.width}px"
-                        style:--back-height="{BACK.height}px"
-                        {@attach session.cardFlights.faction(faction.id)}
-                    >
-                        <svg
-                            class="empty"
-                            width={BACK.width}
-                            height={BACK.top + BACK.height}
-                            aria-hidden="true"
-                        >
-                            <path class="place" d={empty.fill}></path>
-                            <path class="edge" d={empty.stroke}></path>
-                        </svg>
-                        {#each FAN.slice(0, faction.handCount) as turn, index (index)}
-                            <span
-                                class="back"
-                                style:background={backs === 'tarot' ? tarotBackground() : undefined}
-                                style:rotate="{turn}deg"
-                                >{#if backs !== 'tarot'}<BackPicture look={backs} />{/if}</span
-                            >
-                        {/each}
-                        <span class="chip">{faction.handCount}</span>
-                    </span>
-                </span>
-                {#each stash.placed as pyramid (pyramid.size)}
-                    {@const count = stashCount(faction.id, pyramid.size)}
-                    <span class="slot" class:gone={count === 0} title="Pyramids in the stash">
+                <div class="holdings">
+                    <span class="slot hand" title="Cards in hand">
                         <span
-                            class="pyramid"
-                            style:translate="{(pyramid.box.x + pyramid.box.width / 2) *
-                                STASH_SCALE}px 0"
+                            class="fan"
+                            style:--back-width="{BACK.width}px"
+                            style:--back-height="{BACK.height}px"
+                            {@attach session.cardFlights.faction(faction.id)}
                         >
                             <svg
-                                width={pyramid.box.width * STASH_SCALE}
-                                height={stash.height * STASH_SCALE}
-                                viewBox="{pyramid.box.x} {stash.top} {pyramid.box
-                                    .width} {stash.height}"
+                                class="empty"
+                                width={BACK.width}
+                                height={BACK.top + BACK.height}
                                 aria-hidden="true"
                             >
-                                <image
-                                    href={pyramid.href}
-                                    x={pyramid.box.x}
-                                    y={pyramid.box.y}
-                                    width={pyramid.box.width}
-                                    height={pyramid.box.height}
-                                ></image>
+                                <path class="place" d={empty.fill}></path>
+                                <path class="edge" d={empty.stroke}></path>
                             </svg>
+                            {#each FAN.slice(0, faction.handCount) as turn, index (index)}
+                                <span
+                                    class="back"
+                                    style:background={backs === 'tarot'
+                                        ? tarotBackground()
+                                        : undefined}
+                                    style:rotate="{turn}deg"
+                                    >{#if backs !== 'tarot'}<BackPicture look={backs} />{/if}</span
+                                >
+                            {/each}
+                            <span class="chip">{faction.handCount}</span>
                         </span>
-                        <span
-                            class="chip"
-                            style:bottom="{tipHeight(pyramid.box, stash.top, stash.height) - 9}px"
-                            >{count}</span
-                        >
                     </span>
-                {/each}
-            </div>
-            {#if (target !== undefined && score !== undefined) || foot}
-                <div class="foot">
-                    {#if target !== undefined && score !== undefined}{@render track(
-                            score,
-                            target
-                        )}{/if}
-                    {@render foot?.(faction.id)}
+                    {#each stash.placed as pyramid (pyramid.size)}
+                        {@const count = stashCount(faction.id, pyramid.size)}
+                        <span class="slot" class:gone={count === 0} title="Pyramids in the stash">
+                            <span
+                                class="pyramid"
+                                style:translate="{(pyramid.box.x + pyramid.box.width / 2) *
+                                    STASH_SCALE}px 0"
+                            >
+                                <svg
+                                    width={pyramid.box.width * STASH_SCALE}
+                                    height={stash.height * STASH_SCALE}
+                                    viewBox="{pyramid.box.x} {stash.top} {pyramid.box
+                                        .width} {stash.height}"
+                                    aria-hidden="true"
+                                >
+                                    <image
+                                        href={pyramid.href}
+                                        x={pyramid.box.x}
+                                        y={pyramid.box.y}
+                                        width={pyramid.box.width}
+                                        height={pyramid.box.height}
+                                    ></image>
+                                </svg>
+                            </span>
+                            <span
+                                class="chip"
+                                style:bottom="{tipHeight(pyramid.box, stash.top, stash.height) -
+                                    9}px">{count}</span
+                            >
+                        </span>
+                    {/each}
                 </div>
-            {/if}
-        </div>
-    {/each}
-</div>
+                {#if (target !== undefined && score !== undefined) || foot}
+                    <div class="foot">
+                        {#if target !== undefined && score !== undefined}{@render track(
+                                score,
+                                target
+                            )}{/if}
+                        {@render foot?.(faction.id)}
+                    </div>
+                {/if}
+            </div>
+        {/each}
+    </div>
+{/if}
 
 <style>
     .players {

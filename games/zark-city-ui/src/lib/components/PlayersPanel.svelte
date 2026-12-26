@@ -6,6 +6,8 @@
 
     // One card per colour in turn order: its hand and its stash, and, in the score's place (the
     // game has none), the starting card it has still to lay.
+    let { onopen }: { onopen?: () => void } = $props()
+
     const session = getGameSession()
     const state = $derived(session.gameState)
     const factions = $derived(state.seats.map((factionId) => state.faction(factionId)))
@@ -13,6 +15,7 @@
 
 <PlayersPanel
     {factions}
+    {onopen}
     handLimit={HAND_LIMIT}
     stashCount={(factionId, size) => state.board.stash(factionId, size).length}
     labelOf={(factionId) => session.factionLabel(factionId)}
