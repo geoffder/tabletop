@@ -19,7 +19,7 @@
     // hand, its stash and its standing. A title adds what else a colour shows beside its name
     // and along the card's foot, and, in a game without a score, what stands in the score's
     // place (`side`), if anything. Given `onopen`, they are a phone's small cards instead, each
-    // calling it (PlayerStrip).
+    // calling it (PlayerStrip), with `mark` after the score.
     let {
         factions,
         handLimit,
@@ -34,6 +34,7 @@
         asides,
         foot,
         side,
+        mark,
         onopen
     }: {
         factions: readonly TableFaction[]
@@ -49,6 +50,7 @@
         asides?: Snippet<[number]>
         foot?: Snippet<[number]>
         side?: Snippet<[number]>
+        mark?: Snippet<[number]>
         onopen?: () => void
     } = $props()
 
@@ -126,6 +128,7 @@
         {isTurn}
         {isOut}
         {isAlert}
+        {mark}
         {onopen}
     />
 {:else}
