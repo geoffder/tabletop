@@ -310,5 +310,9 @@
     {
         "gameId": "mexica",
         "packageId": "mexica"
+    },
+    {
+        "gameId": "antiquity",
+        "packageId": "antiquity"
     }
 ]
