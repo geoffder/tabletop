@@ -74,6 +74,8 @@ import {
     overkill,
     takenCardOf,
     spaceKey,
+    SUIT_KINDS,
+    type SuitKind,
     suitOf,
     targetOf,
     theCard,
@@ -96,6 +98,7 @@ import {
     chosenMinion,
     chosenPartner,
     chosenPicks,
+    chosenSuit,
     chosenTarget,
     type DrawSelectionValues,
     DrawStageOrder,
@@ -307,7 +310,38 @@ export class GnosticaGameSession extends CardTableSession<
 
     // ---- The power being used ----
 
-    uses: PowerUse[] = $derived(this.canUsePower ? legalUses(this.turnState) : [])
+    private legal: PowerUse[] = $derived(this.canUsePower ? legalUses(this.turnState) : [])
+
+    // The suits the Magician's power could be used as now, one of which is chosen before anything
+    // else: from then on it is that suit's power, asked for in the same way.
+    usableSuits: ReadonlySet<PowerKind> = $derived.by(() =>
+        this.currentPower === PowerKind.Any
+            ? new Set(this.legal.flatMap((use) => suitOf(use) ?? []))
+            : new Set()
+    )
+
+    chosenSuit: SuitKind | undefined = $derived.by(() => {
+        const suit = chosenSuit(this.play.current)
+        if (suit !== undefined && this.usableSuits.has(suit)) return suit
+        return this.usableSuits.size === 1
+            ? SUIT_KINDS.find((only) => this.usableSuits.has(only))
+            : undefined
+    })
+
+    choosingSuit: boolean = $derived(this.usableSuits.size > 0 && this.chosenSuit === undefined)
+
+    chooseSuit(suit: SuitKind) {
+        if (this.choosing && this.usableSuits.has(suit)) this.play.set(withSuit({}, suit))
+    }
+
+    // The power as it is being used: the Magician's as the suit chosen for it.
+    powerInUse: PowerKind | undefined = $derived.by(() => this.chosenSuit ?? this.currentPower)
+
+    uses: PowerUse[] = $derived.by(() => {
+        if (this.choosingSuit) return []
+        const suit = this.chosenSuit
+        return suit === undefined ? this.legal : this.legal.filter((use) => suitOf(use) === suit)
+    })
 
     // The Chariot, Strength, Death and Sun offer their two powers one at a time; a first power
     // only legal as half of a combined use waits for the second to finish it.
@@ -323,7 +357,7 @@ export class GnosticaGameSession extends CardTableSession<
     // power held for the second (a half) is offered whichever minion uses it, and the second
     // finishes it whichever minion reaches.
     targetFirst: boolean = $derived(
-        this.autoMinions && this.currentPower !== undefined && TARGET_FIRST.has(this.currentPower)
+        this.autoMinions && this.powerInUse !== undefined && TARGET_FIRST.has(this.powerInUse)
     )
 
     // For a power offering its targets at once, the uses alike but for their minion, by the
@@ -1067,7 +1101,7 @@ export class GnosticaGameSession extends CardTableSession<
             return
         }
         if (this.minionChoices.includes(pieceId)) {
-            this.play.set(withMinion({}, pieceId, 'manual'))
+            this.play.set(withMinion(this.play.current, pieceId, 'manual'))
         }
     }
 
@@ -1398,7 +1432,10 @@ export class GnosticaGameSession extends CardTableSession<
             hasManualStagedSelection(this.pickSelection.current, PickStageOrder) ||
             hasManualStagedSelection(this.drawSelection.current, DrawStageOrder)
         if (chosen) {
-            this.play.set({})
+            // The Magician's suit is let go of last.
+            const used = withoutUse(this.play.current)
+            const usedOnly = !hasManualStagedSelection(this.play.current, PlayStageOrder.slice(1))
+            this.play.set(usedOnly ? {} : used)
             this.pickSelection.set({})
             this.drawSelection.set({})
         } else {

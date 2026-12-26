@@ -7,11 +7,13 @@ import {
     type StagedSelectionState
 } from '@tabletop/frontend-components'
 import type { Facing } from '@tabletop/gnostica'
+import type { SuitKind } from './useChoices.js'
 
-// A power's use, or an option on the board, chosen in stages: the minion acting, what it acts on
-// (a pyramid or a space), which of the things it could do there, and the way a pyramid of the
+// A power's use, or an option on the board, chosen in stages: the suit the Magician's power is used
+// as, the minion acting, what it acts on (a pyramid or a space), which of the things it could do there, and the way a pyramid of the
 // player's own is turned. An option needs only its target and a turn.
 export type PlaySelectionValues = {
+    suit: SuitKind
     minion: number
     // A card that could go to several spaces, picked before the space: the board then marks
     // only its spaces.
@@ -31,6 +33,7 @@ export type PlaySelectionValues = {
 export type PlaySelection = StagedSelectionState<PlaySelectionValues>
 
 export const PlayStageOrder = [
+    'suit',
     'minion',
     'card',
     'target',
@@ -43,6 +46,19 @@ export const PlayStageOrder = [
 type MissingPlayStages = Exclude<keyof PlaySelectionValues, (typeof PlayStageOrder)[number]>
 const playStageCoverage: MissingPlayStages extends never ? true : never = true
 void playStageCoverage
+
+export function chosenSuit(selection: PlaySelection): SuitKind | undefined {
+    return getStagedSelectionValue<PlaySelectionValues, 'suit'>(selection, 'suit')
+}
+
+export function withSuit(selection: PlaySelection, suit: SuitKind): PlaySelection {
+    return setStagedSelectionValue(selection, PlayStageOrder, 'suit', suit, 'manual')
+}
+
+// Only the suit chosen, whatever was chosen after it let go.
+export function withoutUse(selection: PlaySelection): PlaySelection {
+    return clearStagedSelectionAtOrAfter(selection, PlayStageOrder, 'minion')
+}
 
 export function chosenMinion(selection: PlaySelection): number | undefined {
     return getStagedSelectionValue<PlaySelectionValues, 'minion'>(selection, 'minion')

@@ -289,8 +289,11 @@ export function withFacing(use: PowerUse, facing: Facing): PowerUse {
     }
 }
 
+export const SUIT_KINDS = [PowerKind.Cup, PowerKind.Rod, PowerKind.Disc, PowerKind.Sword] as const
+export type SuitKind = (typeof SUIT_KINDS)[number]
+
 // The suit a use is recorded under for the Star Wheel, if any.
-export function suitOf(use: PowerUse): PowerKind | undefined {
+export function suitOf(use: PowerUse): SuitKind | undefined {
     switch (use.kind) {
         case UseKind.CreatePyramid:
         case UseKind.CreateTerritory:
