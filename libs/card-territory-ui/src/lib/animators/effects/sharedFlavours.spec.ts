@@ -51,6 +51,15 @@ const DRAWN: Record<string, DrawnEffect> = {
         stood: false,
         when: 0.5
     }),
+    'a disc tossed where a card leaves': pentacle({
+        at: to,
+        from: at,
+        outline: card,
+        height: 40,
+        stood: false,
+        replaces: true,
+        when: 0.8
+    }),
     'a disc tossed under pyramids': pentacle({
         at: to,
         from: at,

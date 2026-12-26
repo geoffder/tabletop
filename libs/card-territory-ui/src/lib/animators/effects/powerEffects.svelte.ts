@@ -113,6 +113,12 @@ export function leadOf(effect: PowerEffect | undefined): number {
     return effect ? (drawnOf(effect).lead ?? 0) : 0
 }
 
+// How much later a card that takes another's place sets off for an effect: a disc comes down between
+// the two.
+export function holdOf(effect: PowerEffect | undefined): number {
+    return effect ? (drawnOf(effect).hold ?? 0) : 0
+}
+
 // A shard of a shattered pyramid, or a chip off a struck one: its points round its own middle,
 // and where that middle starts.
 export type Shard = { key: number; points: string; fill: string; x: number; y: number }

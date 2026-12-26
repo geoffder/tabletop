@@ -31,11 +31,13 @@ export type LayBack = (
 ) => void
 
 // A flavour: its inks, and how they are drawn at each moment, in plain shapes without filters
-// (docs/phone-rendering.md). The board waits `lead` before it moves.
+// (docs/phone-rendering.md). The board waits `lead` before it moves, and a card that takes the place
+// of another sets off `hold` later than it would.
 export type DrawnEffect = {
     kind: 'drawn'
     length: number
     lead?: number
+    hold?: number
     // Its shapes, in the order they are drawn: those from `backsAt` on over its card backs.
     inks: readonly Ink[]
     backsAt?: number

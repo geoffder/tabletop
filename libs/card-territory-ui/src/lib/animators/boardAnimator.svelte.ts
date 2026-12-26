@@ -20,7 +20,7 @@ import { type SpotOf, tallShape } from './cardFlights.svelte.js'
 import { PYRAMID_BASE, PYRAMID_HEIGHT, type PyramidPose } from '../board/pyramid.js'
 import type { DrawnEffect } from './effects/drawnEffect.js'
 import { VICTORY_FADE } from './effects/victoryEffects.js'
-import { type Outline, leadOf, PowerEffects } from './effects/powerEffects.svelte.js'
+import { type Outline, holdOf, leadOf, PowerEffects } from './effects/powerEffects.svelte.js'
 import { turningCard } from './cardTurn.js'
 import { coinsStirred, type CardChange, type PieceSlide } from './coinsStirred.js'
 import { paintPyramid } from './paintPyramid.js'
@@ -438,7 +438,14 @@ export class BoardAnimator {
         const landings = new Map<number, number>()
         // When each card flying off the board to the discard pile lands there.
         const toPile = new Map<number, number>()
-        const flown = this.flyCards(timeline, flights, hovering, landings, toPile)
+        const flown = this.flyCards(
+            timeline,
+            flights,
+            hovering,
+            landings,
+            toPile,
+            holdOf(power?.effect)
+        )
         const slipped = new Set<string>()
         overs.forEach(({ territory, was }, index) => {
             const pieces = hovering.get(spaceKeyOf(territory)) ?? []
@@ -793,7 +800,8 @@ export class BoardAnimator {
         flights: CardFlight[],
         hovering: Map<string, { placed: PlacedPiece; was: PlacedPiece }[]>,
         landings: Map<number, number>,
-        toPile: Map<number, number>
+        toPile: Map<number, number>,
+        hold: number
     ): Set<number> {
         const flown = new Set<number>()
         const places = this.session.cardFlights
@@ -806,7 +814,7 @@ export class BoardAnimator {
         }
         for (const flight of flights) {
             if (hovering.has(spaceKeyOf(flight.territory))) continue
-            const at = flight.arriving && leaving ? 0.12 : 0
+            const at = flight.arriving && leaving ? 0.12 + hold : 0
             const flyer = places.fly(timeline, String(flight.cardId), flight.from, flight.to, {
                 at,
                 time: FLY,
