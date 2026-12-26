@@ -74,7 +74,7 @@ const RESTRICTION_NAMES: Record<keyof Restrictions, string> = {
     onCard: 'Only a pyramid on a card, not in the wasteland, may use it.',
     population: 'It must keep to the limit of three pyramids in a space.',
     handLimit: 'It cannot take your hand past six cards.',
-    standUp: 'The pyramid that used it stands up when the turn ends.'
+    standUp: 'The pyramid that used it stands up once the power is done.'
 }
 
 export const RESTRICTIONS: readonly (keyof Restrictions)[] = [

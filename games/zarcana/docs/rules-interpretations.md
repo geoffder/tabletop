@@ -30,7 +30,7 @@ Rules base: Looney Labs' current _Zarcana_ rulebook by John Cooper (`ZarcanaRule
 
 ## Restrictions
 
-The rulebook's icons, per card: upright only, lying only, on a card only, the limit of three pyramids per space, the hand limit of six, and the minion standing up once the power is used. The stand-up icon takes effect as soon as the card's power is finished, not at the end of a turn the High Priestess has extended (our reading). A limit restricts the power's use: a draw of three with four cards in hand draws two. Only the Star ignores the hand limit, and nothing makes a player discard down to six.
+The rulebook's icons, per card: upright only, lying only, on a card only, the limit of three pyramids per space, the hand limit of six, and the minion standing up once the power is used. The stand-up icon takes effect as soon as the card's power is finished, not at the end of a turn the High Priestess has extended (our reading: the icon says "when the turn ends", but the rods power itself says to move the piece "and stand it up"). A limit restricts the power's use: a draw of three with four cards in hand draws two. Only the Star ignores the hand limit, and nothing makes a player discard down to six.
 
 ## Targets
 
@@ -48,7 +48,7 @@ The rulebook's icons, per card: upright only, lying only, on a card only, the li
 
 - **Fool:** the top card of the draw pile is turned over and played as from the hand (royalty not wild), then discarded; twice.
 - **Magician:** wild.
-- **High Priestess** (hand limit): draw up to two, then take another whole turn. The card that gave it cannot be used again in that turn (Zarf): not activated, nor played again should it be shuffled back in and drawn.
+- **High Priestess** (hand limit): draw up to two, then take another whole turn. The card that gave it cannot be used again in that turn (Zarf): not activated, nor played again should it be shuffled back in and drawn. It may still be one of a pair discarded for a wild power, which does not use it (the user's choice).
 - **Empress** (upright): a cup ignoring the limit of three, usable from the wasteland.
 - **Emperor** (hand limit): a sword attack; when it attacks another colour's pyramid, the attacker may demand up to three cards, no more than their hand has room for. The player attacked chooses which (the user's choice), and hands over as many as they hold up to the demand.
 - **Hierophant** (stands up): the targeted pyramid of another colour is replaced by one of yours of its size or smaller, upright, whatever the sizes (Zarf). It cannot attack a card.
