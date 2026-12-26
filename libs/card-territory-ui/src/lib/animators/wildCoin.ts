@@ -30,12 +30,14 @@ export const settling = (u: number, past: number) =>
 // A coin seen edge on still shows its edge.
 const turned = (u: number) => Math.max(0.07, Math.abs(Math.cos(Math.PI * u)))
 
-// Rolls once round to the middle as it grows, and rocks upright.
+// Rolls once round to the middle, and rocks upright. It grows only as fast as it leaves the corner,
+// so it never reaches further past the card's edge, which may lie along the screen's.
 export function openingPose(home: CoinHome, u: number): CoinPose {
-    const left = 1 - easeInOut(Math.min(1, u / 0.72))
-    const size = mix(home.size, 1, settling(Math.min(1, u / 0.86), 0.9))
+    const rolled = easeInOut(Math.min(1, u / 0.78))
+    const swell = u > 0.7 ? 0.05 * Math.sin((Math.PI * (u - 0.7)) / 0.3) : 0
+    const size = mix(home.size, 1, rolled) + swell
     return {
-        at: { x: home.at.x * left, y: home.at.y * left },
+        at: { x: home.at.x * (1 - rolled), y: home.at.y * (1 - rolled) },
         wide: size,
         tall: size,
         turn: 360 * (settling(u, 0.8) - 1)
