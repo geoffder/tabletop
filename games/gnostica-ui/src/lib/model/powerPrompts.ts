@@ -1,12 +1,10 @@
 import { PowerKind, type PowerUse, UseKind } from '@tabletop/gnostica'
 import {
-    anySuitPrompt,
     GENERIC_PROMPTS as GENERIC,
     type PowerPrompts,
     SHARED_PROMPTS,
     withMinionFirst
 } from '@tabletop/card-territory-ui'
-import { suitOf } from './useChoices.js'
 
 // What the action panel asks at each stage of Gnostica's powers: the shared words for deeds
 // other titles share (SHARED_PROMPTS), and Gnostica's own in the same voice.
@@ -21,7 +19,8 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
     [PowerKind.Rod]: SHARED_PROMPTS.move,
     [PowerKind.Disc]: SHARED_PROMPTS.grow,
     [PowerKind.Sword]: SHARED_PROMPTS.attack,
-    [PowerKind.Any]: SHARED_PROMPTS.any,
+    // The Magician's power is asked for as the suit chosen for it.
+    [PowerKind.Any]: GENERIC,
     [PowerKind.OrientMinion]: { ...GENERIC, target: 'turn a minion' },
     // The Devil, Hierophant, Hermit, Justice and the Hanged Man: a minion only lends its reach,
     // so with every minion's targets offered at once they say what reaches them.
@@ -48,13 +47,6 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
     [PowerKind.Copy]: SHARED_PROMPTS.copy
 }
 
-const SUIT_NAMES: readonly (readonly [PowerKind, string])[] = [
-    [PowerKind.Cup, 'cup'],
-    [PowerKind.Rod, 'rod'],
-    [PowerKind.Disc, 'disc'],
-    [PowerKind.Sword, 'sword']
-]
-
 // The prompts for a power, for its targets offered at once or after the minion is chosen, asking
 // only for what `uses` offers.
 export function promptsFor(
@@ -63,11 +55,6 @@ export function promptsFor(
     uses: readonly PowerUse[]
 ): PowerPrompts {
     const prompts = withMinionFirst(POWER_PROMPTS[kind], minionFirst)
-    if (kind === PowerKind.Any) {
-        const suits = new Set(uses.map(suitOf))
-        const named = SUIT_NAMES.filter(([suit]) => suits.has(suit)).map(([, name]) => name)
-        return { ...prompts, target: anySuitPrompt(named) }
-    }
     const lays = uses.some((use) => use.kind === UseKind.CreateTerritory)
     return kind === PowerKind.Cup && !lays ? { ...prompts, target: 'add a pyramid' } : prompts
 }

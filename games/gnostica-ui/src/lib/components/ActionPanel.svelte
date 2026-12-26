@@ -15,7 +15,7 @@
     import { coinFace } from '$lib/board/cardFaces.js'
     import { howPrompt, promptsFor } from '$lib/model/powerPrompts.js'
     import { ASK, boardPrompt, CHOOSE, type Marked, orCard } from '@tabletop/card-territory-ui'
-    import { ChoiceButtons, PowerCoin, PromptPanel } from '@tabletop/card-territory-ui'
+    import { ChoiceButtons, PowerCoin, PromptPanel, SuitCoins } from '@tabletop/card-territory-ui'
     import GameEnd from './GameEnd.svelte'
     import { pyramidColor } from '$lib/board/placement.js'
     import type { PyramidColor } from '@tabletop/card-territory-ui'
@@ -115,6 +115,10 @@
     <button type="button" class="inline" class:quiet {onclick}>{label}</button>
 {/snippet}
 
+{#snippet skip()}
+    {@render button('Skip', () => session.skipPower(), true)}
+{/snippet}
+
 {#snippet noUndo()}
     <em class="note">(can't be undone)</em>
 {/snippet}
@@ -181,7 +185,12 @@
             >
         {/if}
     {:else if machineState === MachineState.UsingPowers && step}
-        {@const asks = promptsFor(step.step.kind, !session.targetFirst, session.offeredUses)}
+        {@const asks = promptsFor(
+            session.powerInUse ?? step.step.kind,
+            !session.targetFirst,
+            session.offeredUses
+        )}
+        {@const skipping = session.canSkip && !game.currentTurn().moonSpace}
         {@const how = howPrompt(
             asks,
             session.listedChoices.flatMap((choice) => choice.use ?? [])
@@ -189,9 +198,13 @@
         <span class="step">
             {#if stepCard !== undefined}<strong class="name">{cardName(stepCard)}</strong
                 >{:else}<strong class="name">Star Wheel</strong>{/if}
-            <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
-                ><PowerCoin kind={coinFace(step.step)} /></svg
-            >
+            {#if session.usableSuits.size > 0}
+                <SuitCoins suits={session.suitOptions} skip={skipping ? skip : undefined} />
+            {:else}
+                <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
+                    ><PowerCoin kind={coinFace(step.step)} /></svg
+                >
+            {/if}
             <!-- While a choice made is sent and plays out, and taps go unheard, only the
                      power's name: its prompt and choices would flash up and go again. -->
             {#if !session.choosing}
@@ -205,6 +218,8 @@
                 {#if session.picks.length > 0}{@render button(`Take ${session.picks.length}`, () =>
                         session.recall()
                     )}{/if}
+            {:else if session.choosingSuit}
+                use it as which suit?
             {:else if session.uses.length === 0}
                 nothing it can do here
             {:else if session.selectedHalf}
@@ -266,7 +281,6 @@
             !session.awaitingCredit &&
             !session.facingFor &&
             (session.listedChoices.length > 0 || session.deckAction === 'lay')}
-        {@const skipping = session.canSkip && !game.currentTurn().moonSpace}
         {#if session.choosing && (listing || skipping)}
             <span class="choices">
                 {#if listing}
@@ -292,7 +306,7 @@
                     {/if}
                 {/if}
                 {#if skipping}
-                    {@render button('Skip', () => session.skipPower(), true)}
+                    <span class:wide-only={session.usableSuits.size > 0}>{@render skip()}</span>
                 {/if}
             </span>
         {/if}

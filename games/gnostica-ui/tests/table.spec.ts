@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 test.use({ reducedMotion: 'reduce' })
@@ -36,4 +37,42 @@ test('a challenge won marks the territories that won it', async ({ page }) => {
     await page.getByRole('button', { name: 'End turn', exact: true }).click()
     await expect(page.locator('.panel')).toContainText('Alice won')
     await expect(page.locator('.space-mark.won')).toHaveCount(3)
+})
+
+test("the Magician's power is used as the suit chosen for it, and only that suit", async ({
+    page
+}) => {
+    const file = new URL('../src/scenarios/middle-game.json', import.meta.url)
+    const position = JSON.parse(readFileSync(file, 'utf8'))
+    const [mine, theirs] = position.state.factions
+    const MAGICIAN = 1
+    theirs.hand[theirs.hand.indexOf(MAGICIAN)] = mine.hand[0]
+    mine.hand[0] = MAGICIAN
+    await page.goto('/', { waitUntil: 'networkidle' })
+    await page.getByLabel('Scenario file').setInputFiles({
+        name: 'position.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(position))
+    })
+    const panel = page.locator('.panel')
+    const suit = (name: string) => panel.getByRole('button', { name })
+    const minion = page.locator('[aria-label="Pyramid 0"]')
+    await page.locator('.fan .hit[aria-label="The Magician"]').click()
+    await expect(panel).toContainText('use it as which suit?')
+    await expect(minion).toHaveAttribute('aria-disabled', 'true')
+
+    await suit('Disc').click()
+    await minion.dispatchEvent('click')
+    await expect(panel).toContainText('grow')
+    // Another suit may be taken instead.
+    await suit('Cup').click()
+    await expect(suit('Cup')).toHaveAttribute('aria-pressed', 'true')
+    await expect(panel).toContainText('choose a minion')
+
+    // Undo steps back to choosing a suit, then puts the card down.
+    const undo = page.getByRole('button', { name: 'UNDO', exact: true })
+    await undo.click()
+    await expect(panel).toContainText('use it as which suit?')
+    await undo.click()
+    await expect(panel).toContainText('Play or activate a card')
 })

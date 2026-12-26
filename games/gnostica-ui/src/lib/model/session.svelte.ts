@@ -59,6 +59,7 @@ import {
     type PowerShow,
     type PyramidColor,
     spacesWon,
+    type SuitOption,
     type TableBoard,
     type TwoLegStop
 } from '@tabletop/card-territory-ui'
@@ -112,6 +113,8 @@ import {
     withCard,
     withCredit,
     withoutCard,
+    withoutUse,
+    withSuit,
     withFinish,
     withMinion,
     withPartner,
@@ -145,9 +148,16 @@ const TARGET_FIRST: ReadonlySet<PowerKind> = new Set([
     PowerKind.Cup,
     PowerKind.Rod,
     PowerKind.Disc,
-    PowerKind.Sword,
-    PowerKind.Any
+    PowerKind.Sword
 ])
+
+// The coin of each suit the Magician's power could be used as, and what it would do.
+const SUIT_COINS: Record<SuitKind, Pick<SuitOption, 'face' | 'name'>> = {
+    [PowerKind.Cup]: { face: 'cup', name: 'Cup: add a pyramid or territory' },
+    [PowerKind.Rod]: { face: 'rod', name: 'Rod: move or push' },
+    [PowerKind.Disc]: { face: 'disc', name: 'Disc: grow' },
+    [PowerKind.Sword]: { face: 'sword', name: 'Sword: attack' }
+}
 
 // A use with its minions left out, to find the uses that differ only in which minion acts. A
 // Chariot's turn between its rods goes too: it shows in where the pyramid ends, and the pyramid
@@ -330,8 +340,18 @@ export class GnosticaGameSession extends CardTableSession<
 
     choosingSuit: boolean = $derived(this.usableSuits.size > 0 && this.chosenSuit === undefined)
 
-    chooseSuit(suit: SuitKind) {
+    private chooseSuit(suit: SuitKind) {
         if (this.choosing && this.usableSuits.has(suit)) this.play.set(withSuit({}, suit))
+    }
+
+    override get suitOptions(): SuitOption[] {
+        if (this.usableSuits.size === 0) return []
+        return SUIT_KINDS.map((suit) => ({
+            ...SUIT_COINS[suit],
+            usable: this.usableSuits.has(suit),
+            chosen: this.chosenSuit === suit,
+            choose: () => this.chooseSuit(suit)
+        }))
     }
 
     // The power as it is being used: the Magician's as the suit chosen for it.
@@ -1433,9 +1453,9 @@ export class GnosticaGameSession extends CardTableSession<
             hasManualStagedSelection(this.drawSelection.current, DrawStageOrder)
         if (chosen) {
             // The Magician's suit is let go of last.
-            const used = withoutUse(this.play.current)
-            const usedOnly = !hasManualStagedSelection(this.play.current, PlayStageOrder.slice(1))
-            this.play.set(usedOnly ? {} : used)
+            const { suit: _suit, ...used } = this.play.current
+            const using = hasManualStagedSelection(used, PlayStageOrder)
+            this.play.set(using ? withoutUse(this.play.current) : {})
             this.pickSelection.set({})
             this.drawSelection.set({})
         } else {

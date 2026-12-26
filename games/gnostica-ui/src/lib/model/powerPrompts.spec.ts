@@ -93,10 +93,7 @@ describe('a power that acts on a minion or on what it targets', () => {
 })
 
 describe('a power that could be used several ways', () => {
-    const grow: PowerUse = { kind: UseKind.GrowPyramid, minionIds: [0], pieceId: 0 }
-
     it('names only the ways on offer', () => {
-        expect(promptsFor(PowerKind.Any, false, [grow]).target).toBe('use a disc')
         expect(promptsFor(PowerKind.Cup, false, []).target).toBe('add a pyramid')
     })
 
