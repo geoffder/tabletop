@@ -82,4 +82,33 @@
             background: #ffffff;
         }
     }
+
+    /* On the stone table, a basalt slab like the zoom box and the history bar, its mark pale;
+       pressed, the mark is filled pale. */
+    :global(.minoa-table[data-minoa-panels='stone']) .toggle {
+        height: 34px;
+        min-width: 38px;
+        padding: 4px 6px 7px;
+        border-radius: 8px;
+        background: linear-gradient(#5d5d64, #45454b);
+        box-shadow:
+            inset 0 -4px 0 #2e2e33,
+            0 2px 4px rgb(30 30 35 / 0.3);
+        color: #c9c5bd;
+    }
+
+    :global(.minoa-table[data-minoa-panels='stone']) .toggle[aria-pressed='true'] {
+        color: #2e2e33;
+    }
+
+    :global(.minoa-table[data-minoa-panels='stone']) .toggle[aria-pressed='true'] .glyph {
+        border-color: #f2efe8;
+        background: #f2efe8;
+    }
+
+    @media (hover: hover) {
+        :global(.minoa-table[data-minoa-panels='stone']) .toggle:hover {
+            background: linear-gradient(#6a6a72, #50505a);
+        }
+    }
 </style>

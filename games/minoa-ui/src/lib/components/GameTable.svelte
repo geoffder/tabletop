@@ -210,11 +210,11 @@
                 {/snippet}
                 {#snippet chat()}
                     <GameChat
-                        timeColor="text-gray-500"
+                        timeColor="text-(--minoa-card-quiet)"
                         messageTextColor="text-(--minoa-ink)"
                         composerTextColor="text-(--minoa-ink)"
                         messageHoverColor="hover:bg-(--minoa-panel-hover)"
-                        bgColor="bg-(--minoa-panel)"
+                        bgColor={stone ? 'minoa-basin' : 'bg-(--minoa-panel)'}
                         inputBgColor="bg-(--minoa-panel)"
                         inputBorderColor="border-(--minoa-panel-edge)"
                         borderColor="border-(--minoa-panel-edge)"

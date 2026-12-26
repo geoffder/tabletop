@@ -1,5 +1,6 @@
 <script lang="ts">
     import { INNER_LINES, StickColor } from '@tabletop/minoa'
+    import { GameResult } from '@tabletop/common'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import HistoryEntryLine from './HistoryEntryLine.svelte'
     import { holdTallest } from './holdTallest.js'
@@ -25,10 +26,22 @@
     const prompting = $derived(session.canPlace && (choices.gate || choices.wall))
     const myColor = $derived(session.myColor as StickColor | undefined)
 
-    // The player whose turn it is, for the water you place with.
-    const turnId = $derived(session.gameState.activePlayerIds[0])
-    const turnSticks = $derived(
-        turnId === undefined ? undefined : session.gameState.sticksOf(turnId).toLowerCase()
+    // The water in the basin: yours on your turn, in your colour even as it drains after your
+    // move; at the end, the winner's, none on a draw.
+    const winner = $derived(
+        session.gameState.result === GameResult.Win
+            ? session.gameState.winningPlayerIds[0]
+            : undefined
+    )
+    const flood = $derived.by(() => {
+        if (ended) return winner === undefined ? undefined : session.gameState.sticksOf(winner)
+        return prompting ? myColor : undefined
+    })
+    const waterColor = $derived(
+        (ended && winner !== undefined
+            ? session.gameState.sticksOf(winner)
+            : myColor
+        )?.toLowerCase()
     )
 
     // A frieze of running spirals along the fresco panel's top, inside its rim.
@@ -73,9 +86,9 @@
 <!-- One row: the last move while you wait, the pieces you may place on your turn. -->
 <div
     class="panel {style}"
-    class:flooded={prompting}
-    style:--water-light={turnSticks && `var(--minoa-water-${turnSticks}-light)`}
-    style:--water-deep={turnSticks && `var(--minoa-water-${turnSticks}-deep)`}
+    class:flooded={flood !== undefined}
+    style:--water-light={waterColor && `var(--minoa-water-${waterColor}-light)`}
+    style:--water-deep={waterColor && `var(--minoa-water-${waterColor}-deep)`}
     {@attach holdTallest}
     bind:clientWidth={width}
     bind:clientHeight={height}
@@ -129,7 +142,7 @@
                 <g clip-path="url(#{uid}-wet)">
                     <g
                         class="water-body"
-                        style:transform="translateY({prompting
+                        style:transform="translateY({flood !== undefined
                             ? INSET + RIM.wall + WATER.below
                             : height + WATER.ripple * 2}px)"
                     >
@@ -181,6 +194,8 @@
     /* The basin, built as the player cards are. */
     .panel.basin {
         --rim: var(--minoa-basalt);
+        /* Quiet text dark enough to read on the earth and on any player's water, as the cards'. */
+        --minoa-ink-quiet: #433f3a;
         min-height: 64px;
         padding: 12px 20px 16px;
         box-shadow: 0 2px 6px rgb(30 30 35 / 0.25);

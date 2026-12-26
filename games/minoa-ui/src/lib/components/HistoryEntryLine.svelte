@@ -3,7 +3,7 @@
     import type { HistoryEntry } from '$lib/history/historyEntries.js'
     import { entrySegments } from '$lib/history/entryText.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import StickIcon from './StickIcon.svelte'
+    import LookIcon from './LookIcon.svelte'
 
     let { entry, brief = false }: { entry: HistoryEntry; brief?: boolean } = $props()
 
@@ -25,11 +25,11 @@
     <span
         ><span class="font-semibold">{name}</span
         >{#each segments as segment, index (index)}{#if segment.kind === 'text'}{segment.text}{:else if segment.kind === 'stick'}<span
-                    class="icon"><StickIcon color={segment.color} size={10} /></span
+                    class="icon"><LookIcon color={segment.color} size={26} /></span
                 >{:else if segment.kind === 'playerStick'}<span class="icon"
-                    ><StickIcon
+                    ><LookIcon
                         color={session.gameState.sticksOf(segment.playerId)}
-                        size={10}
+                        size={26}
                     /></span
                 >{:else if segment.kind === 'player'}<span class="font-semibold"
                     >{session.getPlayerName(segment.playerId)}</span
@@ -42,7 +42,7 @@
     .icon {
         display: inline-flex;
         vertical-align: middle;
-        margin: 0 1px;
+        margin: 0 3px;
     }
 
     .line {
