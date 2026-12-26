@@ -240,14 +240,39 @@
         margin-top: auto;
     }
 
+    /* The turn row in two in the column's width: whose turn, then the controls under it at the
+       right, so Restart turn comes and goes at their left without moving Undo or Redo, and a long
+       name never pushes them out. */
     .beside-header :global(> div) {
-        height: 32px;
+        height: auto;
+        flex-wrap: wrap;
+        row-gap: 0;
         padding-inline: 4px;
+    }
+
+    .beside-header :global(> div > :first-child) {
+        flex-basis: 100%;
+        min-height: 24px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .beside-header :global(> div > :last-child) {
+        margin-left: auto;
     }
 
     .beside-header :global(.header-grid) {
         font-size: 14px;
         white-space: nowrap;
+    }
+
+    .beside-header :global(.reversals) {
+        font-size: 14px;
+    }
+
+    .beside-header :global(.reversals button) {
+        padding: 0.125rem 0.3rem;
+        letter-spacing: 0.08em;
     }
 
     .beside :global(.action-card) {
