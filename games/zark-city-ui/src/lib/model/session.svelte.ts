@@ -21,6 +21,7 @@ import {
     type CardPool,
     type DeckAction,
     type FacingChoice,
+    type HistoryRules,
     type InPlay,
     type PowerScene,
     type PowerShow,
@@ -58,7 +59,8 @@ import {
     type ZarkCityProjectedState
 } from '@tabletop/zark-city'
 import { powerShowOf } from '$lib/board/powerShow.js'
-import { describeAction } from '$lib/history/describe.js'
+import { describeAction, describeMove } from '$lib/history/describe.js'
+import { zarkCityHistory } from '$lib/history/historyEntries.js'
 
 // What the player is part way through choosing: cards picked from the hand, a pyramid of theirs,
 // a card to fly from, or an attack's target.
@@ -115,6 +117,14 @@ export class ZarkCityGameSession extends CardTableSession<
 
     protected describeAction(action: GameAction): string | undefined {
         return describeAction(action, (factionId) => this.factionLabel(factionId))
+    }
+
+    get historyRules(): HistoryRules {
+        return zarkCityHistory(this.gameState.turn?.factionId)
+    }
+
+    moveWords(action: GameAction): string {
+        return describeMove(action)
     }
 
     canBid = $derived(this.canAct(ActionType.Bid))

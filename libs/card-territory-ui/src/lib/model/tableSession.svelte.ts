@@ -37,6 +37,8 @@ import { LayoutMemory } from '../board/placement.js'
 import { boardView, type BoardView } from '../board/view.js'
 import { coinLook } from '../board/coinLook.svelte.js'
 import { minimalLook } from '../board/minimalLook.svelte.js'
+import type { HistoryRules } from '../history/historyEntries.js'
+import { type TurnRestart, turnRestart } from '../history/turnRestart.js'
 import { arranged, loadHandOrder, saveHandOrder } from './handOrder.js'
 import { placeBoard } from '../board/boardPlacement.js'
 import {
@@ -884,6 +886,34 @@ export abstract class CardTableSession<
         this.putDownOnUndo = true
         void this.undoCommittedAction(this.cardTaken)
         return true
+    }
+
+    // ---- Taking a turn back ----
+
+    // What makes a turn, as the title's history lists them.
+    abstract get historyRules(): HistoryRules
+    // What a player's action did, in the history's words after their name, for the Undo and Redo
+    // lists: said of every kind a player takes, those the history skips included.
+    abstract moveWords(action: GameAction): string
+    // The coins of the powers it used.
+    moveCoins(_action: GameAction): CoinFace[] {
+        return []
+    }
+
+    // The turn Restart turn takes back, if it would take back more than Undo.
+    turnRestart: TurnRestart | undefined = $derived.by(() => {
+        if (this.isViewingHistory) return undefined
+        const reach = this.actions.length - this.undoableActions({ stopAtReveal: false }).length
+        return turnRestart(this.actions, reach, this.undoableAction, this.historyRules)
+    })
+
+    // Back to before the turn's first move, a card played for it back in the hand.
+    async restartTurn() {
+        const target = this.turnRestart?.target
+        if (target === undefined || this.busy) return
+        this.clearPlay()
+        this.putDownOnUndo = true
+        await this.undoCommittedAction(target)
     }
 
     // ---- What the title tells the shared board ----

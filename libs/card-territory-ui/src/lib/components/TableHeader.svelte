@@ -5,9 +5,10 @@
     import { PlayerName } from '@tabletop/frontend-components'
     import { ms } from '../animators/tempo.js'
     import { getTableSession } from '../model/tableContext.svelte.js'
+    import ReversalControls from './ReversalControls.svelte'
 
-    // The turn header over the board: whose turn it is, or whose bids the game waits on, Undo, and the title's rules summary
-    // in a popover.
+    // The turn header over the board: whose turn it is, or whose bids the game waits on, the ways
+    // back (ReversalControls), and the title's rules summary in a popover.
     let { guide }: { guide: Snippet } = $props()
 
     const session = getTableSession()
@@ -30,7 +31,9 @@
     id={headerId}
     class="relative mx-2 flex h-[44px] items-center justify-between border-b border-(--ct-panel-rule) px-4 tracking-[0.08em] text-(--ct-table-ink) max-sm:h-[30px] max-sm:px-1"
 >
-    <div class="header-grid grid min-w-0 text-[18px] max-sm:text-[14px]">
+    <div
+        class="header-grid grid min-w-0 overflow-x-clip text-[18px] whitespace-nowrap max-sm:text-[14px]"
+    >
         {#if session.isViewingHistory}
             <div in:fade={{ duration: ms(200) }} out:fade={{ duration: ms(120) }}>HISTORY</div>
         {:else if session.gameState.result}
@@ -75,14 +78,8 @@
         {/if}
     </div>
 
-    <div class="flex items-center gap-x-2">
-        <div class="header-grid grid text-[18px] max-sm:text-[14px]">
-            {#if session.hasLocalSelection || session.undoableAction}
-                <button type="button" onclick={() => session.undo()} class="header-button"
-                    >UNDO</button
-                >
-            {/if}
-        </div>
+    <div class="flex shrink-0 items-center gap-x-2 max-sm:gap-x-1">
+        <ReversalControls />
         <button
             type="button"
             id={guideId}
@@ -144,22 +141,5 @@
 
     .guide-button .dot {
         fill: var(--ct-table-ink);
-    }
-
-    .header-button {
-        border-radius: 0.5rem;
-        padding: 0.25rem 0.5rem;
-    }
-
-    @media (hover: hover) {
-        .header-button:hover {
-            background: rgb(239 230 208 / 0.1);
-        }
-    }
-
-    @media (max-width: 639px) {
-        .header-button {
-            padding: 0.125rem 0.375rem;
-        }
     }
 </style>

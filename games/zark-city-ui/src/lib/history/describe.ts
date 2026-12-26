@@ -64,3 +64,10 @@ export function describeStep(action: GameAction): string | undefined {
     }
     return undefined
 }
+
+// What a player's action did, for the Undo and Redo lists, which name every kind, a bid still
+// sealed among them.
+export function describeMove(action: GameAction): string {
+    if (isBid(action)) return `bid ${cardName(action.cardId)}`
+    return describeStep(action) ?? 'took an action'
+}

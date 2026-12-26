@@ -24,6 +24,7 @@ import {
     isReorient,
     isRevealBids,
     isScoreGame,
+    isSkipPower,
     isStart,
     isTurnOverCard,
     isUsePower,
@@ -33,8 +34,6 @@ import {
     UseKind,
     type UseResult
 } from '@tabletop/zarcana'
-
-const PIECES = { factionOf: STOCK.factionOf, sizeOf: STOCK.sizeOf }
 
 // The bids turned up, and the colours tied for first with them if any were.
 export function bidsShownBy(action: GameAction): BidsShown | undefined {
@@ -142,7 +141,7 @@ function describeOwnStep(action: GameAction, names: Describer): string | undefin
         const [only, ...more] = action.facings
         if (only && more.length === 0) {
             return DID.turned(
-                pieceWords(only.pieceId, action.factionId, names, PIECES),
+                pieceWords(only.pieceId, action.factionId, names, STOCK),
                 facingWords(only.facing, names)
             )
         }
@@ -169,7 +168,7 @@ function describeUse(
     actor: number,
     names: Describer
 ): string {
-    const piece = (pieceId: number) => pieceWords(pieceId, actor, names, PIECES)
+    const piece = (pieceId: number) => pieceWords(pieceId, actor, names, STOCK)
     // Pyramids taken off besides the one the words name.
     const named = 'pieceId' in use ? use.pieceId : undefined
     const others = (result?.removed ?? []).filter((pyramid) => pyramid.id !== named)
@@ -233,4 +232,22 @@ function describeUse(
         case UseKind.Copy:
             return DID.copied(result?.copied === undefined ? undefined : cardName(result.copied))
     }
+}
+
+// What a player's action did, for the Undo and Redo lists, which name every kind: those the
+// history leaves to a line about something else, or until all have bid, among them.
+export function describeMove(action: GameAction, names: Describer): string {
+    if (isBid(action)) {
+        return action.cardId === undefined ? 'bid nothing' : `bid ${cardName(action.cardId)}`
+    }
+    if (isStart(action)) return 'placed a small pyramid'
+    if (isPayTribute(action)) {
+        return `handed over ${andList(action.cardIds.map(cardName))}`
+    }
+    if (isEndTurn(action)) return 'stopped drawing'
+    if (isSkipPower(action)) {
+        const played = describeStep(action, names)
+        return played === undefined ? 'skipped a power' : `${played} and skipped its power`
+    }
+    return describeStep(action, names) ?? 'took an action'
 }

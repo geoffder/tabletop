@@ -125,6 +125,44 @@ test('playing a turn adds and removes no touch, pointer or wheel listener', asyn
     expect(await changes()).toEqual(opened)
 })
 
+test('a turn is undone from its list, redone, restarted, and told in the history', async ({
+    page
+}) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await openScenario(page, 'Middle game')
+    const control = (name: string) => page.getByRole('button', { name, exact: true })
+    const list = page.locator('.step-list')
+    await expect(control('UNDO')).toBeHidden()
+    await page.locator('[aria-label="Space -1, 1"]').click({ force: true })
+    const panel = page.locator('.panel')
+    await expect(panel).toContainText('The Lovers')
+    await expect(control('REDO')).toBeDisabled()
+    await panel.getByRole('button', { name: 'Skip' }).click()
+    await expect(control('Restart turn')).toBeVisible()
+
+    await control('UNDO').click({ button: 'right' })
+    await expect(list).toContainText('Skipped a power')
+    await list.getByRole('button', { name: 'Activated The Lovers' }).click()
+    await expect(panel).toContainText('Play or activate a card')
+    await expect(control('UNDO')).toBeDisabled()
+
+    await control('REDO').click()
+    await expect(panel).toContainText('The Lovers')
+    await control('REDO').click()
+    await control('Restart turn').click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Restart turn' }).click()
+    await expect(control('REDO')).toBeEnabled()
+    await expect(control('UNDO')).toBeDisabled()
+
+    await control('REDO').click({ button: 'right' })
+    await list.getByRole('button', { name: 'Skipped a power' }).click()
+    await expect(control('REDO')).toBeDisabled()
+    await page.getByText('History', { exact: true }).click()
+    await expect(page.locator('.history')).toContainText('activated The Lovers')
+    expect(errors).toEqual([])
+})
+
 test('a stack says how many cards it holds, and opens to look through', async ({ page }) => {
     await openScenario(page, 'Middle game')
     const view = page.getByRole('dialog', { name: 'Cards on this space, the top one first' })
