@@ -2,6 +2,7 @@
     import { fade } from 'svelte/transition'
     import { PlayerName } from '@tabletop/frontend-components'
     import Legend from './Legend.svelte'
+    import ReversalControls from './ReversalControls.svelte'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
 
     const session = getGameSession()
@@ -42,13 +43,7 @@
     </div>
 
     <div class="flex items-center gap-x-2">
-        <div class="header-grid inscribed grid text-[18px] max-sm:text-[14px]">
-            {#if session.hasLocalSelection || session.undoableAction}
-                <button type="button" onclick={() => session.undo()} class="header-button"
-                    >UNDO</button
-                >
-            {/if}
-        </div>
+        <ReversalControls />
         <Legend reference={`#${headerId}`} />
     </div>
 </div>
@@ -62,22 +57,5 @@
 
     .header-grid > * {
         grid-area: 1 / 1;
-    }
-
-    .header-button {
-        border-radius: 0.5rem;
-        padding: 0.25rem 0.5rem;
-    }
-
-    @media (hover: hover) {
-        .header-button:hover {
-            background: rgb(220 230 250 / 0.12);
-        }
-    }
-
-    @media (max-width: 639px) {
-        .header-button {
-            padding: 0.125rem 0.375rem;
-        }
     }
 </style>

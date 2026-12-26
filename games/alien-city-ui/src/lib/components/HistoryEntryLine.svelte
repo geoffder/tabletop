@@ -1,13 +1,27 @@
 <script lang="ts">
     import { CalledGameDescription } from '@tabletop/frontend-components'
-    import type { HistoryEntry } from '$lib/history/historyEntries.js'
-    import { entrySegments } from '$lib/history/entryText.js'
+    import type { CapEntry, HistoryEntry, TurnEntry } from '$lib/history/historyEntries.js'
+    import { entrySegments, type Segment } from '$lib/history/entryText.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import PieceIcon from './PieceIcon.svelte'
 
-    let { entry, brief = false }: { entry: HistoryEntry; brief?: boolean } = $props()
+    // `named` false leaves off whose move it was, as a list of one player's own moves does.
+    let {
+        entry,
+        brief = false,
+        named = true
+    }: { entry: HistoryEntry; brief?: boolean; named?: boolean } = $props()
 
     const session = getGameSession()
+
+    // Without the name, the line begins at its verb: "Built a red tower on D2".
+    function segmentsOf(entry: TurnEntry | CapEntry): Segment[] {
+        const segments = entrySegments(entry, brief)
+        const [first, ...rest] = segments
+        if (named || first?.kind !== 'text') return segments
+        const words = first.text.trimStart()
+        return [{ kind: 'text', text: words.charAt(0).toUpperCase() + words.slice(1) }, ...rest]
+    }
 
     function nameOf(playerId: string): string {
         return playerId === session.myPlayer?.id ? 'You' : session.getPlayerName(playerId)
@@ -17,8 +31,8 @@
 {#if entry.kind === 'call'}
     <CalledGameDescription action={entry.action} />
 {:else}<span
-        ><span class="name">{nameOf(entry.playerId)}</span
-        >{#each entrySegments(entry, brief) as segment, index (index)}{#if segment.kind === 'text'}{segment.text}{:else if segment.kind === 'lot'}<span
+        >{#if named}<span class="name">{nameOf(entry.playerId)}</span
+            >{/if}{#each segmentsOf(entry) as segment, index (index)}{#if segment.kind === 'text'}{segment.text}{:else if segment.kind === 'lot'}<span
                     class="lot">{segment.lot}</span
                 >{:else if segment.kind === 'player'}<span class="name"
                     >{nameOf(segment.playerId)}</span

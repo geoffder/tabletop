@@ -37,7 +37,7 @@ test('a turn builds, then caps or skips, and Undo takes it back a step at a time
     await expect.poll(() => actionCount(page)).toBe(1)
     expect(await activePlayer(page)).toBe(builder)
     await expect(page.getByRole('button', { name: /^cap the tower on / })).toHaveCount(1)
-    await page.getByRole('button', { name: 'Skip', exact: true }).click()
+    await page.getByRole('button', { name: 'Skip capping', exact: true }).click()
     await expect.poll(() => actionCount(page)).toBe(2)
     expect(await activePlayer(page)).not.toBe(builder)
 
@@ -49,6 +49,31 @@ test('a turn builds, then caps or skips, and Undo takes it back a step at a time
     await expect(page.getByRole('button', { name: name ?? '' })).toHaveCount(1)
     await undoButton(page).click()
     await expect(page.getByRole('button', { name: /^build on / })).toHaveCount(0)
+})
+
+test('Restart turn takes back a build and its skip, and Redo plays them again', async ({
+    page
+}) => {
+    await createGame(page)
+    await chooseStructure(page, /red towers?$/).click()
+    await page
+        .getByRole('button', { name: /^build on / })
+        .first()
+        .press('Enter')
+    await expect.poll(() => actionCount(page)).toBe(1)
+    await expect(page.getByRole('button', { name: 'Restart turn' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Skip capping', exact: true }).click()
+    await expect.poll(() => actionCount(page)).toBe(2)
+
+    await page.getByRole('button', { name: 'Restart turn' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Restart turn' }).click()
+    await expect.poll(() => actionCount(page)).toBe(0)
+    // A turn taken back whole leaves nothing chosen.
+    await expect(page.getByRole('button', { name: /^build on / })).toHaveCount(0)
+    await page.getByRole('button', { name: 'REDO', exact: true }).click()
+    await expect.poll(() => actionCount(page)).toBe(1)
+    await page.getByRole('button', { name: 'REDO', exact: true }).click()
+    await expect.poll(() => actionCount(page)).toBe(2)
 })
 
 test("a click on a lot's centre builds there, among towers on every side", async ({ page }) => {
@@ -82,5 +107,5 @@ test('the last build ends the game with no cap offered', async ({ page }) => {
     await chooseStructure(page, /green domes?$/).click()
     await press(page, 'build on G9')
     await expect(page.getByText(/wins|A draw/)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Skip capping', exact: true })).toHaveCount(0)
 })
