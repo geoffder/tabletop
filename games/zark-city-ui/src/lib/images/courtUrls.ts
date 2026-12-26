@@ -15,6 +15,9 @@ import jackOfDiamonds from './courts/jack_of_diamonds.webp'
 import queenOfDiamonds from './courts/queen_of_diamonds.webp'
 import kingOfDiamonds from './courts/king_of_diamonds.webp'
 
+// Every court figure's size in pixels, as cut to its frame.
+export const COURT_SIZE = { width: 199, height: 380 }
+
 // The court figures: Dmitry Fomin's English pattern courts (Wikimedia Commons, CC0), their pips
 // and indices taken off and cut to their frames; the Stars' are the Diamonds' mirrored, their
 // red turned amber.

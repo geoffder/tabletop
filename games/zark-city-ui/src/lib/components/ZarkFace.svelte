@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { FaceProps } from '@tabletop/card-territory-ui'
     import { ACE, JACK, rankOf, suitOf } from '@tabletop/zark-city'
-    import { COURT_URLS } from '$lib/images/courtUrls.js'
+    import { COURT_SIZE, COURT_URLS } from '$lib/images/courtUrls.js'
     import { PIP_LAYOUTS, PIP_PATHS, rankLabel, SUIT_COLOURS } from '$lib/model/suits.js'
 
     // A Zark City card's face upright and centred on 0,0, as the shared card drawing asks for it
@@ -34,11 +34,29 @@
         width: width * 0.6,
         height: height * 0.88
     })
+    // The court figure covering its frame, centred and clipped to it, sized here rather than by
+    // "slice", which browsers disagree on (docs/phone-rendering.md).
+    const courtArt = $derived.by(() => {
+        const scale = Math.max(figure.width / COURT_SIZE.width, figure.height / COURT_SIZE.height)
+        const drawn = { width: COURT_SIZE.width * scale, height: COURT_SIZE.height * scale }
+        return {
+            x: figure.x + (figure.width - drawn.width) / 2,
+            y: figure.y + (figure.height - drawn.height) / 2,
+            ...drawn
+        }
+    })
+    // Where the minimal corner number's baseline falls for its middle to sit at `y`: what
+    // dominant-baseline="middle" would shift it by, measured in Chromium and WebKit, given in user
+    // units as WebKit mis-scales that baseline under the board's zoom (docs/phone-rendering.md).
+    const MIDDLE_SHIFT = 0.264
 </script>
 
 <defs>
     <clipPath id="card-{uid}">
         <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner}></rect>
+    </clipPath>
+    <clipPath id="figure-{uid}">
+        <rect x={figure.x} y={figure.y} width={figure.width} height={figure.height}></rect>
     </clipPath>
 </defs>
 <g clip-path="url(#card-{uid})">
@@ -53,9 +71,8 @@
             <text
                 transform="rotate({turn}) translate({-width / 2 + unit * 0.07} {-height / 2 +
                     unit * 0.07})"
-                y={unit * 0.11}
+                y={unit * 0.11 + unit * 0.24 * MIDDLE_SHIFT}
                 text-anchor="start"
-                dominant-baseline="middle"
                 font-family="Helvetica, Arial, 'Liberation Sans', sans-serif"
                 font-weight="bold"
                 font-size={unit * 0.24}
@@ -67,11 +84,12 @@
     {:else if rank >= JACK}
         <image
             href={COURT_URLS[suit][rank]}
-            x={figure.x}
-            y={figure.y}
-            width={figure.width}
-            height={figure.height}
-            preserveAspectRatio="xMidYMid slice"
+            x={courtArt.x}
+            y={courtArt.y}
+            width={courtArt.width}
+            height={courtArt.height}
+            preserveAspectRatio="none"
+            clip-path="url(#figure-{uid})"
         ></image>
         <rect
             x={figure.x}
