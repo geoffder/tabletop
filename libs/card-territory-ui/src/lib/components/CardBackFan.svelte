@@ -13,6 +13,8 @@
     const session = getTableSession()
     // The backs as the table draws them: the tarot's, or white or black with the emblem.
     const look = $derived(backLook(session.faces))
+    // The back picture's own 7:12, so it is drawn at the card's box rather than fitted by "slice",
+    // which browsers disagree on (docs/phone-rendering.md).
     const CARD = { width: 14, height: 24 }
     const STEP = 16
     const angles = $derived(
@@ -48,7 +50,7 @@
                     y={-CARD.height}
                     width={CARD.width}
                     height={CARD.height}
-                    preserveAspectRatio="xMidYMid slice"
+                    preserveAspectRatio="none"
                     clip-path="url(#{uid}-card)"
                 ></image>
                 <rect

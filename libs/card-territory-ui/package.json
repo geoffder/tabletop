@@ -12,6 +12,11 @@
             "svelte": "./dist/index.js",
             "import": "./dist/index.js"
         },
+        "./tarot": {
+            "types": "./dist/tarot.d.ts",
+            "svelte": "./dist/tarot.js",
+            "import": "./dist/tarot.js"
+        },
         "./theme.css": "./dist/theme.css"
     },
     "files": [
