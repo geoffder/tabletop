@@ -29,6 +29,8 @@
     assert(gameSession instanceof MinoaGameSession, 'Minoa needs its own game session')
     setGameSession(gameSession)
     const session = getGameSession()
+    // The stone table's history bar and active tab are basalt slabs (app.css).
+    const stone = TRIAL.panels !== 'fresco'
 
     // On a phone held sideways the side column folds to a rail, so the board has the width; a
     // fold or unfold the player makes holds until the phone turns.
@@ -156,28 +158,48 @@
 <div class="minoa-table" data-minoa-board={TRIAL.board} data-minoa-panels={TRIAL.panels}>
     <DefaultTableLayout bind:sideFolded={() => sideFolded, foldSide}>
         {#snippet mobileControlsContent()}
-            <HistoryControls
-                enabledColor="text-(--minoa-ink)"
-                disabledColor="text-(--minoa-ink-faint)"
-                borderClass="border-(--minoa-panel-edge) border-b-2"
-                bgClass="bg-(--minoa-panel)"
-            />
+            {#if stone}
+                <HistoryControls
+                    enabledColor="text-(--minoa-bar-ink)"
+                    disabledColor="text-(--minoa-bar-faint)"
+                    borderClass=""
+                    bgClass="minoa-bar"
+                />
+            {:else}
+                <HistoryControls
+                    enabledColor="text-(--minoa-ink)"
+                    disabledColor="text-(--minoa-ink-faint)"
+                    borderClass="border-(--minoa-panel-edge) border-b-2"
+                    bgClass="bg-(--minoa-panel)"
+                />
+            {/if}
         {/snippet}
         {#snippet foldedSideContent()}
             <SideRail onopen={openSideAt} />
         {/snippet}
         {#snippet sideContent()}
             <div class="max-sm:hidden">
-                <HistoryControls
-                    enabledColor="text-(--minoa-ink)"
-                    disabledColor="text-(--minoa-ink-faint)"
-                    borderClass="rounded-lg border-2 border-(--minoa-panel-edge)"
-                    bgClass="rounded-lg bg-(--minoa-panel) shadow-sm"
-                />
+                {#if stone}
+                    <HistoryControls
+                        enabledColor="text-(--minoa-bar-ink)"
+                        disabledColor="text-(--minoa-bar-faint)"
+                        borderClass=""
+                        bgClass="minoa-bar rounded-lg"
+                    />
+                {:else}
+                    <HistoryControls
+                        enabledColor="text-(--minoa-ink)"
+                        disabledColor="text-(--minoa-ink-faint)"
+                        borderClass="rounded-lg border-2 border-(--minoa-panel-edge)"
+                        bgClass="rounded-lg bg-(--minoa-panel) shadow-sm"
+                    />
+                {/if}
             </div>
             <DefaultTabs
                 bind:selectedTab={sideTab}
-                activeTabClass="py-1 px-3 bg-(--minoa-panel) border-2 border-transparent rounded-lg text-(--minoa-ink) shadow-sm"
+                activeTabClass={stone
+                    ? 'py-1 px-3 rounded-lg minoa-tab'
+                    : 'py-1 px-3 bg-(--minoa-panel) border-2 border-transparent rounded-lg text-(--minoa-ink) shadow-sm'}
                 inactiveTabClass="text-(--minoa-table-ink) py-1 px-3 rounded-lg border-2 border-transparent hover:border-(--minoa-panel-edge)"
             >
                 {#snippet playersPanel()}

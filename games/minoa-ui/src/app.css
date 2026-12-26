@@ -149,3 +149,20 @@
     --minoa-card-quiet: #66625b;
     --minoa-card-rule: #dcd6cb;
 }
+
+/* The stone table's history bar and active tab: a wall's basalt slab, its front face below, its
+   marks pale. */
+.minoa-table[data-minoa-panels='stone'] {
+    --minoa-bar-ink: #f2efe8;
+    --minoa-bar-faint: #85858d;
+}
+.minoa-table[data-minoa-panels='stone'] :is(.minoa-bar, .minoa-tab) {
+    background: linear-gradient(#5d5d64, #45454b);
+    box-shadow:
+        inset 0 -5px 0 #2e2e33,
+        0 2px 4px rgb(30 30 35 / 0.3);
+    color: var(--minoa-bar-ink);
+}
+.minoa-table[data-minoa-panels='stone'] .minoa-tab {
+    padding-bottom: 0.45rem;
+}
