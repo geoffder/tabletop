@@ -1,10 +1,5 @@
 import {
     capSide,
-    COLUMNS,
-    columnOf,
-    LOT_COUNT,
-    lotAt,
-    rowOf,
     type GreenBonus,
     type HydratedAlienCityBoard,
     type Lot,
@@ -45,20 +40,6 @@ export function valueChanges(
         changes.push({ towerId, lot: value.lot, before: old?.points, after: value.points })
     }
     return changes
-}
-
-// The streets as pairs of neighbouring empty lots, each pair once.
-export function streetLinks(board: HydratedAlienCityBoard): [Lot, Lot][] {
-    const links: [Lot, Lot][] = []
-    for (let lot = 0; lot < LOT_COUNT; lot += 1) {
-        if (!board.isEmpty(lot)) continue
-        const right = columnOf(lot) + 1 < COLUMNS ? lotAt(columnOf(lot) + 1, rowOf(lot)) : undefined
-        const up = lotAt(columnOf(lot), rowOf(lot) + 1)
-        for (const next of [right, up]) {
-            if (next !== undefined && board.isEmpty(next)) links.push([lot, next])
-        }
-    }
-    return links
 }
 
 // The green bonuses a tower takes part in: paid by it, if green, or earned by it.

@@ -91,7 +91,9 @@
                 Each tower's badge shows its value now. Point at a tower to see its customers ringed
                 and the walk to its competition, or at a lot to see the build there: the badges show
                 each tower's value after it. On a touch screen, the first touch shows the build and
-                the second makes it.
+                the second makes it. In the view menu, Planned streets shows the whole network as
+                faint ghost roads, and Locked streets paves the lots nobody may build on now, as
+                building there would split the streets or cut a structure off.
             </p>
         </section>
     </div>

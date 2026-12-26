@@ -9,6 +9,33 @@ export function lotsPath(view: BoardView, lots: Iterable<Lot>, inset = 0): strin
     return [...lots].map((lot) => pathOf(view.lotCorners(lot, inset))).join(' ')
 }
 
+// Each lot's square, `inset` lots in from its edges, its corners rounded `corner` lots, lying on
+// the tiles.
+export function plotsPath(
+    view: BoardView,
+    lots: Iterable<Lot>,
+    inset: number,
+    corner: number
+): string {
+    const half = (0.5 - inset) * CELL
+    const rx = corner * CELL
+    const ry = rx * view.tilt
+    const w = half - rx
+    const h = (half - rx) * view.tilt
+    return [...lots]
+        .map((lot) => {
+            const { x, y } = view.centre(lot)
+            const arc = (dx: number, dy: number) =>
+                `a${round(rx)} ${round(ry)} 0 0 1 ${round(dx)} ${round(dy)}`
+            return (
+                `M${round(x - w)} ${round(y - h - ry)}h${round(2 * w)}${arc(rx, ry)}` +
+                `v${round(2 * h)}${arc(-rx, ry)}h${round(-2 * w)}${arc(-rx, -ry)}` +
+                `v${round(-2 * h)}${arc(rx, -ry)}Z`
+            )
+        })
+        .join(' ')
+}
+
 // A ring of `radius` lots lying on the tiles round each lot's middle, as two arcs.
 export function ringsPath(view: BoardView, lots: Iterable<Lot>, radius: number): string {
     const rx = round(radius * CELL)
@@ -19,17 +46,6 @@ export function ringsPath(view: BoardView, lots: Iterable<Lot>, radius: number):
             return `M${round(x - rx)} ${round(y)} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0 Z`
         })
         .join(' ')
-}
-
-// The streets as lines between the middles of neighbouring empty lots.
-export function linksPath(view: BoardView, links: Iterable<[Lot, Lot]>): string {
-    return [...links]
-        .map(([a, b]) => {
-            const p = view.centre(a)
-            const q = view.centre(b)
-            return `M${round(p.x)} ${round(p.y)}L${round(q.x)} ${round(q.y)}`
-        })
-        .join('')
 }
 
 // A line from one lot's middle through each lot of a walk to another's.

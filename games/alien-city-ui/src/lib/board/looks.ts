@@ -31,8 +31,17 @@ export function domeLook(color: GlassColor | Guild, ground: DomeGround, view: Bo
     return `dome-${color}-on-${ground}${suffix(view)}`
 }
 
-export function emblemLook(guild: Guild, view: BoardView): string {
-    return `emblem-${guild}${suffix(view)}`
+// The piecepack suits the guilds wore first, or the Looney Labs edition's emblems.
+export type Emblems = 'suits' | 'looney'
+export const EMBLEM_SETS: readonly Emblems[] = ['suits', 'looney']
+
+export function emblemLook(emblems: Emblems, guild: Guild, view: BoardView): string {
+    return `emblem-${emblems}-${guild}${suffix(view)}`
+}
+
+// The emblem on its medallion, where a locked street paves its lot.
+export function medallionLook(emblems: Emblems, guild: Guild, view: BoardView): string {
+    return `medallion-${emblems}-${guild}${suffix(view)}`
 }
 
 export function tileLook(guild: Guild, view: BoardView): string {

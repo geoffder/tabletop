@@ -117,11 +117,18 @@ export class AlienCityGameSession extends GameSession<
         this.preferences.set({ flatBoard: !this.flatBoard })
     }
 
-    // The street network drawn between the empty lots.
-    showStreets: boolean = $derived(this.preferences.values.showStreets)
+    // The streets no build may take, paved.
+    showLockedStreets: boolean = $derived(this.preferences.values.showLockedStreets)
 
-    toggleStreets() {
-        this.preferences.set({ showStreets: !this.showStreets })
+    toggleLockedStreets() {
+        this.preferences.set({ showLockedStreets: !this.showLockedStreets })
+    }
+
+    // The whole street network, every empty lot, as a dotted lane under any paving.
+    showPlannedStreets: boolean = $derived(this.preferences.values.showPlannedStreets)
+
+    togglePlannedStreets() {
+        this.preferences.set({ showPlannedStreets: !this.showPlannedStreets })
     }
 
     // Each tower's value on a badge beside it.
@@ -129,6 +136,13 @@ export class AlienCityGameSession extends GameSession<
 
     toggleValues() {
         this.preferences.set({ showValues: !this.showValues })
+    }
+
+    // The Looney Labs edition's emblems on the tiles rather than the piecepack suits.
+    looneyEmblems: boolean = $derived(this.preferences.values.looneyEmblems)
+
+    toggleLooneyEmblems() {
+        this.preferences.set({ looneyEmblems: !this.looneyEmblems })
     }
 
     canBuild = $derived(this.canAct(ActionType.Build))

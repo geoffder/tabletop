@@ -73,7 +73,7 @@ const BONUS_REACH = 4
 
 const AlienCityBoardValidator = Compile(AlienCityBoard)
 
-type Derived = { occupant: (StructureId | undefined)[]; open?: boolean[] }
+type Derived = { occupant: (StructureId | undefined)[]; whole?: boolean[]; open?: boolean[] }
 
 const derived = new WeakMap<HydratedAlienCityBoard, Derived>()
 
@@ -168,10 +168,22 @@ export class HydratedAlienCityBoard
         return this.openLots()[lot]
     }
 
+    // An empty lot no structure may take, as building there would split the streets or cut a
+    // structure off from them: a street the city must keep, for now at least.
+    isLockedStreet(lot: Lot): boolean {
+        return this.isEmpty(lot) && !this.wholeLots()[lot]
+    }
+
+    private wholeLots(): readonly boolean[] {
+        const cached = this.derived()
+        cached.whole ??= Array.from({ length: LOT_COUNT }, (_, lot) => this.keepsStreetsWhole(lot))
+        return cached.whole
+    }
+
     openLots(): readonly boolean[] {
         const cached = this.derived()
         if (cached.open === undefined) {
-            const whole = Array.from({ length: LOT_COUNT }, (_, lot) => this.keepsStreetsWhole(lot))
+            const whole = this.wholeLots()
             cached.open = whole.map((keeps, lot) => {
                 if (!keeps) return false
                 const tile = tileOf(lot)
