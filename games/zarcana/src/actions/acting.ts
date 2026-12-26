@@ -6,7 +6,6 @@ export function isTurnFaction(
     playerId: string,
     factionId: number
 ): boolean {
-    const turn = state.turn
-    if (turn === undefined || turn.factionId !== factionId) return false
+    if (state.turnFactionId !== factionId) return false
     return state.faction(factionId).playerId === playerId
 }

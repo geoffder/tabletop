@@ -55,12 +55,12 @@ export function canPlayFromHand(
     cardId: number
 ): boolean {
     if (!isTurnFaction(state, playerId, factionId)) return false
+    if (state.isBarred(cardId)) return false
     return state.hasPyramids(factionId) && state.faction(factionId).holds(cardId)
 }
 
 export function playFromHand(state: HydratedZarcanaGameState, factionId: number, cardId: number) {
     state.faction(factionId).takeFromHand([cardId])
     state.discard.push(cardId)
-    state.currentTurn().optionTaken = true
     state.pushCard(cardId, { wildRoyalty: true })
 }

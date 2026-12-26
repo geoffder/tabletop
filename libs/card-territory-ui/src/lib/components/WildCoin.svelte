@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { onDestroy, untrack } from 'svelte'
+    import { untrack } from 'svelte'
+    import type { Attachment } from 'svelte/attachments'
     import { prefersReducedMotion } from 'svelte/motion'
     import { gsap } from 'gsap'
     import { coinLook } from '../board/coinLook.svelte.js'
@@ -49,7 +50,7 @@
         return `M${-x} ${y} A${r} ${r} 0 0 1 ${x} ${y}`
     }
 
-    let coin: HTMLElement | undefined = $state()
+    let coin: HTMLElement | undefined
     let face: CoinFace = $state('any')
     // Whether it has come to rest in the middle, and may be tapped: not until its cards have come
     // to rest too.
@@ -88,54 +89,57 @@
 
     // What it last showed: nothing until it is first drawn.
     let was: { suit: CoinFace | undefined } | undefined
-    $effect(() => {
-        const now = chosen
-        const still = prefersReducedMotion.current
-        untrack(() => {
-            const before = was
-            was = { suit: now }
-            if (before && before.suit === now) return
-            open = false
-            const opened = () => (open = true)
-            if (still) {
-                tween?.kill()
-                face = now ?? 'any'
-                draw(now ? closingPose(home, 1) : OPEN)
-                if (!now) opened()
-                return
-            }
-            const delay = session.handMotion.presenting ? RISING : 0
-            // Drawn as one face until it is edge on, then as the other.
-            const turnsOver =
-                (pose: typeof closingPose, from: CoinFace, to: CoinFace) => (u: number) => {
-                    face = u < 0.5 ? from : to
-                    return pose(home, u)
+    // Attached afresh for each suit chosen or let go of, which sets the coin rolling.
+    const showing =
+        (now: CoinFace | undefined): Attachment<HTMLElement> =>
+        (node) => {
+            untrack(() => {
+                coin = node
+                const still = prefersReducedMotion.current
+                const before = was
+                was = { suit: now }
+                if (before && before.suit === now) return
+                open = false
+                const opened = () => (open = true)
+                if (still) {
+                    tween?.kill()
+                    face = now ?? 'any'
+                    draw(now ? closingPose(home, 1) : OPEN)
+                    if (!now) opened()
+                    return
                 }
-            if (now === undefined) {
-                if (before?.suit) {
-                    const pose = turnsOver(closingPose, 'any', before.suit)
-                    run(CLOSING, pose, { back: true, done: opened })
-                } else if (bursts) {
-                    draw(OPEN)
-                    opened()
+                const delay = session.handMotion.presenting ? RISING : 0
+                // Drawn as one face until it is edge on, then as the other.
+                const turnsOver =
+                    (pose: typeof closingPose, from: CoinFace, to: CoinFace) => (u: number) => {
+                        face = u < 0.5 ? from : to
+                        return pose(home, u)
+                    }
+                if (now === undefined) {
+                    if (before?.suit) {
+                        const pose = turnsOver(closingPose, 'any', before.suit)
+                        run(CLOSING, pose, { back: true, done: opened })
+                    } else if (bursts) {
+                        draw(OPEN)
+                        opened()
+                    } else {
+                        run(OPENING, (u) => openingPose(home, u), { delay, done: opened })
+                    }
+                } else if (before && before.suit === undefined) {
+                    run(CLOSING, turnsOver(closingPose, 'any', now))
                 } else {
-                    run(OPENING, (u) => openingPose(home, u), { delay, done: opened })
+                    run(TURNING_OVER, turnsOver(turningOverPose, face, now), { delay })
                 }
-            } else if (before && before.suit === undefined) {
-                run(CLOSING, turnsOver(closingPose, 'any', now))
-            } else {
-                run(TURNING_OVER, turnsOver(turningOverPose, face, now), { delay })
-            }
-        })
-    })
-    onDestroy(() => tween?.kill())
+            })
+            return () => tween?.kill()
+        }
 </script>
 
 <div class="place">
     <div
         class="coin"
         class:open={ready}
-        bind:this={coin}
+        {@attach showing(chosen)}
         style:width="{(100 * 2 * FULL) / 144}%"
         style:top="{100 * COIN_DOWN}%"
     >

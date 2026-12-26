@@ -67,6 +67,5 @@ export class HydratedReorient extends HydratableAction<typeof Reorient> implemen
                 return before
             })
         }
-        state.currentTurn().optionTaken = true
     }
 }

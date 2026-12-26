@@ -109,7 +109,7 @@
     const slots = $derived.by(() => {
         const held = order.map((cardId) => ({ cardId, out: false, away: false }))
         const { played, joined, cards } = shownInPlay
-        const ours = game.turn?.factionId === faction?.id
+        const ours = game.turnFactionId === faction?.id
         const gone = (joined ? cards : played === undefined ? [] : [played])
             .filter((cardId) => ours && !order.includes(cardId))
             // A card played before the hand was shown, as after a page load, has no place known:

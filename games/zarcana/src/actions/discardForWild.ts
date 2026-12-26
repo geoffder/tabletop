@@ -72,7 +72,6 @@ export function discardForWild(
 ) {
     state.faction(factionId).takeFromHand([...cardIds])
     state.discard.push(...cardIds)
-    state.currentTurn().optionTaken = true
     const [first] = cardIds
     assertExists(first, 'Two cards were discarded')
     state.pushWild(first)

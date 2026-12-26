@@ -62,14 +62,11 @@ export class ZarcanaGameInitializer
         state: UninitializedGameState,
         assignment?: StartingPositionAssignment
     ): HydratedZarcanaGameState {
-        const seated = game.players.map((player) => ({ playerId: player.id, color: Color.Gray }))
-        const turnManager = HydratedTurnManager.generate(
-            seated,
-            new Prng(state.prng).random,
-            assignment
-        )
+        // Colours and hands are dealt by the seating an unassigned game would have, drawn on a
+        // copy of the generator, so an assignment changes only the seating.
+        const playerIds = seat(game, new Prng(structuredClone(state.prng))).turnOrder
+        const turnManager = seat(game, new Prng(state.prng), assignment)
         turnManager.seriesKeeps = 'latest'
-        const playerIds = turnManager.turnOrder
 
         assertExists(state.protectedPrng, 'Shuffling the tarot needs protected randomness')
         const cards = deckCards(extraCardsFromConfig(game.config))
@@ -105,4 +102,15 @@ export class ZarcanaGameInitializer
         })
         return new HydratedZarcanaGameState(gameState)
     }
+}
+
+// The seating of the players, position zero first. Colours are dealt apart from it, so the turn
+// manager is given only the player ids.
+function seat(
+    game: Game,
+    prng: Prng,
+    assignment?: StartingPositionAssignment
+): HydratedTurnManager {
+    const players = game.players.map((player) => ({ playerId: player.id, color: Color.Gray }))
+    return HydratedTurnManager.generate(players, prng.random, assignment)
 }

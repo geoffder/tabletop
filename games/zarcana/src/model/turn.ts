@@ -38,30 +38,23 @@ export const Drawing = Type.Object({
     priestess: Type.Boolean()
 })
 
+// What the turn under way has come to; the turn manager holds whose it is.
 export type Turn = Type.Static<typeof Turn>
 export const Turn = Type.Object({
-    factionId: FactionId,
     frames: Type.Array(Frame),
     // Turns the High Priestess has granted after this one's option.
     extraTurns: Type.Integer({ minimum: 0 }),
     // Cards that gave the High Priestess's extra turn, which cannot be used again this turn.
     barred: Type.Array(CardId),
-    // The turn's option is taken; it ends once its powers are used.
-    optionTaken: Type.Boolean(),
     // Cards being drawn one at a time.
-    drawing: Type.Optional(Drawing)
+    drawing: Type.Optional(Drawing),
+    // The end was called in this turn, so it is not yet the caller's last.
+    callsEnd: Type.Optional(Type.Literal(true))
 })
 
-export function newTurn(factionId: number): Turn {
-    return { factionId, frames: [], extraTurns: 0, barred: [], optionTaken: false }
+export function newTurn(): Turn {
+    return { frames: [], extraTurns: 0, barred: [] }
 }
-
-// After someone calls the end, the colours still to take their last turn, the caller last.
-export type FinalRound = Type.Static<typeof FinalRound>
-export const FinalRound = Type.Object({
-    callerId: FactionId,
-    remaining: Type.Array(FactionId)
-})
 
 // The Emperor's demand: the colour attacked chooses which cards to hand over.
 export type Tribute = Type.Static<typeof Tribute>

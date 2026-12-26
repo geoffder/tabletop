@@ -55,7 +55,6 @@ export class HydratedStart extends HydratableAction<typeof Start> implements Sta
         const pieceId = state.board.freePiece(this.factionId, PyramidSize.Small)
         if (pieceId === undefined) throw Error('A small pyramid is in the stash')
         state.board.addPyramid({ id: pieceId, x: this.x, y: this.y, facing: Facing.Up })
-        state.currentTurn().optionTaken = true
         this.metadata = { pieceId }
     }
 }

@@ -490,7 +490,7 @@ function placesOf<U extends TableState>(
     const out =
         played !== undefined &&
         factionId !== undefined &&
-        state.turn?.factionId === factionId &&
+        state.turnFactionId === factionId &&
         !hand.includes(played)
             ? played
             : undefined

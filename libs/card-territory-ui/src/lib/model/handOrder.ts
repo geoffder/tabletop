@@ -1,6 +1,6 @@
 // The order the viewer has laid one of their hands out in, by dragging its cards along it. The
 // game keeps no order of a hand; this one is the viewer's, kept in this browser only, for each
-// game and colour, and nobody else sees it.
+// title, game and colour, and nobody else sees it.
 
 // The hand in the order laid out: the cards laid out in that order, then any the order does not
 // hold, as cards drawn since, in the game's order, at the right.
@@ -20,8 +20,8 @@ export function moved(order: readonly number[], cardId: number, to: number): num
     return rest
 }
 
-export function handOrderKey(gameId: string, factionId: number): string {
-    return `gnostica:${gameId}:${factionId}:handOrder`
+export function handOrderKey(title: string, gameId: string, factionId: number): string {
+    return `${title}:${gameId}:${factionId}:handOrder`
 }
 
 // Browser storage can hold anything under the key; anything but a list of card ids lays out none.
@@ -50,17 +50,26 @@ function storage(): Pick<Storage, 'getItem' | 'setItem'> | undefined {
     }
 }
 
-export function loadHandOrder(gameId: string, factionId: number): number[] | undefined {
+export function loadHandOrder(
+    title: string,
+    gameId: string,
+    factionId: number
+): number[] | undefined {
     try {
-        return readHandOrder(storage()?.getItem(handOrderKey(gameId, factionId)))
+        return readHandOrder(storage()?.getItem(handOrderKey(title, gameId, factionId)))
     } catch {
         return undefined
     }
 }
 
-export function saveHandOrder(gameId: string, factionId: number, order: readonly number[]): void {
+export function saveHandOrder(
+    title: string,
+    gameId: string,
+    factionId: number,
+    order: readonly number[]
+): void {
     try {
-        storage()?.setItem(handOrderKey(gameId, factionId), JSON.stringify(order))
+        storage()?.setItem(handOrderKey(title, gameId, factionId), JSON.stringify(order))
     } catch {
         return
     }

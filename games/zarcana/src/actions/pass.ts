@@ -40,6 +40,5 @@ export class HydratedPass extends HydratableAction<typeof Pass> implements Pass 
 
     apply(state: HydratedZarcanaGameState) {
         if (!this.isValid(state)) throw Error('Invalid Pass action')
-        state.currentTurn().optionTaken = true
     }
 }

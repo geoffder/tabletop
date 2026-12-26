@@ -56,7 +56,7 @@ export class HydratedActivateTerritory
     ): boolean {
         const cardId = state.board.faceUpCard(space)
         if (cardId === undefined) return false
-        if (state.currentTurn().barred.includes(cardId)) return false
+        if (state.isBarred(cardId)) return false
         return state.board.occupies(factionId, space)
     }
 
@@ -73,7 +73,6 @@ export class HydratedActivateTerritory
         const space = { x: this.x, y: this.y }
         const cardId = state.board.faceUpCard(space)
         if (cardId === undefined) throw Error('A face-up card to activate')
-        state.currentTurn().optionTaken = true
         state.pushCard(cardId, { space, wildRoyalty: false })
         this.metadata = { cardId }
     }

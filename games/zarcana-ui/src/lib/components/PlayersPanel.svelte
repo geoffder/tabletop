@@ -9,7 +9,7 @@
     const session = getGameSession()
     const state = $derived(session.gameState)
     const factions = $derived(state.seats.map((factionId) => state.faction(factionId)))
-    const left = $derived(state.finalRound?.remaining.length ?? 0)
+    const left = $derived(state.lastTurnsLeft())
 </script>
 
 <PlayersPanel
@@ -19,16 +19,15 @@
     stashCount={(factionId, size) => state.board.stash(factionId, size).length}
     labelOf={(factionId) => session.factionLabel(factionId)}
     paletteOf={(color) => pyramidPlayerColorPalette[color]}
-    isTurn={(factionId) => state.turn?.factionId === factionId && !state.result}
+    isTurn={(factionId) => state.turnFactionId === factionId && !state.result}
 >
     {#snippet asides(factionId: number)}
-        {#if state.finalRound?.callerId === factionId}<span class="aside caps">Called the end</span
-            >{/if}
+        {#if state.endCallerId === factionId}<span class="aside caps">Called the end</span>{/if}
     {/snippet}
 </PlayersPanel>
 {#if !state.result}
     <p class="end">
-        {#if state.finalRound}
+        {#if state.endCallerId !== undefined}
             The end is called: {left} turn{left === 1 ? '' : 's'} left.
         {:else if state.reshuffled}
             The deck has been reshuffled: anyone may call the end.

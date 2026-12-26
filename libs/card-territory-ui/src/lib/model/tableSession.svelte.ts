@@ -82,7 +82,8 @@ export interface TableState extends HydratedGameState {
     faction(factionId: number): TableFaction
     readonly discard: readonly number[]
     readonly deck: { readonly remaining: number }
-    readonly turn?: { readonly factionId: number }
+    // The colour whose turn it is, if the game is in a turn.
+    readonly turnFactionId?: number
     readonly actionCount: number
 }
 
@@ -195,7 +196,10 @@ export abstract class CardTableSession<
         let order = this.handOrders.get(factionId)
         if (!order) {
             if (!this.storedOrders.has(factionId)) {
-                this.storedOrders.set(factionId, loadHandOrder(this.game.id, factionId))
+                this.storedOrders.set(
+                    factionId,
+                    loadHandOrder(this.game.typeId, this.game.id, factionId)
+                )
             }
             order = this.storedOrders.get(factionId)
         }
@@ -206,7 +210,7 @@ export abstract class CardTableSession<
     arrangeHand(factionId: number, order: readonly number[]) {
         const laid = [...order]
         this.handOrders.set(factionId, laid)
-        saveHandOrder(this.game.id, factionId, laid)
+        saveHandOrder(this.game.typeId, this.game.id, factionId, laid)
     }
 
     flatBoard: boolean = $derived(this.viewPreferences().values.flatBoard)
@@ -344,8 +348,10 @@ export abstract class CardTableSession<
 
     // The colour whose turn it is, if the game is in a turn.
     turnFaction: FactionOf<U> | undefined = $derived.by(() => {
-        const turn = this.turnState.turn
-        return turn ? (this.turnState.faction(turn.factionId) as FactionOf<U>) : undefined
+        const factionId = this.turnState.turnFactionId
+        return this.turnState.factions.find(
+            (faction): faction is FactionOf<U> => faction.id === factionId
+        )
     })
 
     // Whether the game waits on a colour to act now: its turn, or its part in something all do
@@ -672,6 +678,10 @@ export abstract class CardTableSession<
     protected playsFrom(_state: U): boolean {
         return false
     }
+    // Whether a card of the hand may be played on its own now, where the rules hold one back.
+    protected mayPlay(_cardId: number): boolean {
+        return true
+    }
     protected readonly playType: string | undefined = undefined
     protected playAction(_factionId: number, _cardId: number): GameAction {
         throw Error('This title plays no card from the hand')
@@ -714,7 +724,7 @@ export abstract class CardTableSession<
         if (!staged || this.isViewingHistory || staged.playerId !== this.myPlayer?.id) {
             return NO_CARDS
         }
-        if (staged.at !== state.actionCount || state.turn?.factionId !== staged.factionId) {
+        if (staged.at !== state.actionCount || state.turnFactionId !== staged.factionId) {
             return NO_CARDS
         }
         if (!this.playsFrom(state)) return NO_CARDS
@@ -810,6 +820,8 @@ export abstract class CardTableSession<
         }
         const hand = this.gameState.faction(faction.id).hand ?? []
         if (!cardIds.every((cardId) => hand.includes(cardId))) return
+        const [only, ...more] = cardIds
+        if (only !== undefined && more.length === 0 && !this.mayPlay(only)) return
         this.clearPlay()
         this.handMotion.restage(() => {
             this.staged = {
@@ -896,10 +908,12 @@ export abstract class CardTableSession<
     // Whether the card out of the hand may be put back: it is staged, none of its powers used.
     canTakeBackPlay: boolean = $derived(this.stagedCards.length > 0)
 
-    // Hand cards the viewer may tap now: the title's, or, while a card is staged, every one, to
-    // stage in its place.
+    // Hand cards the viewer may tap now: the title's, or, while a card is staged, every one
+    // that may be played, to stage in its place.
     playableCards: ReadonlySet<number> = $derived.by(() =>
-        this.canTakeBackPlay ? new Set(this.actingFaction?.hand ?? []) : this.tappableHand
+        this.canTakeBackPlay
+            ? new Set((this.actingFaction?.hand ?? []).filter((cardId) => this.mayPlay(cardId)))
+            : this.tappableHand
     )
 
     // Puts the staged card back in the hand, as a drag of another card of the hand begins while
@@ -1068,7 +1082,7 @@ export abstract class CardTableSession<
             this.gameState.factions.length,
             {
                 boardOf: (state) => this.boardOf(state),
-                toPlay: this.gameState.turn?.factionId,
+                toPlay: this.gameState.turnFactionId,
                 factionOf: (action) => this.actionFactionOf(action),
                 ...(this.endsTurn
                     ? { endsTurn: (action: GameAction) => this.endsTurn?.(action) === true }

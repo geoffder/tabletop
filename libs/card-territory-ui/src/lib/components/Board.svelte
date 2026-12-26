@@ -1054,12 +1054,12 @@
                     5}) scale({stackMarkSize})"
                 onclick={(event) => {
                     event.stopPropagation()
-                    session.lookThrough(space, event.currentTarget.getBoundingClientRect())
+                    session.lookThrough(space, visualClientRect(event.currentTarget))
                 }}
                 onkeydown={(event) => {
                     if (event.key !== 'Enter' && event.key !== ' ') return
                     event.preventDefault()
-                    session.lookThrough(space, event.currentTarget.getBoundingClientRect())
+                    session.lookThrough(space, visualClientRect(event.currentTarget))
                 }}
             >
                 <circle class="stack-tap" r="21"></circle>

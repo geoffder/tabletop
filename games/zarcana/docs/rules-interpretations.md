@@ -17,6 +17,8 @@ Rules base: Looney Labs' current _Zarcana_ rulebook by John Cooper (`ZarcanaRule
 - Tied players bid again and may no longer hold back. If everyone held back, everyone bids again and must bid. A player with no cards left holds back without being asked; if every player still in the bidding has no cards, the first player is drawn at random among them (our reading; the rules do not say).
 - **Seats** (the user's choice, 2026-12-24: Gnostica's tournament rule, as fixed seats mean nothing online; the rules keep the seating and go round from the first player): the seats are re-sorted by bid. The first player is followed by the others, highest bid first; players tied for first come next, by what they bid again. Those who held back sit last. Level bids, and those who held back, sit in the order they sat to the first player's left.
 
+- **Tournaments.** A game may be started with assigned starting positions (`docs/tournament-game-capabilities.md`). They set the seating the bids start from, which settles who sits where among level bids. The bids still choose the first player and re-sort the seats, as an auction does in other titles. Each player's colour and hand, the board and the draw pile are those an unassigned game with the same seed deals.
+
 ## Turn
 
 - One option of eight: **Start** (a small pyramid upright on any territory, only with no pyramids on the board); **play a card** (any of your pyramids uses it); **use a territory** (one of your pyramids on a face-up card uses its power); **discard for wild**; **reorient** any or all of your pyramids; **draw** up to three, never past six in the hand; **pass**; **call the end**.
@@ -46,7 +48,7 @@ The rulebook's icons, per card: upright only, lying only, on a card only, the li
 
 - **Fool:** the top card of the draw pile is turned over and played as from the hand (royalty not wild), then discarded; twice.
 - **Magician:** wild.
-- **High Priestess** (hand limit): draw up to two, then take another whole turn. The card that gave it cannot be used again in that turn (Zarf).
+- **High Priestess** (hand limit): draw up to two, then take another whole turn. The card that gave it cannot be used again in that turn (Zarf): not activated, nor played again should it be shuffled back in and drawn.
 - **Empress** (upright): a cup ignoring the limit of three, usable from the wasteland.
 - **Emperor** (hand limit): a sword attack; when it attacks another colour's pyramid, the attacker may demand up to three cards, no more than their hand has room for. The player attacked chooses which (the user's choice), and hands over as many as they hold up to the demand.
 - **Hierophant** (stands up): the targeted pyramid of another colour is replaced by one of yours of its size or smaller, upright, whatever the sizes (Zarf). It cannot attack a card.
@@ -57,7 +59,7 @@ The rulebook's icons, per card: upright only, lying only, on a card only, the li
 - **Wheel of Fortune** (on a card): builds as a disc, the card face down. Only its builder may look at it; minions on it cannot use it; it scores nothing until the end turns it up (the 5th edition; Zarf's summary lets nobody look).
 - **Justice:** trade hands with another player.
 - **Hanged Man:** every pyramid in the minion's own space, the minion too, is destroyed, and the top card there is discarded.
-- **Death:** a sword, once or twice; the two attacks together destroy a pyramid that cannot shrink.
+- **Death:** a sword, once or twice by the same pyramid ("the attacking piece"); the two attacks together destroy a pyramid that cannot shrink. An attacker lost to the void by its first attack makes no second.
 - **Temperance:** a disc usable from the wasteland and under other colours' pyramids.
 - **Devil:** turn any pyramids, of any colour, in the minion's space or the four beside it.
 - **Tower:** a sword attack, or the targeted card discarded whoever stands on it.
