@@ -58,7 +58,7 @@
 <!-- A scoresheet per builder: each tower they capped, customers × distance, then the green
      bonuses paid them, then what they have left to build. The builder to play, and the winner,
      edged in amber. -->
-<div class="card" class:lit={isActive || isWinner}>
+<div class="card" class:lit={isActive || isWinner} data-side={side}>
     <div class="head">
         <PieceIcon kind="cap" color={side} height={34} />
         <span class="name truncate">{session.getPlayerName(playerState.playerId)}</span>
@@ -91,6 +91,7 @@
             {#each score.towers as tower (tower.towerId)}
                 <div
                     class="row"
+                    data-guild={structure(tower.towerId).guild}
                     class:focus={session.focusTower === tower.towerId}
                     class:counting={sheet.counting === towerKey(tower.towerId)}
                     role="presentation"
@@ -113,6 +114,7 @@
             {#each score.bonuses as bonus (bonusKey(bonus))}
                 <div
                     class="row"
+                    data-guild={structure(bonus.greenId).guild}
                     class:focus={session.focusTower === bonus.greenId}
                     class:counting={sheet.counting === bonusKey(bonus)}
                     role="presentation"

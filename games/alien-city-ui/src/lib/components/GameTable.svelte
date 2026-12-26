@@ -137,7 +137,7 @@
             <DefaultTabs
                 bind:selectedTab={sideTab}
                 activeTabClass="ac-tab ac-panel py-[6px] px-[10px] max-sm:[&_svg]:hidden rounded"
-                inactiveTabClass="ac-tab text-(--alien-city-table-ink) py-1 px-2 max-sm:[&_svg]:hidden rounded border-2 border-transparent hover:border-[rgb(220_230_250/0.3)]"
+                inactiveTabClass="ac-tab text-(--ac-table-ink) py-1 px-2 max-sm:[&_svg]:hidden rounded border-2 border-transparent hover:border-[rgb(220_230_250/0.3)]"
             >
                 {#snippet playersPanel()}
                     <PlayersPanel />
@@ -209,9 +209,9 @@
     .alien-city-table {
         position: relative;
         isolation: isolate;
-        background: var(--alien-city-table);
+        background: var(--ac-table);
         touch-action: manipulation;
-        color: var(--alien-city-table-ink);
+        color: var(--ac-table-ink);
     }
 
     .board-side {
