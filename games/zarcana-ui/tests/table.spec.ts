@@ -413,3 +413,39 @@ test('a face-down card is destroyed only by a button that says it cannot be undo
     await panel.getByRole('button', { name: /^Destroy/ }).click()
     await expect(panel).not.toContainText('The Tower')
 })
+
+test('the draw that spends the turn lifts the card first, and draws it at a second tap', async ({
+    page
+}) => {
+    await openScenario(page, 'Middle game')
+    const panel = page.locator('.panel')
+    const draw = panel.getByRole('button', { name: 'Draw', exact: true })
+    const deck = page.locator('.pile button.back')
+    const lifted = page.locator('.lifted-back.up')
+    const hand = page.locator('.hand .fan .hit')
+    const undo = page.getByRole('button', { name: 'UNDO', exact: true })
+    const held = await hand.count()
+    const left = page.locator('.pile').first().locator('.count')
+    const cards = Number(await left.innerText())
+
+    await draw.click()
+    await expect(lifted).toHaveCount(1)
+    await expect(draw).toHaveAttribute('aria-pressed', 'true')
+    await undo.click()
+    await expect(lifted).toHaveCount(0)
+
+    // Playing a card instead puts it back.
+    await deck.click()
+    await expect(lifted).toHaveCount(1)
+    await hand.first().click()
+    await expect(lifted).toHaveCount(0)
+    await expect(page.locator('.slot.out')).toHaveCount(1)
+    await undo.click()
+    await expect(hand).toHaveCount(held)
+    await expect(left).toHaveText(String(cards))
+
+    await deck.click()
+    await deck.click()
+    await expect(left).toHaveText(String(cards - 1))
+    await expect(lifted).toHaveCount(0)
+})

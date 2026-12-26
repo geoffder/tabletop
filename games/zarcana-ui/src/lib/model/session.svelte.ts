@@ -232,6 +232,7 @@ export class ZarcanaGameSession extends CardTableSession<
         this.pickSelection.set({})
         this.turns.set({})
         this.chosenMode = undefined
+        this.putDownLift()
     }
 
     // ---- Picking cards from the hand ----
@@ -303,7 +304,10 @@ export class ZarcanaGameSession extends CardTableSession<
             return
         }
         // Staged, not sent: the first use, skip or turn-over carries it (stagedCards)
-        if (this.canTakeBackPlay || this.canPlay) this.stage(cardId)
+        if (this.canTakeBackPlay || this.canPlay) {
+            this.putDownLift()
+            this.stage(cardId)
+        }
     }
 
     // A card bid, or none to hold back.
@@ -343,6 +347,11 @@ export class ZarcanaGameSession extends CardTableSession<
     draw() {
         const faction = this.myFaction
         if (!faction || !this.canDraw) return
+        // The turn's first card spends the turn on drawing.
+        if (this.isChoosingOption) {
+            if (this.liftedCards === 0) this.clearSelections()
+            if (!this.liftedToDraw(1)) return
+        }
         this.act(this.createPlayerAction(DrawCards, { factionId: faction.id, revealsInfo: true }))
     }
 
@@ -850,6 +859,10 @@ export class ZarcanaGameSession extends CardTableSession<
     // it puts down the card whose power is being used, as in every card-territory title.
     letGo() {
         if (!this.choosing) return
+        if (this.liftedCards > 0) {
+            this.putDownLift()
+            return
+        }
         if (this.devilTurning && hasManualStagedSelection(this.turns.current, TurnStageOrder)) {
             // The turns made so far stand; only the pyramid in hand is let go.
             this.turns.set(withoutPiece(this.turns.current))

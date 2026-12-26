@@ -103,8 +103,13 @@
             >{session.canHatch
                 ? 'Build anywhere to hatch a small, or'
                 : 'Play a card, use a pyramid, or'}
-            {@render button('Draw 3', () => session.drawMore())}
-            <NoUndo /></span
+            <button
+                type="button"
+                class="inline"
+                class:armed={session.liftedCards > 0}
+                aria-pressed={session.liftedCards > 0}
+                onclick={() => session.drawMore()}>Draw {session.drawRoom}</button
+            ></span
         >
     {/if}
 </PromptPanel>

@@ -83,6 +83,12 @@
         font-weight: 500;
     }
 
+    /* Pressed once, and waiting for the press that does it. */
+    .panel :global(.inline.armed) {
+        border-color: var(--ct-target);
+        background: rgb(255 179 71 / 0.18);
+    }
+
     .panel :global(.inline:disabled) {
         opacity: 0.45;
     }
