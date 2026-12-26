@@ -73,6 +73,15 @@ test("the Magician's power is used as the suit chosen for it, and only that suit
     const undo = page.getByRole('button', { name: 'UNDO', exact: true })
     await undo.click()
     await expect(panel).toContainText('use it as which suit?')
+
+    // The suit may be tapped on the card's coin too.
+    await page.locator('.slot.out .coin.open button[title^="Sword"]').click({
+        position: await page
+            .locator('.slot.out .coin')
+            .evaluate((coin) => ({ x: coin.clientWidth * 0.15, y: coin.clientHeight * 0.5 }))
+    })
+    await expect(suit('Sword')).toHaveAttribute('aria-pressed', 'true')
+    await undo.click()
     await undo.click()
     await expect(panel).toContainText('Play or activate a card')
 })
