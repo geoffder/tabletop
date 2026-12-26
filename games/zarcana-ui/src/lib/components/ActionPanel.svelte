@@ -193,6 +193,8 @@
                 {ASK.nothing}
             {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
                 {asks.minion}
+            {:else if session.actorChoices.size > 0}
+                which minion acts, and stands up?
             {:else if session.chosenBlow}
                 {session.chosenBlow.label}; {asks.how}
             {:else if session.facingFor}

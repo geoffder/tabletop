@@ -480,9 +480,9 @@ export class ZarcanaGameSession extends CardTableSession<
     )
 
     // With targets offered at once, the uses alike but for their minion, by the key of the one
-    // standing for them all: the pyramid acted on itself where it is a minion, otherwise one
-    // already upright where the power stands its minion up, otherwise the strongest minion. The
-    // label is part of what they do: a sword shrinks or destroys by its minion's size.
+    // standing for them all: the pyramid acted on itself where it is a minion, otherwise the
+    // strongest minion. The label is part of what they do: a sword shrinks or destroys by its
+    // minion's size.
     private alikeChoices: ReadonlyMap<string, UseChoice[]> = $derived.by(() => {
         if (!this.targetFirst) return new Map()
         return alikeUses(
@@ -490,20 +490,9 @@ export class ZarcanaGameSession extends CardTableSession<
             ({ target, label, use }) =>
                 [target ?? '', label, JSON.stringify(withoutMinion(use))].join(' '),
             (choice) => choice.key,
-            (choice, than) => this.choiceBetter(choice, than)
+            (choice, than) => this.actsBetter(rankingOf(choice), rankingOf(than))
         )
     })
-
-    private choiceBetter(choice: UseChoice, than: UseChoice): boolean {
-        const power = this.currentPower
-        if (power !== undefined && restrictionsOf(power).standUp) {
-            const upright = ({ minion }: UseChoice) =>
-                minion !== undefined &&
-                this.turnState.board.requirePyramid(minion).facing === Facing.Up
-            if (upright(choice) !== upright(than)) return upright(choice)
-        }
-        return this.actsBetter(rankingOf(choice), rankingOf(than))
-    }
 
     // What the power could do, each with the minion using it, or, with targets offered at once,
     // each alike once with none.
@@ -559,6 +548,32 @@ export class ZarcanaGameSession extends CardTableSession<
     private offered: UseChoice[] = $derived(
         this.selectedTarget ? this.chooser.targeted : this.chooser.untargeted
     )
+
+    // The minions that could do a use offered whichever of them does it, where it matters which: the
+    // power stands its minion up, and one of them is lying down.
+    private actorsOf(choice: UseChoice): UseChoice[] {
+        const power = this.currentPower
+        if (power === undefined || !restrictionsOf(power).standUp) return []
+        const alike = this.alikeChoices.get(choice.key) ?? []
+        const lying = alike.some(
+            ({ minion }) =>
+                minion !== undefined &&
+                this.turnState.board.requirePyramid(minion).facing !== Facing.Up
+        )
+        return alike.length > 1 && lying ? alike : []
+    }
+
+    // The same use by each minion that could do it, by minion, once it is chosen and only who does
+    // it is left to choose.
+    actorChoices: ReadonlyMap<number, UseChoice> = $derived.by(() => {
+        const key = chosenChoice(this.play.current)
+        const choice = this.offered.find((each) => each.key === key)
+        return new Map(
+            (choice ? this.actorsOf(choice) : []).flatMap((each) =>
+                each.minion === undefined ? [] : [[each.minion, each] as const]
+            )
+        )
+    })
 
     // Where what is chosen may be sent, by space: the Moon's territory.
     destinationChoices: ReadonlyMap<string, UseChoice> = $derived(
@@ -616,7 +631,9 @@ export class ZarcanaGameSession extends CardTableSession<
 
     // What the panel lists: what the target chosen offers, or the uses that need none; the
     // Emperor's blows, until one is chosen and its demand asked for.
-    listedChoices: UseChoice[] = $derived(this.chosenBlow ? [] : this.blows)
+    listedChoices: UseChoice[] = $derived(
+        this.chosenBlow || this.actorChoices.size > 0 ? [] : this.blows
+    )
 
     chooseUse(choice: UseChoice) {
         const faction = this.myFaction
@@ -625,6 +642,10 @@ export class ZarcanaGameSession extends CardTableSession<
         const blow = blowOf(choice)
         if (this.chosenBlow === undefined && blow && this.demandsOf(choice).length > 0) {
             this.play.set(withChoice(this.play.current, blow))
+            return
+        }
+        if (this.actorChoices.size === 0 && this.actorsOf(choice).length > 0) {
+            this.play.set(withChoice(this.play.current, choice.key))
             return
         }
         const reveals = revealsCards(this.turnState, choice.use)
@@ -640,11 +661,8 @@ export class ZarcanaGameSession extends CardTableSession<
     private chooseTarget(target: string) {
         const choices = this.chooser.ofMinion.filter((choice) => choice.target === target)
         const [only] = choices
-        if (choices.length === 1 && only && only.destination === undefined) {
-            this.chooseUse(only)
-            return
-        }
         this.play.set(withTarget(this.play.current, target))
+        if (choices.length === 1 && only && only.destination === undefined) this.chooseUse(only)
     }
 
     // ---- The board ----
@@ -668,6 +686,7 @@ export class ZarcanaGameSession extends CardTableSession<
     // The spaces and pyramids marked as choices, the spaces by their choice keys.
     private spaceChoices: ReadonlySet<string> = $derived.by(() => {
         if (this.canUsePower) {
+            if (this.actorChoices.size > 0) return new Set()
             if (this.destinationChoices.size > 0) return new Set(this.destinationChoices.keys())
             const marked = this.selectedMinion === undefined && this.minionChoices.length > 0
             return new Set([...this.targetChoices].filter((key) => targetSpace(key) && !marked))
@@ -677,6 +696,7 @@ export class ZarcanaGameSession extends CardTableSession<
 
     pieceTargets: ReadonlySet<number> = $derived.by(() => {
         if (this.canUsePower) {
+            if (this.actorChoices.size > 0) return new Set(this.actorChoices.keys())
             if (this.selectedMinion === undefined && this.minionChoices.length > 0) {
                 return new Set(this.minionChoices)
             }
@@ -711,6 +731,11 @@ export class ZarcanaGameSession extends CardTableSession<
             if (piece) this.tapSpace(spaceOf(piece))
             return
         }
+        if (this.actorChoices.size > 0) {
+            const acted = this.actorChoices.get(pieceId)
+            if (acted) this.chooseUse(acted)
+            return
+        }
         if (this.selectedMinion === undefined && this.minionChoices.includes(pieceId)) {
             this.play.set(withMinion(this.play.current, pieceId, 'manual'))
             return
@@ -738,6 +763,7 @@ export class ZarcanaGameSession extends CardTableSession<
         const faction = this.myFaction
         if (!faction) return
         if (this.canUsePower) {
+            if (this.actorChoices.size > 0) return
             const destination = this.destinationChoices.get(key)
             if (destination) this.chooseUse(destination)
             else if (this.spaceChoices.has(key)) this.chooseTarget(key)
