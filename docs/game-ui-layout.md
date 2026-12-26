@@ -85,11 +85,28 @@ When a board selection needs a follow-up choice as part of a [staged selection](
 
 Set `expandable` on the `ScalingWrapper` that holds the primary board or map. Full screen exists so players see more of the board at a larger size; the `F` key and the expand control toggle it, and `allowFullscreenShortcut` can gate the key. On touch screens a double tap on the board toggles it too, unless the tap lands on something the player can press: a button, link or form control, an element with a control role such as `role="button"` that is not disabled or `aria-disabled`, or one whose computed cursor is `pointer`. Mark every tappable board element one of those ways, or a quick double tap on it will also enter or leave full screen.
 
-Full screen is a modal dialog, so everything outside the wrapper sits behind it and cannot be clicked. Leaving the action panel out is a fine default. To keep play going in full screen, render the action area inside the wrapper's `toolbar` snippet only while the dialog is modal, as `games/magna-grecia-ui/src/lib/components/GameTable.svelte` does with its `watchExpansion` attachment.
+Full screen is a modal dialog, so everything outside the wrapper sits behind it and cannot be clicked. Leaving the action panel out is a fine default. To keep play going in full screen, bind `expanded` and hand the wrapper the game's own panels while it is true:
+
+```svelte
+<ScalingWrapper bind:expanded controls="bottom-left" expandable>
+    <Board />
+    {#snippet toolbar()}{#if expanded}<TurnHeader />{/if}{/snippet}
+    {#snippet below()}{#if expanded && !sideways.current}<ActionPanel />{/if}{/snippet}
+    {#snippet beside()}{#if expanded && sideways.current}<ActionPanel />{/if}{/snippet}
+</ScalingWrapper>
+```
+
+`toolbar` lies above the board and `below` under it, across the whole width; `beside` lies at its right, for a phone held sideways. Each takes the room its content needs and the board fits what is left, in full screen and on the page alike, so a panel can stand beside the board on the page the same way (`games/amazons-ui`).
+
+`--full-screen-background` and `--full-screen-padding` set what shows round the board and a panel beside it: by default a dark veil over the page and an 8px margin. A table that is a picture laid to match the board, which no background can follow, is an element of the game's own in `toolbar` instead, drawn while `expanded` is true (`games/amazons-ui`).
+
+Never read the wrapper's dialog, its class names or its buttons from a game, to find out whether it is full screen or to restyle it. Older titles do, with a `watchExpansion` attachment and a `.fullscreen-backdrop`; replace those when next working on the title. When a wanted look or place has no setting, add one to the wrapper.
 
 ### Controls over the board
 
-The zoom and full-screen controls lie over a corner of the board. Where the board fills its frame and every part of it matters, such as a square grid on a phone, set `controlsYieldToTouch`: the controls disappear while a finger or a pressed mouse button is on the board and return when it lifts. `games/great-zimbabwe-ui` does this.
+The zoom and full-screen controls lie over a corner of the board. Where the board fills its frame and every part of it matters, such as a square grid on a phone, set `controlsYieldToTouch`: the controls disappear while a finger or a pressed mouse button is on the board and return when it lifts. `games/great-zimbabwe-ui` does this. `controls="none"` leaves them out, for a table with its own; it may change while the board is up, as in `games/mexica-ui`, which shows them only on a wide table.
+
+Dress the controls as the rest of the table with custom properties set on any element round the wrapper: `--zoom-controls-background`, `-border`, `-radius`, `-shadow`, `-padding`, `-color` for the icons, `-off-color` for one that has nothing left to do, and `-margin` for their distance from the edges of the board's corner (`games/mexica-ui` keeps them clear of its panels with it).
 
 ### Focus views
 

@@ -46,6 +46,8 @@
     import { lastTurn } from '$lib/history/lastTurn.js'
     import LookImage from './LookImage.svelte'
 
+    let { fullScreenTable }: { fullScreenTable: HTMLElement | undefined } = $props()
+
     const session = getGameSession()
     const animator = new BoardAnimator(session)
 
@@ -247,7 +249,10 @@
         aria-label="Amazons board"
         {@attach animator.attach}
         {@attach loadLooks}
-        {@attach layTable(() => view)}
+        {@attach layTable(
+            () => view,
+            () => fullScreenTable
+        )}
     >
         <defs>
             <!-- Soft shadows as gradients rather than a blur filter: WebKit leaves the pixels of a

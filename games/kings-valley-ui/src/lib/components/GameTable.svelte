@@ -1,6 +1,5 @@
 <script lang="ts">
     import { untrack } from 'svelte'
-    import type { Attachment } from 'svelte/attachments'
     import { devicePixelRatio } from 'svelte/reactivity/window'
     import { MediaQuery } from 'svelte/reactivity'
     import {
@@ -59,19 +58,7 @@
         foldSide(false)
     }
 
-    // The shared wrapper exposes full screen only as its dialog becoming modal.
     let expanded = $state(false)
-    const watchExpansion: Attachment<HTMLElement> = (node) => {
-        const dialog = node.closest('dialog')
-        if (!dialog) return
-        const read = () => {
-            expanded = dialog.matches(':modal')
-        }
-        const observer = new MutationObserver(read)
-        observer.observe(dialog, { attributes: true, attributeFilter: ['role'] })
-        read()
-        return () => observer.disconnect()
-    }
 </script>
 
 <!-- Only on a phone held sideways do these stand beside the board, so it takes the column's full height. -->
@@ -89,13 +76,15 @@
 <!-- The menu heads the panel and opens down over it: the panel scrolls, so it clips anything
      drawn outside it, and below the action card there is too little room. -->
 {#snippet beside()}
-    <div class="side-toggles flex justify-end">
-        <ViewMenu drop="down" />
+    <div class="beside" class:on-page={!expanded}>
+        <div class="side-toggles flex justify-end">
+            <ViewMenu drop="down" />
+        </div>
+        <div class="beside-header">
+            <Header />
+        </div>
+        <ActionCard />
     </div>
-    <div class="beside-header">
-        <Header />
-    </div>
-    <ActionCard />
 {/snippet}
 
 <div class="kv-table" class:trident={session.boardStyle === 'trident'}>
@@ -153,6 +142,8 @@
             </div>
             <div class="board-side grow-0 overflow-hidden pt-2">
                 <ScalingWrapper
+                    bind:expanded
+                    beside={sideways.current ? beside : undefined}
                     justify={sideways.current ? 'right' : 'center'}
                     controls="bottom-left"
                     maxScale={zoom.maxScale}
@@ -162,11 +153,7 @@
                 >
                     <Board />
                     {#snippet overlay()}
-                        {#if sideways.current}
-                            <div class="beside pointer-events-auto absolute top-0 bottom-0 z-10">
-                                {@render beside()}
-                            </div>
-                        {:else}
+                        {#if !sideways.current}
                             <div
                                 class="pointer-events-auto absolute right-3 bottom-2 z-10 flex items-center gap-1.5"
                             >
@@ -175,16 +162,11 @@
                         {/if}
                     {/snippet}
                     {#snippet toolbar()}
-                        <!-- Full screen is a modal dialog, so the turn controls must come inside it. -->
-                        <div {@attach watchExpansion}>
-                            {#if expanded}
-                                <!-- The dialog paints its own dim backdrop, so full screen redraws the table behind the board. -->
-                                <div class="fullscreen-backdrop" aria-hidden="true"></div>
-                                <div class="fullscreen-controls">
-                                    {@render turnControls()}
-                                </div>
-                            {/if}
-                        </div>
+                        {#if expanded}
+                            <div class="fullscreen-controls">
+                                {@render turnControls()}
+                            </div>
+                        {/if}
                     {/snippet}
                 </ScalingWrapper>
             </div>
@@ -199,6 +181,12 @@
         background: var(--kv-table);
         touch-action: manipulation;
         color: var(--kv-table-ink);
+        --zoom-controls-border: 0;
+        --zoom-controls-radius: 999px;
+        --zoom-controls-padding: 4px 12px;
+        --zoom-controls-background: var(--kv-stone);
+        --zoom-controls-shadow: var(--kv-control-shadow);
+        --full-screen-background: var(--kv-table);
     }
 
     .kv-table.trident {
@@ -224,13 +212,16 @@
 
     /* Compact, and scrolling if a very short screen can't hold them. */
     .beside {
-        --beside-width: min(250px, 36vw);
-        right: calc(-1 * (var(--beside-width) + 8px));
-        width: var(--beside-width);
         display: flex;
         flex-direction: column;
         gap: 6px;
+        width: min(250px, 36vw);
+        height: 100%;
         overflow-y: auto;
+    }
+
+    .beside.on-page {
+        margin: 0 8px;
     }
 
     .beside-header :global(> div) {
@@ -254,15 +245,10 @@
         font-size: 16px;
     }
 
-    /* The wrapper sets the surface's padding inline, so this must override it. */
     @media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
         .board-side {
             min-height: 0;
             padding-top: 0;
-        }
-
-        .kv-table :global(.scaling-surface) {
-            padding-right: calc(min(250px, 36vw) + 16px) !important;
         }
     }
 
@@ -274,23 +260,6 @@
 
     .kv-chat :global(.author-dot[style*='rgb(29, 37, 36)']) {
         box-shadow: 0 0 0 1.5px var(--kv-dragon-rim);
-    }
-
-    /* The wrapper draws its zoom buttons on a glass bar; here they sit on the stone. */
-    .kv-table :global(div:has(> button[aria-label='Zoom in'])) {
-        border: 0;
-        border-radius: 999px;
-        padding-inline: 12px;
-        background: var(--kv-stone);
-        box-shadow: var(--kv-control-shadow);
-    }
-
-    .fullscreen-backdrop {
-        background: var(--kv-table);
-        position: fixed;
-        inset: 0;
-        z-index: -2;
-        pointer-events: none;
     }
 
     .fullscreen-controls {
