@@ -10,12 +10,11 @@
         CardBackFan,
         GameEnd,
         PowerCoin,
-        PromptPanel,
-        withMinionFirst
+        PromptPanel
     } from '@tabletop/card-territory-ui'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { powerCoin } from '$lib/board/cardFaces.js'
-    import { POWER_PROMPTS } from '$lib/model/powerPrompts.js'
+    import { howPrompt, promptsFor } from '$lib/model/powerPrompts.js'
     import type { UseChoice } from '$lib/model/useChoices.js'
 
     const session = getGameSession()
@@ -169,7 +168,11 @@
         >
     {:else if frame}
         {@const coin = session.usingWildPair ? 'any' : powerCoin(frame.power)}
-        {@const asks = withMinionFirst(POWER_PROMPTS[frame.power], !session.targetFirst)}
+        {@const asks = promptsFor(
+            frame.power,
+            !session.targetFirst,
+            session.choices.map((choice) => choice.use)
+        )}
         <span class="step">
             <strong class="name"
                 >{session.usingWildPair ? 'Wild power' : cardName(frame.cardId)}</strong
@@ -200,8 +203,13 @@
                 {session.listedChoices.length > 0 && !marked.pyramids && !marked.territories
                     ? asks.target
                     : boardPrompt(asks, marked)}
+            {:else if session.sentTerritory}
+                send {session.sentTerritory} where?
             {:else if session.listedChoices.length !== 1}
-                {asks.how}
+                {howPrompt(
+                    asks,
+                    session.listedChoices.map((choice) => choice.use)
+                )}
             {/if}
         </span>
         <!-- The choices and the button to pass on share a line, after the prompt and beside it

@@ -1,8 +1,9 @@
-import { sizeName, targetSpaceOf } from '@tabletop/card-territory'
+import { sizeName, type Space, targetSpaceOf } from '@tabletop/card-territory'
 import { CHOOSE, pieceTargetKey, spaceTargetKey } from '@tabletop/card-territory-ui'
 import {
     cardName,
     type HydratedZarcanaGameState,
+    isLegalUse,
     Power,
     type PowerUse,
     recallable,
@@ -14,13 +15,27 @@ import { cardInSentence, sizeWord } from './names.js'
 
 // A use of the power being used, as the player picks it: the pyramid using it, what it acts on
 // on the board (a pyramid or a space; none for a draw or a trade), and how it reads in the list
-// of what can be done there.
+// of what can be done there; and, where it sends something, the space it goes to, chosen after.
 export type UseChoice = {
     key: string
     use: PowerUse
     minion?: number
     target?: string
+    destination?: string
     label: string
+}
+
+// The card face up on a space, as a sentence names it.
+export function territoryName(state: HydratedZarcanaGameState, space: Space): string {
+    const cardId = state.board.faceUpCard(space)
+    return cardId === undefined ? 'the territory' : cardInSentence(cardId)
+}
+
+// Whether a use does just what another on offer does: the Tower discarding a card whoever stands on
+// it, where nobody does.
+export function saysTheSame(state: HydratedZarcanaGameState, use: PowerUse): boolean {
+    if (use.kind !== UseKind.AttackCard || !use.regardless) return false
+    return isLegalUse(state, { kind: use.kind, minionId: use.minionId })
 }
 
 // A choice's label, in the words Gnostica gives the same deeds (CHOOSE): the target the prompt
@@ -45,10 +60,6 @@ export function useChoice(
     const target = targetSpaceOf(minion)
     // A pyramid added is the player's own colour.
     const color = state.faction(STOCK.factionOf(use.minionId)).color
-    const territory = () => {
-        const cardId = state.board.faceUpCard(target)
-        return cardId === undefined ? 'the territory' : cardInSentence(cardId)
-    }
     switch (use.kind) {
         case UseKind.Grow:
             return {
@@ -87,8 +98,8 @@ export function useChoice(
                 ...base,
                 target: spaceTargetKey(target),
                 label: use.regardless
-                    ? `${CHOOSE.destroyTerritory(territory())}, whoever stands on it`
-                    : CHOOSE.destroyTerritory(territory())
+                    ? `${CHOOSE.destroyTerritory(territoryName(state, target))}, whoever stands on it`
+                    : CHOOSE.destroyTerritory(territoryName(state, target))
             }
         case UseKind.Convert: {
             const same = use.size === STOCK.sizeOf(use.pieceId)
@@ -102,7 +113,7 @@ export function useChoice(
             return {
                 ...base,
                 target: spaceTargetKey(minion),
-                label: `${CHOOSE.destroyTerritory(territory())} and every pyramid on it`
+                label: `${CHOOSE.destroyTerritory(territoryName(state, minion))} and every pyramid on it`
             }
         case UseKind.PlaceInWasteland:
             return {
@@ -135,6 +146,11 @@ export function useChoice(
                 label: CHOOSE.take(recallable(state).slice(0, use.count).map(cardName))
             }
         case UseKind.Transport:
-            return { ...base, target: spaceTargetKey(use), label: CHOOSE.send(territory()) }
+            return {
+                ...base,
+                target: spaceTargetKey(minion),
+                destination: spaceTargetKey(use),
+                label: CHOOSE.send(territoryName(state, minion))
+            }
     }
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
 
 test.use({ reducedMotion: 'reduce' })
@@ -161,6 +162,51 @@ test('a turn is undone from its list, redone, restarted, and told in the history
     await page.getByText('History', { exact: true }).click()
     await expect(page.locator('.history')).toContainText('activated The Lovers')
     expect(errors).toEqual([])
+})
+
+test('the Moon asks which territory a minion stands on, then where to send it', async ({
+    page
+}) => {
+    await openScenario(page, 'Middle game')
+    await page.getByRole('button', { name: 'View options' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Auto-pick minions' }).click()
+    await page.keyboard.press('Escape')
+    const panel = page.locator('.panel')
+    const space = (at: string) => page.locator(`[aria-label="Space ${at}"]`)
+    // Activated where it lies, there is only itself to send.
+    await space('0, 0').dispatchEvent('click')
+    await expect(panel).toContainText('send this card where?')
+
+    // Played from the hand, with pyramids on two cards, one of them pointing at a third.
+    const file = new URL('../src/scenarios/middle-game.json', import.meta.url)
+    const position = JSON.parse(readFileSync(file, 'utf8'))
+    const { board, factions } = position.state
+    const under = board.territories.find(({ x, y }: { x: number; y: number }) => !x && !y)
+    under.layers = [factions[0].hand[0]]
+    factions[0].hand[0] = 18
+    board.pyramids = [
+        { id: 5, x: 0, y: 0, facing: 'up' },
+        { id: 10, x: 1, y: 0, facing: 'west' }
+    ]
+    await page.getByLabel('Scenario file').setInputFiles({
+        name: 'moon.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(position))
+    })
+    await page.locator('.fan .hit[aria-label="The Moon"]').click()
+    await expect(panel).toContainText('send the territory a minion stands on')
+    await space('0, 0').dispatchEvent('click')
+    await expect(panel).toContainText('send The Fool where?')
+    // A tap off the spaces it may go to lets go of it.
+    await space('1, 0').dispatchEvent('click')
+    await expect(panel).toContainText('send the territory a minion stands on')
+    await space('1, 0').dispatchEvent('click')
+    await expect(panel).toContainText('send the Nine of Discs where?')
+    await space('0, 2').dispatchEvent('click')
+    await expect(panel).not.toContainText('where?')
+    await expect(page.locator('[aria-label="Pyramid 10"]')).toBeAttached()
+    await page.getByText('History', { exact: true }).click()
+    await expect(page.locator('.history')).toContainText('sent a territory across the board')
 })
 
 test('a stack says how many cards it holds, and opens to look through', async ({ page }) => {

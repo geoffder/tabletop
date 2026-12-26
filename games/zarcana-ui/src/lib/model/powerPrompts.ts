@@ -1,5 +1,18 @@
-import { GENERIC_PROMPTS, type PowerPrompts, SHARED_PROMPTS } from '@tabletop/card-territory-ui'
-import { Power } from '@tabletop/zarcana'
+import {
+    anySuitPrompt,
+    GENERIC_PROMPTS,
+    type PowerPrompts,
+    SHARED_PROMPTS,
+    withMinionFirst
+} from '@tabletop/card-territory-ui'
+import {
+    Power,
+    type PowerUse,
+    SUIT_POWERS,
+    type SuitPower,
+    UseKind,
+    usedPower
+} from '@tabletop/zarcana'
 
 // What the action panel asks at each stage of Zarcana's powers, in Gnostica's words for the same
 // deeds (SHARED_PROMPTS), and in its voice for Zarcana's own.
@@ -17,8 +30,9 @@ const GROW_OR_CLONE: PowerPrompts = {
 }
 
 // Rods: the minion moving itself (the Chariot twice, the Hermit and the Gateway anywhere).
+const { reach: _push, ...SHARED_MOVE } = SHARED_PROMPTS.move
 const MOVE: PowerPrompts = {
-    ...SHARED_PROMPTS.move,
+    ...SHARED_MOVE,
     target: 'move a minion',
     minionFirst: { target: SHARED_PROMPTS.move.where },
     // Only where more than one minion could end on the space chosen.
@@ -54,11 +68,10 @@ export const POWER_PROMPTS: Record<Power, PowerPrompts> = {
     [Power.Empress]: GROW_OR_CLONE,
     [Power.Emperor]: {
         ...ATTACK,
-        target: 'shrink a pyramid and demand cards',
         pyramid: 'shrink a pyramid and demand cards',
         how: 'demand how many cards?'
     },
-    [Power.Hierophant]: SHARED_PROMPTS.replace,
+    [Power.Hierophant]: { ...SHARED_PROMPTS.replace, how: 'replace it with which size?' },
     [Power.Lovers]: {
         ...GENERIC_PROMPTS,
         target: 'add a pyramid in the wasteland',
@@ -89,8 +102,8 @@ export const POWER_PROMPTS: Record<Power, PowerPrompts> = {
     },
     [Power.Devil]: {
         ...GENERIC_PROMPTS,
-        target: 'turn any pyramids by a minion',
-        minionFirst: { target: 'turn any pyramids by your minion' }
+        target: 'turn any pyramids near a minion',
+        minionFirst: { target: 'turn any pyramids near your minion' }
     },
     [Power.Tower]: {
         ...ATTACK,
@@ -98,16 +111,13 @@ export const POWER_PROMPTS: Record<Power, PowerPrompts> = {
         territory: 'destroy a territory'
     },
     [Power.Star]: DRAW,
+    // The territory under a minion, not one it targets; then where.
     [Power.Moon]: {
         ...GENERIC_PROMPTS,
-        target: 'send a territory a minion targets',
-        minionFirst: { target: 'send it where?' },
+        target: 'send the territory a minion stands on',
         where: 'send it where?'
     },
-    [Power.Sun]: {
-        ...BUILD,
-        target: 'lay a card from your hand'
-    },
+    [Power.Sun]: BUILD,
     [Power.Judgement]: SHARED_PROMPTS.recall,
     [Power.World]: SHARED_PROMPTS.copy,
     [Power.Gateway]: {
@@ -117,4 +127,35 @@ export const POWER_PROMPTS: Record<Power, PowerPrompts> = {
         where: 'send it where?'
     },
     [Power.Doppelganger]: SHARED_PROMPTS.copy
+}
+
+// The prompts for a power, for its targets offered at once or after the minion is chosen: a wild
+// power's naming only the suits it could be used as now.
+export function promptsFor(
+    power: Power,
+    minionFirst: boolean,
+    uses: readonly PowerUse[]
+): PowerPrompts {
+    const prompts = withMinionFirst(POWER_PROMPTS[power], minionFirst)
+    return power === Power.Wild ? { ...prompts, target: anySuitPrompt(suitsOf(uses)) } : prompts
+}
+
+const SUIT_NAMES: Record<SuitPower, string> = {
+    [Power.Cup]: 'cup',
+    [Power.Rod]: 'rod',
+    [Power.Disc]: 'disc',
+    [Power.Sword]: 'sword'
+}
+
+function suitsOf(uses: readonly PowerUse[]): string[] {
+    const suits = new Set(uses.map((use) => usedPower(Power.Wild, use.kind)))
+    return SUIT_POWERS.filter((suit) => suits.has(suit)).map((suit) => SUIT_NAMES[suit])
+}
+
+// What is asked where a target tapped offers several uses: how far an attack shrinks a pyramid,
+// or, where it would strike a territory instead, which it is to be.
+export function howPrompt(asks: PowerPrompts, uses: readonly PowerUse[]): string {
+    if (uses.every((use) => use.kind === UseKind.Attack)) return SHARED_PROMPTS.attack.how
+    if (uses.some((use) => use.kind === UseKind.AttackCard)) return GENERIC_PROMPTS.how
+    return asks.how
 }
