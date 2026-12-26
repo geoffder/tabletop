@@ -148,8 +148,7 @@
                 : ''}{#if session.deckAction === 'draw'}Choose cards to discard, then {@render button(
                     `Draw ${session.drawRoom}`,
                     () => session.draw(session.drawRoom)
-                )}
-                <NoUndo />{:else}Choose cards to discard{/if}
+                )}{:else}Choose cards to discard{/if}
             {#if machineState === MachineState.ChoosingOption && session.picks.length === 0}{@render button(
                     'Pass',
                     () => session.draw(0),
