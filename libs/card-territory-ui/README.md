@@ -55,3 +55,5 @@ A title's `app.css` must also `@source` this library so its Tailwind classes are
 
 The pyramid looks are rendered by Gnostica's `scripts/render-looks.mjs`; rerun it after changing
 how a pyramid is drawn.
+
+[What the table shows and does as players choose](docs/ui-interaction-visual-contract.md) is written once for every title.
