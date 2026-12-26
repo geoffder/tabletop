@@ -6,6 +6,7 @@ import {
     setCardRules,
     SLASHED_GOLD_BACK
 } from '@tabletop/card-territory-ui'
+import { TAROT_ART } from '@tabletop/card-territory-ui/tarot'
 
 const POWER_FACES: Record<PowerKind, CoinFace> = {
     [PowerKind.Cup]: 'cup',
@@ -49,7 +50,12 @@ export function gnosticaCoinFaces(cardId: number): (CoinFace | undefined)[] {
     return (rankOf(cardId) ?? 0) > 10 ? [faces[0], undefined] : [faces[0]]
 }
 
-// Tells the shared card drawing which coins Gnostica's cards show.
+// Tells the shared card drawing about Gnostica's cards: the tarot's art, and the coins they show.
 export function useGnosticaCards() {
-    setCardRules({ coinFaces: gnosticaCoinFaces, backEmblem, backDesign: SLASHED_GOLD_BACK })
+    setCardRules({
+        ...TAROT_ART,
+        coinFaces: gnosticaCoinFaces,
+        backEmblem,
+        backDesign: SLASHED_GOLD_BACK
+    })
 }
