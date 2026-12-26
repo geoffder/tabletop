@@ -515,14 +515,14 @@
         }
         session.letGo()
     }
-    // The cards about to be drawn hang off the pile fanned as the hand is, each covering part of
-    // the one before, `from` places from the fan's middle. They rise from the pile, raised as it
-    // is, and go back to it.
+    // The cards about to be drawn hang off the pile fanned to the left, the pile's top card
+    // furthest and over the rest, `from` places from the fan's middle. They rise from the pile,
+    // raised as it is, and go back to it.
     const LIFT_FAN = { apart: 16, turn: 9, lean: -4 }
     const liftFan = $derived(
         Array.from(
             { length: session.liftedCards },
-            (_, index) => index - (session.liftedCards - 1) / 2
+            (_, index) => (session.liftedCards - 1) / 2 - index
         )
     )
     const liftPose = (from: number, up: number) =>

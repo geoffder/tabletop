@@ -15,12 +15,17 @@
 </script>
 
 <div class="flights" aria-hidden="true">
-    {#each flights.flying as flight (flight.key)}
+    {#each flights.flying as flight, index (flight.key)}
         {@const { width, height, turn, tilt } = flight.shape}
         {@const lying = Math.abs(Math.sin((turn * Math.PI) / 180))}
         <!-- Clipped to past the board's edge while the board draws the rest of it. -->
         <div class="clip">
-            <div class="flyer" style:width="{FLYER_WIDTH}px" {@attach flights.flyer(flight.key)}>
+            <div
+                class="flyer"
+                style:width="{FLYER_WIDTH}px"
+                style:--over={flights.flying.length - index}
+                {@attach flights.flyer(flight.key)}
+            >
                 <svg
                     viewBox="{-width / 2} {-height / 2} {width} {height}"
                     style:border-radius="6% / {(6 * width) / height}%"
@@ -95,6 +100,12 @@
         overflow: hidden;
         border-radius: 6% / 3.5%;
         visibility: hidden;
+    }
+
+    /* Off the pile the top card goes first, over the rest; in the hand each lies over the one
+       before. They change over as each turns, edge on. */
+    .flyer:global(.face-down) {
+        z-index: var(--over);
     }
 
     .flyer:global(.face-down) .back {
