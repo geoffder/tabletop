@@ -164,7 +164,9 @@ function lightCards(
         const bright = 1 - through(t, start + (index + 0.5) * STEP, STEP)
         if (bright > 0) [flash, flashed] = [bright, loop(at, outline, view, 0)]
     })
-    const pulse = 0.5 + 0.5 * Math.sin((t - start) * 5)
+    // It pulses in steps too small to see, not every frame, as the halo reaches over most of the
+    // board, which is painted again with it.
+    const pulse = Math.round(3 + 3 * Math.sin((t - start) * 5)) / 6
     pen('wash', flashed, 0.75 * flash)
     pen('halo', rings, (0.35 + 0.3 * pulse) * (1 - gone))
     pen('edge', rings, 1 - gone)
