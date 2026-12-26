@@ -4,7 +4,7 @@
     import { isMajor, rankOf } from '@tabletop/card-territory'
     import { cardRules, type CoinPlace, drawnAsMajor } from '../board/cardRules.js'
     import bannerGroundUrl from '../images/banner-ground.webp'
-    import { BANNER_FONT, loadBannerFont } from '../fonts/fonts.js'
+    import { BANNER_FONT, letteredWidth, loadBannerFont, onceLettered } from '../fonts/fonts.js'
     import { coinRadius, coinSlots } from '../board/coins.js'
     import { type SquareCut, cardArt } from '../board/squareCut.js'
     import { squareness } from '../board/geometry.js'
@@ -178,16 +178,14 @@
     )
     // The numeral's width as drawn, measured once the fonts have loaded.
     function measureNumeral(text: SVGTextElement) {
-        const measure = () =>
-            (numeralDrawn = text.getComputedTextLength() * textScale * numeralSqueeze)
-        measure()
-        let live = true
-        document.fonts?.ready.then(() => {
-            if (live) measure()
-        })
-        return () => {
-            live = false
+        const measure = () => {
+            const width = letteredWidth(numeralGlyph, banner.font, () =>
+                text.getComputedTextLength()
+            )
+            numeralDrawn = width * textScale * numeralSqueeze
         }
+        measure()
+        return onceLettered(measure)
     }
     // The art's full stop: an inked dot a little wider than the letters' stems, raised a little
     // off the line, a space after the name, never quite the same twice: the lettering's own stop,
@@ -295,25 +293,19 @@
     })
     // The banner's name keeps its own width, sized to the banner's height, and is squeezed only
     // when it would run past `room`: measured as drawn, and again once the fonts have loaded.
-    // `name` is only there to measure afresh when the card changes.
     function fitTo(room: number, name: string): Attachment<SVGTextElement> {
-        void name
         return (text) => {
             const fit = () => {
-                text.removeAttribute('textLength')
-                if (text.getComputedTextLength() > room) {
-                    text.setAttribute('textLength', String(room))
-                }
+                const width = letteredWidth(name, banner.font, () => {
+                    text.removeAttribute('textLength')
+                    return text.getComputedTextLength()
+                })
+                if (width > room) text.setAttribute('textLength', String(room))
+                else text.removeAttribute('textLength')
                 measureTails(text)
             }
             fit()
-            let live = true
-            document.fonts?.ready.then(() => {
-                if (live) fit()
-            })
-            return () => {
-                live = false
-            }
+            return onceLettered(fit)
         }
     }
     // Text a few pixels tall drifts on phones; set it large and scaled down.
