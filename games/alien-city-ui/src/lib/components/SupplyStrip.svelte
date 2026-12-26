@@ -4,8 +4,10 @@
     import { structureKey } from '$lib/model/session.svelte.js'
     import PieceIcon from './PieceIcon.svelte'
 
-    // The supply of the builder seen from: yours, or the builder to act's when you watch. On your
-    // turn to build, each kind left is a choice; one that fits no lot now is shown spent.
+    // The supply of the builder seen from: yours, or the builder to act's when you watch, each kind
+    // a tile glazed as its guild's lots are, the piece in its well and how many are left on a
+    // badge. On your turn to build, each kind left is a choice; one that fits no lot now is faded.
+    // The caps left close the row.
     const session = getGameSession()
 
     const owner = $derived(session.myPlayer?.id ?? session.gameState.activePlayerIds[0])
@@ -40,12 +42,13 @@
             class="item"
             class:chosen={session.chosen?.key === item.key && session.canBuild}
             class:spent={item.left === 0}
+            data-guild={item.guild}
             disabled={!item.choosable}
             aria-label="{item.left} {item.guild} {item.kind}{item.left === 1 ? '' : 's'}"
             aria-pressed={session.chosen?.key === item.key}
             onclick={() => session.chooseStructure(item.key)}
         >
-            <PieceIcon kind={item.kind} color={item.guild} height={28} />
+            <PieceIcon kind={item.kind} color={item.guild} height={44} />
             <span class="count">{item.left}</span>
         </button>
         {#if item.kind === StructureKind.Tower && item.guild === 'green'}
@@ -54,8 +57,8 @@
     {/each}
     {#if side}
         <span class="rule"></span>
-        <span class="caps" aria-label="{capsLeft} caps left">
-            <PieceIcon kind="cap" color={side} height={28} />
+        <span class="caps" class:spent={capsLeft === 0} aria-label="{capsLeft} caps left">
+            <PieceIcon kind="cap" color={side} height={44} rim />
             <span class="count">{capsLeft}</span>
         </span>
     {/if}
@@ -63,79 +66,150 @@
 
 <style>
     .strip {
+        --tile: 54px;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 2px;
-        height: 38px;
-        padding: 0 8px 4px;
+        gap: 7px;
+        padding: 4px 2px 9px;
     }
 
     .item,
     .caps {
+        --glaze: var(--ac-glaze-black);
+        position: relative;
         display: flex;
         align-items: center;
-        gap: 1px;
-        height: 32px;
-        padding: 0 5px 0 3px;
-        border-radius: 8px;
+        justify-content: center;
+        width: var(--tile);
+        height: var(--tile);
+        flex-shrink: 0;
+        border-radius: 10px;
         font-family: var(--ac-face);
-        font-size: 15px;
-        font-weight: 600;
-        color: var(--ac-ink);
+        /* The piece stands in a well of the tile, under the light the board's lots have. */
+        background:
+            radial-gradient(
+                circle at 50% 60%,
+                rgb(0 0 0 / 0.2) 0 31%,
+                rgb(0 0 0 / 0.07) 34%,
+                transparent 38%
+            ),
+            linear-gradient(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0) 55%), var(--glaze);
+        box-shadow:
+            inset 0 1px 0 rgb(255 255 255 / 0.65),
+            inset 0 -3px 4px rgb(0 0 0 / 0.2),
+            0 0 0 2px #2b2f38,
+            0 3px 0 2px #101217;
+    }
+
+    .item[data-guild='red'] {
+        --glaze: var(--ac-glaze-red);
+    }
+
+    .item[data-guild='blue'] {
+        --glaze: var(--ac-glaze-blue);
+    }
+
+    .item[data-guild='green'] {
+        --glaze: var(--ac-glaze-green);
+    }
+
+    .caps {
+        --glaze: #5a6070;
+    }
+
+    .item :global(.piece-icon),
+    .caps :global(.piece-icon) {
+        width: auto;
+        height: calc(var(--tile) * 0.74);
     }
 
     .item:disabled {
         cursor: default;
+        opacity: 0.45;
     }
 
-    .item:not(:disabled) {
-        background: var(--ac-panel-inset);
-        box-shadow: inset 0 0 0 1px var(--ac-panel-rule);
+    .item.spent,
+    .caps.spent {
+        opacity: 0.22;
     }
 
+    /* The structure chosen to build lifts from the row, ringed in amber. */
     .item.chosen {
+        transform: translateY(-4px);
         box-shadow:
-            inset 0 0 0 2px var(--ac-turn),
-            0 0 6px rgb(232 169 58 / 0.55);
-    }
-
-    .item.spent {
-        opacity: 0.35;
+            inset 0 1px 0 rgb(255 255 255 / 0.65),
+            inset 0 -3px 4px rgb(0 0 0 / 0.2),
+            0 0 0 3px var(--ac-turn),
+            0 4px 0 3px var(--ac-turn-shade),
+            0 0 18px 4px rgb(240 181 74 / 0.5);
     }
 
     @media (hover: hover) {
-        .item:not(:disabled):hover {
-            background: var(--ac-panel-hover);
+        .item:not(:disabled):not(.chosen):hover {
+            transform: translateY(-2px);
         }
     }
 
     .count {
-        min-width: 1ch;
+        position: absolute;
+        right: -6px;
+        bottom: -6px;
+        min-width: 23px;
+        height: 23px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #161a24;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 23px;
+        text-align: center;
         font-variant-numeric: tabular-nums;
+        box-shadow: 0 0 0 2px #e3e8f2;
     }
 
     .rule {
-        width: 1px;
-        height: 22px;
-        margin: 0 4px;
-        background: var(--ac-panel-rule);
+        width: 6px;
     }
 
-    @media (max-width: 400px) {
+    /* A row of eight across a phone. */
+    @media (max-width: 639px) {
         .strip {
-            gap: 0;
-            padding: 0 4px 4px;
-        }
-
-        .item,
-        .caps {
-            padding: 0 3px 0 1px;
-            font-size: 14px;
+            --tile: min(50px, calc((100vw - 76px) / 8));
+            gap: 6px;
+            padding: 2px 0 8px;
         }
 
         .rule {
-            margin: 0 2px;
+            width: 2px;
         }
+
+        .count {
+            right: -4px;
+            bottom: -4px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 4px;
+            font-size: 11px;
+            line-height: 19px;
+        }
+    }
+
+    /* Beside the board on a phone held sideways, in its narrow column. */
+    :global(.beside) .strip {
+        --tile: 34px;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 11px 8px;
+        padding-left: 6px;
+    }
+
+    :global(.beside) .count {
+        min-width: 17px;
+        height: 17px;
+        padding: 0 3px;
+        font-size: 10px;
+        line-height: 17px;
     }
 </style>

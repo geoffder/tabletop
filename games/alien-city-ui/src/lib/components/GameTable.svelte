@@ -147,14 +147,14 @@
                 {/snippet}
                 {#snippet chat()}
                     <GameChat
-                        timeColor="text-(--ac-ink-quiet)"
-                        messageTextColor="text-(--ac-ink)"
-                        composerTextColor="text-(--ac-ink)"
-                        messageHoverColor="hover:bg-(--ac-panel-hover)"
-                        bgColor="ac-panel"
-                        inputBgColor="bg-(--ac-panel-inset)"
-                        inputBorderColor="border-(--ac-panel-rule)"
-                        borderColor="border-transparent rounded"
+                        timeColor="text-(--ac-glass-quiet)"
+                        messageTextColor="text-(--ac-glass-ink)"
+                        composerTextColor="text-(--ac-glass-ink)"
+                        messageHoverColor="hover:bg-(--ac-glass-hover)"
+                        bgColor="ac-glass"
+                        inputBgColor="bg-[rgb(255_255_255/0.08)]"
+                        inputBorderColor="border-(--ac-glass-rule)"
+                        borderColor="border-transparent rounded-[12px]"
                     />
                 {/snippet}
             </DefaultTabs>

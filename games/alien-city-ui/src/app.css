@@ -60,6 +60,35 @@
     --ac-control-off: #a4a7ae;
     /* Text standing straight on the table. */
     --ac-table-ink: #dfe4ee;
+    --ac-table-quiet: #a9b2c4;
+    --ac-table-lot: #a9c8ff;
+    /* Smoked glass over the slate, lit from above as the domes are: the scoresheets, the players'
+       chips and the history. A piece on it is drawn with its light edge (PieceIcon's rim). */
+    --ac-glass:
+        linear-gradient(
+            170deg,
+            rgb(255 255 255 / 0.14),
+            rgb(255 255 255 / 0.02) 38%,
+            rgb(255 255 255 / 0.05)
+        ),
+        rgb(19 24 36 / 0.95);
+    --ac-glass-edge: rgb(190 205 235 / 0.3);
+    --ac-glass-rule: rgb(190 205 235 / 0.22);
+    --ac-glass-ink: #f1f3f8;
+    --ac-glass-quiet: #b3bdd3;
+    --ac-glass-hover: rgb(255 255 255 / 0.06);
+    /* Each guild's band on the glass, and its lots' glaze on the choices to build. */
+    --ac-band-red: #ff5f4f;
+    --ac-band-blue: #6b8fff;
+    --ac-band-green: #45d873;
+    --ac-glaze-red: #f0a596;
+    --ac-glaze-blue: #a9c4ee;
+    --ac-glaze-green: #a8daae;
+    --ac-glaze-black: #cdd0d7;
+    /* The pane each side's name is set in on the glass. */
+    --ac-pane-rim: #cfd6e2;
+    --ac-pane-white: linear-gradient(rgb(255 255 255 / 0.97), rgb(228 233 242 / 0.92));
+    --ac-pane-black: linear-gradient(rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 50%), #05060a;
     /* Choices on the board: cyan over a dark band, as every title marks them. */
     --ac-mark: #5ef0ff;
     /* The lots the latest turn touched, and the one to play. */
@@ -77,8 +106,8 @@
     --ac-black-ink: #eeeef3;
 }
 
-/* A panel of pale glazed ceramic on a ledge: the prompt, the history and its controls, chat and
-   the open tab. */
+/* A panel of pale glazed ceramic on a ledge: the history controls, the open tab and the reversal
+   lists. */
 .ac-panel {
     background: var(--ac-slab);
     color: var(--ac-ink);
@@ -87,6 +116,25 @@
         inset 0 1px 0 rgb(255 255 255 / 0.6),
         0 3px 0 #59606e,
         0 4px 10px rgb(0 0 0 / 0.4);
+}
+
+/* Smoked glass on the slate: the scoresheets, the players' chips and the history. */
+.ac-glass {
+    background: var(--ac-glass);
+    color: var(--ac-glass-ink);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.4),
+        inset 0 0 0 1px var(--ac-glass-edge),
+        0 6px 18px rgb(0 0 0 / 0.55);
+}
+
+/* The builder to play, and the winner, edged in amber on the glass. */
+.ac-glass.ac-lit {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.4),
+        inset 0 0 0 2px var(--ac-turn),
+        0 0 16px rgb(240 181 74 / 0.4),
+        0 6px 18px rgb(0 0 0 / 0.55);
 }
 
 .ac-tab {
