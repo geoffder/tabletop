@@ -9,13 +9,20 @@
         PowerKind,
         PYRAMID_SIZES,
         PyramidSize,
+        revealsCards,
         UseKind
     } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { coinFace } from '$lib/board/cardFaces.js'
     import { howPrompt, promptsFor } from '$lib/model/powerPrompts.js'
     import { ASK, boardPrompt, CHOOSE, type Marked, orCard } from '@tabletop/card-territory-ui'
-    import { ChoiceButtons, PowerCoin, PromptPanel, SuitCoins } from '@tabletop/card-territory-ui'
+    import {
+        ChoiceButtons,
+        NoUndo,
+        PowerCoin,
+        PromptPanel,
+        SuitCoins
+    } from '@tabletop/card-territory-ui'
     import GameEnd from './GameEnd.svelte'
     import { pyramidColor } from '$lib/board/placement.js'
     import type { PyramidColor } from '@tabletop/card-territory-ui'
@@ -119,10 +126,6 @@
     {@render button('Skip', () => session.skipPower(), true)}
 {/snippet}
 
-{#snippet noUndo()}
-    <em class="note">(can't be undone)</em>
-{/snippet}
-
 <PromptPanel>
     {#if session.ended}
         <GameEnd />
@@ -146,7 +149,7 @@
                     `Draw ${session.drawRoom}`,
                     () => session.draw(session.drawRoom)
                 )}
-                {@render noUndo()}{:else}Choose cards to discard{/if}
+                <NoUndo />{:else}Choose cards to discard{/if}
             {#if machineState === MachineState.ChoosingOption && session.picks.length === 0}{@render button(
                     'Pass',
                     () => session.draw(0),
@@ -212,7 +215,7 @@
             {:else if game.currentTurn().moonSpace}
                 thin the space the Moon filled
             {:else if session.deckAction === 'turnOver'}
-                {ASK.turnOver} {@render noUndo()}
+                {ASK.turnOver} <NoUndo />
             {:else if session.recallLimit > 0}
                 draw from the discards
                 {#if session.picks.length > 0}{@render button(`Take ${session.picks.length}`, () =>
@@ -289,19 +292,19 @@
                             const picture = pictureOf(choice)
                             return picture
                                 ? { key: choice.key, label: choice.label, picture }
-                                : { key: choice.key, label: labelOf(choice) }
+                                : {
+                                      key: choice.key,
+                                      label: labelOf(choice),
+                                      final: choice.use !== undefined && revealsCards(choice.use)
+                                  }
                         })}
                         {creating}
                         onchoose={(key) => session.chooseChoice(key)}
                     />
-                    <!-- A trade shows the other hand, so it is never taken back. -->
-                    {#if session.listedChoices.some((choice) => choice.use?.kind === UseKind.Trade)}
-                        {@render noUndo()}
-                    {/if}
                     {#if session.deckAction === 'lay'}
                         <span
                             >{session.listedChoices.length > 0 ? 'or lay' : 'Lay'} from the draw pile
-                            {@render noUndo()}</span
+                            <NoUndo /></span
                         >
                     {/if}
                 {/if}
@@ -317,7 +320,7 @@
             {#if rolling && canEnd && canCallChallenge}or{/if}
             {#if canCallChallenge}{@render button('Challenge', () => session.endTurn(true))}{/if}
             <!-- The Star Wheel's die is rolled as the turn ends, which nothing takes back. -->
-            {#if rolling && (canEnd || canCallChallenge)}then roll Zodiac {@render noUndo()}{/if}
+            {#if rolling && (canEnd || canCallChallenge)}then roll Zodiac <NoUndo />{/if}
             {#if session.repeatingEnds.plain}<em>Ending here repeats an earlier position</em>{/if}
         </span>
     {/if}
