@@ -56,6 +56,75 @@ test('the Devil turns as many pyramids as the player likes, each undone in turn'
     await expect(page.locator('body')).toContainText('turned 2 pyramids')
 })
 
+test('a card of the hand is dragged along it, dragged out of it to play, or tapped', async ({
+    page
+}) => {
+    await openScenario(page, 'Middle game')
+    const names = () =>
+        page
+            .locator('.hand .fan .hit')
+            .evaluateAll((cards) => cards.map((card) => card.getAttribute('aria-label')))
+    const drag = async (dx: number, dy: number) => {
+        const card = await page.locator('.hand .fan .slot').first().boundingBox()
+        if (!card) throw new Error('No hand')
+        const [x, y] = [card.x + 14, card.y + card.height * 0.4]
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x + dx, y + dy, { steps: 6 })
+        await page.mouse.up()
+    }
+    const played = page.locator('.hand .fan .slot.out')
+    const [first, ...rest] = await names()
+    await drag(150, 0)
+    await expect.poll(async () => (await names()).indexOf(first)).toBeGreaterThan(0)
+    expect((await names()).filter((name) => name !== first)).toEqual(rest)
+    await expect(played).toHaveCount(0)
+    await drag(20, -170)
+    await expect(played).toHaveCount(1)
+    await page
+        .getByText(/^undo$/i)
+        .first()
+        .click()
+    await expect(played).toHaveCount(0)
+    await drag(0, 0)
+    await expect(played).toHaveCount(1)
+})
+
+// Each one added or removed restyles the whole page on an iPhone (docs/phone-rendering.md).
+test('playing a turn adds and removes no touch, pointer or wheel listener', async ({ page }) => {
+    await page.addInitScript(() => {
+        const changes: string[] = []
+        Object.assign(window, { listenerChanges: changes })
+        for (const name of ['addEventListener', 'removeEventListener'] as const) {
+            const change = EventTarget.prototype[name]
+            EventTarget.prototype[name] = function (
+                this: EventTarget,
+                ...given: Parameters<typeof change>
+            ) {
+                if (/^(touch|pointer|wheel)/.test(given[0])) changes.push(`${name} ${given[0]}`)
+                return change.apply(this, given)
+            }
+        }
+    })
+    await openScenario(page, 'Middle game')
+    const changes = () =>
+        page.evaluate(() => ('listenerChanges' in window ? window.listenerChanges : undefined))
+    const opened = await changes()
+    expect(opened).not.toEqual([])
+    const first = page.locator('.hand .fan .hit').first()
+    const mine = await first.getAttribute('aria-label')
+    await first.click()
+    await expect(page.locator('.hand .fan .slot.out')).toHaveCount(1)
+    await page
+        .getByText(/^undo$/i)
+        .first()
+        .click()
+    await page.locator('.panel').getByRole('button', { name: 'Pass' }).click()
+    // The harness goes on to the next player's hand.
+    await expect(first).not.toHaveAttribute('aria-label', mine ?? '')
+    expect(await changes()).toEqual(opened)
+})
+
 test('a stack says how many cards it holds, and opens to look through', async ({ page }) => {
     await openScenario(page, 'Middle game')
     const view = page.getByRole('dialog', { name: 'Cards on this space, the top one first' })

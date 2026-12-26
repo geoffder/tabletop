@@ -209,15 +209,17 @@ function draw(
         squash: number
     }
 ) {
-    const tall = tallness(at.square)
-    const units = CARD_SHORT + (SQUARE_SIDE - CARD_SHORT) * at.square
-    // The drawing follows the shape in steps, not every frame: a card flying between two places
-    // of one shape draws once.
+    // The drawing follows the shape in steps, not every frame, as each is laid out and painted
+    // afresh: a card flying between two places of one shape draws once. The transform stretches it
+    // the little there is between steps.
+    const square = step(at.square, 0.1)
+    const tall = tallness(square)
+    const units = CARD_SHORT + (SQUARE_SIDE - CARD_SHORT) * square
     const shape = {
-        width: step(units, 2),
-        height: step(units * tall, 2),
-        turn: step(at.turn, 3),
-        tilt: step(at.squash, 0.02)
+        width: units,
+        height: units * tall,
+        turn: step(at.turn, 9),
+        tilt: step(at.squash, 0.05)
     }
     const was = flight.shape
     if (
