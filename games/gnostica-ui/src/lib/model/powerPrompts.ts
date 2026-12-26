@@ -1,10 +1,12 @@
-import { PowerKind } from '@tabletop/gnostica'
+import { PowerKind, type PowerUse, UseKind } from '@tabletop/gnostica'
 import {
+    anySuitPrompt,
     GENERIC_PROMPTS as GENERIC,
     type PowerPrompts,
     SHARED_PROMPTS,
     withMinionFirst
 } from '@tabletop/card-territory-ui'
+import { suitOf } from './useChoices.js'
 
 // What the action panel asks at each stage of Gnostica's powers: the shared words for deeds
 // other titles share (SHARED_PROMPTS), and Gnostica's own in the same voice.
@@ -26,19 +28,13 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
     [PowerKind.OrientTarget]: {
         ...GENERIC,
         target: 'turn a minion, or a pyramid a minion targets',
-        minionFirst: { target: 'turn your minion, or a pyramid it targets' }
+        reach: { self: 'turn', others: 'turn' }
     },
     [PowerKind.Replace]: SHARED_PROMPTS.replace,
     [PowerKind.Relocate]: {
         ...GENERIC,
         target: 'send a minion, or a pyramid or territory a minion targets',
-        pyramid: 'send a minion, or a pyramid a minion targets',
-        territory: 'send a territory a minion targets',
-        minionFirst: {
-            target: 'send your minion, or a pyramid or territory it targets',
-            pyramid: 'send your minion, or a pyramid it targets',
-            territory: 'send the territory your minion targets'
-        },
+        reach: { self: 'send', others: 'send' },
         where: 'send it where?'
     },
     [PowerKind.Trade]: {
@@ -52,7 +48,35 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
     [PowerKind.Copy]: SHARED_PROMPTS.copy
 }
 
-// The prompts for a power, for its targets offered at once or after the minion is chosen.
-export function promptsFor(kind: PowerKind, minionFirst: boolean): PowerPrompts {
-    return withMinionFirst(POWER_PROMPTS[kind], minionFirst)
+const SUIT_NAMES: readonly (readonly [PowerKind, string])[] = [
+    [PowerKind.Cup, 'cup'],
+    [PowerKind.Rod, 'rod'],
+    [PowerKind.Disc, 'disc'],
+    [PowerKind.Sword, 'sword']
+]
+
+// The prompts for a power, for its targets offered at once or after the minion is chosen, asking
+// only for what `uses` offers.
+export function promptsFor(
+    kind: PowerKind,
+    minionFirst: boolean,
+    uses: readonly PowerUse[]
+): PowerPrompts {
+    const prompts = withMinionFirst(POWER_PROMPTS[kind], minionFirst)
+    if (kind === PowerKind.Any) {
+        const suits = new Set(uses.map(suitOf))
+        const named = SUIT_NAMES.filter(([suit]) => suits.has(suit)).map(([, name]) => name)
+        return { ...prompts, target: anySuitPrompt(named) }
+    }
+    const lays = uses.some((use) => use.kind === UseKind.CreateTerritory)
+    return kind === PowerKind.Cup && !lays ? { ...prompts, target: 'add a pyramid' } : prompts
+}
+
+// What is asked where a target tapped offers several uses: which it is to be, where a sword could
+// strike the pyramid or the territory under it.
+export function howPrompt(asks: PowerPrompts, uses: readonly PowerUse[]): string {
+    const struck = new Set(uses.map((use) => use.kind))
+    return struck.has(UseKind.AttackPyramid) && struck.has(UseKind.AttackTerritory)
+        ? GENERIC.how
+        : asks.how
 }

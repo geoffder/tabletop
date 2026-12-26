@@ -4,6 +4,7 @@
         cardValue,
         isCardFrame,
         MachineState,
+        pieceFaction,
         pieceSize,
         PowerKind,
         PYRAMID_SIZES,
@@ -12,8 +13,8 @@
     } from '@tabletop/gnostica'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { coinFace } from '$lib/board/cardFaces.js'
-    import { promptsFor } from '$lib/model/powerPrompts.js'
-    import { ASK, boardPrompt, type Marked, orCard } from '@tabletop/card-territory-ui'
+    import { howPrompt, promptsFor } from '$lib/model/powerPrompts.js'
+    import { ASK, boardPrompt, CHOOSE, type Marked, orCard } from '@tabletop/card-territory-ui'
     import { ChoiceButtons, PowerCoin, PromptPanel } from '@tabletop/card-territory-ui'
     import GameEnd from './GameEnd.svelte'
     import { pyramidColor } from '$lib/board/placement.js'
@@ -43,6 +44,9 @@
     // among them named, each said to be at its lowest level where a sword would destroy it.
     // A choice's label, the territory the prompt has just named called "it".
     function labelOf(choice: Choice): string {
+        if (choice.use?.kind === UseKind.Trade) {
+            return CHOOSE.tradeHands(session.factionLabel(pieceFaction(choice.use.pieceId)))
+        }
         const named = session.cardSpace && session.territoryName(session.cardSpace)
         if (!session.listedOnCardSpace || !named) return choice.label
         return choice.label.replace(named, 'it')
@@ -98,6 +102,8 @@
         return {
             pyramids: pieces.length > 0,
             territories: spaces.length > 0,
+            minions: pieces.some((pieceId) => session.selfTargets.has(pieceId)),
+            others: pieces.some((pieceId) => !session.selfTargets.has(pieceId)),
             lowestPyramids:
                 pieces.length > 0 &&
                 pieces.every((pieceId) => pieceSize(pieceId) === PyramidSize.Small)
@@ -175,7 +181,11 @@
             >
         {/if}
     {:else if machineState === MachineState.UsingPowers && step}
-        {@const asks = promptsFor(step.step.kind, !session.targetFirst)}
+        {@const asks = promptsFor(step.step.kind, !session.targetFirst, session.offeredUses)}
+        {@const how = howPrompt(
+            asks,
+            session.listedChoices.flatMap((choice) => choice.use ?? [])
+        )}
         <span class="step">
             {#if stepCard !== undefined}<strong class="name">{cardName(stepCard)}</strong
                 >{:else}<strong class="name">Star Wheel</strong>{/if}
@@ -233,7 +243,8 @@
                 <!-- Asked only where the Star Wheel's bonus would follow the minion credited. -->
                 which minion earns the bonus?
             {:else if session.facingFor}
-                which way should it point?
+                {session.untoldChoice ? `${session.untoldChoice};` : ''}
+                {ASK.facing}
             {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
                 {asks.where}
             {:else if session.cardPrompt && session.listedOnCardSpace}
@@ -242,10 +253,10 @@
                 {creating
                     ? `${session.cardPrompt}, or`
                     : session.listedChoices.length > 0
-                      ? `${asks.how} Or ${session.cardPrompt}`
+                      ? `${how} Or ${session.cardPrompt}`
                       : session.cardPrompt}
             {:else if session.listedChoices.length !== 1 && !creating}
-                {asks.how}
+                {how}
             {/if}
         </span>
         <!-- The choices and the buttons to pass on share a line, after the prompt and beside it

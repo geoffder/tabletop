@@ -70,9 +70,11 @@ import {
     choiceLabel,
     destinationOf,
     minionOf,
+    minionsOf,
     overkill,
     takenCardOf,
     spaceKey,
+    suitOf,
     targetOf,
     theCard,
     turnedPiece,
@@ -143,34 +145,6 @@ const TARGET_FIRST: ReadonlySet<PowerKind> = new Set([
     PowerKind.Sword,
     PowerKind.Any
 ])
-
-// The suit a use is recorded under for the Star Wheel, if any.
-function suitOf(use: PowerUse): PowerKind | undefined {
-    switch (use.kind) {
-        case UseKind.CreatePyramid:
-        case UseKind.CreateTerritory:
-            return PowerKind.Cup
-        case UseKind.Move:
-        case UseKind.PushTerritory:
-            return PowerKind.Rod
-        case UseKind.GrowPyramid:
-        case UseKind.GrowTerritory:
-            return PowerKind.Disc
-        case UseKind.AttackPyramid:
-        case UseKind.AttackTerritory:
-            return PowerKind.Sword
-        default:
-            return undefined
-    }
-}
-
-// Every minion a use names: both rods', discs' or swords' of a combined use.
-function minionsOf(use: PowerUse): number[] {
-    if (use.kind === UseKind.Move) return use.legs.map((leg) => leg.minionId)
-    if ('minionIds' in use) return [...use.minionIds]
-    if ('minionId' in use) return [use.minionId]
-    return []
-}
 
 // A use with its minions left out, to find the uses that differ only in which minion acts. A
 // Chariot's turn between its rods goes too: it shows in where the pyramid ends, and the pyramid
@@ -461,6 +435,26 @@ export class GnosticaGameSession extends CardTableSession<
     get minionChoices(): number[] {
         return this.chooser.minionChoices
     }
+
+    // What the minion chosen could do first, or any minion where none is to be chosen, apart from
+    // uses that take a card, which the prompt words by the card.
+    offeredUses: PowerUse[] = $derived.by(() =>
+        this.minionChoicesOf
+            .filter((choice) => choice.card === undefined)
+            .flatMap(({ use, half }) =>
+                use ? [use] : (half?.completions.flatMap((each) => each.use ?? []) ?? [])
+            )
+    )
+
+    // The pyramids marked that would act on themselves, for the prompt to tell from those a minion
+    // targets.
+    selfTargets: ReadonlySet<number> = $derived(
+        new Set(
+            this.offeredUses.flatMap((use) =>
+                'pieceId' in use && minionsOf(use).includes(use.pieceId) ? [use.pieceId] : []
+            )
+        )
+    )
 
     get selectedMinion(): number | undefined {
         return this.chooser.selectedMinion
@@ -890,6 +884,17 @@ export class GnosticaGameSession extends CardTableSession<
             return { ...(pieceId === undefined ? {} : { pieceId }), space, required }
         }
     )
+
+    // The pyramid added, or the one replaced, whose way is asked though the player tapped no target,
+    // there being only one: said, as nothing else has said what is about to happen.
+    untoldChoice: string | undefined = $derived.by(() => {
+        const choice = this.selectedChoice
+        const kind = choice?.use?.kind
+        if (chosenTarget(this.play.current) !== undefined) return undefined
+        return kind === UseKind.CreatePyramid || kind === UseKind.Replace
+            ? choice?.label
+            : undefined
+    })
 
     private turningIsThePower: boolean = $derived(
         !this.isChoosingOption && this.selectedChoice?.use?.kind === UseKind.Orient

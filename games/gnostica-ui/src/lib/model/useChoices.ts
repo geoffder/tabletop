@@ -5,6 +5,7 @@ import {
     Facing,
     type HydratedGnosticaGameState,
     pieceSize,
+    PowerKind,
     type PowerUse,
     sizeName,
     type Space,
@@ -286,4 +287,32 @@ export function withFacing(use: PowerUse, facing: Facing): PowerUse {
         default:
             return use
     }
+}
+
+// The suit a use is recorded under for the Star Wheel, if any.
+export function suitOf(use: PowerUse): PowerKind | undefined {
+    switch (use.kind) {
+        case UseKind.CreatePyramid:
+        case UseKind.CreateTerritory:
+            return PowerKind.Cup
+        case UseKind.Move:
+        case UseKind.PushTerritory:
+            return PowerKind.Rod
+        case UseKind.GrowPyramid:
+        case UseKind.GrowTerritory:
+            return PowerKind.Disc
+        case UseKind.AttackPyramid:
+        case UseKind.AttackTerritory:
+            return PowerKind.Sword
+        default:
+            return undefined
+    }
+}
+
+// Every minion a use names: both rods', discs' or swords' of a combined use.
+export function minionsOf(use: PowerUse): number[] {
+    if (use.kind === UseKind.Move) return use.legs.map((leg) => leg.minionId)
+    if ('minionIds' in use) return [...use.minionIds]
+    if ('minionId' in use) return [use.minionId]
+    return []
 }
