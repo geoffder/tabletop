@@ -51,7 +51,13 @@ const DRAW_START = 0.14
 const DRAW_GAP = 0.09
 const EASE = 'power2.inOut'
 // Two cards played together, as drawn, for their coins to crash together.
-type Joining = { parts: CollisionParts; coins: readonly FlyingCoin[]; centre: Point }
+type Joining = {
+    parts: CollisionParts
+    coins: readonly FlyingCoin[]
+    centre: Point
+    // Whether the coin they become grows on to its full size, for its suit to be chosen on it.
+    opens: () => boolean
+}
 
 type Seen = { spot: Spot; element: HTMLElement; place: HandPlace }
 
@@ -122,7 +128,8 @@ export class HandMotion<U extends TableState = TableState> {
         const joined = this.joined
         if (!joined) return
         const clock = { t: 0 }
-        const draw = () => drawCollision(joined.parts, joined.coins, joined.centre, clock.t)
+        const opens = joined.opens()
+        const draw = () => drawCollision(joined.parts, joined.coins, joined.centre, opens, clock.t)
         draw()
         timeline.to(
             clock,

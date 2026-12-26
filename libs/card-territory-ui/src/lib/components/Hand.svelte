@@ -2,6 +2,7 @@
     import { Popover } from 'flowbite-svelte'
     import { getTableSession } from '../model/tableContext.svelte.js'
     import { untrack } from 'svelte'
+    import type { Point } from '@tabletop/common'
     import { flip } from 'svelte/animate'
     import { prefersReducedMotion } from 'svelte/motion'
     import HandCard from './HandCard.svelte'
@@ -11,10 +12,13 @@
     import { moved } from '../model/handOrder.js'
     import JoinedCoins from './JoinedCoins.svelte'
     import PowerCoin from './PowerCoin.svelte'
+    import WildCoin from './WildCoin.svelte'
     import { evenRows, pileGroups } from '../model/pileGroups.js'
     import { MediaQuery } from 'svelte/reactivity'
     import { visualClientRect } from '@tabletop/frontend-components'
     import { coinLook } from '../board/coinLook.svelte.js'
+    import { coinRadius, coinSlots, coinSpots } from '../board/coins.js'
+    import { COIN_DOWN, FULL_COIN } from '../animators/wildCoin.js'
     import { backLook, tarotBackground } from '../board/cardBacks.js'
     import BackPicture from './BackPicture.svelte'
 
@@ -141,6 +145,22 @@
             (cardId) => !slots.some((slot) => slot.out && slot.cardId === cardId)
         )
     )
+    // Where a coin of a card lies from the middle one grown over it does.
+    const WHOLE_CARD = { width: 140, height: cardRules.tallLong }
+    const cornerHome = (spot: Point) => ({
+        at: { x: spot.x, y: spot.y + (0.5 - COIN_DOWN) * (WHOLE_CARD.height + 4) },
+        size: coinRadius() / FULL_COIN
+    })
+    // The card on top of those in play, if it is wild and its suit is being chosen or used: its
+    // coin is drawn by WildCoin.
+    const wildCard = $derived.by(() => {
+        if (session.suitOptions.length === 0 || joined || !lifted) return undefined
+        const top = extras.at(-1) ?? shownInPlay.played
+        if (top === undefined) return undefined
+        const slots = coinSlots(top, session.coinPlaceInHand(top, false))
+        const spot = coinSpots(WHOLE_CARD, slots.length)[slots.indexOf('any')]
+        return spot && { cardId: top, home: cornerHome(spot) }
+    })
     const splayOf = (under: number) => -SPLAY * under
 
     // A card of the hand dragged along it takes the place it is let go at, the others parting
@@ -654,7 +674,7 @@
                                         letter={out || !acting
                                             ? undefined
                                             : session.cardLetter(cardId)}
-                                        coinless={out && joined}
+                                        coinless={out && (joined || wildCard?.cardId === cardId)}
                                         onclick={() => {
                                             if (session.lookingAtOtherHand) return
                                             if (out) session.tapDiscard(cardId)
@@ -676,11 +696,14 @@
                                                     indices={session.cornerNumbers}
                                                     choosable={offeredInPlay(above)}
                                                     offered={offeredInPlay(above)}
-                                                    coinless={joined}
+                                                    coinless={joined || wildCard?.cardId === above}
                                                     onclick={() => session.tapDiscard(above)}
                                                 />
                                             </div>
                                         {/each}
+                                        {#if wildCard}
+                                            <WildCoin home={wildCard.home} />
+                                        {/if}
                                         {#if shownInPlay.joined}
                                             <JoinedCoins
                                                 kind={shownInPlay.joined}
