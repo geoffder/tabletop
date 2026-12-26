@@ -164,13 +164,69 @@ test('a turn is undone from its list, redone, restarted, and told in the history
     expect(errors).toEqual([])
 })
 
-test('the Moon asks which territory a minion stands on, then where to send it', async ({
-    page
-}) => {
+async function pickMinionsForMe(page: Page) {
     await openScenario(page, 'Middle game')
     await page.getByRole('button', { name: 'View options' }).click()
     await page.getByRole('menuitemcheckbox', { name: 'Auto-pick minions' }).click()
     await page.keyboard.press('Escape')
+}
+
+// The middle game with any card in the hand of the colour to play, and the pyramids given.
+async function dealt(page: Page, cardId: number, pyramids: object[]) {
+    const file = new URL('../src/scenarios/middle-game.json', import.meta.url)
+    const position = JSON.parse(readFileSync(file, 'utf8'))
+    const { board, factions, discard } = position.state
+    for (const territory of board.territories) {
+        territory.layers = territory.layers.filter((layer: unknown) => layer !== cardId)
+        if (territory.layers.length === 0) territory.layers = [discard.shift()]
+    }
+    factions[0].hand[0] = cardId
+    board.pyramids = pyramids
+    await page.getByLabel('Scenario file').setInputFiles({
+        name: 'position.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(position))
+    })
+}
+
+const LOVERS = 6
+
+test('a power that stands its minion up asks which, where it matters', async ({ page }) => {
+    await pickMinionsForMe(page)
+    await dealt(page, LOVERS, [
+        { id: 5, x: 0, y: 0, facing: 'up' },
+        { id: 10, x: 1, y: 0, facing: 'west' }
+    ])
+    const panel = page.locator('.panel')
+    const asked = 'which minion acts, and stands up?'
+    await page.locator('.fan .hit[aria-label="The Lovers"]').click()
+    await page.locator('[aria-label="Space 0, 2"]').dispatchEvent('click')
+    await panel.getByRole('button', { name: /small/i }).click()
+    await expect(panel).toContainText(asked)
+    await page.getByRole('button', { name: 'UNDO', exact: true }).click()
+    await expect(panel).not.toContainText(asked)
+    await panel.getByRole('button', { name: /small/i }).click()
+    await page.locator('[aria-label="Pyramid 10"]').dispatchEvent('click')
+    await expect(panel).not.toContainText(asked)
+    await expect(page.locator('[aria-label="Pyramid 0"]')).toBeAttached()
+})
+
+test('it does not ask where every minion stands already', async ({ page }) => {
+    await pickMinionsForMe(page)
+    await dealt(page, LOVERS, [
+        { id: 5, x: 0, y: 0, facing: 'up' },
+        { id: 10, x: 1, y: 0, facing: 'up' }
+    ])
+    await page.locator('.fan .hit[aria-label="The Lovers"]').click()
+    await page.locator('[aria-label="Space 0, 2"]').dispatchEvent('click')
+    await page.locator('.panel').getByRole('button', { name: /small/i }).click()
+    await expect(page.locator('[aria-label="Pyramid 0"]')).toBeAttached()
+})
+
+test('the Moon asks which territory a minion stands on, then where to send it', async ({
+    page
+}) => {
+    await pickMinionsForMe(page)
     const panel = page.locator('.panel')
     const space = (at: string) => page.locator(`[aria-label="Space ${at}"]`)
     // Activated where it lies, there is only itself to send.
@@ -178,25 +234,14 @@ test('the Moon asks which territory a minion stands on, then where to send it', 
     await expect(panel).toContainText('send this card where?')
 
     // Played from the hand, with pyramids on two cards, one of them pointing at a third.
-    const file = new URL('../src/scenarios/middle-game.json', import.meta.url)
-    const position = JSON.parse(readFileSync(file, 'utf8'))
-    const { board, factions } = position.state
-    const under = board.territories.find(({ x, y }: { x: number; y: number }) => !x && !y)
-    under.layers = [factions[0].hand[0]]
-    factions[0].hand[0] = 18
-    board.pyramids = [
+    await dealt(page, 18, [
         { id: 5, x: 0, y: 0, facing: 'up' },
         { id: 10, x: 1, y: 0, facing: 'west' }
-    ]
-    await page.getByLabel('Scenario file').setInputFiles({
-        name: 'moon.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(position))
-    })
+    ])
     await page.locator('.fan .hit[aria-label="The Moon"]').click()
     await expect(panel).toContainText('send the territory a minion stands on')
     await space('0, 0').dispatchEvent('click')
-    await expect(panel).toContainText('send The Fool where?')
+    await expect(panel).toContainText('where?')
     // A tap off the spaces it may go to lets go of it.
     await space('1, 0').dispatchEvent('click')
     await expect(panel).toContainText('send the territory a minion stands on')

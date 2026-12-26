@@ -184,8 +184,8 @@
         round them the wasteland. By default a power asks which minion uses it, then marks what that
         minion targets. With <strong>Auto-pick minions</strong> on (in the view menu), it marks everything
         any of your minions can reach instead: select the target and the minion is picked for you, the
-        target itself if it is your minion, else the largest that reaches it, or one already standing
-        where the power would stand it up. A move still asks which minion moves.
+        target itself if it is your minion, else the largest that reaches it. Where the power will stand
+        its minion up, and it matters which, it asks last. A move still asks which minion moves.
     </p>
 </div>
 
