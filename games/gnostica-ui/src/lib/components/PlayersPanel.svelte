@@ -7,6 +7,8 @@
 
     // One card per colour in turn order: its score against the target, hand, stash and standing,
     // its zodiac sign and team beside its name, and a challenge along its foot.
+    let { onopen }: { onopen?: () => void } = $props()
+
     const session = getGameSession()
     const state = $derived(session.gameState)
     const factions = $derived(state.seats.map((factionId) => state.faction(factionId)))
@@ -14,6 +16,7 @@
 
 <PlayersPanel
     {factions}
+    {onopen}
     handLimit={HAND_LIMIT}
     target={state.target}
     scoreOf={(factionId) => state.scoreOf(factionId)}
@@ -33,6 +36,11 @@
             >{/if}
         {#if state.teamed}<span class="aside caps">Team {faction.team + 1}</span>{/if}
         {#if faction.eliminated}<span class="aside caps">Out</span>{/if}
+    {/snippet}
+    {#snippet mark(factionId: number)}
+        {#if state.challenge?.factionId === factionId}
+            <span class="crossed"><Swords size={18} /></span>
+        {/if}
     {/snippet}
     {#snippet foot(factionId: number)}
         {@const challenge = state.challenge?.factionId === factionId ? state.challenge : undefined}
@@ -83,6 +91,18 @@
         font-weight: 600;
         white-space: nowrap;
         opacity: 0.95;
+    }
+
+    /* On a phone's small card, no wider than the narrowest leaves room for. */
+    .crossed {
+        display: flex;
+        flex: 0 1 18px;
+        min-width: 9px;
+        color: var(--ct-challenge);
+    }
+
+    .crossed :global(svg) {
+        width: 100%;
     }
 
     .sign {
