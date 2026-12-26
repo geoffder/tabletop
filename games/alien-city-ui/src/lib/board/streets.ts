@@ -1,7 +1,6 @@
 import { columnOf, COLUMNS, lotAt, rowOf, ROWS, type Lot } from '@tabletop/alien-city'
 import type { Point } from '@tabletop/common'
 import { CELL, round } from './view.js'
-import { FILL_LONE, LONE_WIDEN, PLAZA_WIDEN } from './prototype.js'
 
 // The streets as the board's plan draws them, in board units with rows counted down from the
 // far edge, for a group the view's tilt squashes. The lots it is given are the roads, every empty
@@ -9,7 +8,7 @@ import { FILL_LONE, LONE_WIDEN, PLAZA_WIDEN } from './prototype.js'
 // is no darker where roads cross: a band along each straight run, a disc on each lot's middle so
 // the ends and a lone lot are round, and the kerb rounded into every corner where two roads meet.
 // A lane dash crosses each joint between two street lots, clear of the junctions at their
-// middles. An icon lot among them widens into a round plaza round its emblem's medallion.
+// middles. An icon lot among them widens a little round its emblem's cast-iron cover.
 
 // Half the width of each layer of a road, from the widest: its shadow on the tiles, the kerb,
 // the surface and the lighter crown down its middle.
@@ -29,6 +28,10 @@ const FILLET = 3.5
 const FILLET_CENTRE = ROAD_LAYERS[2].half + FILLET
 const FILLET_STEPS = 6
 
+// How much wider than the road each layer of an icon lot's junction is: room for the cover, a
+// fifth of a lot across, and a strip of road round it.
+const PLAZA_WIDEN = 3.5
+
 const DASH_FROM = 0.3
 const DASH_TO = 0.7
 
@@ -39,12 +42,17 @@ export type StreetPlan = {
     // Each layer's shape, every part of it wound clockwise so overlaps fill once.
     areas: Record<RoadKind, string>
     dashes: string
-    // The icon lots among the streets, each widened into a plaza for its emblem's medallion.
+    // The icon lots among the streets, each widened a little for its emblem's cover.
     plazas: Lot[]
 }
 
 function middle(column: number, row: number): Point {
     return { x: (column + 0.5) * CELL, y: (ROWS - row - 0.5) * CELL }
+}
+
+// A lot's middle in the plan's units.
+export function planMiddle(lot: Lot): Point {
+    return middle(columnOf(lot), rowOf(lot))
 }
 
 function segment(a: Point, b: Point): string {
@@ -109,7 +117,6 @@ export function streetPlan(isStreet: (lot: Lot) => boolean, icons: Iterable<Lot>
     const stops: Point[] = []
     const dashes: string[] = []
     const corners: Corner[] = []
-    const lone: Point[] = []
     const walk = (
         length: number,
         count: number,
@@ -154,19 +161,16 @@ export function streetPlan(isStreet: (lot: Lot) => boolean, icons: Iterable<Lot>
             if (north && west) corners.push({ at, sx: -1, sy: -1 })
             if (west && south) corners.push({ at, sx: -1, sy: 1 })
             if (south && east) corners.push({ at, sx: 1, sy: 1 })
-            if (FILL_LONE && !east && !west && !north && !south) lone.push(at)
         }
     }
     const plazaLots = [...icons].filter((lot) => isStreet(lot))
     const plazas = plazaLots.map((lot) => middle(columnOf(lot), rowOf(lot)))
-    const lonely = lone.filter((at) => !plazas.some((p) => p.x === at.x && p.y === at.y))
     const area = (half: number, rounded: boolean) =>
         [
             ...runs.map(([a, b]) => band(a, b, half)),
             ...stops.map((at) => disc(at, half)),
             ...(rounded ? corners.map((corner) => fillet(corner, half)) : []),
-            ...(rounded ? plazas.map((at) => disc(at, half + PLAZA_WIDEN)) : []),
-            ...(rounded ? lonely.map((at) => disc(at, half + LONE_WIDEN)) : [])
+            ...(rounded ? plazas.map((at) => disc(at, half + PLAZA_WIDEN)) : [])
         ].join('')
     const [shadow, kerb, surface, crown] = ROAD_LAYERS
     return {

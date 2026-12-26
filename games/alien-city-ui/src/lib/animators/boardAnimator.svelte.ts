@@ -17,6 +17,14 @@ import {
 } from '@tabletop/alien-city'
 import type { AlienCityGameSession, MoveInterrupter } from '$lib/model/session.svelte.js'
 import { CELL } from '$lib/board/view.js'
+import { planMiddle } from '$lib/board/streets.js'
+import { endsGame, finalTally } from './finalTally.js'
+import {
+    towerValues,
+    valueChanges,
+    type TowerValue,
+    type ValueChange
+} from '$lib/model/cityValues.js'
 import { poseOf, REST, setPose } from './svgPose.js'
 
 // A page load, a sync with the server or a switch of view shows the board as it is, unmoved.
@@ -37,8 +45,26 @@ const CAP_DROP = { height: 0.8 * CELL, time: 0.22, bounce: 2.5, settle: 0.12 }
 // A step without an action ends within QUICK: a structure taken back rises as it fades.
 const QUICK = 0.18
 const LIFT = 0.75 * CELL
-// The streets a build locks are paved as it lands.
-const PAVE = 0.3
+// The streets a build locks are paved as it lands, laid outward from it at PAVE_SPEED lots a
+// second, taking between PAVE_LEAST and PAVE_MOST, fading in over the first PAVE_FADE.
+const PAVE_SPEED = 9
+const PAVE_LEAST = 0.22
+const PAVE_MOST = 0.6
+const PAVE_FADE = 0.12
+// As a build lands, each badge whose value it changes pops to the new value, and the change rises
+// off it: shown over RISE_SHOW, rising RISE_HEIGHT over RISE_TIME, gone over the last RISE_FADE.
+// A new tower's badge pops in.
+const POP = { scale: 1.35, up: 0.08, down: 0.16 }
+const RISE_SHOW = 0.08
+const RISE_TIME = 0.6
+const RISE_HEIGHT = 14
+const RISE_FADE = 0.3
+
+// When a step's piece lands: a structure's fall, or a cap's when only a cap was set.
+export function landingOf(from: HydratedAlienCityGameState, to: HydratedAlienCityGameState) {
+    const built = to.board.buildings.length > from.board.buildings.length
+    return built ? DROP.time : CAP_DROP.time
+}
 
 type Timeline = gsap.core.Timeline
 type Step = TransitionStep<HydratedAlienCityGameState, AnimationContext>
@@ -51,11 +77,18 @@ export class BoardAnimator implements MoveInterrupter {
     caps: readonly Cap[] = $derived.by(() => this.session.gameState.board.caps)
     // The locked streets whose paving fades in as the move lands, drawn apart from the rest.
     fresh: ReadonlySet<Lot> = $state(new Set())
+    // The towers' values as the board shows them, which change as the build lands.
+    values: ReadonlyMap<StructureId, TowerValue> = $derived.by(() => this.session.values)
+    // The changes rising off the badges.
+    rising: readonly ValueChange[] = $state([])
 
     private readonly structureNodes = new Map<StructureId, PieceNodes>()
     private readonly capNodes = new Map<StructureId, PieceNodes>()
     private readonly markNodes = new Set<SVGElement>()
+    private readonly badgeNodes = new Map<StructureId, SVGGElement>()
+    private readonly riserNodes = new Map<StructureId, SVGGElement>()
     private pavingNode: SVGGElement | undefined
+    private reachNode: SVGCircleElement | undefined
     private readonly listener = (step: Step) => this.onGameStateChange(step)
     private readonly tweened = new Set<object>()
     private landMove: (() => void) | undefined
@@ -128,6 +161,33 @@ export class BoardAnimator implements MoveInterrupter {
         }
     }
 
+    // A tower's value badge, drawn about its middle.
+    badge(towerId: StructureId): Attachment<SVGGElement> {
+        return this.keyed(this.badgeNodes, towerId)
+    }
+
+    // A change rising off a tower's badge.
+    riser(towerId: StructureId): Attachment<SVGGElement> {
+        return this.keyed(this.riserNodes, towerId)
+    }
+
+    private keyed(nodes: Map<StructureId, SVGGElement>, id: StructureId): Attachment<SVGGElement> {
+        return (node) => {
+            nodes.set(id, node)
+            return () => {
+                if (nodes.get(id) === node) nodes.delete(id)
+            }
+        }
+    }
+
+    // The edge of the fresh paving as it is laid.
+    pavingReach: Attachment<SVGCircleElement> = (node) => {
+        this.reachNode = node
+        return () => {
+            if (this.reachNode === node) this.reachNode = undefined
+        }
+    }
+
     private register(
         nodes: Map<StructureId, PieceNodes>,
         id: StructureId,
@@ -161,6 +221,8 @@ export class BoardAnimator implements MoveInterrupter {
         this.buildings = state.board.buildings
         this.caps = state.board.caps
         this.fresh = new Set()
+        this.values = towerValues(state.board)
+        this.rising = []
     }
 
     private async present({ kind, to, from, action, animationContext }: Step) {
@@ -207,6 +269,22 @@ export class BoardAnimator implements MoveInterrupter {
                           (lot) => to.board.isLockedStreet(lot) && !from.board.isLockedStreet(lot)
                       )
                   )
+        // A build's values change as it lands; until then the badges show the city before it,
+        // with a new tower's badge waiting hidden.
+        const before = towerValues(from.board)
+        const after = towerValues(to.board)
+        const changes = quick ? [] : valueChanges(before, after)
+        if (changes.length > 0) {
+            const waiting = new Map(before)
+            for (const change of changes) {
+                const value = after.get(change.towerId)
+                if (change.before === undefined && value !== undefined) {
+                    waiting.set(change.towerId, value)
+                }
+            }
+            this.values = waiting
+            this.rising = changes.filter((change) => change.before !== undefined)
+        }
         await tick()
         const timeline = gsap.timeline()
         animationContext.actionTimeline.add(timeline, 0)
@@ -221,6 +299,7 @@ export class BoardAnimator implements MoveInterrupter {
                 gsap.set(node, { clearProps: 'opacity' })
             }
             this.fresh = new Set()
+            this.rising = []
             // A switch of view while the move played has already shown another state, which
             // this move's board must not cover.
             if (this.session.gameState !== shown) return
@@ -230,15 +309,14 @@ export class BoardAnimator implements MoveInterrupter {
         this.landMove = land
 
         this.clearMarks(timeline, touched)
-        const paving = this.pavingNode
-        if (paving !== undefined && this.fresh.size > 0) {
-            touched.add(paving)
-            this.tweened.add(paving)
-            timeline.fromTo(
-                paving,
-                { opacity: 0 },
-                { opacity: 1, duration: PAVE, ease: 'power1.out', immediateRender: true },
-                DROP.time
+        this.pave(built, timeline, touched)
+        if (changes.length > 0) {
+            this.tally(
+                changes,
+                after,
+                built.length > 0 ? DROP.time : CAP_DROP.time,
+                timeline,
+                touched
             )
         }
         for (const building of built) {
@@ -259,7 +337,132 @@ export class BoardAnimator implements MoveInterrupter {
         for (const cap of liftedCaps) {
             this.lift(this.nodesOf(this.capNodes, cap.towerId), timeline, touched)
         }
+        if (!quick && endsGame(from, to)) this.count(to, animationContext, touched)
         animationContext.afterAnimations(land)
+    }
+
+    // The finished city counted, its badges popping in the order its scoresheets are added up.
+    private count(
+        to: HydratedAlienCityGameState,
+        animationContext: AnimationContext,
+        touched: Set<SVGElement>
+    ) {
+        const timeline = animationContext.finalTimeline
+        for (const entry of finalTally(to)) {
+            const badge = this.badgeNodes.get(entry.towerId)
+            if (badge === undefined) continue
+            const pose = poseOf(badge)
+            touched.add(badge)
+            this.tweened.add(pose)
+            timeline.to(pose, { scale: POP.scale, duration: POP.up, ease: 'power2.out' }, entry.at)
+            timeline.to(
+                pose,
+                { scale: 1, duration: POP.down, ease: 'power2.in' },
+                entry.at + POP.up
+            )
+        }
+    }
+
+    private pave(built: readonly Building[], timeline: Timeline, touched: Set<SVGElement>) {
+        const paving = this.pavingNode
+        const reach = this.reachNode
+        if (paving === undefined || reach === undefined || this.fresh.size === 0) return
+        const centre = planMiddle(built[0].lot)
+        // To the far side of the farthest lot paved.
+        let farthest = 0
+        for (const lot of this.fresh) {
+            const at = planMiddle(lot)
+            farthest = Math.max(farthest, Math.hypot(at.x - centre.x, at.y - centre.y))
+        }
+        const radius = farthest + CELL * 0.75
+        const duration = Math.min(PAVE_MOST, Math.max(PAVE_LEAST, radius / CELL / PAVE_SPEED))
+        touched.add(paving)
+        this.tweened.add(paving)
+        this.tweened.add(reach)
+        gsap.set(reach, { attr: { cx: centre.x, cy: centre.y } })
+        timeline.fromTo(
+            reach,
+            { attr: { r: 0 } },
+            { attr: { r: radius }, duration, ease: 'power1.out', immediateRender: true },
+            DROP.time
+        )
+        timeline.fromTo(
+            paving,
+            { opacity: 0 },
+            { opacity: 1, duration: PAVE_FADE, ease: 'none', immediateRender: true },
+            DROP.time
+        )
+    }
+
+    private tally(
+        changes: readonly ValueChange[],
+        after: ReadonlyMap<StructureId, TowerValue>,
+        landing: number,
+        timeline: Timeline,
+        touched: Set<SVGElement>
+    ) {
+        timeline.call(
+            () => {
+                this.values = after
+            },
+            [],
+            landing
+        )
+        for (const change of changes) {
+            const badge = this.badgeNodes.get(change.towerId)
+            if (badge !== undefined) {
+                const pose = poseOf(badge)
+                touched.add(badge)
+                this.tweened.add(pose)
+                if (change.before === undefined) {
+                    timeline.fromTo(
+                        pose,
+                        { scale: 0 },
+                        {
+                            scale: 1,
+                            duration: POP.down * 1.5,
+                            ease: 'back.out(2.2)',
+                            immediateRender: true
+                        },
+                        landing
+                    )
+                } else {
+                    timeline.to(
+                        pose,
+                        { scale: POP.scale, duration: POP.up, ease: 'power2.out' },
+                        landing
+                    )
+                    timeline.to(
+                        pose,
+                        { scale: 1, duration: POP.down, ease: 'power2.in' },
+                        landing + POP.up
+                    )
+                }
+            }
+            const riser = this.riserNodes.get(change.towerId)
+            if (riser === undefined) continue
+            const rise = poseOf(riser)
+            touched.add(riser)
+            this.tweened.add(rise)
+            this.tweened.add(riser)
+            timeline.fromTo(
+                riser,
+                { opacity: 0 },
+                { opacity: 1, duration: RISE_SHOW, ease: 'none', immediateRender: true },
+                landing
+            )
+            timeline.fromTo(
+                rise,
+                { y: 0 },
+                { y: -RISE_HEIGHT, duration: RISE_TIME, ease: 'power1.out', immediateRender: true },
+                landing
+            )
+            timeline.to(
+                riser,
+                { opacity: 0, duration: RISE_FADE, ease: 'power1.in' },
+                landing + RISE_TIME - RISE_FADE
+            )
+        }
     }
 
     private nodesOf(nodes: Map<StructureId, PieceNodes>, id: StructureId): PieceNodes {

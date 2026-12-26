@@ -1,11 +1,18 @@
 import { visualClientRect } from '@tabletop/frontend-components'
 import { CELL, type BoardView } from '$lib/board/view.js'
+import { LOOK_URLS } from '$lib/board/lookUrls.js'
+import { TABLE_LOOK, TABLE_SIZE } from '$lib/board/looks.js'
 
-// The night-blue table the city stands on, lit round the board and falling into shade away
+// The table of night-blue slate the city stands on, lit round the board and falling into shade away
 // from it, the light an ellipse lying on the table and so foreshortened by the view's tilt.
 const SHADE = 11
 
-const PROPERTIES = ['background-color', 'background-image', 'background-attachment']
+const PROPERTIES = [
+    'background-color',
+    'background-image',
+    'background-size',
+    'background-attachment'
+]
 
 // Lays the table under the board, its middle under the board's middle and at the board's scale,
 // following every zoom and pan, darkening away from the board. The table is the background of
@@ -56,7 +63,9 @@ export function layTable(get: () => BoardView) {
             if (shown.get(target) === key) return
             shown.set(target, key)
             target.style.backgroundColor = 'var(--ac-table)'
-            target.style.backgroundImage = light
+            // The slate is a pre-rendered square repeated under the light.
+            target.style.backgroundImage = `${light}, url(${LOOK_URLS[TABLE_LOOK]})`
+            target.style.backgroundSize = `auto, ${TABLE_SIZE}px ${TABLE_SIZE}px`
             target.style.backgroundAttachment = full ? 'scroll' : 'local'
         }
         const schedule = () => {
