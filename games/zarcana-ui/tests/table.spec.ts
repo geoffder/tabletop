@@ -421,7 +421,7 @@ test('the draw that spends the turn lifts the card first, and draws it at a seco
     const panel = page.locator('.panel')
     const draw = panel.getByRole('button', { name: 'Draw', exact: true })
     const deck = page.locator('.pile button.back')
-    const lifted = page.locator('.lifted-back.up')
+    const lifted = page.locator('.lifted-back')
     const hand = page.locator('.hand .fan .hit')
     const undo = page.getByRole('button', { name: 'UNDO', exact: true })
     const held = await hand.count()
@@ -448,4 +448,40 @@ test('the draw that spends the turn lifts the card first, and draws it at a seco
     await deck.click()
     await expect(left).toHaveText(String(cards - 1))
     await expect(lifted).toHaveCount(0)
+})
+
+for (const [width, height] of [
+    [568, 320],
+    [600, 540]
+] as const) {
+    test.describe(`a narrow screen held sideways, ${width} × ${height}`, () => {
+        test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
+
+        test('leaves the small player cards out, the board taking the height', async ({ page }) => {
+            await openScenario(page, 'Middle game')
+            await expect(page.locator('.small-card')).toHaveCount(0)
+        })
+    })
+}
+
+test.describe('a phone held upright', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+    test("opens on the game, a player's small card turning to the players", async ({ page }) => {
+        await openScenario(page, 'Middle game')
+        const full = page.locator('.players .card').first()
+        const left = async () => (await full.boundingBox())?.x ?? NaN
+        expect(await left()).toBeLessThan(0)
+        await expect(page.locator('.small-card .score')).toHaveText(
+            await page.locator('.players .score .value').allTextContents()
+        )
+        await page.getByRole('button', { name: /^Alice: .*Show the players$/ }).click()
+        await expect.poll(left).toBeGreaterThanOrEqual(0)
+        const box = await full.boundingBox()
+        expect((box?.x ?? 0) + (box?.width ?? Infinity)).toBeLessThanOrEqual(390)
+        await expect(page.getByRole('tab', { name: 'Players' })).toHaveAttribute(
+            'aria-selected',
+            'true'
+        )
+    })
 })

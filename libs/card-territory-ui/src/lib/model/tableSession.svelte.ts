@@ -533,10 +533,7 @@ export abstract class CardTableSession<
 
     // Whether a draw of `count` cards may go ahead: the first tap only lifts them.
     protected liftedToDraw(count: number): boolean {
-        if (this.liftedCards > 0) {
-            this.cardFlights.leaveFromLift()
-            return true
-        }
+        if (this.liftedCards > 0) return true
         this.lift.set(setStagedSelectionValue({}, LiftOrder, 'lifted', count, 'manual'))
         return false
     }

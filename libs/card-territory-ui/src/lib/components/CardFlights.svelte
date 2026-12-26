@@ -1,7 +1,9 @@
 <script lang="ts">
     import { getTableSession } from '../model/tableContext.svelte.js'
     import { FLYER_WIDTH } from '../animators/cardFlights.svelte.js'
+    import { backLook, tarotBackground } from '../board/cardBacks.js'
     import { coinEdge, coinSlots, coinSpots } from '../board/coins.js'
+    import BackPicture from './BackPicture.svelte'
     import CardDrawing from './CardDrawing.svelte'
 
     // Cards on their way between the hand, the piles and the board, over everything on the table:
@@ -9,6 +11,7 @@
     // square tile's or back, its coins standing as the board's do once it lies on the table.
     const session = getTableSession()
     const flights = session.cardFlights
+    const backs = $derived(backLook(session.faces))
 </script>
 
 <div class="flights" aria-hidden="true">
@@ -39,6 +42,14 @@
                         place={flight.place}
                     />
                 </svg>
+                {#if flight.turnsOver}
+                    <div
+                        class="back"
+                        style:background={backs === 'tarot' ? tarotBackground() : undefined}
+                    >
+                        {#if backs !== 'tarot'}<BackPicture look={backs} />{/if}
+                    </div>
+                {/if}
             </div>
         </div>
     {/each}
@@ -69,7 +80,7 @@
     }
 
     /* As a card in hand is drawn (HandCard), its shadow a box shadow round its own corners. */
-    .flyer svg {
+    .flyer > svg {
         display: block;
         width: 100%;
         height: 100%;
@@ -77,7 +88,20 @@
         box-shadow: 0 10px 18px -4px rgb(0 0 0 / 0.55);
     }
 
-    .flyer svg :global(image) {
+    /* Its box as the lifted card's, whose place it takes. */
+    .back {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        border-radius: 6% / 3.5%;
+        visibility: hidden;
+    }
+
+    .flyer:global(.face-down) .back {
+        visibility: visible;
+    }
+
+    .flyer > svg :global(image) {
         image-rendering: smooth;
     }
 </style>

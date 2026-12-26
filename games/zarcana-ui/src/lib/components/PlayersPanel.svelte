@@ -6,6 +6,8 @@
     // One card per colour in turn order: what the territories it alone holds score now, its
     // hand and its stash; whoever called the end marked beside its name. Under them, how far the
     // game is from its end.
+    let { onopen }: { onopen?: () => void } = $props()
+
     const session = getGameSession()
     const state = $derived(session.gameState)
     const factions = $derived(state.seats.map((factionId) => state.faction(factionId)))
@@ -14,6 +16,7 @@
 
 <PlayersPanel
     {factions}
+    {onopen}
     handLimit={HAND_LIMIT}
     scoreOf={(factionId) => state.scoreOf(factionId)}
     stashCount={(factionId, size) => state.board.stash(factionId, size).length}
@@ -25,7 +28,7 @@
         {#if state.endCallerId === factionId}<span class="aside caps">Called the end</span>{/if}
     {/snippet}
 </PlayersPanel>
-{#if !state.result}
+{#if !onopen && !state.result}
     <p class="end">
         {#if state.endCallerId !== undefined}
             The end is called: {left} turn{left === 1 ? '' : 's'} left.

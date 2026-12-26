@@ -28,6 +28,6 @@
 <TableFrame {extraToggles}>
     {#snippet header()}<Header />{/snippet}
     {#snippet actionPanel()}<ActionPanel />{/snippet}
-    {#snippet players()}<PlayersPanel />{/snippet}
+    {#snippet players(onopen)}<PlayersPanel {onopen} />{/snippet}
     {#snippet log()}<History />{/snippet}
 </TableFrame>

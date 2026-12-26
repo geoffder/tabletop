@@ -4,6 +4,7 @@
     import { untrack } from 'svelte'
     import type { Point } from '@tabletop/common'
     import { flip } from 'svelte/animate'
+    import { backOut } from 'svelte/easing'
     import { prefersReducedMotion } from 'svelte/motion'
     import HandCard from './HandCard.svelte'
     import { cardRules } from '../board/cardRules.js'
@@ -514,6 +515,27 @@
         }
         session.letGo()
     }
+    // The cards about to be drawn hang off the pile fanned as the hand is, each covering part of
+    // the one before, `from` places from the fan's middle. They rise from the pile, raised as it
+    // is, and go back to it.
+    const LIFT_FAN = { apart: 16, turn: 9, lean: -4 }
+    const liftFan = $derived(
+        Array.from(
+            { length: session.liftedCards },
+            (_, index) => index - (session.liftedCards - 1) / 2
+        )
+    )
+    const liftPose = (from: number, up: number) =>
+        `translate(${from * LIFT_FAN.apart * up}%, ` +
+        `calc(var(--ct-deck-lift) * ${up} - ${6 * (1 - up)}px)) ` +
+        `rotate(${(LIFT_FAN.lean + from * LIFT_FAN.turn) * up}deg)`
+    function rise(_card: Element, from: number) {
+        return {
+            duration: instant || prefersReducedMotion.current ? 0 : 220,
+            easing: backOut,
+            css: (up: number) => `transform: ${liftPose(from, up)}`
+        }
+    }
     const deckLabel = $derived.by(() => {
         switch (session.deckAction) {
             case 'draw':
@@ -782,17 +804,18 @@
                     aria-disabled={deckLabel === undefined}
                     aria-label={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
                     onclick={() => session.tapDeck()}
+                    {@attach session.cardFlights.drawPile}
                     >{#if backs !== 'tarot'}<BackPicture look={backs} />{/if}</button
                 >
                 <!-- The cards about to be drawn, lifted off the pile until they fly from there. -->
-                {#each { length: Math.max(1, session.liftedCards) } as _, index (index)}
+                {#each liftFan as from, index (index)}
                     <div
                         class="lifted-back"
-                        class:up={session.liftedCards > 0 && !instant}
-                        style:--spread={Math.max(0, session.liftedCards - 1) / 2 - index}
+                        style:transform={liftPose(from, 1)}
                         style:background={backs === 'tarot' ? tarotBackground() : undefined}
                         aria-hidden="true"
-                        {@attach index === 0 ? session.cardFlights.drawPile : undefined}
+                        transition:rise={from}
+                        {@attach session.cardFlights.lifted(index)}
                     >
                         {#if backs !== 'tarot'}<BackPicture look={backs} />{/if}
                     </div>
@@ -1124,6 +1147,7 @@
     /* The rule sits nearer the draw pile than the piles are to each other, leaving the hand
        the room. */
     .piles {
+        --ct-deck-lift: -24%;
         display: flex;
         gap: 10px;
         padding-left: 6px;
@@ -1199,6 +1223,7 @@
 
     .lifted-back {
         position: absolute;
+        z-index: 8;
         top: 0;
         left: 0;
         width: var(--ct-card-width);
@@ -1209,17 +1234,8 @@
         background-size: cover;
         transform-origin: 50% 100%;
         pointer-events: none;
-        opacity: 0;
-        transition: transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
-    }
-
-    .lifted-back.up {
-        z-index: 8;
-        opacity: 1;
         outline: 3px solid var(--ct-target);
         box-shadow: 0 9px 14px -1px rgb(0 0 0 / 0.55);
-        transform: translate(calc(var(--spread) * 16%), var(--ct-deck-lift, -24%))
-            rotate(calc(-4deg + var(--spread) * 9deg));
     }
 
     /* Clear of the zoom buttons just above it. */
@@ -1229,8 +1245,9 @@
         }
     }
 
+    /* Drawn: each is a flying card by now (CardFlights). */
     .instant .lifted-back {
-        transition: none;
+        visibility: hidden;
     }
 
     .empty-pile {
