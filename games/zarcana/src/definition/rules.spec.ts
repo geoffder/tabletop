@@ -43,7 +43,7 @@ function act(
     factionId?: number
 ): ZarcanaProjectedState {
     const hydrated = hydrate(state)
-    const id = factionId ?? hydrated.currentTurn().factionId
+    const id = factionId ?? hydrated.turnFaction().id
     const playerId = hydrated.faction(id).playerId
     const action: GameAction = userAction({
         ...actionBase(game, playerId),
@@ -144,7 +144,7 @@ describe('bidding for first place', () => {
         expect(hydrate(state).faction(0).handCount).toBe(3)
         state = act(game, state, { type: ActionType.Bid, cardId: b.hand[0] }, 1)
         expect(state.machineState).toBe(MachineState.ChoosingOption)
-        expect(hydrate(state).currentTurn().factionId).toBe(0)
+        expect(hydrate(state).turnFactionId).toBe(0)
         expect(state.discard).toHaveLength(2)
         expect(state.factions.map((faction) => faction.handCount)).toEqual([2, 2])
     })
@@ -168,7 +168,7 @@ describe('bidding for first place', () => {
         fails(() => act(game, state, { type: ActionType.Bid }, 0))
         state = act(game, state, { type: ActionType.Bid, cardId: minorCard(Suit.Cups, 3) }, 0)
         state = act(game, state, { type: ActionType.Bid, cardId: minorCard(Suit.Rods, 5) }, 1)
-        expect(hydrate(state).currentTurn().factionId).toBe(1)
+        expect(hydrate(state).turnFactionId).toBe(1)
         expect(hydrate(state).seats).toEqual([1, 0, 2])
         expect(state.factions.some((faction) => faction.bidValues)).toBe(false)
     })
@@ -196,7 +196,7 @@ describe('bidding for first place', () => {
             )
         })
         expect(hydrate(state).seats).toEqual([2, 4, 1, 3, 0])
-        expect(hydrate(state).currentTurn().factionId).toBe(2)
+        expect(hydrate(state).turnFactionId).toBe(2)
     })
 
     it('makes everyone bid when everyone held back', () => {
@@ -244,7 +244,7 @@ describe('the turn', () => {
         // The sixth card fills the hand and ends the turn.
         const two = act(game, one, draw)
         expect(two.factions[0]?.handCount).toBe(6)
-        expect(hydrate(two).currentTurn().factionId).toBe(1)
+        expect(hydrate(two).turnFactionId).toBe(1)
         expect(two.machineState).toBe(MachineState.ChoosingOption)
     })
 
@@ -255,10 +255,10 @@ describe('the turn', () => {
         const one = act(game, state, draw)
         const stopped = act(game, one, { type: ActionType.EndTurn })
         expect(stopped.factions[0]?.handCount).toBe(1)
-        expect(hydrate(stopped).currentTurn().factionId).toBe(1)
+        expect(hydrate(stopped).turnFactionId).toBe(1)
         const three = act(game, act(game, one, draw), draw)
         expect(three.factions[0]?.handCount).toBe(3)
-        expect(hydrate(three).currentTurn().factionId).toBe(1)
+        expect(hydrate(three).turnFactionId).toBe(1)
     })
 
     it('discards two of a suit, or two trumps, for a wild power', () => {
@@ -473,6 +473,27 @@ describe('major arcana', () => {
         expect(after.machineState).toBe(MachineState.ChoosingOption)
     })
 
+    it("ends Death's attacks with a minion lost to the void by the first", () => {
+        const { game, state } = position({
+            territories: [
+                { x: 0, y: 0, cards: [CUP] },
+                { x: 5, y: 0, cards: [ROD] }
+            ],
+            pyramids: [
+                pyramid(small(0), -1, 0, Facing.East),
+                pyramid(small(0, 1), 5, 0),
+                pyramid(small(1), 5, 0)
+            ],
+            hands: [[Major.Death]]
+        })
+        const played = act(game, state, { type: ActionType.PlayCard, cardId: Major.Death })
+        const after = use(game, played, { kind: UseKind.AttackCard, minionId: small(0) })
+        expect(after.board.pyramids.map((piece) => piece.id)).toEqual([small(0, 1), small(1)])
+        // The other pyramid makes no second attack: the turn is over.
+        expect(after.machineState).toBe(MachineState.ChoosingOption)
+        expect(hydrate(after).turnFactionId).toBe(1)
+    })
+
     it('lets the Tower destroy a card whoever stands on it', () => {
         const { game, state } = position({
             territories: square([Major.Tower, CUP, ROD]),
@@ -531,7 +552,7 @@ describe('major arcana', () => {
         )
         expect(paid.factions[0]?.handCount).toBe(4)
         expect(paid.factions[1]?.hand).toEqual([SWORD + 1])
-        expect(hydrate(paid).currentTurn().factionId).toBe(1)
+        expect(hydrate(paid).turnFactionId).toBe(1)
     })
 
     it('gives the High Priestess two cards, one at a time, and another turn, without herself', () => {
@@ -553,16 +574,50 @@ describe('major arcana', () => {
         fails(() => act(game, one, { type: ActionType.Pass }))
         const drawn = act(game, one, { type: ActionType.DrawCards, revealsInfo: true })
         expect(drawn.machineState).toBe(MachineState.ChoosingOption)
-        expect(hydrate(drawn).currentTurn().factionId).toBe(0)
+        expect(hydrate(drawn).turnFactionId).toBe(0)
         expect(drawn.factions[0]?.handCount).toBe(2)
         fails(() => act(game, drawn, { type: ActionType.ActivateTerritory, x: 0, y: 0 }))
         // Stopping after one card still gives the turn, which may draw three of its own.
         const stopped = act(game, one, { type: ActionType.EndTurn })
         expect(stopped.machineState).toBe(MachineState.ChoosingOption)
-        expect(hydrate(stopped).currentTurn().factionId).toBe(0)
+        expect(hydrate(stopped).turnFactionId).toBe(0)
         const option = act(game, stopped, { type: ActionType.DrawCards, revealsInfo: true })
         expect(option.machineState).toBe(MachineState.Drawing)
         expect(drawsLeft(hydrate(option), 0)).toBe(2)
+    })
+
+    it('keeps the High Priestess from being played again in the turn she grants', () => {
+        // Played with the draw pile empty, she is shuffled in and drawn again.
+        const { game, state } = position({
+            territories: square([CUP]),
+            pyramids: [pyramid(small(0), 0, 0)],
+            hands: [[Major.HighPriestess]],
+            deck: []
+        })
+        const played = act(game, state, {
+            type: ActionType.PlayCard,
+            cardId: Major.HighPriestess
+        })
+        const drawn = use(game, played, { kind: UseKind.Draw, minionId: small(0), count: 1 }, true)
+        expect(drawn.machineState).toBe(MachineState.ChoosingOption)
+        expect(drawn.factions[0]?.hand).toEqual([Major.HighPriestess])
+        expect(hydrate(drawn).turnFactionId).toBe(0)
+        const again = { type: ActionType.PlayCard, cardId: Major.HighPriestess }
+        fails(() => act(game, drawn, again))
+        // Nor carried by the first use of her power.
+        const reuse = { kind: UseKind.Draw, minionId: small(0), count: 0 }
+        fails(() =>
+            act(game, drawn, {
+                type: ActionType.UsePower,
+                use: reuse,
+                play: Major.HighPriestess,
+                revealsInfo: true
+            })
+        )
+        // On the player's next turn she may be.
+        let later = act(game, drawn, { type: ActionType.Pass })
+        later = act(game, later, { type: ActionType.Pass })
+        expect(act(game, later, again).machineState).toBe(MachineState.UsingPowers)
     })
 
     it('has the Fool play two cards from the draw pile, which must be used if they can', () => {
@@ -791,7 +846,8 @@ describe('the end', () => {
         fails(() => act(game, state, { type: ActionType.CallEnd }))
         const ready = position({ territories: square([CUP]), reshuffled: true })
         const called = act(ready.game, ready.state, { type: ActionType.CallEnd })
-        expect(called.finalRound).toEqual({ callerId: 0, remaining: [1, 0] })
+        expect(called.endCallerId).toBe(0)
+        expect(hydrate(called).lastTurnsLeft()).toBe(2)
     })
 
     it('gives everyone a last turn, the caller last, then scores', () => {
@@ -801,11 +857,15 @@ describe('the end', () => {
             pyramids: [pyramid(small(0), 0, 0), pyramid(small(1), 1, 0), pyramid(small(2), 2, 0)],
             reshuffled: true
         })
+        const left = () => hydrate(after).lastTurnsLeft()
         let after = act(game, state, { type: ActionType.CallEnd })
+        expect(left()).toBe(3)
         after = act(game, after, { type: ActionType.Pass })
+        expect(left()).toBe(2)
         after = act(game, after, { type: ActionType.Pass })
+        expect(left()).toBe(1)
         expect(after.machineState).toBe(MachineState.ChoosingOption)
-        expect(hydrate(after).currentTurn().factionId).toBe(0)
+        expect(hydrate(after).turnFactionId).toBe(0)
         after = act(game, after, { type: ActionType.Pass })
         expect(after.machineState).toBe(MachineState.EndOfGame)
         expect(after.result).toBe(GameResult.Win)

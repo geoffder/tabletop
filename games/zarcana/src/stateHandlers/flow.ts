@@ -11,7 +11,7 @@ export function turnHolder(state: HydratedZarcanaGameState): string {
 
 export function beginTurn(state: HydratedZarcanaGameState, factionId: number): MachineState {
     const playerId = state.faction(factionId).playerId
-    state.turn = newTurn(factionId)
+    state.turn = newTurn()
     state.turnManager.startTurn(playerId, state.actionCount)
     state.activePlayerIds = [playerId]
     return MachineState.ChoosingOption
@@ -26,13 +26,12 @@ export function afterOption(
     const turn = state.currentTurn()
     if (state.tribute) return MachineState.PayingTribute
     if (turn.drawing) {
-        if (drawsLeft(state, turn.factionId) > 0) return MachineState.Drawing
+        if (drawsLeft(state, state.turnFaction().id) > 0) return MachineState.Drawing
         turn.drawing = undefined
     }
     if (turn.frames.length > 0) return MachineState.UsingPowers
     if (turn.extraTurns > 0) {
         turn.extraTurns -= 1
-        turn.optionTaken = false
         turn.drawing = undefined
         return MachineState.ChoosingOption
     }
@@ -43,13 +42,10 @@ function endTurn(
     state: HydratedZarcanaGameState,
     context: MachineContext<HydratedZarcanaGameState>
 ): MachineState {
-    const factionId = state.currentTurn().factionId
+    const factionId = state.turnFaction().id
+    const last = state.endCallerId === factionId && !state.currentTurn().callsEnd
     state.turnManager.endTurn(state.actionCount)
-    const finalRound = state.finalRound
-    if (finalRound === undefined) return beginTurn(state, state.nextFaction(factionId))
-    if (finalRound.remaining[0] === factionId) finalRound.remaining.shift()
-    const next = finalRound.remaining[0]
-    if (next !== undefined) return beginTurn(state, next)
+    if (!last) return beginTurn(state, state.nextFaction(factionId))
     state.turn = undefined
     state.activePlayerIds = []
     context.addSystemAction(ScoreGame, { revealsInfo: true })

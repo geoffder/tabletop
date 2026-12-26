@@ -19,9 +19,8 @@ export const DrawCardsMetadata = Type.Object({
 // How many more cards the turn's colour may draw: up to three in the turn's option, or what is
 // left of the drawing begun, without going past six in the hand or beyond the cards left to draw.
 export function drawsLeft(state: HydratedZarcanaGameState, factionId: number): number {
-    const turn = state.turn
-    if (turn === undefined || turn.factionId !== factionId) return 0
-    const drawing = turn.drawing
+    if (state.turnFactionId !== factionId) return 0
+    const drawing = state.currentTurn().drawing
     const most = drawing ? drawing.most - drawing.drawn : DRAW_OPTION
     return Math.max(0, Math.min(most, state.handRoom(factionId), state.drawableCount()))
 }
@@ -70,7 +69,6 @@ export class HydratedDrawCards extends HydratableAction<typeof DrawCards> implem
         const drawn = state.drawCards(1)
         state.faction(this.factionId).addToHand(drawn)
         const turn = state.currentTurn()
-        turn.optionTaken = true
         if (turn.drawing) turn.drawing.drawn += 1
         else turn.drawing = { drawn: 1, most: DRAW_OPTION, priestess: false }
         this.metadata = { drawn, drawnCount: drawn.length }

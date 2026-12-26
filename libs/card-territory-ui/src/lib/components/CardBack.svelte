@@ -34,6 +34,12 @@
     // A black back's pale edge, as a dark face's.
     const edge = $derived(unit * 2.4)
 
+    // The tarot's back drawn to cover the card, a square tile cutting its ends off: browsers
+    // disagree on `slice` (docs/phone-rendering.md).
+    const TAROT_BACK = { width: 160, height: 274 }
+    const cover = $derived(Math.max(width / TAROT_BACK.width, height / TAROT_BACK.height))
+    const tarot = $derived({ width: TAROT_BACK.width * cover, height: TAROT_BACK.height * cover })
+
     const uid = $props.id()
     const corner = $derived(Math.min(width, height) * 0.06)
     const left = $derived(-width / 2)
@@ -153,7 +159,12 @@
     <image href={emblem} x={-size / 2} y={-size / 2} width={size} height={size}></image>
 {:else}
     <g clip-path="url(#back-{uid})">
-        <image href={backUrl} x={left} y={top} {width} {height} preserveAspectRatio="xMidYMid slice"
+        <image
+            href={backUrl}
+            x={-tarot.width / 2}
+            y={-tarot.height / 2}
+            width={tarot.width}
+            height={tarot.height}
         ></image>
     </g>
 {/if}

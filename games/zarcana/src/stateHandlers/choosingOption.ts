@@ -83,7 +83,8 @@ export class ChoosingOptionStateHandler implements MachineStateHandler<
         if (!state.hasPyramids(faction.id)) {
             actions.push(ActionType.Start)
         } else {
-            if (faction.handCount > 0) actions.push(ActionType.PlayCard)
+            const canPlay = faction.knownHand().some((cardId) => !state.isBarred(cardId))
+            if (canPlay) actions.push(ActionType.PlayCard)
             const canActivate = state.board.territories.some((territory) =>
                 HydratedActivateTerritory.canActivate(state, faction.id, territory)
             )

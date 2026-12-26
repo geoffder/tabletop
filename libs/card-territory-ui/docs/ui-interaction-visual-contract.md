@@ -1,0 +1,68 @@
+# Card-territory table: interaction visual contract
+
+What every title on the shared table (Gnostica, Zarcana, Zark City) shows and does alike. A title's own contract, in its UI package's `docs/`, holds only what it adds.
+
+## Visual intents
+
+- **Choosable** (a pyramid, a space, a hand card, a pile, a coin's quarter): marked in cyan. A pyramid has a mark round its foot on the table, a space an outline round its card or wasteland, a hand card an outline. Nothing else on the table is cyan.
+- **Chosen**: the same mark in amber: the minion acting, the target tapped, a card picked, the draw pile's lifted card. A chosen pyramid that is also a target keeps its amber mark and gains a cyan one outside it.
+- **Offered hand cards**: raised and outlined where cards are being picked, the rest dimmed.
+- **Staged card**: a hand card tapped to play rises over the hand and its power is offered. Nothing is sent, and no other player sees it, until the first thing done with it. Two cards played together lie across each other, their coins crashing into one.
+- **Wild coin**: while a wild power's suit is unchosen, its coin lies large on the card in play and each usable quarter may be tapped, as the panel's coins may. Once chosen it turns to that suit and goes back to its corner.
+- **Lifted draw**: a draw that spends the turn first lifts its cards off the pile, edged in amber; a second tap on either draws.
+- **Facing picker**: arrows round the pyramid to be turned, an upright pyramid in the middle, and a tick where turning is optional. Its buttons never draw smaller than 28 px.
+- **Recent turns**: each colour's changes since the viewer's own turn, in that colour: a solid ring or card edge where something came or changed, a dashed one where it left. A preference turns them off.
+- **Won spaces**: outlined in the winner's colour once the tally has played.
+- **Stack mark**: a count on a space's far corner where cards lie under its top one, or an eye on the viewer's own face-down card. A tap opens the cards beside it; a tap elsewhere or Escape closes them.
+- **Dragging a hand card**: along the hand it takes a new place, the others parting; let go above the hand it counts as a tap. Press and drag never count as both.
+
+Marked spaces, pyramids and stack marks can be focused and take Enter. The wild coin's quarters repeat the panel's buttons and are left out of the tab order.
+
+## Coexistence and precedence
+
+- **Motion over marks.** While a change plays, the board shows no choices, picker, recent turns or won spaces; they return with the state at rest.
+- **Minion, then target.** While a minion is to be chosen only minions are marked. With Auto-pick minions, targets are marked at once and the acting minion is not.
+- **Picker over targets.** A pyramid being turned has the picker round it; the board refits so all of it shows.
+- **Choices over recent turns.** A pyramid with a recent ring has its choice mark outside it; a space's recent mark lies inside the card's edge, its choice mark outside.
+- **Coins over marks.** A pyramid's mark is cut away where it crosses a coin.
+- **Card in play over the hand, under the board.** It shrinks or slides to keep off the board, the zoom buttons and the view menu. Offered cards it would cover part to show, or are drawn over it.
+- **Pyramid over its card.** A tap on a pyramid that is no choice falls to the space under it. A target pyramid on a target space lists its own uses first, then the space's.
+- **A tap away** from every choice lets go of the last stage chosen; with none, it puts the card in play back while Undo can reach it. A drag to pan is no tap.
+
+## Shared visual state
+
+| State                                           | Means                                             | Cleared by                                                                                                 | Holds in                                                             |
+| ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Title's staged selections (`ownSelection`)      | what the viewer has chosen so far                 | each new state; one stage per Undo                                                                         | Live View, for the viewer who chose                                  |
+| Staged cards (`stagedCards`)                    | cards out of the hand, not yet sent               | each new state, except a reconciliation at the same position; an Undo of their first use stages them again | the state they were staged in, for their player                      |
+| `turnState`, `turnActions`                      | the state shown with the staged cards played      | follows the staged cards                                                                                   | what the hand, prompts and choices read; the board draws `gameState` |
+| `facingPreview`                                 | pyramids turned but not yet sent                  | the state that carries them                                                                                | the board's drawing only                                             |
+| Animator's `shown`, leaving and arriving pieces | what the board draws while a change plays         | the next state shown                                                                                       | one transition                                                       |
+| `handMotion.shown`                              | what the hand and piles draw while a change plays | the next state shown                                                                                       | one transition                                                       |
+| `celebrating`                                   | the winning tally is still playing                | its end, or the next change                                                                                | after a live or replayed scoring                                     |
+| `lookedThrough`                                 | the stack opened                                  | each new state, a tap away, Escape                                                                         | any view                                                             |
+
+History View offers no choices. Stepping, and Undo, move everything directly within 0.2 s; a replayed action plays as it did live. A page load, a synchronization and a change of view show the table at rest, unmoved. With reduced motion nothing moves.
+
+## Render ownership
+
+- **The board** (`Board.svelte`) is one SVG, from the back: wasteland, covered cards, cards, recent turns, choices on spaces, flavours on the table, coins and pyramids together from far to near, leaving pyramids, flavours over them, stack marks, letters, the facing picker. Coins stand among the pyramids at rest and go with their cards while a change disturbs them (`animators/coinsStirred.ts`).
+- **One writer for each moving node.** World placement is on an outer group that Svelte writes; the group inside it belongs to the animator. A flavour's shapes are written only by the flavour.
+- **Cards between the board, hand and piles** are drawn over the whole table by `CardFlights.svelte`; the card at either end is hidden while its flight shows it.
+- **A flying card's shape** is reactive and changes in coarse steps, since its crop, banner and coins are laid out afresh for each: the one drawing a frame callback may ask for.
+- **Effects are piece-sized**: a pyramid's mask covers its mark alone, and pyramids at rest are bitmaps.
+
+## Verification scenarios
+
+| Start                       | Do                               | Expect                                                  | Then                                |
+| --------------------------- | -------------------------------- | ------------------------------------------------------- | ----------------------------------- |
+| A power used from the hand  | tap the card                     | it rises, its choices are marked, nothing is sent       | Undo or a tap away puts it back     |
+| The same, used once         | Undo                             | the use is taken back and the card stays out            | a second Undo puts it back          |
+| Two pyramids able to act    | choose one, then its target      | cyan, then amber; only its targets marked               | Undo steps back one stage at a time |
+| A space with three pyramids | choose each                      | each mark shows whole round its foot, under the coins   |                                     |
+| A card laid on another      | step back and forward in History | the piled card straightens or leans within 0.2 s        | marks return at rest                |
+| Any move under way          | press Undo or step History       | the move ends at once and the board shows the new state | no mark or card is left behind      |
+| A stack                     | tap its count                    | its cards open beside it, wholly on screen              | a tap away closes them              |
+| A phone                     | play a turn                      | no touch, pointer or wheel listener is added or removed |                                     |
+
+The titles' Playwright tests cover staging, dragging, Undo, stacks, the wild coin, the lifted draw and the listeners. The rest are checked by hand.

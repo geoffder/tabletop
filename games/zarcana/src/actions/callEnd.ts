@@ -42,12 +42,7 @@ export class HydratedCallEnd extends HydratableAction<typeof CallEnd> implements
 
     apply(state: HydratedZarcanaGameState) {
         if (!this.isValid(state)) throw Error('Invalid CallEnd action')
-        const seats = state.seats
-        const index = seats.indexOf(this.factionId)
-        state.finalRound = {
-            callerId: this.factionId,
-            remaining: [...seats.slice(index + 1), ...seats.slice(0, index + 1)]
-        }
-        state.currentTurn().optionTaken = true
+        state.endCallerId = this.factionId
+        state.currentTurn().callsEnd = true
     }
 }

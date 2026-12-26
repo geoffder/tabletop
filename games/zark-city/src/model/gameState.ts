@@ -113,6 +113,10 @@ export class HydratedZarkCityGameState
         return next
     }
 
+    get turnFactionId(): number | undefined {
+        return this.turn?.factionId
+    }
+
     currentTurn(): Turn {
         assertExists(this.turn, 'A turn is under way')
         return this.turn

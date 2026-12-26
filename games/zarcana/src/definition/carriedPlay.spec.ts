@@ -20,7 +20,7 @@ const square = (cards: number[]) =>
 
 // The action of the colour whose turn it is.
 function turnAction(game: ZarcanaGame, state: ZarcanaProjectedState, fields: Fields): GameAction {
-    const factionId = hydrate(state).currentTurn().factionId
+    const factionId = hydrate(state).turnFaction().id
     const playerId = hydrate(state).faction(factionId).playerId
     return userAction({ ...actionBase(game, playerId), factionId, ...fields })
 }

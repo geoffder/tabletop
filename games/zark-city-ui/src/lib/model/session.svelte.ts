@@ -121,7 +121,7 @@ export class ZarkCityGameSession extends CardTableSession<
     }
 
     get historyRules(): HistoryRules {
-        return zarkCityHistory(this.gameState.turn?.factionId)
+        return zarkCityHistory(this.gameState.turnFactionId)
     }
 
     moveWords(action: GameAction): string {

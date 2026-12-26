@@ -17,7 +17,7 @@
     stashCount={(factionId, size) => state.board.stash(factionId, size).length}
     labelOf={(factionId) => session.factionLabel(factionId)}
     paletteOf={(color) => pyramidPlayerColorPalette[color]}
-    isTurn={(factionId) => state.turn?.factionId === factionId && !state.result}
+    isTurn={(factionId) => state.turnFactionId === factionId && !state.result}
 >
     {#snippet side(factionId: number)}
         {@const starter = state.faction(factionId).starter}

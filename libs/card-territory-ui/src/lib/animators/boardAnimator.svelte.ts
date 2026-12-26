@@ -230,7 +230,7 @@ export class BoardAnimator {
         const after = new Map(
             this.session.placedPieces(to, shown).map((placed) => [placed.pyramid.id, placed])
         )
-        const cardAt = (territory: Territory) => screenCentre(layout, view, territory)
+        const cardAt = (space: Space) => screenCentre(layout, view, space)
         const fromCards = new Map(this.session.boardOf(from).territories.map((t) => [t.cardId, t]))
         const toCards = new Map(this.session.boardOf(to).territories.map((t) => [t.cardId, t]))
 
@@ -494,11 +494,11 @@ export class BoardAnimator {
                 this.liftOut(timeline, node, drop)
             } else {
                 this.touched.push(node)
-                timeline.set(node, { opacity: 0 }, landing ?? move)
+                timeline.set(node, { opacity: 0 }, quick ? 0 : (landing ?? move))
             }
         }
 
-        this.settlePiles(timeline, from, to, cardAt, landings, move)
+        this.settlePiles(timeline, from, to, cardAt, landings, move, quick)
 
         // A sword's blade flies before the blow lands, and the Hierophant's beam comes down
         // before the pyramid is replaced; every other power's flavour plays as its piece or card
@@ -523,21 +523,23 @@ export class BoardAnimator {
     }
 
     // A card laid over another leaves the one under it turned a little as it lands; one uncovered
-    // comes square as the card over it goes; and those under a card that moves go with it.
+    // comes square as the card over it goes; and those under a card that moves go with it. With no
+    // action to show, all at once, within the quick move.
     private settlePiles(
         timeline: gsap.core.Timeline,
         from: U,
         to: U,
-        cardAt: (territory: Space) => Point,
+        cardAt: (space: Space) => Point,
         landings: ReadonlyMap<number, number>,
-        move: number
+        move: number,
+        quick: boolean
     ) {
         const pilesOf = (state: U) =>
             piledCards(this.session.boardOf(state).territories, (space) =>
                 this.session.stackAt(state, space)
             )
         const [was, now] = [pilesOf(from), pilesOf(to)]
-        const lean = { duration: LEAN, ease: 'power2.out' }
+        const lean = { duration: quick ? QUICK : LEAN, ease: 'power2.out' }
         for (const [cardId, piled] of now) {
             const node = this.piledCardNodes.get(cardId)
             if (!node) continue
@@ -550,7 +552,7 @@ export class BoardAnimator {
                 continue
             }
             const top = territoryOn(this.session.boardOf(to), piled.space)
-            const landing = (top && landings.get(top.cardId)) ?? move
+            const landing = quick ? 0 : ((top && landings.get(top.cardId)) ?? move)
             this.touched.push(node)
             setPose(node, { turn: -piled.lean })
             gsap.set(node, { opacity: 0 })
@@ -563,7 +565,7 @@ export class BoardAnimator {
             if (!piled || !node) continue
             this.touched.push(node)
             setPose(node, { turn: piled.lean })
-            timeline.to(poseOf(node), { turn: 0, ...lean }, LEAN * 0.5)
+            timeline.to(poseOf(node), { turn: 0, ...lean }, quick ? 0 : LEAN * 0.5)
         }
     }
 
@@ -778,7 +780,7 @@ export class BoardAnimator {
             const discarded = from.discard.includes(cardId) ? places.discardPileSpot() : undefined
             const drawn =
                 to.deck.remaining < from.deck.remaining ? places.drawPileSpot() : undefined
-            const actor = from.turn?.factionId
+            const actor = from.turnFactionId
             const panel = actor === undefined ? undefined : places.factionSpot(actor)
             const start = hand ?? discarded ?? drawn ?? panel
             if (!start) continue

@@ -118,7 +118,7 @@ export type NewFacing = Type.Static<typeof NewFacing>
 export const ReorientAroundUse = Type.Object({
     kind: Type.Literal(UseKind.ReorientAround),
     minionId: PieceId,
-    facings: Type.Array(NewFacing, { minItems: 1, maxItems: 15 })
+    facings: Type.Array(NewFacing, { minItems: 1, maxItems: STOCK.pieceCount })
 })
 
 export const TradeUse = Type.Object({
@@ -278,7 +278,7 @@ function hasRoom(state: HydratedZarcanaGameState, kind: UseKind, space: Space): 
 }
 
 function turnFactionId(state: HydratedZarcanaGameState): number {
-    return state.currentTurn().factionId
+    return state.turnFaction().id
 }
 
 function ownPiece(state: HydratedZarcanaGameState, pieceId: number): boolean {
@@ -625,7 +625,7 @@ export function applyUse(state: HydratedZarcanaGameState, use: PowerUse): UseRes
         // Drawn one at a time: the rest are drawn after the power is used (drawing.ts).
         turn.drawing = { drawn: result.drawnCount ?? 0, most: 2, priestess: true }
     }
-    state.finishUse(state.board.pyramid(minionAfter) ? minionAfter : undefined)
+    state.finishUse(minionAfter)
     return result
 }
 

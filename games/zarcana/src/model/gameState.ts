@@ -35,7 +35,7 @@ import {
 import { CardId, DOPPELGANGER, HAND_LIMIT, printedValue } from './cards.js'
 import { Faction, HydratedFaction } from './faction.js'
 import { cardPower, Power, restrictionsOf, useCount } from './powers.js'
-import { FinalRound, type Frame, isFromHand, Tribute, Turn } from './turn.js'
+import { type Frame, isFromHand, Tribute, Turn } from './turn.js'
 
 // A card the Wheel of Fortune laid face down: only the player who laid it may look.
 export type HiddenCard = Type.Static<typeof HiddenCard>
@@ -66,7 +66,8 @@ export const ZarcanaGameState = Type.Object({
     turn: Type.Optional(Turn),
     // The draw pile has run out and been made again from the discards: the end may be called.
     reshuffled: Type.Boolean(),
-    finalRound: Type.Optional(FinalRound),
+    // The colour that called the end: its next turn is the last of all.
+    endCallerId: Type.Optional(FactionId),
     tribute: Type.Optional(Tribute),
     endReason: Type.Optional(Type.Enum(EndReason))
 })
@@ -102,7 +103,7 @@ export class HydratedZarcanaGameState
     declare mandatoryBids: boolean
     declare turn?: Turn
     declare reshuffled: boolean
-    declare finalRound?: FinalRound
+    declare endCallerId?: number
     declare tribute?: Tribute
     declare endReason?: EndReason
 
@@ -148,8 +149,33 @@ export class HydratedZarcanaGameState
         return this.turn
     }
 
+    // The colour whose turn it is, if one is under way.
+    get turnFactionId(): number | undefined {
+        const turn = this.turnManager.currentTurn()
+        return turn && this.factionOf(turn.playerId).id
+    }
+
     turnFaction(): HydratedFaction {
-        return this.faction(this.currentTurn().factionId)
+        const factionId = this.turnFactionId
+        assertExists(factionId, 'A turn is under way')
+        return this.faction(factionId)
+    }
+
+    // Once the end is called, the turns left to take: every colour's last while the turn that
+    // called it goes on, and afterwards those from the turn under way to the caller's.
+    lastTurnsLeft(): number {
+        const { endCallerId, turnFactionId } = this
+        if (endCallerId === undefined || turnFactionId === undefined) return 0
+        const seats = this.seats
+        if (this.currentTurn().callsEnd) return seats.length
+        const ahead = seats.indexOf(endCallerId) - seats.indexOf(turnFactionId)
+        return ((ahead + seats.length) % seats.length) + 1
+    }
+
+    // Whether a card gave this turn its extra turn (the High Priestess), so its power cannot be
+    // used again in it, from the board or from the hand.
+    isBarred(cardId: number): boolean {
+        return this.turn?.barred.includes(cardId) === true
     }
 
     hasPyramids(factionId: number): boolean {
@@ -176,7 +202,7 @@ export class HydratedZarcanaGameState
     // The end may be called once the draw pile has been made again, or when no card is left to
     // draw at all.
     mayCallEnd(): boolean {
-        return this.finalRound === undefined && (this.reshuffled || this.drawableCount() === 0)
+        return this.endCallerId === undefined && (this.reshuffled || this.drawableCount() === 0)
     }
 
     takeFromDiscard(cardIds: readonly number[]) {
@@ -282,7 +308,7 @@ export class HydratedZarcanaGameState
         if (frame === undefined) return false
         const pyramid = this.board.pyramid(pieceId)
         if (pyramid === undefined) return false
-        if (STOCK.factionOf(pieceId) !== this.currentTurn().factionId) return false
+        if (STOCK.factionOf(pieceId) !== this.turnFactionId) return false
         if (frame.minionId !== undefined) return frame.minionId === pieceId
         if (isFromHand(frame)) return true
         return pyramid.x === frame.x && pyramid.y === frame.y
@@ -295,12 +321,14 @@ export class HydratedZarcanaGameState
     }
 
     // One use of the current power done by this minion. A power used up is put away, standing
-    // its minion up where the card says to.
+    // its minion up where the card says to, as is one whose minion left the board using it, such
+    // as Death's stranded by its first attack: only the same minion may use it again.
     finishUse(minionId: number | undefined) {
         const frame = this.requireFrame()
         frame.used += 1
         if (minionId !== undefined) frame.minionId = minionId
-        if (frame.used >= useCount(frame.power)) this.putAwayFrame()
+        const lost = minionId !== undefined && this.board.pyramid(minionId) === undefined
+        if (lost || frame.used >= useCount(frame.power)) this.putAwayFrame()
     }
 
     putAwayFrame() {
@@ -336,7 +364,7 @@ export class HydratedZarcanaGameState
         this.result = winners.length === 1 ? GameResult.Win : GameResult.Draw
         this.winningPlayerIds = winners.map((faction) => faction.playerId)
         this.turn = undefined
-        this.finalRound = undefined
+        this.endCallerId = undefined
         this.tribute = undefined
         this.activePlayerIds = []
     }
@@ -391,7 +419,7 @@ const TRIAL_FIELDS = [
     'mandatoryBids',
     'turn',
     'reshuffled',
-    'finalRound',
+    'endCallerId',
     'tribute',
     'endReason'
 ] as const satisfies readonly (keyof HydratedZarcanaGameState)[]

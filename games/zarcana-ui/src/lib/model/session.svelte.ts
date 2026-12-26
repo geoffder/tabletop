@@ -185,7 +185,7 @@ export class ZarcanaGameSession extends CardTableSession<
     }
 
     get historyRules(): HistoryRules {
-        return zarcanaHistory(this.gameState.turn?.factionId)
+        return zarcanaHistory(this.gameState.turnFactionId)
     }
 
     moveWords(action: GameAction): string {
@@ -900,6 +900,11 @@ export class ZarcanaGameSession extends CardTableSession<
         return carriesWildPair(action) ? action.wildPair : super.carriedCards(action)
     }
 
+    // Not a card that gave this turn its extra turn (the High Priestess).
+    protected override mayPlay(cardId: number): boolean {
+        return !this.gameState.isBarred(cardId)
+    }
+
     protected override playsFrom(state: HydratedZarcanaGameState): boolean {
         return state.machineState === MachineState.ChoosingOption
     }
@@ -969,7 +974,7 @@ export class ZarcanaGameSession extends CardTableSession<
         const hand = this.myFaction?.hand ?? []
         if (!this.choosing) return new Set()
         if (this.pickMode) return new Set(hand.filter((cardId) => this.pickable(cardId)))
-        if (this.canPlay) return new Set(hand)
+        if (this.canPlay) return new Set(hand.filter((cardId) => this.mayPlay(cardId)))
         return new Set()
     })
     // Raised above the rest: the cards that may be picked for a bid, a tribute or a wild power.
