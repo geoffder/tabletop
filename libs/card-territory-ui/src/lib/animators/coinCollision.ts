@@ -1,4 +1,5 @@
 import type { Point } from '@tabletop/common'
+import { FULL_COIN, settling } from './wildCoin.js'
 import { easeIn, easeOut, loopOf, round, sparkle, starPath } from './effects/shapes.js'
 
 // The coins of two cards played together leave their cards, crash into each other where the
@@ -17,6 +18,8 @@ const RING = 0.36
 const SPARKS = 0.42
 const SPIN = 0.52
 export const COLLISION = BURST + SPIN
+// The new coin's radius, in units of a card 140 wide.
+export const JOINED_COIN = 40
 
 // How far the coins draw back before they rush, and how much they grow as they rise and meet.
 const DRAW_BACK = 9
@@ -34,15 +37,17 @@ export type CollisionParts = {
     sparks: SVGPathElement
     glints: SVGPathElement
     // The coin they become, a drawing of its own laid at `centre`.
-    joined: HTMLElement | SVGElement
+    joined: HTMLElement
 }
 
 // Draws the collision `t` seconds in, in the units of a card 140 wide. At its end, and past it,
-// only the new coin shows, at rest.
+// only the new coin shows, at rest: where it `opens`, grown on to a wild coin's full size, which it
+// is then drawn at.
 export function drawCollision(
     parts: CollisionParts,
     coins: readonly FlyingCoin[],
     centre: Point,
+    opens: boolean,
     t: number
 ) {
     parts.coins.forEach((node, index) => {
@@ -51,7 +56,7 @@ export function drawCollision(
     })
     const after = t - BURST
     drawFlash(parts, centre, after)
-    drawJoined(parts.joined, after)
+    drawJoined(parts.joined, opens, after)
 }
 
 function drawCoin(node: SVGGElement, coin: FlyingCoin, centre: Point, t: number) {
@@ -130,7 +135,7 @@ function drawFlash(parts: CollisionParts, centre: Point, after: number) {
 }
 
 // The new coin bursts out larger than it is, spinning on its edge, and drops flat.
-function drawJoined(node: HTMLElement | SVGElement, after: number) {
+function drawJoined(node: HTMLElement, opens: boolean, after: number) {
     const spin = after / SPIN
     if (spin <= 0) {
         node.style.opacity = '0'
@@ -141,7 +146,10 @@ function drawJoined(node: HTMLElement | SVGElement, after: number) {
         node.style.transform = ''
         return
     }
-    const grown = spin < 0.34 ? 0.6 + 0.78 * easeOut(spin / 0.34) : 1.38 - 0.38 * fall(spin)
+    const size = opens ? JOINED_COIN / FULL_COIN : 1
+    const out = size * (0.6 + 0.78 * easeOut(Math.min(1, spin / 0.34)))
+    const rested = spin < 0.34 ? 0 : opens ? settling((spin - 0.34) / 0.66, 1.2) : fall(spin)
+    const grown = out + (1 - out) * rested
     const facing = Math.abs(Math.cos((1 - easeOut(spin)) * Math.PI * 2.5))
     node.style.transform = `scale(${(grown * Math.max(0.08, facing)).toFixed(3)}, ${grown.toFixed(3)})`
 }

@@ -344,3 +344,41 @@ for (const [screen, viewport] of [
         await expect.poll(spare).toBe(0)
     })
 }
+
+test("a wild power's suit may be tapped on its coin, one card's or two discarded", async ({
+    page
+}) => {
+    await openScenario(page, 'Middle game')
+    const KING_OF_RODS = 77
+    await dealt(page, KING_OF_RODS, [
+        { id: 10, x: 0, y: 0, facing: 'up' },
+        { id: 5, x: 0, y: 0, facing: 'north' }
+    ])
+    const panel = page.locator('.panel')
+    const chosen = panel.locator('[aria-pressed="true"]')
+    const undo = page.getByRole('button', { name: 'UNDO', exact: true })
+    // The suits' quarters of the coin, tapped where they are drawn.
+    const tapQuarter = async (across: number, down: number) => {
+        const coin = page.locator('.slot.out .coin.open')
+        await expect(coin).toBeVisible()
+        const box = await coin.boundingBox()
+        if (!box) throw new Error('No coin')
+        await page.mouse.click(box.x + box.width * across, box.y + box.height * down)
+    }
+    await page.locator('.fan .hit[aria-label="King of Rods"]').click()
+    await tapQuarter(0.5, 0.15)
+    await expect(chosen).toHaveAccessibleName(/^Cup/)
+    await undo.click()
+    await tapQuarter(0.5, 0.85)
+    await expect(chosen).toHaveAccessibleName(/^Disc/)
+    await undo.click()
+    await undo.click()
+    await expect(panel).toContainText('Play or activate a card')
+
+    await panel.getByRole('button', { name: 'Discard 2 for wild' }).click()
+    // Two of the major arcana, which are a suit.
+    await page.locator('.fan .hit[aria-label="The Emperor"]').click()
+    await page.locator('.fan .hit[aria-label="Judgement"]').click()
+    await tapQuarter(0.5, 0.15)
+    await expect(chosen).toHaveAccessibleName(/^Cup/)
+})
