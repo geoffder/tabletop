@@ -25,6 +25,7 @@ import {
     strike,
     type Strike,
     strikeLead,
+    type Toss,
     trail,
     type Trail
 } from './suitEffects.js'
@@ -59,7 +60,7 @@ export type PowerEffect =
     | (Landing & { kind: 'splash' })
     | (Landing & { kind: 'glint' })
     | (Landing & { kind: 'seal' })
-    | (Landing & { kind: 'pentacle' })
+    | (Toss & { kind: 'pentacle' })
     | MajorEffect
     | DrawnEffect
 
@@ -128,6 +129,10 @@ type Flight = {
     life: number
 }
 
+// Where an ink is drawn: under a card sliding in, on the table under the pyramids, or over them,
+// behind the card backs or in front.
+export type InkPlace = 'beneath' | 'under' | 'behind' | 'over'
+
 export class PowerEffects {
     // Whether anything is drawn, and the shards and chips of the step about to play.
     drawn = $state(false)
@@ -135,9 +140,8 @@ export class PowerEffects {
     // The card backs of the flavour about to play, and their nodes.
     backs: readonly { edge?: string }[] = $state([])
     private readonly backNodes = new Map<number, SVGGElement>()
-    // The inks of all that plays, by number: on the table under the pyramids, or over them, behind
-    // the card backs or in front.
-    inks: readonly { ink: Ink; index: number; place: 'under' | 'behind' | 'over' }[] = $state([])
+    // The inks of all that plays, by number, and where each is drawn.
+    inks: readonly { ink: Ink; index: number; place: InkPlace }[] = $state([])
     private readonly inkNodes = new Map<number, SVGPathElement>()
     private readonly shardNodes = new Map<number, SVGPolygonElement>()
 
@@ -200,7 +204,7 @@ export class PowerEffects {
             .map(({ ink, over }, index) => ({
                 ink,
                 index,
-                place: ink.under ? 'under' : over ? 'over' : 'behind'
+                place: ink.beneath ? 'beneath' : ink.under ? 'under' : over ? 'over' : 'behind'
             }))
         const piece = effect?.kind === 'strike' ? effect.piece : undefined
         this.shards = !piece ? [] : piece.shatter ? shardsOf(piece, view) : chipsOf(piece, view)

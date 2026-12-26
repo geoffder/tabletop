@@ -33,8 +33,9 @@
     import { pieceMark } from '../board/marks.js'
     import { snapOf } from '../board/snap.js'
     import CardBack from './CardBack.svelte'
+    import { piledCards } from '../board/pile.js'
     import CardDrawing from './CardDrawing.svelte'
-    import { BACK_WIDTH } from '../animators/effects/powerEffects.svelte.js'
+    import { BACK_WIDTH, type InkPlace } from '../animators/effects/powerEffects.svelte.js'
     import { backLook } from '../board/cardBacks.js'
     import { cardRules } from '../board/cardRules.js'
     import Pyramid from './Pyramid.svelte'
@@ -77,12 +78,10 @@
             return settled && (cards.length > 1 || own) ? [{ space, count: cards.length }] : []
         })
     )
-    // The edges drawn under a card at most, so a deep stack stays within its space.
-    const STACK_EDGES = 2
-    const EDGE = { x: 3.6, y: 4.2 }
-    const stacked = $derived(
-        new Set(stacks.filter(({ count }) => count > 1).map(({ space }) => spaceKey(space)))
-    )
+    // The cards lying under another, each turned a little (board/pile.ts), from the bottom up.
+    const piled = $derived([
+        ...piledCards(shownBoard.territories, (space) => session.stackAt(shown, space)).values()
+    ])
     // Where the first card goes, the one open space of a bare table.
     const MIDDLE: Space = { x: 0, y: 0 }
     const bare = $derived(session.spacesInPlayOf(shown).length === 0)
@@ -333,10 +332,10 @@
     const stackMarkSize = $derived(
         viewSize && viewSize.width > 0 && viewSize.height > 0
             ? Math.max(
-                  1.25,
-                  0.95 / Math.min(viewSize.width / bounds.width, viewSize.height / bounds.height)
+                  1,
+                  0.76 / Math.min(viewSize.width / bounds.width, viewSize.height / bounds.height)
               )
-            : 1.25
+            : 1
     )
 
     // Everything the facing picker draws: its halo, arrows and tick.
@@ -518,7 +517,7 @@
 
 <!-- A tap here on nothing choosable is caught by the table round the board, which lets go. -->
 <!-- A flavour's own shapes, under its card backs or over them, each drawn by the effect alone. -->
-{#snippet inks(place: 'under' | 'behind' | 'over')}
+{#snippet inks(place: InkPlace)}
     {#each animator.effects.inks.filter((each) => each.place === place) as { ink, index } (index)}
         {@const shade = typeof ink.fill === 'object' ? ink.fill : undefined}
         {#if shade?.round}
@@ -588,53 +587,27 @@
             </g>
         {/each}
 
-        <!-- The edges of the cards under a space's top one, the lowest casting the pile's shadow. -->
-        {#each stacks as { space, count } (spaceKey(space))}
+        <!-- The cards under a space's top one, showing round its edges. -->
+        {#each piled as { cardId, lean, space } (cardId)}
             {@const centre = centreOf(space)}
             {@const box = cardBox(layout, space)}
-            {@const edges = Math.min(count - 1, STACK_EDGES)}
-            {#if edges > 0}
-                <g transform="translate({centre.x + edges * EDGE.x} {centre.y + edges * EDGE.y})">
-                    {@render cardShadow(box)}
+            {@const turn = box.turn + lean}
+            <g transform="translate({centre.x} {centre.y})">
+                <g {@attach animator.piledCard(cardId)}>
+                    {@render cardShadow({ ...box, turn })}
+                    <g transform="scale(1 {view.tilt}) rotate({turn})">
+                        <CardDrawing
+                            {cardId}
+                            width={box.width}
+                            height={box.height}
+                            plain={session.plainFaces}
+                            pipNames={session.pipNames}
+                            indices={session.cornerNumbers}
+                            coins={coinsOnCard(layout, view, { cardId, ...space })}
+                            table={{ turn, tilt: view.tilt }}
+                        />
+                    </g>
                 </g>
-            {/if}
-            {#each { length: edges } as _, index (index)}
-                {@const depth = edges - index}
-                <g
-                    transform="translate({centre.x + depth * EDGE.x} {centre.y +
-                        depth * EDGE.y}) scale(1 {view.tilt}) rotate({box.turn})"
-                >
-                    <rect
-                        class="stack-edge"
-                        class:dark={session.faces === 'dark'}
-                        x={-box.width / 2}
-                        y={-box.height / 2}
-                        width={box.width}
-                        height={box.height}
-                        rx={Math.min(box.width, box.height) * 0.06}
-                    ></rect>
-                </g>
-            {/each}
-        {/each}
-
-        <!-- The card under one turned over, where the edge of the pile was. -->
-        {#each animator.bared as bared (bared.cardId)}
-            {@const centre = centreOf(bared)}
-            {@const box = cardBox(layout, bared)}
-            <g
-                transform="translate({centre.x + EDGE.x} {centre.y +
-                    EDGE.y}) scale(1 {view.tilt}) rotate({box.turn})"
-            >
-                <CardDrawing
-                    cardId={bared.cardId}
-                    width={box.width}
-                    height={box.height}
-                    plain={session.plainFaces}
-                    pipNames={session.pipNames}
-                    indices={session.cornerNumbers}
-                    coins={coinsOnCard(layout, view, bared)}
-                    table={{ turn: box.turn, tilt: view.tilt }}
-                />
             </g>
         {/each}
 
@@ -643,7 +616,7 @@
             {@const box = cardBox(layout, territory)}
             <g transform="translate({centre.x} {centre.y})">
                 <g {@attach animator.card(territory.cardId)}>
-                    {#if !stacked.has(spaceKey(territory))}{@render cardShadow(box)}{/if}
+                    {@render cardShadow(box)}
                     <g transform="scale(1 {view.tilt}) rotate({box.turn})">
                         <CardDrawing
                             cardId={territory.cardId}
@@ -681,6 +654,11 @@
                 </g>
             </g>
         {/each}
+
+        <!-- What a power's flavour lays on a card, for the new one to cover. -->
+        {#if animator.effects.drawn}
+            <g class="fx">{@render inks('beneath')}</g>
+        {/if}
 
         {#each animator.arrivingCards as arriving (arriving.territory.cardId)}
             {@const box = cardBox(layout, arriving.territory)}
@@ -1084,7 +1062,7 @@
                     session.lookThrough(space, event.currentTarget.getBoundingClientRect())
                 }}
             >
-                <circle class="stack-tap" r="17"></circle>
+                <circle class="stack-tap" r="21"></circle>
                 <circle class="stack-disc" r="11"></circle>
                 {#if count > 1}
                     <text y="4.6">{count}</text>
@@ -1279,17 +1257,6 @@
 
     .fx {
         pointer-events: none;
-    }
-
-    .stack-edge {
-        fill: #e9e1cd;
-        stroke: rgb(30 22 12 / 0.85);
-        stroke-width: 1.2;
-    }
-
-    .stack-edge.dark {
-        fill: #1c1a17;
-        stroke: #b9b0a0;
     }
 
     .stack-mark {

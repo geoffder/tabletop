@@ -1,7 +1,8 @@
 // Firefox 140 leaves the offset of an SVG matrix() transform out of a CSS zoom, and the board is
 // drawn under one at view scale. GSAP writes x, y and scale as matrix(), so moving pieces tween a
 // plain pose that writes translate() and scale() itself.
-export type Pose = { x: number; y: number; scale: number }
+// A turn, in degrees about the node's own 0,0, comes last.
+export type Pose = { x: number; y: number; scale: number; turn: number }
 
 // Writes an attribute only when it changes: WebKit repaints everything a shape covers when its path
 // or transform is set, even to what it was.
@@ -13,7 +14,7 @@ export function put(node: SVGElement, name: string, value: string | number) {
 // Each property writes the node's transform as it is set, so a tween finished or jumped by its
 // timeline still leaves the node where its pose is.
 class NodePose implements Pose {
-    private at = { x: 0, y: 0, scale: 1 }
+    private at = { x: 0, y: 0, scale: 1, turn: 0 }
 
     constructor(private readonly node: SVGElement) {}
 
@@ -39,18 +40,27 @@ class NodePose implements Pose {
         this.write()
     }
 
+    get turn() {
+        return this.at.turn
+    }
+    set turn(turn: number) {
+        this.at.turn = turn
+        this.write()
+    }
+
     set(pose: Partial<Pose>) {
         Object.assign(this.at, pose)
         this.write()
     }
 
     private write() {
-        const { x, y, scale } = this.at
-        if (x === 0 && y === 0 && scale === 1) {
+        const { x, y, scale, turn } = this.at
+        if (x === 0 && y === 0 && scale === 1 && turn === 0) {
             this.node.removeAttribute('transform')
         } else {
-            const translate = `translate(${x} ${y})`
-            put(this.node, 'transform', scale === 1 ? translate : `${translate} scale(${scale})`)
+            const scaled = scale === 1 ? '' : ` scale(${scale})`
+            const turned = turn === 0 ? '' : ` rotate(${turn})`
+            put(this.node, 'transform', `translate(${x} ${y})${scaled}${turned}`)
         }
     }
 }

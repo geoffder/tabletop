@@ -114,6 +114,8 @@ export function useZarcanaCards() {
         faceDown: isFaceDownKey,
         backEmblem,
         backDesign: LIGHTNING_BACK,
-        coinSizeMax: ONE_COIN_SIZE_MAX
+        coinSizeMax: ONE_COIN_SIZE_MAX,
+        // For the cards laid on one another.
+        spaceGap: 18
     })
 }
