@@ -21,6 +21,7 @@
     import ActionCard from '$lib/components/ActionCard.svelte'
     import ViewMenu from '$lib/components/ViewMenu.svelte'
     import SideRail from '$lib/components/SideRail.svelte'
+    import PlayerStrip from '$lib/components/PlayerStrip.svelte'
     import { AlienCityGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { zoomLimits } from '$lib/board/zoom.js'
@@ -62,6 +63,14 @@
         foldSide(false)
     }
 
+    // Upright on a phone, the players' chips over the turn row page to their scoresheets.
+    const phone = new MediaQuery('(max-width: 639px)')
+    let table: HTMLElement | undefined = $state()
+    function showPlayers() {
+        sideTab = 'players'
+        table?.querySelector('.table-scroller')?.scrollTo({ left: 0, behavior: 'smooth' })
+    }
+
     // The shared wrapper exposes full screen only as its dialog becoming modal.
     let expanded = $state(false)
     const watchExpansion: Attachment<HTMLElement> = (node) => {
@@ -99,7 +108,7 @@
 
 <CustomFont fontFamily="Alien City Exo" url={ExoFont} format="woff2" />
 
-<div class="alien-city-table">
+<div class="alien-city-table" bind:this={table}>
     <DefaultTableLayout
         bind:sideFolded={() => sideFolded, foldSide}
         phoneColumns={{ sidePeekVw: 0, paged: true, sideWidth: '90vw' }}
@@ -152,6 +161,7 @@
         {/snippet}
         {#snippet gameContent()}
             <div class="shrink-0">
+                {#if phone.current && !sideways.current}<PlayerStrip onopen={showPlayers} />{/if}
                 {@render turnControls()}
             </div>
             <div class="board-side grow-0 overflow-hidden pt-2">
