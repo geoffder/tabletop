@@ -201,14 +201,14 @@
     }
 
     /* On one row, a challenge's mark takes the room of the target. */
-    @container (width >= 150px) {
+    @container (width >= 172px) {
         .alert .of {
             display: none;
         }
     }
 
     /* From three to the row, its stash goes under its score and hand. */
-    @container (width < 150px) {
+    @container (width < 172px) {
         .inner {
             flex-direction: column;
             align-items: stretch;

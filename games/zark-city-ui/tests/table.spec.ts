@@ -60,7 +60,9 @@ test.describe('with motion', () => {
         await deck.click()
         await expect(lifted).toHaveCount(3)
         await settled()
-        const hung = await middles('.lifted-back')
+        // The pile's top card, last, is fanned left and leaves first.
+        const hung = (await middles('.lifted-back')).toReversed()
+        expect(hung).toEqual(hung.toSorted((a, b) => a - b))
         const flew = page.waitForFunction(() => {
             const flying = [...document.querySelectorAll('.flyer.face-down')]
             return (

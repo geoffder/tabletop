@@ -98,18 +98,18 @@ export class CardFlights {
         }
     }
 
-    // A card lifted off the draw pile, by its place in their fan from the left.
+    // A card lifted off the draw pile, by how many of those lifted lie under it.
     lifted(index: number): Attachment<HTMLElement> {
         return (node) => register(this.liftedNodes, index, node)
     }
 
-    // Where the lifted cards hang before a change shows, left to right: each drawn flies from its
-    // own, though the pile is whole again by then.
+    // Where the lifted cards hang before a change shows, the top one first: each drawn flies from
+    // its own, though the pile is whole again by then.
     private lift: Spot[] = []
 
     lookAtLift() {
         this.lift = [...this.liftedNodes]
-            .toSorted(([a], [b]) => a - b)
+            .toSorted(([a], [b]) => b - a)
             .map(([, node]) => liftedSpot(node))
     }
 
