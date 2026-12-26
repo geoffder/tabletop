@@ -252,7 +252,7 @@ test('a wild power is used as the suit chosen for it, and only that suit', async
     await suit('Disc').click()
     await expect(suit('Disc')).toHaveAttribute('aria-pressed', 'true')
     await pyramid(10).dispatchEvent('click')
-    await expect(panel).toContainText('Lay the top card')
+    await expect(panel).toContainText("Lay the top card (can't be undone)")
 
     // Undo steps back through the minion, the suit and the card.
     const undo = page.getByRole('button', { name: 'UNDO', exact: true })
@@ -381,4 +381,35 @@ test("a wild power's suit may be tapped on its coin, one card's or two discarded
     await page.locator('.fan .hit[aria-label="Judgement"]').click()
     await tapQuarter(0.5, 0.15)
     await expect(chosen).toHaveAccessibleName(/^Cup/)
+})
+
+test('a face-down card is destroyed only by a button that says it cannot be undone', async ({
+    page
+}) => {
+    await openScenario(page, 'Middle game')
+    const file = new URL('../src/scenarios/middle-game.json', import.meta.url)
+    const position = JSON.parse(readFileSync(file, 'utf8'))
+    const { board, factions, discard } = position.state
+    const THE_TOWER = 16
+    for (const { layers } of board.territories) {
+        if (layers.includes(THE_TOWER)) layers[layers.indexOf(THE_TOWER)] = discard.shift()
+    }
+    factions[0].hand[0] = THE_TOWER
+    const under = board.territories.find(({ x, y }: { x: number; y: number }) => x === 0 && y === 0)
+    position.state.hiddenCards = [
+        { id: 0, playerId: factions[1].playerId, cardId: under.layers.pop() }
+    ]
+    under.layers.push({ hiddenId: 0 })
+    board.pyramids = [{ id: 5, x: -1, y: 0, facing: 'east' }]
+    await page.getByLabel('Scenario file').setInputFiles({
+        name: 'position.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(position))
+    })
+    const panel = page.locator('.panel')
+    await page.locator('.fan .hit[aria-label="The Tower"]').click()
+    await page.locator('[aria-label="Pyramid 5"]').dispatchEvent('click')
+    await expect(panel).toContainText("(can't be undone)")
+    await panel.getByRole('button', { name: /^Destroy/ }).click()
+    await expect(panel).not.toContainText('The Tower')
 })

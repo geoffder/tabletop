@@ -691,6 +691,11 @@ export class ZarcanaGameSession extends CardTableSession<
         this.chosenBlow || this.actorChoices.size > 0 ? [] : this.blows
     )
 
+    // Whether a use shows cards nobody knew, which Undo cannot take back.
+    reveals(choice: UseChoice): boolean {
+        return revealsCards(this.turnState, choice.use)
+    }
+
     chooseUse(choice: UseChoice) {
         const faction = this.myFaction
         if (!faction || !this.canUsePower) return
@@ -704,12 +709,11 @@ export class ZarcanaGameSession extends CardTableSession<
             this.play.set(withChoice(this.play.current, choice.key))
             return
         }
-        const reveals = revealsCards(this.turnState, choice.use)
         this.act(
             this.createPlayerAction(UsePower, {
                 factionId: faction.id,
                 use: choice.use,
-                ...(reveals ? { revealsInfo: true } : {})
+                ...(this.reveals(choice) ? { revealsInfo: true } : {})
             })
         )
     }
@@ -718,7 +722,10 @@ export class ZarcanaGameSession extends CardTableSession<
         const choices = this.chooser.ofMinion.filter((choice) => choice.target === target)
         const [only] = choices
         this.play.set(withTarget(this.play.current, target))
-        if (choices.length === 1 && only && only.destination === undefined) this.chooseUse(only)
+        // What shows a card nobody knew waits for its button, which says it cannot be undone.
+        if (choices.length === 1 && only && !only.destination && !this.reveals(only)) {
+            this.chooseUse(only)
+        }
     }
 
     // ---- The board ----

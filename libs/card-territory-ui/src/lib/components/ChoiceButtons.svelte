@@ -12,10 +12,17 @@
         words?: string
     }
 
-    export type PicturedChoice = { key: string; label: string; picture?: ChoicePicture }
+    // `final` where Undo cannot take it back, which is said after it.
+    export type PicturedChoice = {
+        key: string
+        label: string
+        picture?: ChoicePicture
+        final?: boolean
+    }
 </script>
 
 <script lang="ts">
+    import NoUndo from './NoUndo.svelte'
     import PyramidGlyph from './PyramidGlyph.svelte'
 
     // The choices a power offers on its target, as buttons in the action panel. On a phone, the
@@ -66,9 +73,11 @@
         {/each}
     </span>
 {/if}
-{#each plain as choice (choice.key)}
+{#each plain as choice, index (choice.key)}
     <button type="button" class="inline" onclick={() => onchoose(choice.key)}>{choice.label}</button
     >
+    <!-- Once for several together. -->
+    {#if choice.final && !plain[index + 1]?.final}<NoUndo />{/if}
 {/each}
 
 <style>
