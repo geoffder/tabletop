@@ -14,52 +14,105 @@ export type HandDrag = {
     end: (cancelled: boolean) => void
 }
 
+type Press = {
+    element: HTMLElement
+    drag: HandDrag
+    x: number
+    y: number
+    pointerId: number
+    dragging: boolean
+}
+
+const drags = new Map<HTMLElement, HandDrag>()
+const unselectable = new Set<HTMLElement>()
+let press: Press | undefined
+let selectionHeld = false
 // After a drag, the click the browser may send as it is let go, wherever it lands and however
 // late, is no tap: it is swallowed, until the next press or key. Kept apart from the card dragged,
 // which may be gone by then, played, leaving the card that was under it to take the click.
 let swallowing = false
-let listening = false
-function swallowClick() {
-    swallowing = true
-    if (listening) return
-    listening = true
-    const stop = () => (swallowing = false)
-    window.addEventListener(
-        'click',
-        (event) => {
-            if (!swallowing) return
-            swallowing = false
-            event.stopPropagation()
-            event.preventDefault()
-        },
-        true
-    )
-    window.addEventListener('pointerdown', stop, true)
-    window.addEventListener('keydown', stop, true)
+
+// Added once, as the page loads: WebKit restyles the whole page whenever a pointer listener is
+// added or removed anywhere (docs/phone-rendering.md), which froze a phone as each move ended and
+// its hand was offered.
+if (typeof window !== 'undefined') {
+    window.addEventListener('pointerdown', pressed, true)
+    window.addEventListener('pointermove', moved, true)
+    window.addEventListener('pointerup', (event) => lifted(event, false), true)
+    window.addEventListener('pointercancel', (event) => lifted(event, true), true)
+    window.addEventListener('keydown', () => (swallowing = false), true)
+    window.addEventListener('click', swallowClick, true)
+    window.addEventListener('selectstart', holdSelection, true)
+}
+
+function holding<T extends HTMLElement>(elements: Iterable<T>, target: EventTarget | null) {
+    if (!(target instanceof Node)) return undefined
+    for (const element of elements) if (element.contains(target)) return element
+    return undefined
+}
+
+function pressed(event: PointerEvent) {
+    swallowing = false
+    if (event.button !== 0 || !event.isPrimary) return
+    selectionHeld = holding(unselectable, event.target) !== undefined
+    const element = holding(drags.keys(), event.target)
+    const drag = element && drags.get(element)
+    if (!element || !drag?.may()) return
+    letGo(true)
+    press = {
+        element,
+        drag,
+        x: event.clientX,
+        y: event.clientY,
+        pointerId: event.pointerId,
+        dragging: false
+    }
+}
+
+function moved(event: PointerEvent) {
+    if (!press || event.pointerId !== press.pointerId) return
+    const dx = event.clientX - press.x
+    const dy = event.clientY - press.y
+    const { element, drag } = press
+    if (!press.dragging) {
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+        press.dragging = true
+        if (element.isConnected) element.setPointerCapture(event.pointerId)
+        drag.start()
+    }
+    drag.move(dx, dy)
+}
+
+function lifted(event: PointerEvent, cancelled: boolean) {
+    selectionHeld = false
+    if (event.pointerId !== press?.pointerId) return
+    if (press.dragging && !cancelled) swallowing = true
+    letGo(cancelled)
+}
+
+function letGo(cancelled: boolean) {
+    const last = press
+    press = undefined
+    if (last?.dragging) last.drag.end(cancelled)
+}
+
+function swallowClick(event: MouseEvent) {
+    if (!swallowing) return
+    swallowing = false
+    event.stopPropagation()
+    event.preventDefault()
+}
+
+function holdSelection(event: Event) {
+    if (selectionHeld) event.preventDefault()
 }
 
 // A press anywhere on the hand, on a card or between them, draggable or not, selects no text as
 // the mouse sweeps on over the page, until it is let go: the hand itself is unselectable, but a
 // browser starts a selection from the text the pointer reaches.
 export const noTextSelection: Attachment<HTMLElement> = (element) => {
-    const down = (event: PointerEvent) => {
-        if (event.button === 0 && event.isPrimary) holdSelection()
-    }
-    element.addEventListener('pointerdown', down)
-    return () => element.removeEventListener('pointerdown', down)
-}
-function noSelecting(event: Event) {
-    event.preventDefault()
-}
-function holdSelection() {
-    const done = () => {
-        window.removeEventListener('selectstart', noSelecting, true)
-        window.removeEventListener('pointerup', done, true)
-        window.removeEventListener('pointercancel', done, true)
-    }
-    window.addEventListener('selectstart', noSelecting, true)
-    window.addEventListener('pointerup', done, true)
-    window.addEventListener('pointercancel', done, true)
+    unselectable.add(element)
+    return () => unselectable.delete(element)
 }
 
 // Drags a card of the hand with the pointer. A press that never travels past the threshold stays
@@ -69,56 +122,10 @@ function holdSelection() {
 // begins, so the card keeps it wherever it goes.
 export function handDrag(drag: HandDrag): Attachment<HTMLElement> {
     return (element) => {
-        let pressed: { x: number; y: number; pointerId: number } | undefined
-        let dragging = false
-
-        function down(event: PointerEvent) {
-            if (event.button !== 0 || !event.isPrimary || !drag.may()) return
-            pressed = { x: event.clientX, y: event.clientY, pointerId: event.pointerId }
-            window.addEventListener('pointermove', move)
-            window.addEventListener('pointerup', up)
-            window.addEventListener('pointercancel', cancel)
-        }
-
-        function release(): boolean {
-            const dragged = dragging
-            pressed = undefined
-            dragging = false
-            window.removeEventListener('pointermove', move)
-            window.removeEventListener('pointerup', up)
-            window.removeEventListener('pointercancel', cancel)
-            return dragged
-        }
-
-        function move(event: PointerEvent) {
-            if (!pressed || event.pointerId !== pressed.pointerId) return
-            const dx = event.clientX - pressed.x
-            const dy = event.clientY - pressed.y
-            if (!dragging) {
-                if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
-                dragging = true
-                if (element.isConnected) element.setPointerCapture(event.pointerId)
-                drag.start()
-            }
-            drag.move(dx, dy)
-        }
-
-        function up(event: PointerEvent) {
-            if (!pressed || event.pointerId !== pressed.pointerId) return
-            if (!release()) return
-            swallowClick()
-            drag.end(false)
-        }
-
-        function cancel(event: PointerEvent) {
-            if (!pressed || event.pointerId !== pressed.pointerId) return
-            if (release()) drag.end(true)
-        }
-
-        element.addEventListener('pointerdown', down)
+        drags.set(element, drag)
         return () => {
-            element.removeEventListener('pointerdown', down)
-            if (release()) drag.end(true)
+            drags.delete(element)
+            if (press?.element === element) letGo(true)
         }
     }
 }

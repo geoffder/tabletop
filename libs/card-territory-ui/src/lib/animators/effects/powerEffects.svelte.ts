@@ -9,6 +9,7 @@ import {
     type PyramidPose
 } from '../../board/pyramid.js'
 import type { BoardView } from '../../board/view.js'
+import { put } from '../svgPose.js'
 import { TEMPO } from '../tempo.js'
 import type { DrawnEffect, Ink, LayBack } from './drawnEffect.js'
 import { beam, call, compel, echo, lanternLit, type MajorEffect, swap } from './majorEffects.js'
@@ -175,10 +176,11 @@ export class PowerEffects {
     private readonly layBack: LayBack = (index, laid) => {
         const node = this.backNodes.get(index)
         if (!node) return
-        node.setAttribute('opacity', String(laid ? (laid.opacity ?? 1) : 0))
+        put(node, 'opacity', laid ? (laid.opacity ?? 1) : 0)
         if (!laid) return
         const { x, y, width, turn } = laid
-        node.setAttribute(
+        put(
+            node,
             'transform',
             `translate(${round(x)} ${round(y)}) rotate(${round(turn)}) scale(${(width / BACK_WIDTH).toFixed(3)})`
         )
@@ -230,10 +232,10 @@ export class PowerEffects {
                         t,
                         (ink, d, opacity = 1, width) => {
                             const node = this.inkNodes.get(firstInk + ink)
-                            node?.setAttribute('d', d)
-                            node?.setAttribute('opacity', String(Math.max(0, Math.min(1, opacity))))
-                            if (width !== undefined)
-                                node?.setAttribute('stroke-width', String(width))
+                            if (!node) return
+                            put(node, 'd', opacity > 0 ? d : '')
+                            put(node, 'opacity', Math.max(0, Math.min(1, opacity)))
+                            if (width !== undefined) put(node, 'stroke-width', width)
                         },
                         view,
                         lay
@@ -300,17 +302,18 @@ export class PowerEffects {
             const node = this.shardNodes.get(flight.shard.key)
             if (!node) continue
             if (after <= 0) {
-                node.setAttribute('opacity', '0')
+                put(node, 'opacity', 0)
                 continue
             }
             // Cracked in place a moment, then thrown.
             if (after < CRACK) {
                 const shake = (flight.shard.key % 2 ? 1 : -1) * 0.8
-                node.setAttribute(
+                put(
+                    node,
                     'transform',
                     `translate(${round(flight.shard.x + shake)} ${round(flight.shard.y)})`
                 )
-                node.setAttribute('opacity', '1')
+                put(node, 'opacity', 1)
                 continue
             }
             const s = after - CRACK
@@ -325,11 +328,12 @@ export class PowerEffects {
             const y = effect.base.y + flight.vy * travel * view.tilt - z * view.rise
             const spun = flight.spin * (s < lands ? s : lands + (s - lands) * 0.2)
             const fade = Math.max(0, Math.min(1, (flight.life - s) / (flight.life * 0.35)))
-            node.setAttribute(
+            put(
+                node,
                 'transform',
                 `translate(${round(x)} ${round(y)}) rotate(${round(spun)}) scale(${round(0.95 - 0.25 * (s / flight.life))})`
             )
-            node.setAttribute('opacity', String(round(fade)))
+            put(node, 'opacity', round(fade))
         }
     }
 }

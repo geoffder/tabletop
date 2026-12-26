@@ -3,6 +3,13 @@
 // plain pose that writes translate() and scale() itself.
 export type Pose = { x: number; y: number; scale: number }
 
+// Writes an attribute only when it changes: WebKit repaints everything a shape covers when its path
+// or transform is set, even to what it was.
+export function put(node: SVGElement, name: string, value: string | number) {
+    const text = String(value)
+    if (node.getAttribute(name) !== text) node.setAttribute(name, text)
+}
+
 // Each property writes the node's transform as it is set, so a tween finished or jumped by its
 // timeline still leaves the node where its pose is.
 class NodePose implements Pose {
@@ -32,23 +39,25 @@ class NodePose implements Pose {
         this.write()
     }
 
+    set(pose: Partial<Pose>) {
+        Object.assign(this.at, pose)
+        this.write()
+    }
+
     private write() {
         const { x, y, scale } = this.at
         if (x === 0 && y === 0 && scale === 1) {
             this.node.removeAttribute('transform')
         } else {
             const translate = `translate(${x} ${y})`
-            this.node.setAttribute(
-                'transform',
-                scale === 1 ? translate : `${translate} scale(${scale})`
-            )
+            put(this.node, 'transform', scale === 1 ? translate : `${translate} scale(${scale})`)
         }
     }
 }
 
 const poses = new WeakMap<SVGElement, NodePose>()
 
-export function poseOf(node: SVGElement): Pose {
+function nodePose(node: SVGElement): NodePose {
     let pose = poses.get(node)
     if (pose === undefined) {
         pose = new NodePose(node)
@@ -57,6 +66,10 @@ export function poseOf(node: SVGElement): Pose {
     return pose
 }
 
+export function poseOf(node: SVGElement): Pose {
+    return nodePose(node)
+}
+
 export function setPose(node: SVGElement, pose: Partial<Pose>) {
-    Object.assign(poseOf(node), pose)
+    nodePose(node).set(pose)
 }
