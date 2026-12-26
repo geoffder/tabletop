@@ -21,6 +21,7 @@ import type { DrawnEffect } from './effects/drawnEffect.js'
 import { VICTORY_FADE } from './effects/victoryEffects.js'
 import { type Outline, leadOf, PowerEffects } from './effects/powerEffects.svelte.js'
 import { turningCard } from './cardTurn.js'
+import { coinsStirred, type CardChange, type PieceSlide } from './coinsStirred.js'
 import { paintPyramid } from './paintPyramid.js'
 import { poseOf, setPose } from './svgPose.js'
 import { TEMPO } from './tempo.js'
@@ -112,6 +113,19 @@ export class BoardAnimator {
     // Cards sliding onto their space under pyramids risen from it, drawn over the other cards
     // so none passes under a neighbour on its way.
     arrivingCards: LeavingCard[] = $derived.by(() => {
+        void this.session.gameState
+        return []
+    })
+
+    // The spaces whose coins lie with their cards while a move plays, for the move to pass over or
+    // carry off; the others' stay among the pyramids, as at rest.
+    stirred: ReadonlySet<string> = $derived.by(() => {
+        void this.session.gameState
+        return new Set<string>()
+    })
+
+    // The cards seen under those turned over while they are off their space.
+    bared: Territory[] = $derived.by(() => {
         void this.session.gameState
         return []
     })
@@ -277,6 +291,10 @@ export class BoardAnimator {
             const territory = toCards.get(cardId)
             return territory ? [{ territory, was }] : []
         })
+        this.bared = overs.flatMap(({ territory: { x, y } }) => {
+            const under = this.session.stackAt(to, { x, y }).at(-2)
+            return under ? [{ x, y, cardId: under.cardId }] : []
+        })
         const changing = new Set([...flights, ...overs].map((each) => spaceKeyOf(each.territory)))
         const hovering = new Map<string, { placed: PlacedPiece; was: PlacedPiece }[]>()
         for (const placed of after.values()) {
@@ -311,6 +329,21 @@ export class BoardAnimator {
         }
         const legs = stop && this.legsVia(stop, before, after)
         if (legs && legs.peaks.some((peak) => peak > 0)) this.airborne.add(stop.pyramid.id)
+        const flying = new Set(flights.map((flight) => spaceKeyOf(flight.territory)))
+        this.stirred = coinsStirred(
+            layout,
+            view,
+            this.session.boardOf(to).territories,
+            this.changedSpaces(from, to).map((space): CardChange => {
+                const key = spaceKeyOf(space)
+                // Turned over in the air, a card stands up to face the viewer.
+                const over = overs.some(({ territory }) => spaceKeyOf(territory) === key)
+                const swing = OVER_LIFT + layout.shape.short / 2
+                const lift = over ? swing : flying.has(key) ? 0 : LIFT
+                return { space, slides: hovering.has(key), lift }
+            }),
+            this.slidesOf(before, after, exchanged, stop, power?.gated)
+        )
         if (!quick) {
             for (const { placed, from } of turned) {
                 if (from.kind === 'turning' || placed.pose.kind === 'turning') continue
@@ -478,6 +511,42 @@ export class BoardAnimator {
         animationContext.afterAnimations(() => {
             this.settle()
             if (power?.after) this.playAfter(power.after)
+        })
+    }
+
+    // The spaces whose card is not the one that lay there.
+    private changedSpaces(from: U, to: U): Space[] {
+        const [was, now] = [this.session.boardOf(from), this.session.boardOf(to)]
+        return [...was.territories, ...now.territories].filter(
+            (territory) =>
+                territoryOn(was, territory)?.cardId !== territoryOn(now, territory)?.cardId
+        )
+    }
+
+    // The pyramids that slide along the table, not those that hop, fly or go by a gate.
+    private slidesOf(
+        before: ReadonlyMap<number, PlacedPiece>,
+        after: ReadonlyMap<number, PlacedPiece>,
+        exchanged: ReadonlyMap<number, PlacedPiece>,
+        stop: PlacedPiece | undefined,
+        gated: number | undefined
+    ): PieceSlide[] {
+        const scale = this.session.layout.pieceScale
+        return [...after.values()].flatMap((placed) => {
+            const id = placed.pyramid.id
+            const was = before.get(id) ?? exchanged.get(id)
+            const via = stop?.pyramid.id === id ? [stop.at] : []
+            if (!was || this.airborne.has(id) || id === gated) return []
+            if (via.length === 0 && was.at.x === placed.at.x && was.at.y === placed.at.y) return []
+            const tall = PYRAMID_HEIGHT[this.session.pieceSizeOf(id)] * scale
+            return [
+                {
+                    points: [was.at, ...via, placed.at],
+                    depth: placed.depth,
+                    reach: tall * 0.6,
+                    tall
+                }
+            ]
         })
     }
 

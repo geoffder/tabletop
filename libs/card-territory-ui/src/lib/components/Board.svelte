@@ -19,7 +19,14 @@
         spaceKey
     } from '../board/placement.js'
     import { BoardAnimator } from '../animators/boardAnimator.svelte.js'
-    import { coinEdge, coinRadius, coinSlots, coinSpots } from '../board/coins.js'
+    import { coinRadius } from '../board/coins.js'
+    import {
+        type Box,
+        coinsOnCard,
+        type LyingCoin,
+        lyingCoins,
+        overlap
+    } from '../board/lyingCoins.js'
     import { coinLook } from '../board/coinLook.svelte.js'
     import PowerCoin from './PowerCoin.svelte'
     import { coinEdgePath } from './PowerCoin.svelte'
@@ -54,9 +61,9 @@
 
     // The coins stand among the pyramids, drawn far ones first, so a coin shows whole over the
     // foot of a pyramid behind it come right up to it, and a pyramid nearer covers it. The board
-    // draws them apart from their cards, except while a move plays, when a card may move and its
-    // coins go with it, drawn with the card under the pyramids.
-    const coinsLifted = $derived(animator.shown === undefined)
+    // draws them apart from their cards, except those a move carries off or passes over while it
+    // plays (animator.stirred), drawn with their card under the pyramids.
+    const coinsLifted = (space: Space) => !animator.stirred.has(spaceKey(space))
 
     // The spaces holding cards under their top one, or the viewer's own card laid face down.
     const stacks = $derived(
@@ -99,68 +106,36 @@
     )
     const cards = $derived(shownBoard.territories.toSorted((a, b) => a.y - b.y || a.x - b.x))
 
-    // The pyramids and, apart from their cards, the coins, far ones first. A coin's depth is its
-    // centre's on the table: on the upright card turned as the card lies, y down the card being
-    // towards the viewer.
-    type Coin = {
-        kind: ReturnType<typeof coinSlots>[number]
-        at: Point
-        centre: Point
-        turn: number
-    }
+    // The pyramids and, apart from their cards, the coins, far ones first; then the pyramids in the
+    // air.
     type Layer =
         | { key: string; depth: number; piece: (typeof drawnPieces)[number]; coin?: undefined }
-        | { key: string; depth: number; coin: Coin; piece?: undefined }
+        | { key: string; depth: number; coin: LyingCoin; piece?: undefined }
     const layers: Layer[] = $derived.by(() => {
         const placed: Layer[] = drawnPieces.map((piece) => ({
             key: `piece-${piece.pyramid.id}`,
-            depth: piece.depth,
+            depth: animator.airborne.has(piece.pyramid.id) ? -Infinity : piece.depth,
             piece
         }))
-        if (!coinsLifted) return placed
-        const coins = cards.flatMap((territory) => {
-            const box = cardBox(layout, territory)
-            const plan = planCentre(layout, territory)
-            const spots = coinsOf(territory)
-            const angle = (box.turn * Math.PI) / 180
-            return coinSlots(territory.cardId).map((kind, index): Layer => {
-                const at = spots[index] ?? { x: 0, y: 0 }
-                const down = at.x * Math.sin(angle) + at.y * Math.cos(angle)
-                return {
-                    key: `coin-${territory.cardId}-${index}`,
-                    depth: plan.y - down,
-                    coin: { kind, at, centre: centreOf(territory), turn: box.turn }
-                }
-            })
-        })
-        return [...placed, ...coins].toSorted((a, b) => b.depth - a.depth)
+        const coins = cards.filter(coinsLifted).flatMap((territory) =>
+            lyingCoins(layout, view, territory).map((coin, index): Layer => ({
+                key: `coin-${territory.cardId}-${index}`,
+                depth: coin.depth,
+                coin
+            }))
+        )
+        return [...placed, ...coins].toSorted((a, b) =>
+            a.depth === b.depth ? 0 : b.depth - a.depth
+        )
     })
 
     // A choice mark goes under the coins, even round a pyramid nearer than they are, which still
     // covers them: the coins' shapes are cut out of a mark that crosses them, with a mask the
-    // size of the mark (none where it crosses no coin). `holes` are the coins' boxes on screen.
+    // size of the mark (none where it crosses no coin).
     const ids = $props.id()
     const MARK_REACH = 4
-    const holes = $derived(
-        layers.flatMap((layer) => {
-            if (!layer.coin) return []
-            const { centre, at, turn } = layer.coin
-            const angle = (turn * Math.PI) / 180
-            const x = centre.x + at.x * Math.cos(angle) - at.y * Math.sin(angle)
-            const y = centre.y + view.tilt * (at.x * Math.sin(angle) + at.y * Math.cos(angle))
-            const reach = coinRadius() * 1.05
-            return [
-                {
-                    coin: layer.coin,
-                    left: x - reach,
-                    right: x + reach,
-                    top: y - reach * view.tilt,
-                    bottom: y + reach * view.tilt + coinLook.thickness * coinRadius()
-                }
-            ]
-        })
-    )
-    // The box round a pyramid's choice marks, relative to the pyramid, where they cross a coin.
+    // The box round a pyramid's choice marks, relative to the pyramid, and the coins they cross;
+    // nothing where they cross none.
     function markHoles(piece: PlacedPiece, points: string | undefined) {
         if (!points) return undefined
         const xs: number[] = []
@@ -178,25 +153,15 @@
         }
         const left = piece.at.x + box.x
         const top = piece.at.y + box.y
-        const crosses = holes.some(
-            (hole) =>
-                hole.left < left + box.width &&
-                hole.right > left &&
-                hole.top < top + box.height &&
-                hole.bottom > top
+        const shown = { left, top, right: left + box.width, bottom: top + box.height }
+        const coins = layers.flatMap(({ key, coin }) =>
+            coin && overlap(coin.box, shown) ? [{ key, coin }] : []
         )
-        return crosses ? box : undefined
+        return coins.length > 0 ? { ...box, coins } : undefined
     }
 
     function centreOf(space: Space) {
         return screenCentre(layout, view, space)
-    }
-
-    // On the upright card, before it is turned to lie on the table.
-    function coinsOf(territory: { cardId: number } & Space) {
-        const box = cardBox(layout, territory)
-        const count = coinSlots(territory.cardId).length
-        return coinSpots(box, count, coinEdge(view.tilt), box.turn !== 0)
     }
 
     // The board is fitted to its cards, to the wasteland its pyramids stand on, and to the
@@ -239,7 +204,6 @@
         )
         return standing?.at ?? centreOf(facing.space)
     }
-    type Box = { left: number; right: number; top: number; bottom: number }
     function boxOf(space: Space): Box {
         const centre = planCentre(layout, space)
         const { across, deep } = cardFootprint(layout, space)
@@ -653,6 +617,27 @@
             {/each}
         {/each}
 
+        <!-- The card under one turned over, where the edge of the pile was. -->
+        {#each animator.bared as bared (bared.cardId)}
+            {@const centre = centreOf(bared)}
+            {@const box = cardBox(layout, bared)}
+            <g
+                transform="translate({centre.x + EDGE.x} {centre.y +
+                    EDGE.y}) scale(1 {view.tilt}) rotate({box.turn})"
+            >
+                <CardDrawing
+                    cardId={bared.cardId}
+                    width={box.width}
+                    height={box.height}
+                    plain={session.plainFaces}
+                    pipNames={session.pipNames}
+                    indices={session.cornerNumbers}
+                    coins={coinsOnCard(layout, view, bared)}
+                    table={{ turn: box.turn, tilt: view.tilt }}
+                />
+            </g>
+        {/each}
+
         {#each cards as territory (territory.cardId)}
             {@const centre = centreOf(territory)}
             {@const box = cardBox(layout, territory)}
@@ -667,9 +652,9 @@
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
                             indices={session.cornerNumbers}
-                            coins={coinsOf(territory)}
+                            coins={coinsOnCard(layout, view, territory)}
                             table={{ turn: box.turn, tilt: view.tilt }}
-                            drawCoins={!coinsLifted}
+                            drawCoins={!coinsLifted(territory)}
                         />
                     </g>
                 </g>
@@ -689,7 +674,7 @@
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
                             indices={session.cornerNumbers}
-                            coins={coinsOf(leaving.territory)}
+                            coins={coinsOnCard(layout, view, leaving.territory)}
                             table={{ turn: box.turn, tilt: view.tilt }}
                         />
                     </g>
@@ -710,7 +695,7 @@
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
                             indices={session.cornerNumbers}
-                            coins={coinsOf(arriving.territory)}
+                            coins={coinsOnCard(layout, view, arriving.territory)}
                             table={{ turn: box.turn, tilt: view.tilt }}
                         />
                     </g>
@@ -903,33 +888,6 @@
             </g>
         {/if}
 
-        {#if holes.length > 0}
-            <defs>
-                <g id="{ids}-coins">
-                    {#each holes as { coin }, index (index)}
-                        <g
-                            transform="translate({coin.centre.x} {coin.centre
-                                .y}) scale(1 {view.tilt}) rotate({coin.turn}) translate({coin.at
-                                .x} {coin.at.y})"
-                        >
-                            {#if coinLook.thickness > 0}
-                                <path
-                                    d={coinEdgePath(
-                                        coinRadius(),
-                                        (coinLook.thickness * coinRadius()) / view.tilt
-                                    )}
-                                    transform="rotate({-coin.turn})"
-                                    stroke="black"
-                                    stroke-width={coinRadius() * 0.09}
-                                ></path>
-                            {/if}
-                            <circle r={coinRadius() * 1.045}></circle>
-                        </g>
-                    {/each}
-                </g>
-            </defs>
-        {/if}
-
         {#each layers as layer (layer.key)}
             {#if layer.coin}
                 {@const coin = layer.coin}
@@ -979,10 +937,28 @@
                                     height={under.height}
                                     fill="white"
                                 ></rect>
-                                <use
-                                    href="#{ids}-coins"
-                                    transform="translate({-piece.at.x} {-piece.at.y})"
-                                ></use>
+                                {#each under.coins as { key, coin } (key)}
+                                    <g
+                                        transform="translate({coin.centre.x - piece.at.x} {coin
+                                            .centre.y -
+                                            piece.at
+                                                .y}) scale(1 {view.tilt}) rotate({coin.turn}) translate({coin
+                                            .at.x} {coin.at.y})"
+                                    >
+                                        {#if coinLook.thickness > 0}
+                                            <path
+                                                d={coinEdgePath(
+                                                    coinRadius(),
+                                                    (coinLook.thickness * coinRadius()) / view.tilt
+                                                )}
+                                                transform="rotate({-coin.turn})"
+                                                stroke="black"
+                                                stroke-width={coinRadius() * 0.09}
+                                            ></path>
+                                        {/if}
+                                        <circle r={coinRadius() * 1.045}></circle>
+                                    </g>
+                                {/each}
                             </mask>
                         {/if}
                         <g mask={under ? `url(#${maskId})` : undefined}>
