@@ -296,6 +296,13 @@ describe('The streets', () => {
         expect(board.keepsStreetsWhole(lot('A5'))).toBe(true)
     })
 
+    it('lock the empty lots no build may take, and only those', () => {
+        const board = boardOf(position(createGame(), ALL_BLACK, wall))
+        expect(board.isLockedStreet(lot('D10'))).toBe(true)
+        expect(board.isLockedStreet(lot('A5'))).toBe(false)
+        expect(board.isLockedStreet(lot('D1'))).toBe(false)
+    })
+
     it('forbid a build that leaves a structure facing no street', () => {
         const board = boardOf(
             position(createGame(), ALL_BLACK, [

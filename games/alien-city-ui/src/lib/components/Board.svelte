@@ -19,18 +19,20 @@
         capShadowLook,
         domeLook,
         emblemLook,
+        medallionLook,
         FACE_LOOK,
         frameLook,
         shadowLook,
         tileLook,
         towerLook,
-        towerShadowLook
+        towerShadowLook,
+        type Emblems
     } from '$lib/board/looks.js'
     import { layTable } from './tableView.js'
-    import { linksPath, lotsPath, polygonPath, ringsPath, walkPath } from '$lib/board/marks.js'
+    import { lotsPath, plotsPath, polygonPath, ringsPath, walkPath } from '$lib/board/marks.js'
+    import { ROAD_LAYERS, streetPlan, type StreetPlan } from '$lib/board/streets.js'
     import { towerOutline, towerTop } from '$lib/board/silhouettes.js'
     import { explain } from '$lib/board/explain.js'
-    import { streetLinks } from '$lib/model/cityValues.js'
     import { LOOK_URLS } from '$lib/board/lookUrls.js'
     import { LOOK_SHEET } from '$lib/board/pieceLooks.js'
     import { TILE_LOOKS, TILE_SHEET } from '$lib/board/tileLooks.js'
@@ -43,6 +45,7 @@
     const animator = new BoardAnimator(session)
 
     const view = $derived(boardView(session.flatBoard))
+    const emblems: Emblems = $derived(session.looneyEmblems ? 'looney' : 'suits')
     const frameUrl = $derived(LOOK_URLS[frameLook(view)])
     const shadowUrl = $derived(LOOK_URLS[shadowLook(view)])
     const faceUrl = LOOK_URLS[FACE_LOOK]
@@ -98,7 +101,22 @@
         new Map((session.preview?.changes ?? []).map((change) => [change.towerId, change]))
     )
 
-    const streets = $derived(session.showStreets ? linksPath(view, streetLinks(weighed)) : '')
+    // The streets no build may take, paved, over the whole network as a dotted lane.
+    const icons = $derived(tiles.map((tile) => tile.icon))
+    const iconGuilds = $derived(new Map(tiles.map((tile) => [tile.icon, tile.guild])))
+    const lockedStreets = $derived(
+        session.showLockedStreets
+            ? streetPlan((lot) => weighed.isLockedStreet(lot) && !animator.fresh.has(lot), icons)
+            : undefined
+    )
+    const freshStreets = $derived(
+        session.showLockedStreets && animator.fresh.size > 0
+            ? streetPlan((lot) => animator.fresh.has(lot), icons)
+            : undefined
+    )
+    const plannedStreets = $derived(
+        session.showPlannedStreets ? streetPlan((lot) => weighed.isEmpty(lot)) : undefined
+    )
 
     // The tower whose value the board explains: the one pointed at, or the tower being built.
     const explained = $derived.by(() => {
@@ -111,7 +129,7 @@
         return explain(board, focus)
     })
 
-    const choiceRings = $derived(ringsPath(view, session.legalLots, 0.2))
+    const choicePlots = $derived(plotsPath(view, session.legalLots, 0.1, 0.12))
     const pickedLot = $derived(session.previewLot)
     const towerRings = $derived(
         ringsPath(
@@ -270,12 +288,53 @@
                     />
                 </g>
             {/each}
+            <!-- The emblems inlaid in the tiles' glaze. -->
             {#each tiles as tile (tile.index)}
-                {@const at = view.centre(tile.icon)}
-                <g transform="translate({round(at.x)} {round(at.y)})" class="still">
-                    <LookImage look={emblemLook(tile.guild, view)} />
-                </g>
+                {#if !lockedStreets?.plazas.includes(tile.icon)}
+                    {@const at = view.centre(tile.icon)}
+                    <g transform="translate({round(at.x)} {round(at.y)})" class="still">
+                        <LookImage look={emblemLook(emblems, tile.guild, view)} />
+                    </g>
+                {/if}
             {/each}
+            <!-- The streets lie on the tiles and their emblems, squashed with the board's plane:
+                 the ghost roads, then the locked streets' shadow, kerb, surface, crown and lane
+                 dashes, and the medallions on their plazas, drawn unsquashed. -->
+            {#if lockedStreets || plannedStreets}
+                {#snippet paving(plan: StreetPlan)}
+                    {#each ROAD_LAYERS as layer (layer.kind)}
+                        <path
+                            d={plan.areas[layer.kind]}
+                            class="road-{layer.kind}"
+                            transform={layer.kind === 'shadow' ? 'translate(0 1.2)' : undefined}
+                        ></path>
+                    {/each}
+                    <path d={plan.dashes} class="road-dash"></path>
+                    <g transform="scale(1 {1 / view.tilt})">
+                        {#each plan.plazas as lot (lot)}
+                            {@const at = view.centre(lot)}
+                            {@const guild = iconGuilds.get(lot)}
+                            {#if guild !== undefined}
+                                <g transform="translate({round(at.x)} {round(at.y)})">
+                                    <LookImage look={medallionLook(emblems, guild, view)} />
+                                </g>
+                            {/if}
+                        {/each}
+                    </g>
+                {/snippet}
+                <g transform="scale(1 {view.tilt})" class="streets">
+                    {#if plannedStreets}
+                        <path d={plannedStreets.areas.surface} class="ghost-road"></path>
+                        <path d={plannedStreets.dashes} class="ghost-dash"></path>
+                    {/if}
+                    {#if lockedStreets}
+                        {@render paving(lockedStreets)}
+                    {/if}
+                    {#if freshStreets}
+                        <g {@attach animator.paving}>{@render paving(freshStreets)}</g>
+                    {/if}
+                </g>
+            {/if}
             <image
                 href={frameUrl}
                 x={view.frameBox.x}
@@ -286,10 +345,6 @@
                 class="still"
                 {@attach animator.drawn}
             ></image>
-
-            {#if session.showStreets}
-                <path d={streets} class="streets"></path>
-            {/if}
 
             {#if recent.built !== undefined}
                 <path d={lotsPath(view, [recent.built], 0.05)} class="recent"></path>
@@ -307,10 +362,10 @@
                  may take, round each tower that may be capped. -->
             {#if session.legalLots.size > 0}
                 <g class="mark" {@attach animator.mark}>
-                    <path d={choiceRings} class="choice band"></path>
-                    <path d={choiceRings} class="choice"></path>
+                    <path d={choicePlots} class="choice band"></path>
+                    <path d={choicePlots} class="choice plot"></path>
                     {#if pickedLot !== undefined}
-                        <path d={lotsPath(view, [pickedLot], 0.06)} class="picked"></path>
+                        <path d={plotsPath(view, [pickedLot], 0.06, 0.14)} class="picked"></path>
                     {/if}
                 </g>
             {/if}
@@ -493,12 +548,49 @@
         opacity: 0.72;
     }
 
-    .streets {
+    /* Each layer is one filled shape, so the translucent ones are no darker where roads cross. */
+    .streets path {
+        stroke: none;
+    }
+
+    .streets .road-shadow {
+        fill: #10141c;
+        fill-opacity: 0.18;
+    }
+
+    .streets .road-kerb {
+        fill: #e9e2d2;
+    }
+
+    .streets .road-surface {
+        fill: #3a4150;
+    }
+
+    .streets .road-crown {
+        fill: #4a5262;
+        fill-opacity: 0.45;
+    }
+
+    .streets .road-dash,
+    .streets .ghost-dash {
         fill: none;
-        stroke: #2a3142;
-        stroke-opacity: 0.32;
-        stroke-width: 1.4;
+        stroke-width: 1px;
         stroke-linecap: round;
+    }
+
+    .streets .road-dash {
+        stroke: #f6e7b8;
+        stroke-opacity: 0.8;
+    }
+
+    .streets .ghost-road {
+        fill: #1c2230;
+        fill-opacity: 0.16;
+    }
+
+    .streets .ghost-dash {
+        stroke: #1c2230;
+        stroke-opacity: 0.3;
     }
 
     .recent {
@@ -513,6 +605,11 @@
         fill: none;
         stroke: var(--ac-mark);
         stroke-width: 1.6;
+    }
+
+    .choice.plot {
+        fill: var(--ac-mark);
+        fill-opacity: 0.1;
     }
 
     .choice.band,

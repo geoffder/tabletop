@@ -7,7 +7,9 @@ import {
     capShadowLook,
     DOME_COLORS,
     domeLook,
+    EMBLEM_SETS,
     emblemLook,
+    medallionLook,
     frameLook,
     shadowLook,
     tileLook,
@@ -18,7 +20,14 @@ import {
 import type { Raster } from './noise.js'
 import { drawPyramid, paintPyramid, pyramidShadow, type PyramidColor } from './pyramid.js'
 import { domeRaster, type DomeGround } from './glass.js'
-import { emblemRaster, faceRaster, frameRaster, shadowRaster, tileRaster } from './city.js'
+import {
+    emblemRaster,
+    faceRaster,
+    frameRaster,
+    medallionRaster,
+    shadowRaster,
+    tileRaster
+} from './city.js'
 import { FRAME_PIXELS, PIECE_PIXELS, TILE_PIXELS } from './light.js'
 import type { Point } from '@tabletop/common'
 
@@ -139,8 +148,17 @@ export function* pieceLooks(): Generator<Look> {
         const shadows = shadowLooks(view)
         yield { name: towerShadowLook(view), raster: shadows.tower }
         yield { name: capShadowLook(view), raster: shadows.cap }
-        for (const guild of GUILDS) {
-            yield { name: emblemLook(guild, view), raster: emblemRaster(view, guild, PIECE_PIXELS) }
+        for (const emblems of EMBLEM_SETS) {
+            for (const guild of GUILDS) {
+                yield {
+                    name: emblemLook(emblems, guild, view),
+                    raster: emblemRaster(view, emblems, guild, PIECE_PIXELS)
+                }
+                yield {
+                    name: medallionLook(emblems, guild, view),
+                    raster: medallionRaster(view, emblems, guild, PIECE_PIXELS)
+                }
+            }
         }
     }
 }

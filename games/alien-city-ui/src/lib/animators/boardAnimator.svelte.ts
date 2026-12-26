@@ -7,7 +7,14 @@ import type {
     TransitionKind,
     TransitionStep
 } from '@tabletop/frontend-components'
-import type { Building, Cap, HydratedAlienCityGameState, StructureId } from '@tabletop/alien-city'
+import {
+    LOT_COUNT,
+    type Building,
+    type Cap,
+    type HydratedAlienCityGameState,
+    type Lot,
+    type StructureId
+} from '@tabletop/alien-city'
 import type { AlienCityGameSession, MoveInterrupter } from '$lib/model/session.svelte.js'
 import { CELL } from '$lib/board/view.js'
 import { poseOf, REST, setPose } from './svgPose.js'
@@ -30,6 +37,8 @@ const CAP_DROP = { height: 0.8 * CELL, time: 0.22, bounce: 2.5, settle: 0.12 }
 // A step without an action ends within QUICK: a structure taken back rises as it fades.
 const QUICK = 0.18
 const LIFT = 0.75 * CELL
+// The streets a build locks are paved as it lands.
+const PAVE = 0.3
 
 type Timeline = gsap.core.Timeline
 type Step = TransitionStep<HydratedAlienCityGameState, AnimationContext>
@@ -40,10 +49,13 @@ export class BoardAnimator implements MoveInterrupter {
     // so each animated action leaves the board as it ended until that state lands.
     buildings: readonly Building[] = $derived.by(() => this.session.gameState.board.buildings)
     caps: readonly Cap[] = $derived.by(() => this.session.gameState.board.caps)
+    // The locked streets whose paving fades in as the move lands, drawn apart from the rest.
+    fresh: ReadonlySet<Lot> = $state(new Set())
 
     private readonly structureNodes = new Map<StructureId, PieceNodes>()
     private readonly capNodes = new Map<StructureId, PieceNodes>()
     private readonly markNodes = new Set<SVGElement>()
+    private pavingNode: SVGGElement | undefined
     private readonly listener = (step: Step) => this.onGameStateChange(step)
     private readonly tweened = new Set<object>()
     private landMove: (() => void) | undefined
@@ -108,6 +120,14 @@ export class BoardAnimator implements MoveInterrupter {
         }
     }
 
+    // The fresh paving, which fades in once the structure that locked it has landed.
+    paving: Attachment<SVGGElement> = (node) => {
+        this.pavingNode = node
+        return () => {
+            if (this.pavingNode === node) this.pavingNode = undefined
+        }
+    }
+
     private register(
         nodes: Map<StructureId, PieceNodes>,
         id: StructureId,
@@ -140,6 +160,7 @@ export class BoardAnimator implements MoveInterrupter {
     private rest(state: HydratedAlienCityGameState) {
         this.buildings = state.board.buildings
         this.caps = state.board.caps
+        this.fresh = new Set()
     }
 
     private async present({ kind, to, from, action, animationContext }: Step) {
@@ -177,6 +198,15 @@ export class BoardAnimator implements MoveInterrupter {
         // Every structure and cap either board holds: those arriving hidden until they fall.
         this.buildings = [...from.board.buildings, ...built]
         this.caps = [...from.board.caps, ...newCaps]
+        const quick = action === undefined
+        this.fresh =
+            quick || built.length === 0
+                ? new Set()
+                : new Set(
+                      Array.from({ length: LOT_COUNT }, (_, lot) => lot).filter(
+                          (lot) => to.board.isLockedStreet(lot) && !from.board.isLockedStreet(lot)
+                      )
+                  )
         await tick()
         const timeline = gsap.timeline()
         animationContext.actionTimeline.add(timeline, 0)
@@ -190,6 +220,7 @@ export class BoardAnimator implements MoveInterrupter {
                 setPose(node, REST)
                 gsap.set(node, { clearProps: 'opacity' })
             }
+            this.fresh = new Set()
             // A switch of view while the move played has already shown another state, which
             // this move's board must not cover.
             if (this.session.gameState !== shown) return
@@ -199,7 +230,17 @@ export class BoardAnimator implements MoveInterrupter {
         this.landMove = land
 
         this.clearMarks(timeline, touched)
-        const quick = action === undefined
+        const paving = this.pavingNode
+        if (paving !== undefined && this.fresh.size > 0) {
+            touched.add(paving)
+            this.tweened.add(paving)
+            timeline.fromTo(
+                paving,
+                { opacity: 0 },
+                { opacity: 1, duration: PAVE, ease: 'power1.out', immediateRender: true },
+                DROP.time
+            )
+        }
         for (const building of built) {
             this.drop(
                 this.nodesOf(this.structureNodes, building.id),

@@ -29,8 +29,8 @@ export const CAP_SEAT =
     PYRAMID_HEIGHT[PyramidSize.Large] *
     (1 - (PYRAMID_BASE[PyramidSize.Small] * (1 - 2 * WALL_SHARE)) / PYRAMID_BASE[PyramidSize.Large])
 
-// Turned about its upright axis, so two faces show.
-export const STANDING_YAW = 0.42
+// Turned about its upright axis: square in its lot, as players set them down.
+export const STANDING_YAW = 0
 
 // A dome is a cap of a glass sphere, `DOME_RADIUS` across its foot and `DOME_HEIGHT` high.
 export const DOME_RADIUS = 0.34

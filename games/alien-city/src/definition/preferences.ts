@@ -5,8 +5,10 @@ export const AlienCityPreferences = Type.Object(
     {
         showCoordinates: Type.Boolean(),
         flatBoard: Type.Boolean(),
-        showStreets: Type.Boolean(),
-        showValues: Type.Boolean()
+        showLockedStreets: Type.Boolean(),
+        showPlannedStreets: Type.Boolean(),
+        showValues: Type.Boolean(),
+        looneyEmblems: Type.Boolean()
     },
     { additionalProperties: false }
 )
@@ -17,8 +19,10 @@ export const AlienCityPreferenceDefinition = {
         defaults: {
             showCoordinates: true,
             flatBoard: false,
-            showStreets: false,
-            showValues: true
+            showLockedStreets: true,
+            showPlannedStreets: false,
+            showValues: true,
+            looneyEmblems: false
         },
         version: 1
     }
