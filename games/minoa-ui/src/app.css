@@ -40,31 +40,34 @@
 }
 
 :root {
-    /* The nestorgames edition: a white mat printed with pale grey lines and black dots. The table
-       is the warm plaster of a Minoan fresco, the panels its paler lime, edged in the frescoes'
-       terracotta. */
-    --minoa-table: #ecdcbc;
-    --minoa-table-deep: #d7ba8b;
+    /* The nestorgames edition: a white mat printed with pale grey lines and black dots. The
+       panels are the board's stone and earth: limestone faces framed in the walls' basalt. The
+       table under them is set by the trial tables below. */
+    --minoa-table: #e7e1d5;
+    --minoa-table-deep: #c8bead;
     --minoa-mat: #fbfbf8;
     --minoa-mat-side: #d9d6cc;
     --minoa-print: #e1dfe6;
     --minoa-dot: #2b2527;
-    --minoa-label: #4a3a26;
-    --minoa-panel: #fbf6ea;
-    --minoa-panel-edge: #c9b48e;
-    --minoa-panel-shadow: 0 2px 6px rgb(70 45 15 / 0.14);
-    --minoa-panel-hover: color-mix(in srgb, var(--minoa-panel), #3a2510 7%);
-    --minoa-ink: #2c2118;
-    --minoa-ink-quiet: #6e5c47;
-    --minoa-ink-faint: #c2b294;
+    --minoa-label: #3d3b38;
+    --minoa-basalt: #45454b;
+    --minoa-basalt-light: #5d5d64;
+    --minoa-panel: #f5f2ec;
+    --minoa-panel-edge: #8a857c;
+    --minoa-panel-shadow: 0 2px 6px rgb(30 30 35 / 0.18);
+    --minoa-panel-hover: color-mix(in srgb, var(--minoa-panel), #26262a 6%);
+    --minoa-ink: #26262a;
+    --minoa-ink-quiet: #66625b;
+    --minoa-ink-faint: #bdb7ad;
     /* Text standing on the table itself rather than on a panel. */
-    --minoa-table-ink: #3a2a18;
-    --minoa-card: #fbf6ea;
-    --minoa-card-ink: #2c2118;
-    --minoa-card-quiet: #6e5c47;
-    --minoa-card-rule: #dccbab;
-    /* The frescoes' terracotta, for rims and the frieze of spirals. */
-    --minoa-terracotta: #b4532f;
+    --minoa-table-ink: #2f2f33;
+    --minoa-card: #f5f2ec;
+    --minoa-card-ink: #26262a;
+    --minoa-card-quiet: #66625b;
+    --minoa-card-rule: #dcd6cb;
+    /* The marks on the basalt history bar and active tab. */
+    --minoa-bar-ink: #f2efe8;
+    --minoa-bar-faint: #85858d;
     /* A region a colour owns, tinted on the board. */
     --minoa-tint-red: #f0503c;
     --minoa-tint-blue: #3f8cf0;
@@ -99,78 +102,39 @@
     --minoa-mat: #ddd6c7;
     --minoa-mat-side: #b5aa95;
     --minoa-print: #cbc1ad;
-    --minoa-table: #e9dfcb;
-    --minoa-table-deep: #cfbd9b;
 }
 .minoa-table[data-minoa-board='limestone'] {
     --minoa-mat: #eee6d5;
     --minoa-mat-side: #c4b597;
     --minoa-print: #d9cdb4;
-    --minoa-table: #e9dfcb;
-    --minoa-table-deep: #cfbd9b;
 }
 .minoa-table[data-minoa-board='sandstone'] {
     --minoa-mat: #e4c79f;
     --minoa-mat-side: #b08a5f;
     --minoa-print: #cfae80;
-    --minoa-table: #b98563;
-    --minoa-table-deep: #8f5d3f;
-    --minoa-label: #fbf1e2;
-    --minoa-table-ink: #fbf1e2;
 }
 .minoa-table[data-minoa-board='granite'] {
     --minoa-mat: #dcdcd7;
     --minoa-mat-side: #9c9d98;
     --minoa-print: #c3c3bc;
-    --minoa-table: #a9b2b5;
-    --minoa-table-deep: #7f898e;
-    --minoa-label: #1f2427;
-    --minoa-table-ink: #1f2427;
 }
 
-/* Trial panels (board/trial.ts): the fresco's plaster, or the board's stone and earth: limestone
-   faces framed in the walls' basalt, on a table of the board's pale earth. */
-.minoa-table[data-minoa-panels='stone'] {
-    --minoa-table: #e7e1d5;
-    --minoa-table-deep: #c8bead;
-    --minoa-table-ink: #2f2f33;
-    --minoa-label: #3d3b38;
-    --minoa-basalt: #45454b;
-    --minoa-basalt-light: #5d5d64;
-    --minoa-panel: #f5f2ec;
-    --minoa-panel-edge: #8a857c;
-    --minoa-panel-shadow: 0 2px 6px rgb(30 30 35 / 0.18);
-    --minoa-panel-hover: color-mix(in srgb, var(--minoa-panel), #26262a 6%);
-    --minoa-ink: #26262a;
-    --minoa-ink-quiet: #66625b;
-    --minoa-ink-faint: #bdb7ad;
-    --minoa-card: #f5f2ec;
-    --minoa-card-ink: #26262a;
-    --minoa-card-quiet: #66625b;
-    --minoa-card-rule: #dcd6cb;
-}
-
-/* The stone table's history bar and active tab: a wall's basalt slab, its front face below, its
-   marks pale. */
-.minoa-table[data-minoa-panels='stone'] {
-    --minoa-bar-ink: #f2efe8;
-    --minoa-bar-faint: #85858d;
-}
-.minoa-table[data-minoa-panels='stone'] :is(.minoa-bar, .minoa-tab) {
+/* The history bar and active tab: a wall's basalt slab, its front face below, its marks pale. */
+.minoa-table :is(.minoa-bar, .minoa-tab) {
     background: linear-gradient(#5d5d64, #45454b);
     box-shadow:
         inset 0 -5px 0 #2e2e33,
         0 2px 4px rgb(30 30 35 / 0.3);
     color: var(--minoa-bar-ink);
 }
-.minoa-table[data-minoa-panels='stone'] .minoa-tab {
+.minoa-table .minoa-tab {
     padding-bottom: 0.45rem;
 }
 
-/* The stone table's side panels, the history and the chat: the board's earth sunk in a raised
+/* The side panels, the history and the chat: the board's earth sunk in a raised
    basalt rim, as the action panel and the cards, its inner wall under its top edge and its front
    face along its foot. */
-.minoa-table[data-minoa-panels='stone'] .minoa-basin {
+.minoa-table .minoa-basin {
     border: 4px solid var(--minoa-basalt);
     border-bottom-width: 7px;
     border-bottom-color: #2e2e33;
@@ -182,4 +146,79 @@
         inset 0 4px 0 #2c2c30,
         0 2px 6px rgb(30 30 35 / 0.25);
     color: var(--minoa-card-ink);
+}
+
+/* Trial tables under the board (board/trial.ts): what lies round the basin,
+   a tile darkened a little toward the edges so the board stays the lightest thing on the table. */
+/* The cracked table: its figure laid lightly over its colour, scrolling with the board. Drawn
+   round the board itself instead (&ground=board, Board.svelte), fading into the plain colour. */
+.minoa-table[data-minoa-table='cracked'] {
+    --minoa-table: #c5b9a4;
+    --minoa-table-deep: #ab9e86;
+    --minoa-table-ink: #1f1a15;
+    --minoa-label: #1f1a15;
+    background:
+        linear-gradient(
+            rgb(197 185 164 / calc(1 - var(--minoa-table-figure))),
+            rgb(197 185 164 / calc(1 - var(--minoa-table-figure)))
+        ),
+        url('./lib/images/tables/table-cracked.webp') 0 0 / 256px;
+}
+.minoa-table[data-minoa-table='cracked'][data-minoa-ground='board'] {
+    background: var(--minoa-table);
+}
+.minoa-table[data-minoa-table='columns'] {
+    --minoa-table: #4f4f55;
+    --minoa-table-deep: #2f2f34;
+    --minoa-table-ink: #f4f1ea;
+    --minoa-label: #f4f1ea;
+    background:
+        radial-gradient(ellipse at 50% 35%, rgb(20 16 12 / 0) 35%, rgb(20 16 12 / 0.35) 100%),
+        linear-gradient(rgb(50 50 56 / 0.25), rgb(50 50 56 / 0.25)),
+        url('./lib/images/tables/table-columns.webp') 0 0 / 220px;
+    background-attachment: fixed;
+}
+.minoa-table[data-minoa-table='mosaiko'] {
+    --minoa-table: #8b9289;
+    --minoa-table-deep: #676d66;
+    --minoa-table-ink: #1c1f1b;
+    --minoa-label: #1c1f1b;
+    background:
+        radial-gradient(ellipse at 50% 35%, rgb(20 16 12 / 0) 35%, rgb(20 16 12 / 0.3) 100%),
+        linear-gradient(rgb(139 146 137 / 0.2), rgb(139 146 137 / 0.2)),
+        url('./lib/images/tables/table-mosaiko.webp') 0 0 / 256px;
+    background-attachment: fixed;
+}
+.minoa-table[data-minoa-table='grove'] {
+    --minoa-table: #c4a874;
+    --minoa-table-deep: #9c8457;
+    --minoa-table-ink: #1f1a12;
+    --minoa-label: #1f1a12;
+    background:
+        radial-gradient(ellipse at 50% 35%, rgb(20 16 12 / 0) 35%, rgb(20 16 12 / 0.3) 100%),
+        linear-gradient(rgb(196 168 116 / 0.15), rgb(196 168 116 / 0.15)),
+        url('./lib/images/tables/table-grove.webp') 0 0 / 256px;
+    background-attachment: fixed;
+}
+.minoa-table[data-minoa-table='forest'] {
+    --minoa-table: #4b5634;
+    --minoa-table-deep: #2c3520;
+    --minoa-table-ink: #f4f1ea;
+    --minoa-label: #f4f1ea;
+    background:
+        radial-gradient(ellipse at 50% 35%, rgb(20 16 12 / 0) 35%, rgb(20 16 12 / 0.4) 100%),
+        linear-gradient(rgb(60 70 42 / 0.2), rgb(60 70 42 / 0.2)),
+        url('./lib/images/tables/table-forest.webp') 0 0 / 256px;
+    background-attachment: fixed;
+}
+.minoa-table[data-minoa-table='hillside'] {
+    --minoa-table: #b2a985;
+    --minoa-table-deep: #8d8566;
+    --minoa-table-ink: #1f1d16;
+    --minoa-label: #1f1d16;
+    background:
+        radial-gradient(ellipse at 50% 35%, rgb(20 16 12 / 0) 35%, rgb(20 16 12 / 0.3) 100%),
+        linear-gradient(rgb(178 169 133 / 0.25), rgb(178 169 133 / 0.25)),
+        url('./lib/images/tables/table-hillside.webp') 0 0 / 256px;
+    background-attachment: fixed;
 }

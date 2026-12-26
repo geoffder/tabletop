@@ -6,7 +6,6 @@
     import { holdTallest } from './holdTallest.js'
     import GameEndPanel from './GameEndPanel.svelte'
     import LookIcon from './LookIcon.svelte'
-    import { friezePath } from './frieze.js'
     import { plateOutline, waterBody } from './cardOutline.js'
     import { TRIAL } from '$lib/board/trial.js'
     import cracked from '$lib/images/boards/dry-cracked.webp'
@@ -44,8 +43,6 @@
         )?.toLowerCase()
     )
 
-    // A frieze of running spirals along the fresco panel's top, inside its rim.
-    const FRIEZE = 14
     // The basin: how far in the plate lies, and the rim's inner wall and front face, as
     // the player cards'.
     const INSET = 7
@@ -53,7 +50,6 @@
     const WATER = { below: 2, ripple: 1.4, ripples: 7 }
     const CRACKS = { tile: 110, level: TRIAL.dryLevel }
 
-    const style = TRIAL.panels === 'fresco' ? 'fresco' : 'basin'
     let width = $state(0)
     let height = $state(0)
 </script>
@@ -85,7 +81,7 @@
 
 <!-- One row: the last move while you wait, the pieces you may place on your turn. -->
 <div
-    class="panel {style}"
+    class="panel"
     class:flooded={flood !== undefined}
     style:--water-light={waterColor && `var(--minoa-water-${waterColor}-light)`}
     style:--water-deep={waterColor && `var(--minoa-water-${waterColor}-deep)`}
@@ -93,11 +89,7 @@
     bind:clientWidth={width}
     bind:clientHeight={height}
 >
-    {#if style === 'fresco' && width > 0}
-        <svg class="frieze" width={width - 16} height={FRIEZE} aria-hidden="true">
-            <path d={friezePath(width - 16, FRIEZE)}></path>
-        </svg>
-    {:else if style === 'basin' && width > 0 && height > 0}
+    {#if width > 0 && height > 0}
         <!-- As the player cards: a plate of the board's earth sunk in a raised rim of the walls'
              basalt, flooding with your water on your turn. -->
         {@const plate = plateOutline(INSET, width - INSET, INSET, height - INSET - RIM.face, 9)}
@@ -158,47 +150,24 @@
 </div>
 
 <style>
+    /* The basin, built as the player cards are. */
     .panel {
+        --rim: var(--minoa-basalt);
+        /* Quiet text dark enough to read on the earth and on any player's water, as the cards'. */
+        --minoa-ink-quiet: #433f3a;
         position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        min-height: 50px;
-        padding: 6px 16px 10px;
+        min-height: 64px;
+        padding: 12px 20px 16px;
         border-radius: 10px;
+        box-shadow: 0 2px 6px rgb(30 30 35 / 0.25);
         text-align: center;
         font-size: 18px;
         letter-spacing: 0.02em;
         color: var(--minoa-ink);
-    }
-
-    .panel.fresco {
-        border: 2px solid var(--minoa-terracotta);
-        background: var(--minoa-panel);
-        box-shadow: var(--minoa-panel-shadow);
-    }
-
-    .frieze {
-        flex-shrink: 0;
-        margin-bottom: 4px;
-    }
-
-    .frieze path {
-        fill: none;
-        stroke: var(--minoa-terracotta);
-        stroke-width: 1.6;
-        stroke-linecap: round;
-    }
-
-    /* The basin, built as the player cards are. */
-    .panel.basin {
-        --rim: var(--minoa-basalt);
-        /* Quiet text dark enough to read on the earth and on any player's water, as the cards'. */
-        --minoa-ink-quiet: #433f3a;
-        min-height: 64px;
-        padding: 12px 20px 16px;
-        box-shadow: 0 2px 6px rgb(30 30 35 / 0.25);
     }
 
     .backdrop {
@@ -237,7 +206,7 @@
 
     .water-body {
         fill-opacity: 0.82;
-        transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.3, 1);
+        transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.3, 1);
     }
 
     .water-surface {
@@ -275,11 +244,6 @@
 
     @media (max-width: 639px) {
         .panel {
-            font-size: 16px;
-            padding: 4px 10px 8px;
-        }
-
-        .panel.basin {
             padding: 10px 24px 14px;
             font-size: 15px;
         }

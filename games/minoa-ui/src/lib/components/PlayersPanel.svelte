@@ -11,7 +11,8 @@
 
     const session = getGameSession()
     const gameState = $derived(session.gameState)
-    const playing = $derived(gameState.activePlayerIds)
+    // Whose turn the cards show: passed on as a move's last piece comes to rest.
+    const playing = $derived(session.cardState.activePlayerIds)
     const partnered = $derived(gameState.sides().some((side) => side.length > 1))
     const perPlayer = $derived(coloredSticksPerPlayer(gameState.players.length))
     const uid = $props.id()
@@ -254,7 +255,7 @@
     </div>
 {/snippet}
 
-<div class="flex flex-col gap-3">
+<div class="flex flex-col gap-3" style:--card-fill="{session.cardFill}s">
     {#each gameState.players as player, index (player.playerId)}
         {@render card(player, index)}
     {/each}
@@ -319,7 +320,7 @@
 
     .water-body {
         fill-opacity: 0.82;
-        transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.3, 1);
+        transition: transform var(--card-fill) cubic-bezier(0.4, 0.1, 0.35, 1);
     }
 
     .water-surface {

@@ -9,7 +9,7 @@ import type {
 import { isPlaceStick, type HydratedMinoaGameState, type Stick } from '@tabletop/minoa'
 import type { MinoaGameSession, MoveInterrupter } from '$lib/model/session.svelte.js'
 import { StickPose, type StickPart } from './stickPose.js'
-import { DROP, FLOOD, GRIND, JET_FLOW, QUICK, SPLASH } from './motion.js'
+import { CARD, DROP, FEED, FLOOD, GRIND, JET_FLOW, QUICK, SPLASH } from './motion.js'
 import { lineEndsOnPlane, lineMiddle, SPACING, WALL } from '$lib/board/geometry.js'
 import { LOOK_DESIGN } from '$lib/board/stickLooks.js'
 import { gritRing } from '$lib/board/sticks.js'
@@ -40,7 +40,7 @@ type Step = TransitionStep<HydratedMinoaGameState, AnimationContext>
 // stopped by a switch of view, which shows another state instead.
 type Landing = 'ended' | 'interrupted' | 'abandoned'
 
-export type PoolRole = 'wrap' | 'surface' | 'under' | 'fade' | 'jet' | 'splash' | 'blob'
+export type PoolRole = 'wrap' | 'surface' | 'under' | 'fade' | 'jet' | 'splash' | 'blob' | 'feed'
 
 export class BoardAnimator implements MoveInterrupter {
     // While a move plays, the sticks it draws: those it starts from and those it adds.
@@ -57,7 +57,7 @@ export class BoardAnimator implements MoveInterrupter {
         return landed !== undefined && landed.from === shown ? landed.to : shown
     })
 
-    // The walls dropping into their slots while a move plays, which throw grit as they grind in.
+    // The walls a move drops into their slots, throwing up grit and dust as they grind in.
     dropping: Stick[] = $state.raw([])
 
     // The sticks drawn, in the order they were placed.
@@ -114,7 +114,8 @@ export class BoardAnimator implements MoveInterrupter {
     // A part of a pool: the group its flood is clipped by ('wrap'), its surface, which rises
     // ('surface'), what shows under it ('under'), the water at the pieces round it, which comes
     // in as it rises ('fade'), the jets through its notches ('jet', drawn by `jetPart`), the
-    // rings splashing where they land ('splash'), and the growing front that clips it ('blob'). Each faded on its own: a group the size of a region would cost a phone a
+    // rings splashing where they land ('splash'), the growing front that clips it ('blob'), and,
+    // in the pipes trial, a slug of water running down each gate's feed to it ('feed'). Each faded on its own: a group the size of a region would cost a phone a
     // layer of the board's size.
     poolPart(pool: string, role: PoolRole): Attachment<SVGElement> {
         return keep(this.poolNodes, `${pool}|${role}`)
@@ -219,6 +220,8 @@ export class BoardAnimator implements MoveInterrupter {
     }
 
     private async present({ kind, from, to, action, animationContext }: Step) {
+        this.session.turnAhead = undefined
+        this.session.cardFill = CARD.rest
         if (from === undefined || !ANIMATED_KINDS.has(kind)) return
         const presenting = this.session.presentingState
         if (presenting !== undefined && presenting === this.abandoned) return
@@ -282,6 +285,18 @@ export class BoardAnimator implements MoveInterrupter {
             else this.fadePool(pool.key, 1, 0, motion)
         }
         motion.to([...this.markNodes], { opacity: 0, duration: quick ? QUICK : MARK_FADE }, 0)
+        // The cards pass the turn so that their water is full as the move's last motion ends, when
+        // the next player may play: CARD.fill long, or the whole move if it is shorter.
+        const ends = motion.duration()
+        const fill = Math.min(CARD.fill, ends)
+        motion.call(
+            () => {
+                this.session.cardFill = fill
+                this.session.turnAhead = to
+            },
+            [],
+            ends - fill
+        )
         const waited = (performance.now() - started) / 1000
         animationContext.actionTimeline.add(motion, Math.min(DRAW_WAIT, waited))
 
@@ -406,8 +421,11 @@ export class BoardAnimator implements MoveInterrupter {
             },
             grindAt
         )
-        // Grit pushed out round its foot: a little as it catches, more as it seats.
+        // Grit pushed out round its foot: a little as it catches, more as it seats. It and the dust
+        // are gone GRIND.total after the wall began to fall, cut short if they would outlast it.
         const seatedAt = grindAt + GRIND.seconds - step * (1 - GRIND.slide)
+        const gone = caughtAt - DROP.fall + GRIND.total
+        const upTo = (start: number, length: number) => Math.min(length, gone - start)
         for (const ring of this.gritNodes.get(`${id}`) ?? []) {
             const line = this.gritLines.get(ring)
             if (line === undefined) continue
@@ -424,16 +442,17 @@ export class BoardAnimator implements MoveInterrupter {
                 ring.setAttribute('stroke-width', `${4 * (1 - out) + 0.5}`)
                 ring.style.opacity = `${strength * (1 - p)}`
             }
+            const start = seats ? seatedAt : caughtAt
             motion.to(
                 spread,
                 {
                     p: 1,
-                    duration: GRIND.grit,
+                    duration: upTo(start, GRIND.grit),
                     ease: 'none',
                     onStart: draw,
                     onUpdate: draw
                 },
-                seats ? seatedAt : caughtAt
+                start
             )
         }
         // Dust squeezed out at the hubs as it catches and on each slide, and billowing along its
@@ -447,7 +466,7 @@ export class BoardAnimator implements MoveInterrupter {
             const x = Number(blob.dataset.x)
             const y = Number(blob.dataset.y)
             const r = Number(blob.dataset.r)
-            const lasts = GRIND.dust * (beat > GRIND.steps ? 1.3 : 1)
+            const lasts = upTo(start, GRIND.dust)
             motion.fromTo(
                 blob,
                 { attr: { cx: x, cy: y, rx: r * 0.25, ry: r * 0.25 * tilt } },
@@ -515,7 +534,26 @@ export class BoardAnimator implements MoveInterrupter {
 
     // A pool filling: jets gush in through its notches, the water spreads from where they land as a
     // growing front that clips it, and once it covers the region the surface rises to its level.
-    private flood(pool: string, at: number, motion: Timeline) {
+    private flood(pool: string, sealed: number, motion: Timeline) {
+        // A slug of water down each gate's feed first, then out through the notches. The
+        // dash starts off the pipe's start and runs off past its mouth.
+        const feeds = this.nodesOf(pool, 'feed')
+        const at = feeds.length > 0 ? sealed + FEED.seconds : sealed
+        motion.fromTo(
+            feeds,
+            {
+                opacity: 1,
+                attr: { 'stroke-dasharray': `${FEED.slug} 3`, 'stroke-dashoffset': FEED.slug }
+            },
+            {
+                attr: { 'stroke-dashoffset': -1 },
+                duration: FEED.seconds * (1 + FEED.slug),
+                ease: 'power1.in',
+                immediateRender: true
+            },
+            sealed
+        )
+        motion.set(feeds, { opacity: 0 }, sealed + FEED.seconds * (1 + FEED.slug))
         const seconds = TRIAL.fill ?? FLOOD.seconds
         const time = (fraction: number) => at + seconds * fraction
         const span = (from: number, to: number) => seconds * (to - from)
@@ -650,6 +688,11 @@ export class BoardAnimator implements MoveInterrupter {
         for (const [key, nodes] of this.poolNodes) {
             const role = key.slice(key.lastIndexOf('|') + 1)
             for (const node of nodes) {
+                if (role === 'feed') {
+                    node.removeAttribute('stroke-dasharray')
+                    node.removeAttribute('stroke-dashoffset')
+                    node.style.removeProperty('opacity')
+                }
                 if (role === 'wrap') node.removeAttribute('clip-path')
                 else if (role === 'surface') node.removeAttribute('transform')
                 else if (role === 'jet')

@@ -24,6 +24,7 @@
         lineHitArea,
         MAT_SIDE,
         planeOf,
+        PIPE_ON_MAT,
         PRINT_WIDTH,
         round,
         type PlanePoint,
@@ -42,6 +43,8 @@
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
     import { GRIND, SPLASH } from '$lib/animators/motion.js'
     import { loadLookSheet } from '$lib/board/lookSheet.svelte.js'
+    import { feedRuns, fittings, mainRuns, type FeedRun, type PipeRun } from '$lib/board/pipes.js'
+    import crackedGround from '$lib/images/tables/table-cracked.webp'
     import StickBody from './StickBody.svelte'
     import LookImage from './LookImage.svelte'
     import LastMove from './LastMove.svelte'
@@ -113,6 +116,24 @@
         | { kind: 'stick'; key: string; stick: Stick; look: StickLook }
         | { kind: 'hub'; key: string; look: HubLook }
     const hubs = $derived(hubLooks(view))
+    // Trial: the cracked table drawn round the board, at the board's scale, so it moves and zooms
+    // with the board: the ground's figure laid lightly over the table's colour, fading out into
+    // the plain table a little way off. The ellipse it fades by is the board's, tilted.
+    const grounded = TRIAL.table === 'cracked' && TRIAL.ground === 'board'
+    // Beyond the fade the plain table is the page's own, so the ground needs to reach only as far
+    // as the fade does.
+    const GROUND = { tile: 256, clear: 1.05, gone: 1.75 }
+    const groundRadius = $derived(Math.max(...outline.map((point) => Math.hypot(point.x, point.y))))
+    const groundBox = $derived.by(() => {
+        const r = groundRadius * GROUND.gone
+        return { x: -r, y: -r * view.tilt, width: r * 2, height: r * 2 * view.tilt }
+    })
+
+    // The terracotta pipes round the board the water comes from, split by the side of the board
+    // they lie on, so the near ones are drawn over what lies behind them.
+    const mains = $derived(mainRuns(view))
+    const feeds = $derived(feedRuns(view))
+    const collars = $derived(fittings(view))
     const droppingIds = $derived(new Set(animator.dropping.map((stick) => stick.id)))
     const pieces: Piece[] = $derived(
         [
@@ -151,6 +172,10 @@
         }
         return byPool
     })
+    // The gate on each edge line that lets water into a pool, for the water down its feed.
+    const feeding = $derived(
+        new Map([...inlets.values()].flat().map((inlet) => [Number(inlet.key), inlet]))
+    )
     // The front that clips a pool as it fills, grown from where its jets land.
     function blobsOf(pool: DrawnPool) {
         return floodBlobs(
@@ -245,6 +270,82 @@
     role="group"
     aria-label="Minoa board"
 >
+    {#if grounded}
+        <defs>
+            <pattern
+                id="minoa-ground"
+                patternUnits="userSpaceOnUse"
+                width={GROUND.tile}
+                height={GROUND.tile}
+            >
+                <image href={crackedGround} width={GROUND.tile} height={GROUND.tile}></image>
+            </pattern>
+            <radialGradient
+                id="minoa-ground-fade"
+                gradientUnits="userSpaceOnUse"
+                cx="0"
+                cy="0"
+                r={groundRadius * GROUND.gone}
+                gradientTransform="scale(1 {view.tilt})"
+            >
+                <stop offset={GROUND.clear / GROUND.gone} class="ground-near"></stop>
+                <stop offset="1" class="ground-far"></stop>
+            </radialGradient>
+        </defs>
+        <g class="ground" aria-hidden="true">
+            <rect {...groundBox} class="ground-base"></rect>
+            <rect {...groundBox} fill="url(#minoa-ground)" fill-opacity={TRIAL.tableLevel}></rect>
+            <rect {...groundBox} fill="url(#minoa-ground-fade)"></rect>
+        </g>
+    {/if}
+    {#snippet pipe(run: PipeRun)}
+        <g class="pipe" class:butt={!run.key.startsWith('main')}>
+            <path d={run.d} class="pipe-edge" stroke-width={run.radius * 2 + 1.2}></path>
+            <path d={run.d} class="pipe-body" stroke-width={run.radius * 2}></path>
+            <path
+                d={run.d}
+                class="pipe-shade"
+                stroke-width={run.radius * 0.8}
+                transform="translate({run.radius * 0.3} {run.radius * 0.5})"
+            ></path>
+            <path
+                d={run.d}
+                class="pipe-light"
+                stroke-width={run.radius * 0.55}
+                transform="translate({-run.radius * 0.3} {-run.radius * 0.4})"
+            ></path>
+        </g>
+    {/snippet}
+
+    {#snippet farMains()}
+        {#each mains.filter((run) => !run.near) as run (run.key)}
+            {@render pipe(run)}
+        {/each}
+        {#each collars.filter((run) => !run.near) as run (run.key)}
+            {@render pipe(run)}
+        {/each}
+    {/snippet}
+
+    {#snippet feed(run: FeedRun)}
+        {@const inlet = feeding.get(run.line)}
+        {@render pipe(run)}
+        <!-- The pipe's mouth in the notch, and a slug of water running down it as its pool fills. -->
+        {#if inlet !== undefined}
+            <path
+                {@attach animator.poolPart(inlet.water.pool, 'feed')}
+                d={run.d}
+                pathLength="1"
+                class="feed-water"
+                stroke="url(#minoa-water-{inlet.water.color.toLowerCase()})"
+                stroke-width={run.radius * 1.2}
+            ></path>
+        {/if}
+    {/snippet}
+
+    {#if !PIPE_ON_MAT}
+        {@render farMains()}
+    {/if}
+
     <path d={matSide} class="mat-side" fill-rule="evenodd"></path>
     <path d={face} class="mat"></path>
     {#if LOOK_DESIGN === 'walls'}
@@ -330,9 +431,23 @@
         {/each}
     </defs>
 
+    {#if !PIPE_ON_MAT}
+        {#each feeds.filter((run) => !run.near) as run (run.key)}
+            {@render feed(run)}
+        {/each}
+    {/if}
+
     <path d={linesPath} class="printed" style:--print-width={PRINT_WIDTH}></path>
     <path d={edgePath} class="printed" style:--print-width={PRINT_WIDTH}></path>
     <path d={dotsPath} class="dot"></path>
+
+    <!-- Pipes lying on the mat: the far ones over the print, under the pieces. -->
+    {#if PIPE_ON_MAT}
+        {@render farMains()}
+        {#each feeds.filter((run) => !run.near) as run (run.key)}
+            {@render feed(run)}
+        {/each}
+    {/if}
 
     <!-- The sealed regions' water, each region one pool, and the board's lines seen through it.
          While a pool fills it is clipped by a growing front (`wrap`). -->
@@ -470,6 +585,16 @@
         {/each}
     {/each}
 
+    {#each feeds.filter((run) => run.near) as run (run.key)}
+        {@render feed(run)}
+    {/each}
+    {#each mains.filter((run) => run.near) as run (run.key)}
+        {@render pipe(run)}
+    {/each}
+    {#each collars.filter((run) => run.near) as run (run.key)}
+        {@render pipe(run)}
+    {/each}
+
     <!-- Dust thrown up where a dropping wall grinds into its slot, on its near side: over its
          face, so drawn over everything. -->
     {#if TRIAL.grit !== 'none'}
@@ -556,6 +681,61 @@
 
     .stone-figure {
         pointer-events: none;
+    }
+
+    /* Trial: the cracked table round the board, fading into the plain table. */
+    .ground {
+        pointer-events: none;
+    }
+    .ground-base {
+        fill: var(--minoa-table);
+    }
+    .ground-near {
+        stop-color: var(--minoa-table);
+        stop-opacity: 0;
+    }
+    .ground-far {
+        stop-color: var(--minoa-table);
+        stop-opacity: 1;
+    }
+
+    /* The pipes round the board: Knossos's terracotta. */
+    .pipe {
+        --pipe-edge: #6a3b26;
+        --pipe-body: #a65f40;
+        --pipe-light: #cf8f6e;
+    }
+    .pipe path {
+        fill: none;
+        stroke-linecap: round;
+        pointer-events: none;
+    }
+    .pipe path {
+        stroke-linejoin: round;
+    }
+    .pipe.butt path {
+        stroke-linecap: butt;
+    }
+    .pipe-shade {
+        stroke: var(--pipe-edge);
+        stroke-opacity: 0.35;
+    }
+    .pipe-edge {
+        stroke: var(--pipe-edge);
+    }
+    .pipe-body {
+        stroke: var(--pipe-body);
+    }
+    .feed-water {
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        opacity: 0;
+        pointer-events: none;
+    }
+    .pipe-light {
+        stroke: var(--pipe-light);
+        stroke-opacity: 0.45;
     }
 
     .mat-side {

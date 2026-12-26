@@ -1,3 +1,4 @@
+import { CARD } from '$lib/animators/motion.js'
 import {
     GameSession,
     type PresentedTransition,
@@ -47,6 +48,17 @@ export class MinoaGameSession extends GameSession<MinoaGameState, HydratedMinoaG
     toggleTurned() {
         this.interruptMoves()
         this.preferences.set({ turned: !this.turned })
+    }
+
+    // The state a move leads to, set by the board while the move plays, so the turn passes on the
+    // players' cards as it plays, their water full as it ends, rather than after it. Read only
+    // while the move plays (`cardState`).
+    turnAhead: HydratedMinoaGameState | undefined = $state()
+    // How long the cards' water takes to rise and fall, in seconds, set by the board with it.
+    cardFill: number = $state(CARD.rest)
+    // The state the players' cards show.
+    get cardState(): HydratedMinoaGameState {
+        return this.moving && this.turnAhead !== undefined ? this.turnAhead : this.gameState
     }
 
     // A move's motion is laid out in the view it started in, so changing it lands the move.

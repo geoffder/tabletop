@@ -132,8 +132,9 @@ test('a sealed region floods from its jets once its last stick lands, then rises
         expect(pool.lifted).not.toBe('')
     }
     for (const rx of await fronts()) expect(rx).toBeLessThan(1)
-    // Once the stick has ground into its slot, water gushes through every notch of both regions.
-    await page.clock.runFor(900)
+    // Once the stick has ground into its slot and the water has run down the feeds, it gushes
+    // through every notch of both regions.
+    await page.clock.runFor(1100)
     const gushing = await jets()
     expect(gushing.length).toBeGreaterThan(0)
     for (const jet of gushing) {
