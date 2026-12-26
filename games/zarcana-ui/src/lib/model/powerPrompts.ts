@@ -1,18 +1,10 @@
 import {
-    anySuitPrompt,
     GENERIC_PROMPTS,
     type PowerPrompts,
     SHARED_PROMPTS,
     withMinionFirst
 } from '@tabletop/card-territory-ui'
-import {
-    Power,
-    type PowerUse,
-    SUIT_POWERS,
-    type SuitPower,
-    UseKind,
-    usedPower
-} from '@tabletop/zarcana'
+import { Power, type PowerUse, UseKind } from '@tabletop/zarcana'
 
 // What the action panel asks at each stage of Zarcana's powers, in Gnostica's words for the same
 // deeds (SHARED_PROMPTS), and in its voice for Zarcana's own.
@@ -62,7 +54,8 @@ export const POWER_PROMPTS: Record<Power, PowerPrompts> = {
     [Power.Rod]: MOVE,
     [Power.Disc]: BUILD,
     [Power.Sword]: ATTACK,
-    [Power.Wild]: SHARED_PROMPTS.any,
+    // Used as a suit chosen first, in that suit's words.
+    [Power.Wild]: GENERIC_PROMPTS,
     [Power.Fool]: GENERIC_PROMPTS,
     [Power.HighPriestess]: DRAW,
     [Power.Empress]: GROW_OR_CLONE,
@@ -129,27 +122,9 @@ export const POWER_PROMPTS: Record<Power, PowerPrompts> = {
     [Power.Doppelganger]: SHARED_PROMPTS.copy
 }
 
-// The prompts for a power, for its targets offered at once or after the minion is chosen: a wild
-// power's naming only the suits it could be used as now.
-export function promptsFor(
-    power: Power,
-    minionFirst: boolean,
-    uses: readonly PowerUse[]
-): PowerPrompts {
-    const prompts = withMinionFirst(POWER_PROMPTS[power], minionFirst)
-    return power === Power.Wild ? { ...prompts, target: anySuitPrompt(suitsOf(uses)) } : prompts
-}
-
-const SUIT_NAMES: Record<SuitPower, string> = {
-    [Power.Cup]: 'cup',
-    [Power.Rod]: 'rod',
-    [Power.Disc]: 'disc',
-    [Power.Sword]: 'sword'
-}
-
-function suitsOf(uses: readonly PowerUse[]): string[] {
-    const suits = new Set(uses.map((use) => usedPower(Power.Wild, use.kind)))
-    return SUIT_POWERS.filter((suit) => suits.has(suit)).map((suit) => SUIT_NAMES[suit])
+// The prompts for a power, for its targets offered at once or after the minion is chosen.
+export function promptsFor(power: Power, minionFirst: boolean): PowerPrompts {
+    return withMinionFirst(POWER_PROMPTS[power], minionFirst)
 }
 
 // What is asked where a target tapped offers several uses: how far an attack shrinks a pyramid,

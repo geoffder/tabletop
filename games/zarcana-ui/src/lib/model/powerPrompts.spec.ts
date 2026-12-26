@@ -8,7 +8,7 @@ const TERRITORIES = { pyramids: false, territories: true }
 const BOTH = { pyramids: true, territories: true }
 
 const asked = (power: Power, marked: Parameters<typeof boardPrompt>[1], minionFirst = false) =>
-    boardPrompt(promptsFor(power, minionFirst, []), marked)
+    boardPrompt(promptsFor(power, minionFirst), marked)
 
 const attack: PowerUse = { kind: UseKind.Attack, minionId: 0, pieceId: 20 }
 const attackCard: PowerUse = { kind: UseKind.AttackCard, minionId: 0 }
@@ -32,18 +32,10 @@ describe("what Zarcana's powers ask", () => {
             'destroy a pyramid, or an empty territory'
         )
     })
-
-    it('a wild power, for the suits it could be', () => {
-        const wild = (...uses: PowerUse[]) => promptsFor(Power.Wild, false, uses).target
-        expect(wild(attack)).toBe('use a sword')
-        expect(wild(attack, { kind: UseKind.Move, minionId: 0, x: 0, y: 0 })).toBe(
-            'use a rod or sword'
-        )
-    })
 })
 
 describe('what to do to a target', () => {
-    const asks = promptsFor(Power.Tower, false, [])
+    const asks = promptsFor(Power.Tower, false)
 
     it('is how far to shrink it, or which of two things to strike', () => {
         expect(howPrompt(asks, [attack, attack])).toBe('shrink how far?')
@@ -52,7 +44,7 @@ describe('what to do to a target', () => {
 
     it('is a size for the Hierophant', () => {
         const convert: PowerUse = { ...attack, kind: UseKind.Convert, size: 1 }
-        expect(howPrompt(promptsFor(Power.Hierophant, false, []), [convert])).toBe(
+        expect(howPrompt(promptsFor(Power.Hierophant, false), [convert])).toBe(
             'replace it with which size?'
         )
     })
