@@ -819,18 +819,25 @@ const PAID = 0.5 * TEMPO
 const PAID_LEAD = 0.3 * TEMPO
 const RAYS = 44
 
-// A disc tossed for a card: who tosses it, and whether pyramids stand where it goes, which rise out
-// of its way first.
-export type Toss = Landing & { from: Point; stood: boolean }
+// Where the new card takes the old one's place, the old one is off before the coin comes down, and the
+// new one sets off this much later for it.
+const CLEARING = 0.14 * TEMPO
+const PAID_HOLD = 0.3 * TEMPO
+
+// A disc tossed for a card: where the minion tosses it from; whether pyramids stand where it goes,
+// which rise out of its way first; and whether the card there leaves, rather than being laid on.
+export type Toss = Landing & { from: Point; stood: boolean; replaces?: boolean }
 
 // A territory grown, as the cards draw their discs: a yellow coin in the woodcut's black ink, a line
 // within its rim and a pentagram in one stroke. The minion tosses it onto the card that lies there,
 // where it hops and rocks flat, and the new card comes over it, landing in the short rays that stand
 // round the Ace's.
-export function pentacle({ at, outline, when, from, stood }: Toss): DrawnEffect {
+export function pentacle({ at, outline, when, from, stood, replaces }: Toss): DrawnEffect {
     const INK = '#15110d'
     const wide = outlineReach(outline) * 0.82
-    const lead = stood ? 0 : PAID_LEAD
+    const clears = replaces === true && !stood
+    const lead = stood || clears ? 0 : PAID_LEAD
+    const start = clears ? CLEARING : 0
     const landed = lead + when
     const coin = (place: Pick<Ink, 'beneath'>) =>
         ({
@@ -876,11 +883,12 @@ export function pentacle({ at, outline, when, from, stood }: Toss): DrawnEffect 
         kind: 'drawn',
         length: landed + PAID,
         lead,
+        hold: clears ? PAID_HOLD : 0,
         inks,
         draw(t, pen, view) {
-            const tossed = through(t, 0, TOSS)
-            const rest = through(t, TOSS, SETTLE)
-            const shown = t > 0 && t < landed
+            const tossed = through(t, start, TOSS)
+            const rest = through(t, start + TOSS, SETTLE)
+            const shown = t > start && t < landed
             // Over and over as it flies, a face up as it lands, then rocking flatter and flatter.
             const rock = 0.55 * Math.abs(Math.sin(rest * Math.PI * 3)) * (1 - rest) ** 1.5
             const lie = Math.cos(tossed < 1 ? (1 - tossed) * Math.PI * 4 : rock)
@@ -923,7 +931,7 @@ export function pentacle({ at, outline, when, from, stood }: Toss): DrawnEffect 
             pen(part('shade'), shown ? loop(cast, round, view, 0) : '')
             let glints = ''
             for (let index = 0; index < 5; index++) {
-                const v = through(t, TOSS + index * 0.05 * TEMPO, 0.3 * TEMPO)
+                const v = through(t, start + TOSS + index * 0.05 * TEMPO, 0.3 * TEMPO)
                 const spot = place(0.93, index * 2.4 - 0.6)
                 if (v > 0 && v < 1) glints += sparkle(spot.x, spot.y, 12 * swell(v))
             }
