@@ -47,7 +47,7 @@ test.describe('with motion', () => {
             )
         const settled = () =>
             page.waitForFunction(() =>
-                [...document.querySelectorAll('.lifted-back')].every(
+                [...document.querySelectorAll('.lifted-back, .pile .count')].every(
                     (card) => card.getAnimations().length === 0
                 )
             )
@@ -57,9 +57,13 @@ test.describe('with motion', () => {
         await page.getByRole('button', { name: 'UNDO', exact: true }).click()
         await expect(lifted).toHaveCount(0)
 
-        await deck.click()
+        // Without the pointer over the pile, which raises it and its count further.
+        await settled()
+        const chip = await left.boundingBox()
+        await deck.dispatchEvent('click')
         await expect(lifted).toHaveCount(3)
         await settled()
+        expect(await left.boundingBox()).toEqual(chip)
         // The pile's top card, last, is fanned left and leaves first.
         const hung = (await middles('.lifted-back')).toReversed()
         expect(hung).toEqual(hung.toSorted((a, b) => a - b))
