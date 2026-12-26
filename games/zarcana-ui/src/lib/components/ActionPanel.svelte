@@ -10,7 +10,8 @@
         CardBackFan,
         GameEnd,
         PowerCoin,
-        PromptPanel
+        PromptPanel,
+        SuitCoins
     } from '@tabletop/card-territory-ui'
     import RestrictionIcon from './RestrictionIcon.svelte'
     import { restrictionsOn } from '$lib/model/names.js'
@@ -34,7 +35,9 @@
 
     // The pyramid a choice leaves, pictured on a phone in place of its words, as in Gnostica:
     // what a sword leaves of the pyramid it attacks, or the one a cup or the Lovers add.
+    // One on its own has room for its words.
     function pictureOf(choice: UseChoice): { picture: ChoicePicture } | undefined {
+        if (session.listedChoices.length === 1) return undefined
         const use = choice.use
         // Not where cards are demanded besides, which a picture leaves out.
         if (use.kind === UseKind.Attack && use.demand === undefined) {
@@ -72,6 +75,13 @@
                     choice.use.kind === UseKind.PlaceInWasteland
             )
     )
+
+    const SUITS = [
+        { suit: Power.Cup, name: 'Cup: grow or add a pyramid' },
+        { suit: Power.Rod, name: 'Rod: move' },
+        { suit: Power.Disc, name: 'Disc: lay a card' },
+        { suit: Power.Sword, name: 'Sword: attack' }
+    ] as const
 
     // What the board marks, before a target is tapped: pyramids, and territories; a sword's
     // pyramids said as destroyed where every blow destroys.
@@ -170,25 +180,41 @@
         >
     {:else if frame}
         {@const coin = session.usingWildPair ? 'any' : powerCoin(frame.power)}
-        {@const limits = restrictionsOn(frame.power)}
-        {@const asks = promptsFor(
-            frame.power,
-            !session.targetFirst,
-            session.choices.map((choice) => choice.use)
-        )}
+        {@const power = session.powerInUse ?? frame.power}
+        {@const limits = restrictionsOn(power)}
+        {@const asks = promptsFor(power, !session.targetFirst)}
         <span class="step">
             <strong class="name"
                 >{session.usingWildPair ? 'Wild power' : cardName(frame.cardId)}</strong
             >
-            {#if coin}<svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
+            {#if session.usableSuits.size > 0}
+                {#if frame.copied !== undefined}as {cardName(frame.copied)}{/if}
+                <SuitCoins
+                    suits={SUITS.map(({ suit, name }) => ({
+                        suit,
+                        name,
+                        face: powerCoin(suit) ?? 'any',
+                        usable: session.usableSuits.has(suit)
+                    }))}
+                    chosen={session.chosenSuit}
+                    onchoose={(suit) => session.chooseSuit(suit)}
+                />
+                {#if session.canSkip}<span class="beside"
+                        >{@render button('Skip', () => session.skipPower(), true)}</span
+                    ><span class="live-line"></span>{/if}
+            {:else if coin}<svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
                     ><PowerCoin kind={coin} /></svg
                 >{/if}
-            {#if frame.copied !== undefined}as {cardName(frame.copied)}:{/if}
+            {#if frame.copied !== undefined && session.usableSuits.size === 0}as {cardName(
+                    frame.copied
+                )}:{/if}
             <!-- What the power asks of the minion using it; on a phone, where they would wrap the
                  prompt, only as the reason it can do nothing. -->
             {#if limits.length > 0}<span
                     class="limits"
-                    class:reason={session.choices.length === 0 && !session.canTurnOver}
+                    class:reason={session.choices.length === 0 &&
+                        !session.canTurnOver &&
+                        !session.choosingSuit}
                     >{#each limits as kind (kind)}<RestrictionIcon {kind} size={17} />{/each}</span
                 >{/if}
             <!-- While a choice made is sent and plays out, and taps go unheard, only the power's
@@ -199,6 +225,8 @@
                 <!-- As in Gnostica: a tap on the draw pile turns the card over. -->
                 {ASK.turnOver}
                 {@render noUndo()}
+            {:else if session.choosingSuit}
+                use it as which suit?
             {:else if session.choices.length === 0}
                 {ASK.nothing}
             {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
@@ -272,7 +300,9 @@
                 {#if session.devilTurning && session.newFacings.length > 0}
                     {@render button('Done', () => session.turnAround())}
                 {:else if session.canSkip}
-                    {@render button('Skip', () => session.skipPower(), true)}
+                    <span class:after={session.usableSuits.size > 0}
+                        >{@render button('Skip', () => session.skipPower(), true)}</span
+                    >
                 {/if}
             </span>
         {/if}
@@ -290,9 +320,35 @@
         opacity: 0.72;
     }
 
+    /* A wild power's Skip stands beside its suits on a phone, leaving the line below to the
+       prompt and its choices; elsewhere it ends the line as ever. */
+    .beside {
+        display: none;
+    }
+
     @media (max-width: 639px) {
         .limits:not(.reason) {
             display: none;
+        }
+
+        .beside {
+            display: inline;
+        }
+
+        .beside::after {
+            content: '\A';
+            white-space: pre;
+        }
+
+        /* The line below is as tall as its choices will be, so the board stays put as they come. */
+        .live-line {
+            display: inline-block;
+            height: 34px;
+            vertical-align: middle;
+        }
+
+        .after {
+            display: none !important;
         }
     }
 

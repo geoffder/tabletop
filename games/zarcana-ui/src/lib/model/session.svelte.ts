@@ -58,6 +58,9 @@ import {
     revealsCards,
     Reorient,
     restrictionsOf,
+    SUIT_POWERS,
+    type SuitPower,
+    usedPower,
     sameSuit,
     SkipPower,
     Start,
@@ -83,6 +86,7 @@ import {
     chosenMinion,
     chosenPiece,
     chosenPicks,
+    chosenSuit,
     chosenTarget,
     type PickSelectionValues,
     PickStageOrder,
@@ -96,7 +100,9 @@ import {
     withMinion,
     withPicks,
     withPiece,
-    withTarget
+    withSuit,
+    withTarget,
+    withoutUse
 } from './selection.js'
 
 // What the hand's cards are being picked for.
@@ -464,13 +470,44 @@ export class ZarcanaGameSession extends CardTableSession<
 
     // ---- Using a power ----
 
-    // Every use of the power, one per minion able to make it.
-    private everyChoice: UseChoice[] = $derived.by(() => {
+    private uses: PowerUse[] = $derived.by(() => {
         if (!this.canUsePower) return []
         const state = this.turnState
-        return [...legalUses(state)]
-            .filter((use) => !saysTheSame(state, use))
-            .map((use) => useChoice(state, use, (id) => this.factionLabel(id)))
+        return [...legalUses(state)].filter((use) => !saysTheSame(state, use))
+    })
+
+    // The suits a wild power could be used as now, one of which is chosen before anything else:
+    // from then on it is that suit's power, asked for in the same way.
+    usableSuits: ReadonlySet<Power> = $derived.by(() =>
+        this.currentPower === Power.Wild
+            ? new Set(this.uses.map((use) => usedPower(Power.Wild, use.kind)))
+            : new Set()
+    )
+
+    chosenSuit: SuitPower | undefined = $derived.by(() => {
+        const suit = chosenSuit(this.play.current)
+        if (suit !== undefined && this.usableSuits.has(suit)) return suit
+        return this.usableSuits.size === 1
+            ? SUIT_POWERS.find((only) => this.usableSuits.has(only))
+            : undefined
+    })
+
+    choosingSuit: boolean = $derived(this.usableSuits.size > 0 && this.chosenSuit === undefined)
+
+    chooseSuit(suit: SuitPower) {
+        if (this.choosing && this.usableSuits.has(suit)) this.play.set(withSuit({}, suit))
+    }
+
+    // The power as it is being used: a wild one as the suit chosen for it.
+    powerInUse: Power | undefined = $derived.by(() => this.chosenSuit ?? this.currentPower)
+
+    // Every use of the power, one per minion able to make it.
+    private everyChoice: UseChoice[] = $derived.by(() => {
+        if (this.choosingSuit) return []
+        const suit = this.chosenSuit
+        return this.uses
+            .filter((use) => suit === undefined || usedPower(Power.Wild, use.kind) === suit)
+            .map((use) => useChoice(this.turnState, use, (id) => this.factionLabel(id)))
     })
 
     // Whether the power's targets are offered at once (Auto-pick minions): every power but a
@@ -750,7 +787,7 @@ export class ZarcanaGameSession extends CardTableSession<
             return
         }
         if (this.minionChoices.includes(pieceId)) {
-            this.play.set(withMinion({}, pieceId, 'manual'))
+            this.play.set(withMinion(this.play.current, pieceId, 'manual'))
             return
         }
         const piece = this.turnState.board.pyramid(pieceId)
@@ -793,7 +830,9 @@ export class ZarcanaGameSession extends CardTableSession<
             return
         }
         if (hasManualStagedSelection(this.play.current, PlayStageOrder)) {
-            this.play.set({})
+            // A wild power's suit is let go of last.
+            const { minion, target } = this.play.current
+            this.play.set(minion || target ? withoutUse(this.play.current) : {})
             return
         }
         this.putDownTakenCard()

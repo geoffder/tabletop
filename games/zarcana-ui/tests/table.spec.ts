@@ -231,6 +231,44 @@ test("a power's restrictions show as the rulebook's icons, in the rules and as t
     await expect(guide.getByRole('img', { name: 'Only an upright pyramid' })).toHaveCount(4)
 })
 
+test('a wild power is used as the suit chosen for it, and only that suit', async ({ page }) => {
+    await openScenario(page, 'Middle game')
+    const KING_OF_RODS = 77
+    await dealt(page, KING_OF_RODS, [
+        { id: 10, x: 0, y: 0, facing: 'up' },
+        { id: 5, x: 0, y: 0, facing: 'north' }
+    ])
+    const panel = page.locator('.panel')
+    const suit = (name: string) => panel.getByRole('button', { name })
+    const pyramid = (id: number) => page.locator(`[aria-label="Pyramid ${id}"]`)
+    await page.locator('.fan .hit[aria-label="King of Rods"]').click()
+    await expect(panel).toContainText('use it as which suit?')
+    await expect(pyramid(10)).toHaveAttribute('aria-disabled', 'true')
+
+    // As a cup it grows or adds; another suit may be taken instead.
+    await suit('Cup').click()
+    await pyramid(10).dispatchEvent('click')
+    await expect(panel).toContainText('grow a pyramid, or add one')
+    await suit('Disc').click()
+    await expect(suit('Disc')).toHaveAttribute('aria-pressed', 'true')
+    await pyramid(10).dispatchEvent('click')
+    await expect(panel).toContainText('Lay the top card')
+
+    // Undo steps back through the minion, the suit and the card.
+    const undo = page.getByRole('button', { name: 'UNDO', exact: true })
+    await undo.click()
+    await expect(panel).toContainText('choose a minion')
+    await undo.click()
+    await expect(panel).toContainText('use it as which suit?')
+
+    // A pyramid of the player's own is grown as a cup, not struck.
+    await suit('Cup').click()
+    await pyramid(10).dispatchEvent('click')
+    await pyramid(5).dispatchEvent('click')
+    await page.getByText('History', { exact: true }).click()
+    await expect(page.locator('.history')).toContainText('grew their medium pyramid to large')
+})
+
 test('it does not ask where every minion stands already', async ({ page }) => {
     await pickMinionsForMe(page)
     await dealt(page, LOVERS, [

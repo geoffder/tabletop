@@ -3,7 +3,7 @@
 export const CHOOSE = {
     addPyramid: (size: string, color?: string) =>
         `Add a ${size}${color ? ` ${color}` : ''} pyramid`,
-    layTopCard: 'Lay the top card of the draw pile',
+    layTopCard: 'Lay the top card',
     lay: (card?: string) => `Lay ${card ?? 'a card'}`,
     move: (distance: number) => `Move ${distance}`,
     moveHere: 'Move here',

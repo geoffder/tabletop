@@ -40,7 +40,7 @@
         {
             power: Power.Wild,
             name: 'The Magician',
-            text: 'Counts as any one of cups, rods, discs or swords.'
+            text: 'Counts as any one of cups, rods, discs or swords: choose which.'
         },
         {
             power: Power.HighPriestess,
@@ -181,9 +181,9 @@
     <h3>Suits</h3>
     {#each SUITS as entry (entry.power)}{@render row(entry)}{/each}
     <p class="note">
-        Royalty played from the hand is wild: cups, rods, discs or swords. On the board it has only
-        its suit’s power. Discarding two cards of one suit, the major arcana counting as one, also
-        gives a wild power.
+        Royalty played from the hand is wild: choose which suit to use it as, cups, rods, discs or
+        swords, on the coins beside its name. On the board it has only its suit’s power. Discarding
+        two cards of one suit, the major arcana counting as one, also gives a wild power.
     </p>
     <h3>Major arcana</h3>
     {#each MAJORS as entry (entry.power)}{@render row(entry)}{/each}
