@@ -20,7 +20,7 @@
     stashCount={(factionId, size) => state.stash(factionId, size).length}
     labelOf={(factionId) => session.factionLabel(factionId)}
     paletteOf={(color) => pyramidPlayerColorPalette[color]}
-    isTurn={(factionId) => state.turn?.factionId === factionId && !state.result}
+    isTurn={(factionId) => state.turnFactionId === factionId && !state.result}
     isOut={(factionId) => state.faction(factionId).eliminated === true}
     isAlert={(factionId) => state.challenge?.factionId === factionId}
 >
