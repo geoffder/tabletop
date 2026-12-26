@@ -22,33 +22,22 @@ const PROPERTIES = [
 // the columns' scroller, so sliding over to the player cards carries it along with the board: a
 // layer of its own under the board would cost WebKit a repaint of it with every frame of a move.
 // Full screen lifts the board into a modal dialog over the page, so there the table is the
-// background of the dialog's backdrop (GameTable.svelte), laid the same way.
+// background of an element drawn there (GameTable.svelte), laid the same way.
 //
 // One attachment for the board's whole life: it reads the view only as it lays the table, so a
 // new view never tears the table down and leaves the table's colour bare for a frame. It lays
 // the table again before the next paint whenever the board changes its view box or moves.
-export function layTable(get: () => BoardView) {
+export function layTable(get: () => BoardView, fullScreenTable: () => HTMLElement | undefined) {
     return (svg: SVGSVGElement) => {
         const scroller = svg.closest<HTMLElement>('.table-scroller')
         if (!scroller) return
-        const dialog = svg.closest('dialog')
         let pending = false
-        let frameId = 0
         const shown = new Map<HTMLElement, string>()
         const update = () => {
             pending = false
-            frameId = 0
             const view = get()
             const frame = view.frame
-            const full = dialog?.matches(':modal') ?? false
-            const target = full
-                ? dialog?.querySelector<HTMLElement>('.fullscreen-backdrop')
-                : scroller
-            // The backdrop mounts just after the dialog turns modal.
-            if (!target) {
-                frameId ||= requestAnimationFrame(update)
-                return
-            }
+            const target = fullScreenTable() ?? scroller
             // The board sits inside the wrapper's CSS zoom, which old WebKit leaves out of its rect.
             const rect = visualClientRect(svg)
             if (!rect.width) return
@@ -71,7 +60,7 @@ export function layTable(get: () => BoardView) {
             target.style.backgroundPosition = `0 0, ${x - width / 2}px ${y - height / 2}px`
             target.style.backgroundSize = `auto, ${width}px ${height}px`
             target.style.backgroundRepeat = 'no-repeat, repeat'
-            target.style.backgroundAttachment = full ? 'scroll' : 'local'
+            target.style.backgroundAttachment = target === scroller ? 'local' : 'scroll'
         }
         const schedule = () => {
             if (pending) return
@@ -81,12 +70,12 @@ export function layTable(get: () => BoardView) {
         const resized = new ResizeObserver(schedule)
         resized.observe(svg)
         resized.observe(scroller)
-        // Zoom and pan move the board by its ancestors' transforms; full screen changes the
-        // dialog's role; a new view or frame changes the board's view box.
+        // Zoom, pan and full screen move the board by its ancestors' transforms; a new view or frame
+        // changes the board's view box.
         const moved = new MutationObserver(schedule)
         moved.observe(svg, { attributes: true, attributeFilter: ['viewBox'] })
         for (let el = svg.parentElement; el && el !== scroller; el = el.parentElement) {
-            moved.observe(el, { attributes: true, attributeFilter: ['style', 'role'] })
+            moved.observe(el, { attributes: true, attributeFilter: ['style'] })
         }
         addEventListener('resize', schedule)
         // A column scrolling inside the scroller carries the board with it. Scroll events don't
@@ -98,7 +87,6 @@ export function layTable(get: () => BoardView) {
             moved.disconnect()
             removeEventListener('resize', schedule)
             scroller.removeEventListener('scroll', schedule, { capture: true })
-            if (frameId) cancelAnimationFrame(frameId)
             for (const target of shown.keys()) {
                 for (const property of PROPERTIES) target.style.removeProperty(property)
             }

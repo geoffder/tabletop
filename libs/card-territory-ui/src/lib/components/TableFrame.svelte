@@ -178,20 +178,9 @@
         if (size !== session.coinSize) session.setCoinSize(size)
     }
 
-    // Full screen is the board wrapper's modal dialog, which leaves the page behind it inert, so
-    // while it is open the action panel and the hand are drawn inside it instead.
+    // Full screen leaves the page behind it out of reach, so while it is open the action panel and
+    // the hand are drawn inside it instead.
     let expanded = $state(false)
-    const watchExpansion: Attachment<HTMLElement> = (node) => {
-        const dialog = node.closest('dialog')
-        if (!dialog) return
-        const read = () => {
-            expanded = dialog.matches(':modal')
-        }
-        const observer = new MutationObserver(read)
-        observer.observe(dialog, { attributes: true, attributeFilter: ['role'] })
-        read()
-        return () => observer.disconnect()
-    }
     // The hand's place on the page is held while it is away in full screen, so the board does not
     // grow into it and refit on the way back.
     let pageHandHeight = $state(0)
@@ -472,6 +461,7 @@
                 {@attach preload}
             >
                 <ScalingWrapper
+                    bind:expanded
                     justify="center"
                     controls="bottom-right"
                     maxScale={3}
@@ -639,16 +629,12 @@
                         </div>
                     {/snippet}
                     {#snippet toolbar()}
-                        <div {@attach watchExpansion}>
-                            {#if expanded}
-                                <!-- The dialog dims and blurs the page; the table is drawn behind the board instead. -->
-                                <div class="fullscreen-backdrop" aria-hidden="true"></div>
-                                {@render header()}
-                                {@render actionPanel()}
-                            {/if}
-                        </div>
+                        {#if expanded}
+                            {@render header()}
+                            {@render actionPanel()}
+                        {/if}
                     {/snippet}
-                    {#snippet footer()}
+                    {#snippet below()}
                         {#if expanded}
                             <Hand />
                             <StackView />
@@ -671,26 +657,13 @@
 
 <style>
     .ct-table {
+        --ct-cloth:
+            radial-gradient(ellipse at 50% 40%, var(--ct-table-glow), transparent 70%),
+            var(--ct-table);
+        --full-screen-background: var(--ct-cloth);
         height: 100%;
         touch-action: manipulation;
-        background:
-            radial-gradient(ellipse at 50% 40%, var(--ct-table-glow), transparent 70%),
-            var(--ct-table);
-    }
-
-    .fullscreen-backdrop {
-        position: fixed;
-        inset: 0;
-        z-index: -2;
-        pointer-events: none;
-        background:
-            radial-gradient(ellipse at 50% 40%, var(--ct-table-glow), transparent 70%),
-            var(--ct-table);
-    }
-
-    /* The table covers the page behind full screen, so the dialog's blur of it is only cost. */
-    .ct-table :global(dialog:modal) {
-        backdrop-filter: none !important;
+        background: var(--ct-cloth);
     }
 
     .view-menu {

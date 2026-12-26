@@ -591,7 +591,7 @@ describe('major arcana', () => {
         const { game, state } = position({
             territories: square([CUP]),
             pyramids: [pyramid(small(0), 0, 0)],
-            hands: [[Major.HighPriestess]],
+            hands: [[Major.HighPriestess, Major.Sun]],
             deck: []
         })
         const played = act(game, state, {
@@ -600,7 +600,7 @@ describe('major arcana', () => {
         })
         const drawn = use(game, played, { kind: UseKind.Draw, minionId: small(0), count: 1 }, true)
         expect(drawn.machineState).toBe(MachineState.ChoosingOption)
-        expect(drawn.factions[0]?.hand).toEqual([Major.HighPriestess])
+        expect(drawn.factions[0]?.hand).toEqual([Major.Sun, Major.HighPriestess])
         expect(hydrate(drawn).turnFactionId).toBe(0)
         const again = { type: ActionType.PlayCard, cardId: Major.HighPriestess }
         fails(() => act(game, drawn, again))
@@ -614,6 +614,9 @@ describe('major arcana', () => {
                 revealsInfo: true
             })
         )
+        // A pair with her may be discarded for a wild power, which does not use her.
+        const pair = { type: ActionType.DiscardForWild, cardIds: [Major.Sun, Major.HighPriestess] }
+        expect(act(game, drawn, pair).turn?.frames[0]?.power).toBe(Power.Wild)
         // On the player's next turn she may be.
         let later = act(game, drawn, { type: ActionType.Pass })
         later = act(game, later, { type: ActionType.Pass })
