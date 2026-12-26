@@ -12,6 +12,8 @@
         PowerCoin,
         PromptPanel
     } from '@tabletop/card-territory-ui'
+    import RestrictionIcon from './RestrictionIcon.svelte'
+    import { restrictionsOn } from '$lib/model/names.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { powerCoin } from '$lib/board/cardFaces.js'
     import { howPrompt, promptsFor } from '$lib/model/powerPrompts.js'
@@ -168,6 +170,7 @@
         >
     {:else if frame}
         {@const coin = session.usingWildPair ? 'any' : powerCoin(frame.power)}
+        {@const limits = restrictionsOn(frame.power)}
         {@const asks = promptsFor(
             frame.power,
             !session.targetFirst,
@@ -181,6 +184,13 @@
                     ><PowerCoin kind={coin} /></svg
                 >{/if}
             {#if frame.copied !== undefined}as {cardName(frame.copied)}:{/if}
+            <!-- What the power asks of the minion using it; on a phone, where they would wrap the
+                 prompt, only as the reason it can do nothing. -->
+            {#if limits.length > 0}<span
+                    class="limits"
+                    class:reason={session.choices.length === 0 && !session.canTurnOver}
+                    >{#each limits as kind (kind)}<RestrictionIcon {kind} size={17} />{/each}</span
+                >{/if}
             <!-- While a choice made is sent and plays out, and taps go unheard, only the power's
                  name: its prompt and choices would flash up and go again. -->
             {#if !session.choosing}
@@ -270,6 +280,22 @@
 </PromptPanel>
 
 <style>
+    /* Quieter than the coin and the prompt they stand between. */
+    .limits {
+        display: inline-flex;
+        align-items: flex-end;
+        gap: 4px;
+        margin: 0 3px;
+        vertical-align: -0.2em;
+        opacity: 0.72;
+    }
+
+    @media (max-width: 639px) {
+        .limits:not(.reason) {
+            display: none;
+        }
+    }
+
     /* A button of cards face down: as tall as one of words, the cards within its padding. */
     .fanned {
         display: inline-flex;

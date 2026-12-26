@@ -67,27 +67,40 @@ export function powerDoes(power: Power): string {
     return name.slice(name.indexOf(': ') + 2)
 }
 
-// The rulebook's restriction icons, as sentences.
-const RESTRICTION_NAMES: readonly (readonly [keyof Restrictions, string])[] = [
-    ['upright', 'Only an upright pyramid may use it.'],
-    ['lying', 'Only a pyramid lying down may use it.'],
-    ['onCard', 'Only a pyramid on a card, not in the wasteland, may use it.'],
-    ['population', 'It must keep to the limit of three pyramids in a space.'],
-    ['handLimit', 'It cannot take your hand past six cards.'],
-    ['standUp', 'The pyramid that used it stands up when the turn ends.']
+// The rulebook's restriction icons, in its order, as sentences.
+const RESTRICTION_NAMES: Record<keyof Restrictions, string> = {
+    upright: 'Only an upright pyramid may use it.',
+    lying: 'Only a pyramid lying down may use it.',
+    onCard: 'Only a pyramid on a card, not in the wasteland, may use it.',
+    population: 'It must keep to the limit of three pyramids in a space.',
+    handLimit: 'It cannot take your hand past six cards.',
+    standUp: 'The pyramid that used it stands up when the turn ends.'
+}
+
+export const RESTRICTIONS: readonly (keyof Restrictions)[] = [
+    'upright',
+    'lying',
+    'onCard',
+    'population',
+    'handLimit',
+    'standUp'
 ]
 
-// A power's restrictions, in words.
-export function restrictionWords(power: Power): string[] {
+// The restrictions a power has.
+export function restrictionsOn(power: Power): (keyof Restrictions)[] {
     const limits = restrictionsOf(power)
-    return RESTRICTION_NAMES.filter(([key]) => limits[key]).map(([, name]) => name)
+    return RESTRICTIONS.filter((kind) => limits[kind])
+}
+
+export function restrictionWords(kinds: readonly (keyof Restrictions)[]): string[] {
+    return kinds.map((kind) => RESTRICTION_NAMES[kind])
 }
 
 // What a card does, and its restrictions, for its tooltip: as on the board, and, for royalty,
 // wild from the hand.
 export function cardSummary(cardId: number): string {
     const power = cardPower(cardId)
-    const rules = restrictionWords(power)
+    const rules = restrictionWords(restrictionsOn(power))
     const wild = isRoyalty(cardId) ? ' (wild when played from the hand)' : ''
     return [`${cardName(cardId)} — ${powerName(power)}${wild}.`, ...rules].join(' ')
 }
