@@ -205,13 +205,17 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
         }
         case UseKind.GrowTerritory: {
             const territory = territoryAt(scene.to, use)
-            if (!territory) return { charges: chargesIn(PowerKind.Disc) }
+            const minion = use.minionIds.flatMap((id) => before.get(id) ?? [])[0]
+            if (!territory || !minion) return { charges: chargesIn(PowerKind.Disc) }
             return {
                 effect: {
                     kind: 'pentacle',
                     at: centreOf(territory),
                     outline: card(territory),
                     height: 40,
+                    from: tip(minion),
+                    replaces: true,
+                    stood: scene.from.board.countAt(territory) > 0,
                     when: FLY
                 },
                 charges: chargesIn(PowerKind.Disc),
