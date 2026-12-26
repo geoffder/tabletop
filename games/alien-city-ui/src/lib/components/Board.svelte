@@ -19,7 +19,7 @@
         capShadowLook,
         domeLook,
         emblemLook,
-        medallionLook,
+        coverLook,
         FACE_LOOK,
         frameLook,
         shadowLook,
@@ -43,6 +43,9 @@
 
     const session = getGameSession()
     const animator = new BoardAnimator(session)
+    const uid = $props.id()
+    const ORIGIN: Point = { x: 0, y: 0 }
+    const pavingClip = `fresh-paving-${uid}`
 
     const view = $derived(boardView(session.flatBoard))
     const emblems: Emblems = $derived(session.looneyEmblems ? 'looney' : 'suits')
@@ -96,7 +99,7 @@
 
     // The city as the board weighs it: with the build being weighed, if any.
     const weighed = $derived(session.preview?.board ?? board)
-    const values = $derived(session.preview?.values ?? session.values)
+    const values = $derived(session.preview?.values ?? animator.values)
     const changed = $derived(
         new Map((session.preview?.changes ?? []).map((change) => [change.towerId, change]))
     )
@@ -232,6 +235,15 @@
     {/if}
 {/snippet}
 
+<!-- A value's change beside its badge, about the badge's middle. -->
+{#snippet deltaChip(before: number, after: number)}
+    {@const delta = changeText(before, after)}
+    <g class="delta" class:loss={after < before}>
+        <rect x="6" y="-13" width={delta.length * 5.2 + 4} height="9" rx="4.5"></rect>
+        {@render badgeText(delta, { x: 8 + (delta.length * 5.2) / 2, y: -8.5 }, 7, 'delta-text')}
+    </g>
+{/snippet}
+
 {#snippet badgeText(text: string, at: Point, size: number, className: string)}
     <!-- Set ten times larger inside scale(0.1): small text is snapped to whole pixels on a
          phone, and centred on the alphabetic baseline, as WebKit mis-scales a central one. -->
@@ -299,7 +311,7 @@
             {/each}
             <!-- The streets lie on the tiles and their emblems, squashed with the board's plane:
                  the ghost roads, then the locked streets' shadow, kerb, surface, crown and lane
-                 dashes, and the medallions on their plazas, drawn unsquashed. -->
+                 dashes, and the emblems' covers on their plazas, drawn unsquashed. -->
             {#if lockedStreets || plannedStreets}
                 {#snippet paving(plan: StreetPlan)}
                     {#each ROAD_LAYERS as layer (layer.kind)}
@@ -316,7 +328,7 @@
                             {@const guild = iconGuilds.get(lot)}
                             {#if guild !== undefined}
                                 <g transform="translate({round(at.x)} {round(at.y)})">
-                                    <LookImage look={medallionLook(emblems, guild, view)} />
+                                    <LookImage look={coverLook(emblems, guild, view)} />
                                 </g>
                             {/if}
                         {/each}
@@ -331,7 +343,13 @@
                         {@render paving(lockedStreets)}
                     {/if}
                     {#if freshStreets}
-                        <g {@attach animator.paving}>{@render paving(freshStreets)}</g>
+                        <!-- Laid outward from the lot just built, as far as its reach. -->
+                        <clipPath id={pavingClip}>
+                            <circle r="0" {@attach animator.pavingReach}></circle>
+                        </clipPath>
+                        <g clip-path="url(#{pavingClip})" {@attach animator.paving}>
+                            {@render paving(freshStreets)}
+                        </g>
                     {/if}
                 </g>
             {/if}
@@ -411,33 +429,34 @@
                     {@const at = badgeAt(value.lot, isCapped)}
                     {@const focused = explained?.towerId === towerId}
                     {#if session.showValues || change || focused}
-                        <g
-                            class="badge"
-                            class:white={value.cap === 'white'}
-                            class:black={value.cap === 'black'}
-                            class:changed={change !== undefined}
-                            class:focused
-                        >
-                            <circle cx={round(at.x)} cy={round(at.y)} r="7.5"></circle>
-                            {@render badgeText(`${value.points}`, at, 9, 'badge-text')}
-                            {#if change && change.before !== undefined}
-                                {@const delta = changeText(change.before, change.after)}
-                                <g class="delta" class:loss={change.after < change.before}>
-                                    <rect
-                                        x={round(at.x + 6)}
-                                        y={round(at.y - 13)}
-                                        width={delta.length * 5.2 + 4}
-                                        height="9"
-                                        rx="4.5"
-                                    ></rect>
-                                    {@render badgeText(
-                                        delta,
-                                        { x: at.x + 8 + (delta.length * 5.2) / 2, y: at.y - 8.5 },
-                                        7,
-                                        'delta-text'
-                                    )}
-                                </g>
-                            {/if}
+                        <g transform="translate({round(at.x)} {round(at.y)})">
+                            <g
+                                class="badge"
+                                class:white={value.cap === 'white'}
+                                class:black={value.cap === 'black'}
+                                class:changed={change !== undefined}
+                                class:focused
+                                {@attach animator.badge(towerId)}
+                            >
+                                <circle r="7.5"></circle>
+                                {@render badgeText(`${value.points}`, ORIGIN, 9, 'badge-text')}
+                                {#if change && change.before !== undefined}
+                                    {@render deltaChip(change.before, change.after)}
+                                {/if}
+                            </g>
+                        </g>
+                    {/if}
+                {/each}
+            {/if}
+            <!-- What a build just did to each tower's value, rising off its badge as it lands. -->
+            {#if session.showValues}
+                {#each animator.rising as change (change.towerId)}
+                    {@const at = badgeAt(change.lot, values.get(change.towerId)?.cap !== undefined)}
+                    {#if change.before !== undefined}
+                        <g transform="translate({round(at.x)} {round(at.y)})">
+                            <g {@attach animator.riser(change.towerId)}>
+                                {@render deltaChip(change.before, change.after)}
+                            </g>
                         </g>
                     {/if}
                 {/each}

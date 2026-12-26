@@ -10,10 +10,13 @@
     } from '@tabletop/alien-city'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import PieceIcon from './PieceIcon.svelte'
+    import { ScoresheetAnimator } from '$lib/animators/scoresheetAnimator.svelte.js'
+    import { bonusKey, towerKey } from '$lib/animators/finalTally.js'
 
     let { playerState }: { playerState: HydratedAlienCityPlayerState } = $props()
 
     const session = getGameSession()
+    const sheet = new ScoresheetAnimator(session, () => playerState.playerId)
 
     const isActive = $derived(
         session.gameState.result === undefined &&
@@ -24,8 +27,8 @@
             session.gameState.winningPlayerIds.includes(playerState.playerId)
     )
     const side = $derived(session.sideOf(playerState.playerId))
-    const board = $derived(session.gameState.board)
-    const score = $derived(session.gameState.scoreOf(playerState.playerId))
+    const board = $derived(sheet.board)
+    const score = $derived(sheet.score)
     const capsLeft = $derived(session.gameState.unusedCaps(playerState.playerId).length)
     const unbuilt = $derived(session.gameState.unbuilt(playerState.playerId))
     const leftOf = (kind: StructureKind, guild: string) =>
@@ -61,7 +64,16 @@
         <span class="name truncate">{session.getPlayerName(playerState.playerId)}</span>
         {#if isWinner}<span class="badge">Winner</span>{/if}
         <span class="sr-only">{spoken}</span>
-        <span class="total" aria-hidden="true">{score.total}<span class="unit">pts</span></span>
+        <span class="total" aria-hidden="true" {@attach sheet.attach}>
+            <span class="count" {@attach sheet.totalAt}>{sheet.counted ?? score.total}</span><span
+                class="unit">pts</span
+            >
+            {#if sheet.change !== undefined}
+                <span class="rise" class:loss={sheet.change < 0} {@attach sheet.changeAt}
+                    >{sheet.change > 0 ? '+' : '−'}{Math.abs(sheet.change)}</span
+                >
+            {/if}
+        </span>
     </div>
 
     <div class="sheet" aria-hidden="true">
@@ -80,6 +92,7 @@
                 <div
                     class="row"
                     class:focus={session.focusTower === tower.towerId}
+                    class:counting={sheet.counting === towerKey(tower.towerId)}
                     role="presentation"
                     onpointerenter={(event) => point(event, tower.towerId)}
                     onpointerleave={(event) => point(event, undefined)}
@@ -97,10 +110,11 @@
             {#if score.bonuses.length > 0}
                 <span class="label section">green bonus · 10 − 2 × distance</span>
             {/if}
-            {#each score.bonuses as bonus (`${bonus.greenId}-${bonus.towerIds.join()}`)}
+            {#each score.bonuses as bonus (bonusKey(bonus))}
                 <div
                     class="row"
                     class:focus={session.focusTower === bonus.greenId}
+                    class:counting={sheet.counting === bonusKey(bonus)}
                     role="presentation"
                     onpointerenter={(event) => point(event, bonus.greenId)}
                     onpointerleave={(event) => point(event, undefined)}
@@ -200,6 +214,35 @@
         line-height: 1;
     }
 
+    .total {
+        position: relative;
+    }
+
+    .count {
+        display: inline-block;
+        transform-origin: 50% 60%;
+    }
+
+    /* The change a move made, rising off the total as it lands. */
+    .rise {
+        position: absolute;
+        right: 0;
+        bottom: 100%;
+        padding: 1px 5px;
+        border-radius: 999px;
+        background: var(--ac-gain);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.2;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .rise.loss {
+        background: var(--ac-loss);
+    }
+
     .unit {
         margin-left: 2px;
         font-size: 11px;
@@ -224,6 +267,12 @@
         min-height: 30px;
         padding: 0 4px;
         border-radius: 6px;
+    }
+
+    /* The row being counted as the finished city is scored. */
+    .row.counting {
+        background: rgb(47 191 98 / 0.26);
+        box-shadow: inset 0 0 0 1px rgb(31 140 70 / 0.5);
     }
 
     .row.focus {

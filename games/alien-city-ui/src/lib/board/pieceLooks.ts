@@ -82,7 +82,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 703,
         sheetY: 599
     },
-    'medallion-suits-red': {
+    'cover-suits-red': {
         x: -32.6,
         y: -24.258300524425838,
         width: 65,
@@ -98,7 +98,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 797,
         sheetY: 599
     },
-    'medallion-suits-blue': {
+    'cover-suits-blue': {
         x: -32.6,
         y: -24.258300524425838,
         width: 65,
@@ -114,7 +114,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 1029,
         sheetY: 599
     },
-    'medallion-suits-green': {
+    'cover-suits-green': {
         x: -32.6,
         y: -24.258300524425838,
         width: 65,
@@ -130,7 +130,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 885,
         sheetY: 599
     },
-    'medallion-suits-black': {
+    'cover-suits-black': {
         x: -32.6,
         y: -24.258300524425838,
         width: 65,
@@ -146,7 +146,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 970,
         sheetY: 599
     },
-    'medallion-looney-red': {
+    'cover-looney-red': {
         x: -32.6,
         y: -24.258300524425838,
         width: 65,
@@ -162,7 +162,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 1121,
         sheetY: 599
     },
-    'medallion-looney-blue': {
+    'cover-looney-blue': {
         x: -32.6,
         y: -24.258300524425838,
         width: 65,
@@ -178,7 +178,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 1202,
         sheetY: 599
     },
-    'medallion-looney-green': {
+    'cover-looney-green': {
         x: -32.6,
         y: -24.258300524425838,
         width: 65,
@@ -194,7 +194,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 1902,
         sheetY: 599
     },
-    'medallion-looney-black': {
+    'cover-looney-black': {
         x: -32.6,
         y: -24.258300524425838,
         width: 65,
@@ -259,25 +259,11 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetY: 6
     },
     'emblem-suits-red-flat': { x: -41, y: -41, width: 82, height: 82, sheetX: 1260, sheetY: 473 },
-    'medallion-suits-red-flat': {
-        x: -32.6,
-        y: -32.6,
-        width: 65,
-        height: 65,
-        sheetX: 6,
-        sheetY: 599
-    },
+    'cover-suits-red-flat': { x: -32.6, y: -32.6, width: 65, height: 65, sheetX: 6, sheetY: 599 },
     'emblem-suits-blue-flat': { x: -38, y: -41, width: 76, height: 78, sheetX: 1354, sheetY: 473 },
-    'medallion-suits-blue-flat': {
-        x: -32.6,
-        y: -32.6,
-        width: 65,
-        height: 65,
-        sheetX: 83,
-        sheetY: 599
-    },
+    'cover-suits-blue-flat': { x: -32.6, y: -32.6, width: 65, height: 65, sheetX: 83, sheetY: 599 },
     'emblem-suits-green-flat': { x: -40, y: -40, width: 80, height: 71, sheetX: 1758, sheetY: 473 },
-    'medallion-suits-green-flat': {
+    'cover-suits-green-flat': {
         x: -32.6,
         y: -32.6,
         width: 65,
@@ -286,7 +272,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetY: 599
     },
     'emblem-suits-black-flat': { x: -40, y: -36, width: 73, height: 75, sheetX: 1442, sheetY: 473 },
-    'medallion-suits-black-flat': {
+    'cover-suits-black-flat': {
         x: -32.6,
         y: -32.6,
         width: 65,
@@ -302,7 +288,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 1527,
         sheetY: 473
     },
-    'medallion-looney-red-flat': {
+    'cover-looney-red-flat': {
         x: -32.6,
         y: -32.6,
         width: 65,
@@ -318,7 +304,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 1850,
         sheetY: 473
     },
-    'medallion-looney-blue-flat': {
+    'cover-looney-blue-flat': {
         x: -32.6,
         y: -32.6,
         width: 65,
@@ -334,7 +320,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 1931,
         sheetY: 473
     },
-    'medallion-looney-green-flat': {
+    'cover-looney-green-flat': {
         x: -32.6,
         y: -32.6,
         width: 65,
@@ -350,7 +336,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 622,
         sheetY: 599
     },
-    'medallion-looney-black-flat': {
+    'cover-looney-black-flat': {
         x: -32.6,
         y: -32.6,
         width: 65,

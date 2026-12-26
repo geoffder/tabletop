@@ -109,6 +109,23 @@ export function noise3(seed: number): (x: number, y: number, z: number) => numbe
 }
 
 // Several octaves of a noise, each twice as fine and half as strong, in [0, 1).
+// Value noise repeating every `period` units each way, so a picture of it tiles seamlessly.
+export function periodicNoise2(seed: number, period: number): (x: number, y: number) => number {
+    const at = (x: number, y: number) =>
+        hash(seed, ((x % period) + period) % period, ((y % period) + period) % period)
+    return (x, y) => {
+        const xi = Math.floor(x)
+        const yi = Math.floor(y)
+        const u = fade(x - xi)
+        const v = fade(y - yi)
+        const a = at(xi, yi)
+        const b = at(xi + 1, yi)
+        const c = at(xi, yi + 1)
+        const d = at(xi + 1, yi + 1)
+        return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+    }
+}
+
 export function fractal2(base: (x: number, y: number) => number, octaves: number) {
     return (x: number, y: number) => {
         let sum = 0

@@ -21,6 +21,7 @@ import {
     linear,
     mix,
     noise2,
+    periodicNoise2,
     rasterOf,
     scale,
     smoothstep,
@@ -29,32 +30,14 @@ import {
 } from './noise.js'
 import { renderSurface, type Surface } from './heightfield.js'
 import { polygonDistance, suitDistance, type Suit } from './suits.js'
-import type { Emblems } from '../looks.js'
-import { COVER, PAVED, SMALL_EMBLEM, STYLE, THEME, TINT } from '../prototype.js'
+import { TABLE_SIZE, type Emblems } from '../looks.js'
 
-const RETRO_GROUND: Record<Guild, { glaze: Rgb; deep: Rgb }> = {
-    [Guild.Red]: { glaze: linear('#f4977c'), deep: linear('#d8694f') },
-    [Guild.Blue]: { glaze: linear('#7fd3cf'), deep: linear('#45a9ab') },
-    [Guild.Green]: { glaze: linear('#c3df86'), deep: linear('#93b85a') },
-    [Guild.Black]: { glaze: linear('#c9c0b0'), deep: linear('#9a9080') }
-}
-
-// PROTOTYPE: what each guild's pads glow at night.
-const GLOW: Record<Guild, Rgb> = {
-    [Guild.Red]: linear('#ff5a3c'),
-    [Guild.Blue]: linear('#3fa8ff'),
-    [Guild.Green]: linear('#3cff8a'),
-    [Guild.Black]: linear('#c69bff')
-}
-
-const PALE_GROUND: Record<Guild, { glaze: Rgb; deep: Rgb }> = {
+export const GROUND: Record<Guild, { glaze: Rgb; deep: Rgb }> = {
     [Guild.Red]: { glaze: linear('#e3a18e'), deep: linear('#c27a67') },
     [Guild.Blue]: { glaze: linear('#9ebde0'), deep: linear('#7697bd') },
     [Guild.Green]: { glaze: linear('#a6d4a2'), deep: linear('#7fae7c') },
     [Guild.Black]: { glaze: linear('#aeadab'), deep: linear('#87868a') }
 }
-
-export const GROUND = THEME === 'retro' ? RETRO_GROUND : PALE_GROUND
 
 export const EMBLEM: Record<Guild, Rgb> = {
     [Guild.Red]: linear('#d4231c'),
@@ -72,61 +55,44 @@ const GROUT = linear('#2c2f36')
 const mottle = fractal2(noise2(5), 4)
 const speck = fractal2(noise2(29), 2)
 
-// How high the glaze stands at a point of the table: each tile a plate whose edges round down to
-// a deep seam against the next tile, its four lots parted by a fine groove, each lot a paver
-// swelling gently towards its middle.
+// How high the glaze stands at a point of the table: each tile a plate whose corners are rounded
+// and whose edges round down to a deep seam against the next tile, its four lots parted by
+// narrow steep-walled joints deep enough to fill with grout. Round each lot's middle stands a
+// raised ring, and within it the glaze sinks into a shallow well.
 const TILE_BEVEL = 0.075
 const TILE_DROP = 0.05
-const LOT_GROOVE = 0.022
-const LOT_DEPTH = 0.014
-const PILLOW = 0.012
-const PILLOW_REACH = 0.32
+const TILE_CORNER = 0.1
+const JOINT = 0.03
+const JOINT_DEPTH = 0.034
+const RING_WIDTH = 0.03
+const RING_RISE = 0.012
+const RING_RADIUS = 0.34 - RING_WIDTH / 2
+const WELL_DEPTH = 0.008
+const WELL_WALL = 0.05
 
 const wrap = (value: number, period: number) => ((value % period) + period) % period
-
-// A plot ring standing round each lot's middle, as wide as the medallion's bezel.
-const RING_WIDTH = STYLE.ring?.width ?? 0.022
-const RING_RISE = STYLE.ring?.rise ?? 0.008
-const DISH = STYLE.dish ?? 0
-const DISH_WALL = 0.05
-const RING_RADIUS = STYLE.medallion - RING_WIDTH / 2
 
 function fromLotMiddle(x: number, y: number): number {
     return Math.hypot(wrap(x, 1) - 0.5, wrap(y, 1) - 0.5)
 }
-// Crisp joints between lots: a narrow groove with steep walls, deep enough to fill with grout.
-const CRISP_GROOVE = 0.03
-const CRISP_DEPTH = 0.034
 
 export function groundHeight(x: number, y: number): number {
     const u = wrap(x, 2)
     const v = wrap(y, 2)
-    // Rounded at the tile's corners.
-    const corner = STYLE.corner ?? 0
     const du = Math.min(u, 2 - u)
     const dv = Math.min(v, 2 - v)
     const toTileEdge =
-        du < corner && dv < corner
-            ? corner - Math.hypot(corner - du, corner - dv)
+        du < TILE_CORNER && dv < TILE_CORNER
+            ? TILE_CORNER - Math.hypot(TILE_CORNER - du, TILE_CORNER - dv)
             : Math.min(du, dv)
     const bevel = -TILE_DROP * (1 - smoothstep(0, TILE_BEVEL, toTileEdge)) ** 2
     const toLotEdge = Math.min(Math.abs(u - 1), Math.abs(v - 1))
-    const lx = wrap(x, 1)
-    const ly = wrap(y, 1)
-    const inLot = Math.min(lx, ly, 1 - lx, 1 - ly)
-    const crisp = STYLE.lines === 'crisp'
-    const groove = crisp
-        ? -CRISP_DEPTH * (1 - smoothstep(CRISP_GROOVE * 0.6, CRISP_GROOVE, toLotEdge))
-        : -LOT_DEPTH * (1 - smoothstep(0, LOT_GROOVE, toLotEdge))
-    const pillow = crisp ? 0 : PILLOW * smoothstep(0, PILLOW_REACH, inLot) ** 1.5
-    const r = Math.hypot(lx - 0.5, ly - 0.5)
-    const fromRing = Math.abs(r - RING_RADIUS)
-    const ring = STYLE.rings
-        ? RING_RISE * Math.sqrt(Math.max(0, 1 - (fromRing / (RING_WIDTH / 2)) ** 2))
-        : 0
+    const joint = -JOINT_DEPTH * (1 - smoothstep(JOINT * 0.6, JOINT, toLotEdge))
+    const r = fromLotMiddle(x, y)
+    const ring = RING_RISE * Math.sqrt(Math.max(0, 1 - ((r - RING_RADIUS) / (RING_WIDTH / 2)) ** 2))
     const inner = RING_RADIUS - RING_WIDTH / 2
-    const dish = -DISH * (1 - smoothstep(inner - DISH_WALL, inner, r))
-    return Math.min(bevel, groove) + pillow + Math.max(ring, dish)
+    const well = -WELL_DEPTH * (1 - smoothstep(inner - WELL_WALL, inner, r))
+    return Math.min(bevel, joint) + Math.max(ring, well)
 }
 
 export function sunlight(normal: Vec3, shadow = 1): Rgb {
@@ -140,63 +106,26 @@ export function sunlight(normal: Vec3, shadow = 1): Rgb {
 }
 
 // The glaze's own colour at a point of the table, mottled and flecked, darker down a bevel and
-// down into the dark grout between tiles.
+// down into the dark grout between tiles. It pools deep in each lot's well, deepest against the
+// ring's foot, and thins pale over the ring's crest.
+const WELL_POOL = 0.3
+const RING_FOOT_POOL = 0.3
+const RING_THIN = 0.45
+
 export function glazeAt(guild: Guild, x: number, y: number, depth: number): Rgb {
     const { glaze, deep } = GROUND[guild]
     const m = mottle(x * 7.3, y * 7.3)
     const flecks = smoothstep(0.66, 0.72, speck(x * 31, y * 31)) * 0.18
     const sunk = Math.max(0, depth)
     let color = mix(glaze, deep, clamp(0.12 + (m - 0.5) * 0.22 + sunk * 9 + flecks))
-    if (STYLE.glaze && STYLE.rings) {
-        // Pooled deep against the ring's inner foot, thinned pale over its crest.
-        const r = fromLotMiddle(x, y)
-        const inside = RING_RADIUS - RING_WIDTH / 2 - r
-        const pool = inside > 0 ? (1 - smoothstep(0, 0.045, inside)) ** 2 : 0
-        const crest = clamp(1 - Math.abs(r - RING_RADIUS) / (RING_WIDTH / 2)) ** 2
-        color = mix(color, deep, pool * STYLE.glaze.pool)
-        const well = STYLE.well ?? 0
-        const within = smoothstep(-0.004, 0.004, inside)
-        color =
-            well > 0
-                ? mix(color, deep, within * well)
-                : mix(color, [0.9, 0.88, 0.84], within * -well)
-        color = mix(color, [0.92, 0.9, 0.86], crest * STYLE.glaze.thin)
-    }
-    const grout =
-        STYLE.lines === 'crisp' ? smoothstep(0.012, 0.028, sunk) : smoothstep(0.022, 0.046, sunk)
-    if (THEME === 'night') color = nightGlaze(guild, color, x, y)
-    if (THEME === 'alien') color = opal(color, x, y, sunk)
-    return mix(color, THEME === 'night' ? scale(GROUT, 0.6) : GROUT, grout)
-}
-
-// PROTOTYPE themes. At night the glaze is dark, and each lot's pad glows in its guild's light:
-// brightest along the ring, a soft wash over the well.
-function nightGlaze(guild: Guild, color: Rgb, x: number, y: number): Rgb {
-    const dark = scale(color, 0.17)
     const r = fromLotMiddle(x, y)
-    const ring = Math.exp(-(((r - RING_RADIUS) / (RING_WIDTH * 0.7)) ** 2))
-    const halo = Math.exp(-(((r - RING_RADIUS) / 0.07) ** 2)) * 0.22
-    const well = r < RING_RADIUS ? 0.05 + 0.06 * (r / RING_RADIUS) ** 4 : 0
-    const glow = GLOW[guild]
-    const k = ring * 0.95 + halo + well
-    return [dark[0] + glow[0] * k, dark[1] + glow[1] * k, dark[2] + glow[2] * k]
-}
-
-const swirl = fractal2(noise2(47), 3)
-
-// Mother-of-pearl: the glaze paled, with a play of colour drifting across it and turning faster
-// down the bevels and round the rings.
-function opal(color: Rgb, x: number, y: number, sunk: number): Rgb {
-    const r = fromLotMiddle(x, y)
-    const phase =
-        swirl(x * 1.6, y * 1.6) * 5 + Math.exp(-(((r - RING_RADIUS) / 0.05) ** 2)) * 1.4 + sunk * 40
-    const film: Rgb = [
-        0.5 + 0.5 * Math.cos(phase),
-        0.5 + 0.5 * Math.cos(phase - 2.1),
-        0.5 + 0.5 * Math.cos(phase - 4.2)
-    ]
-    const pearl = mix(color, [0.86, 0.86, 0.9], 0.12)
-    return mix(pearl, [film[0] * 0.9, film[1] * 0.9, film[2] * 0.95], 0.13)
+    const inside = RING_RADIUS - RING_WIDTH / 2 - r
+    const foot = inside > 0 ? (1 - smoothstep(0, 0.045, inside)) ** 2 : 0
+    const crest = clamp(1 - Math.abs(r - RING_RADIUS) / (RING_WIDTH / 2)) ** 2
+    color = mix(color, deep, foot * RING_FOOT_POOL)
+    color = mix(color, deep, smoothstep(-0.004, 0.004, inside) * WELL_POOL)
+    color = mix(color, [0.92, 0.9, 0.86], crest * RING_THIN)
+    return mix(color, GROUT, smoothstep(0.012, 0.028, sunk))
 }
 
 // A glossy glaze's sheen towards the viewer.
@@ -208,10 +137,7 @@ function sheen(view: BoardView, normal: Vec3): number {
     ]
     const length = Math.hypot(h[0], h[1], h[2])
     const nh = (normal[0] * h[0] + normal[1] * h[1] + normal[2] * h[2]) / length
-    return (
-        Math.max(0, nh) ** 60 * 0.18 * (STYLE.gloss ?? 1) +
-        Math.max(0, nh) ** 12 * 0.025 * ((STYLE.gloss ?? 1) - 1)
-    )
+    return Math.max(0, nh) ** 60 * 0.4 + Math.max(0, nh) ** 12 * 0.03
 }
 
 export function lightGlaze(view: BoardView, color: Rgb, normal: Vec3, shadow = 1): Rgb {
@@ -303,76 +229,16 @@ function enamelAt(emblems: Emblems, guild: Guild, x: number): Rgb {
     return EMBLEM[guild]
 }
 
-// Each emblem is enamelled into its lot's glaze, and, once a locked street paves the lot over,
-// on a porcelain medallion set into the paving in a bezel of bright steel: the bezel rounded
-// proud of the road, the porcelain domed a little within it, the enamel proud of that.
-export const MEDALLION = STYLE.medallion
-const BEZEL = 0.03
-const BEZEL_RISE = 0.016
-const PORCELAIN_RISE = 0.008
-const ENAMEL_RISE = 0.006
-const ENAMEL_ROUND = 0.014
-
-const PORCELAIN = linear('#efe9dc')
-const STEEL = linear('#8c94a1')
 const STEEL_DARK = linear('#3e444e')
 
-function medallionHeight(emblems: Emblems, guild: Guild, x: number, y: number): number | undefined {
-    const r = Math.hypot(x, y)
-    if (r > MEDALLION + 0.003) return undefined
-    const field = MEDALLION - BEZEL
-    if (r > field) {
-        const across = (r - field) / BEZEL
-        return BEZEL_RISE * Math.sqrt(Math.max(0, 1 - (2 * across - 1) ** 2))
-    }
-    const dome = PORCELAIN_RISE * (1 - (r / field) ** 2) * 0.4 + PORCELAIN_RISE * 0.6
-    const d = emblemDistance(emblems, guild, { x, y })
-    const enamel = d > 0 ? 0 : ENAMEL_RISE * Math.sqrt(1 - (1 - clamp(-d / ENAMEL_ROUND)) ** 2)
-    return dome + enamel
-}
-
-function medallionSurface(view: BoardView, emblems: Emblems, guild: Guild): Surface {
-    return {
-        top: BEZEL_RISE + 0.004,
-        height: (x, y) => medallionHeight(emblems, guild, x, y),
-        shade: ([x, y], normal) => {
-            const r = Math.hypot(x, y)
-            const cover = clamp((MEDALLION + 0.003 - r) / 0.006)
-            if (r > MEDALLION - BEZEL) {
-                const tilt = 1 - normal[2]
-                const metal = mix(STEEL, STEEL_DARK, clamp(tilt * 6 - 0.2))
-                const light = sunlight(normal)
-                const h: Vec3 = [
-                    LIGHT[0] + view.toViewer[0],
-                    LIGHT[1] + view.toViewer[1],
-                    LIGHT[2] + view.toViewer[2]
-                ]
-                const hl = Math.hypot(h[0], h[1], h[2])
-                const nh = Math.max(
-                    0,
-                    (normal[0] * h[0] + normal[1] * h[1] + normal[2] * h[2]) / hl
-                )
-                const shine = nh ** 40 * 0.6 + nh ** 6 * 0.08
-                return [
-                    [
-                        metal[0] * light[0] + shine,
-                        metal[1] * light[1] + shine,
-                        metal[2] * light[2] + shine
-                    ],
-                    cover
-                ]
-            }
-            const d = emblemDistance(emblems, guild, { x, y })
-            const inEnamel = clamp(-d / 0.003 + 0.5)
-            const enamel = enamelAt(emblems, guild, x)
-            return [lightGlaze(view, mix(PORCELAIN, enamel, inEnamel), normal), 1]
-        }
-    }
-}
-
-// PROTOTYPE: the quieter emblems of a paved lot.
+// Once a locked street paves an icon lot over, its emblem shows on a cast-iron cover set in the
+// road, little wider than it: a rounded rim of dark iron, the field within enamelled in the
+// guild's colour, the emblem standing proud of it in bright iron. In lots, the cover's radius and
+// the emblem's reach on it.
+const COVER = 0.2
+const COVER_EMBLEM = 0.135
 const IRON = linear('#4b515c')
-const IRON_RAISED = linear('#79808c')
+const BRIGHT_IRON = linear('#aeb4bf')
 const COVER_RIM = 0.024
 const COVER_RIM_RISE = 0.01
 const COVER_FIELD = 0.003
@@ -394,7 +260,7 @@ function metalShade(view: BoardView, color: Rgb, normal: Vec3, gloss: number): R
 }
 
 function coverSurface(view: BoardView, emblems: Emblems, guild: Guild): Surface {
-    const reach = SMALL_EMBLEM.cover
+    const reach = COVER_EMBLEM
     return {
         top: COVER_RIM_RISE + 0.004,
         height: (x, y) => {
@@ -413,121 +279,32 @@ function coverSurface(view: BoardView, emblems: Emblems, guild: Guild): Surface 
             const r = Math.hypot(x, y)
             const cover = clamp((COVER + 0.003 - r) / 0.006)
             if (r > COVER - COVER_RIM) return [metalShade(view, IRON, normal, 0.7), cover]
+            // The cover's field enamelled in the guild's colour, the emblem bright iron.
             const d = emblemDistance(emblems, guild, { x, y }, reach)
             const raised = clamp(-d / 0.003 + 0.5)
-            if (TINT === 'emblem') {
-                // Enamel filling the emblem, a bright keyline of iron round it.
-                const keyline = clamp(1 - Math.abs(d + 0.002) / 0.006)
-                const field = metalShade(view, mix(IRON, IRON_RAISED, keyline), normal, 0.5)
-                const enamel = lightGlaze(view, enamelAt(emblems, guild, x), normal)
-                return [mix(field, enamel, clamp(-d / 0.003 - 0.5)), cover]
-            }
-            if (TINT === 'field') {
-                // The cover's field enamelled in the guild's colour, the emblem bright iron.
-                const deepField = mix(EMBLEM[guild], [0, 0, 0], 0.15)
-                const field = lightGlaze(view, deepField, normal)
-                const iron = metalShade(view, linear('#aeb4bf'), normal, 0.8)
-                return [mix(field, iron, raised), cover]
-            }
-            const color = mix(IRON, mix(IRON_RAISED, EMBLEM[guild], 0.3), raised)
-            return [metalShade(view, color, normal, 0.3 + raised * 0.4), cover]
+            const field = lightGlaze(view, mix(EMBLEM[guild], [0, 0, 0], 0.15), normal)
+            return [mix(field, metalShade(view, BRIGHT_IRON, normal, 0.8), raised), cover]
         }
     }
 }
 
-const LANE_PAINT = linear('#f6e7b8')
-
-const PAINT_DISC = 0.155
-
-function paintSurface(view: BoardView, emblems: Emblems, guild: Guild): Surface {
-    if (TINT === 'field') {
-        // A disc of the guild's colour painted on the road, the emblem left in lane paint.
-        const reach = 0.105
-        return {
-            top: 0.002,
-            height: (x, y) => (Math.hypot(x, y) > PAINT_DISC + 0.003 ? undefined : 0.001),
-            shade: ([x, y], normal) => {
-                const d = emblemDistance(emblems, guild, { x, y }, reach)
-                const disc = clamp((PAINT_DISC - Math.hypot(x, y)) / 0.004 + 0.5)
-                const paint = mix(EMBLEM[guild], LANE_PAINT, guild === Guild.Black ? 0.12 : 0.05)
-                const color = mix(paint, LANE_PAINT, clamp(-d / 0.003 + 0.5))
-                return [lightGlaze(view, color, normal), 0.92 * disc]
-            }
-        }
-    }
-    if (TINT === 'emblem') {
-        // The emblem painted in the guild's colour, edged in lane paint.
-        const reach = SMALL_EMBLEM.paint
-        const edge = 0.012
-        return {
-            top: 0.002,
-            height: (x, y) =>
-                emblemDistance(emblems, guild, { x, y }, reach) > edge + 0.003 ? undefined : 0.001,
-            shade: ([x, y], normal) => {
-                const d = emblemDistance(emblems, guild, { x, y }, reach)
-                const inside = clamp(-d / 0.003 + 0.5)
-                const color = mix(
-                    LANE_PAINT,
-                    mix(enamelAt(emblems, guild, x), LANE_PAINT, 0.08),
-                    inside
-                )
-                return [lightGlaze(view, color, normal), 0.92 * clamp((edge - d) / 0.003 + 0.5)]
-            }
-        }
-    }
-    const reach = SMALL_EMBLEM.paint
-    return {
-        top: 0.002,
-        height: (x, y) =>
-            emblemDistance(emblems, guild, { x, y }, reach) > 0.003 ? undefined : 0.001,
-        shade: ([x, y], normal) => {
-            const d = emblemDistance(emblems, guild, { x, y }, reach)
-            const color = mix(LANE_PAINT, EMBLEM[guild], 0.45)
-            return [lightGlaze(view, color, normal), 0.8 * clamp(-d / 0.003 + 0.5)]
-        }
-    }
-}
-
-export function medallionRaster(
+export function coverRaster(
     view: BoardView,
     emblems: Emblems,
     guild: Guild,
     pixels: number
 ): Raster {
-    if (PAVED === 'cover' || PAVED === 'paint') {
-        const reach =
-            (PAVED === 'cover' ? COVER : Math.max(SMALL_EMBLEM.paint * 1.3, PAINT_DISC)) + 0.01
-        const rise = PAVED === 'cover' ? COVER_RIM_RISE : 0.002
-        const a = view.local([-reach, reach, 0])
-        const b = view.local([reach, -reach, 0])
-        const box: Box = {
-            x: a.x,
-            y: a.y - view.lift(rise),
-            width: b.x - a.x,
-            height: b.y - a.y + view.lift(rise)
-        }
-        const surface =
-            PAVED === 'cover'
-                ? coverSurface(view, emblems, guild)
-                : paintSurface(view, emblems, guild)
-        const raster = renderSurface(view, shiftedToOrigin(surface), box, pixels)
-        return { ...raster, anchorX: -box.x * pixels, anchorY: -box.y * pixels }
-    }
-    const reach = MEDALLION + 0.01
+    const reach = COVER + 0.01
     const a = view.local([-reach, reach, 0])
     const b = view.local([reach, -reach, 0])
     const box: Box = {
         x: a.x,
-        y: a.y - view.lift(BEZEL_RISE),
+        y: a.y - view.lift(COVER_RIM_RISE),
         width: b.x - a.x,
-        height: b.y - a.y + view.lift(BEZEL_RISE)
+        height: b.y - a.y + view.lift(COVER_RIM_RISE)
     }
-    const raster = renderSurface(
-        view,
-        shiftedToOrigin(medallionSurface(view, emblems, guild)),
-        box,
-        pixels
-    )
+    const surface = shiftedToOrigin(coverSurface(view, emblems, guild))
+    const raster = renderSurface(view, surface, box, pixels)
     return { ...raster, anchorX: -box.x * pixels, anchorY: -box.y * pixels }
 }
 
@@ -535,47 +312,18 @@ export function medallionRaster(
 const INLAY_RISE = 0.012
 const INLAY_ROUND = 0.018
 
-// PROTOTYPE: the retro board's starburst behind each emblem, eight long rays and eight short.
-const BURST: Point[] = Array.from({ length: 32 }, (_, index) => {
-    const angle = Math.PI / 2 + (index * Math.PI) / 16
-    const step = index % 4
-    const radius = step === 0 ? 0.31 : step === 2 ? 0.22 : 0.085
-    return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius }
-})
-const BURST_GOLD = linear('#f2c14e')
-
 function inlaySurface(view: BoardView, emblems: Emblems, guild: Guild): Surface {
-    const burst = (x: number, y: number) =>
-        THEME === 'retro' ? polygonDistance({ x, y }, BURST) : Infinity
     return {
         top: INLAY_RISE + 0.002,
         height: (x, y) => {
             const d = emblemDistance(emblems, guild, { x, y })
-            const b = burst(x, y)
-            if (d > 0.004 && b > 0.004) return undefined
-            if (d > 0.004) return 0.003
+            if (d > 0.004) return undefined
             return INLAY_RISE * Math.sqrt(1 - (1 - clamp(-d / INLAY_ROUND)) ** 2)
         },
         shade: ([x, y], normal) => {
-            let color = enamelAt(emblems, guild, x)
-            if (THEME === 'night') color = mix(GLOW[guild], [1, 1, 1], 0.12)
             const d = emblemDistance(emblems, guild, { x, y })
-            const inEmblem = clamp(-d / 0.004 + 0.5)
-            const b = burst(x, y)
-            const inBurst = clamp(-b / 0.004 + 0.5)
-            const lit = lightGlaze(view, mix(BURST_GOLD, color, inEmblem), normal)
-            if (THEME === 'night') {
-                // Lit from within, as a sign is.
-                return [
-                    [
-                        lit[0] * 0.3 + color[0] * 0.8,
-                        lit[1] * 0.3 + color[1] * 0.8,
-                        lit[2] * 0.3 + color[2] * 0.8
-                    ],
-                    inEmblem
-                ]
-            }
-            return [lit, Math.max(inEmblem, inBurst)]
+            const color = lightGlaze(view, enamelAt(emblems, guild, x), normal)
+            return [color, clamp(-d / 0.004 + 0.5)]
         }
     }
 }
@@ -586,7 +334,7 @@ export function emblemRaster(
     guild: Guild,
     pixels: number
 ): Raster {
-    const reach = THEME === 'retro' ? 0.32 : 1.2 * EMBLEM_REACH[emblems]
+    const reach = 1.2 * EMBLEM_REACH[emblems]
     const a = view.local([-reach, reach, 0])
     const b = view.local([reach, -reach, 0])
     const box: Box = {
@@ -625,125 +373,8 @@ function frameHeight(x: number, y: number): number | undefined {
     const fromOuter = RIM_WIDTH - outside
     const chamfer = smoothstep(0, CHAMFER, outside)
     const round = smoothstep(0, 0.03, fromOuter)
-    const across = clamp((outside - CHAMFER * 0.5) / (RIM_WIDTH - CHAMFER * 0.5))
-    const top =
-        THEME === 'retro'
-            ? FRAME_RISE * chamfer * (0.45 + 0.55 * Math.sin(Math.PI * across) ** 0.6)
-            : FRAME_RISE * chamfer * (0.6 + 0.4 * round)
-    if (THEME === 'alien')
-        return top - GLYPH_DEPTH * (1 - smoothstep(-0.006, 0.006, glyphsAt(x, y)))
-    if (THEME === 'retro') {
-        const d = rivetsAt(x, y)
-        return top + RIVET_RISE * Math.sqrt(clamp(-d / 0.03))
-    }
-    return top
+    return FRAME_RISE * chamfer * (0.6 + 0.4 * round)
 }
-
-// PROTOTYPE: the alien frame's border of invented glyphs, engraved along its far and right sides
-// clear of the coordinates, each glyph a few strokes on a lattice of three by three.
-const GLYPH = 0.3
-const GLYPH_STROKE = 0.022
-const GLYPH_DEPTH = 0.012
-const LATTICE: Point[] = [
-    { x: -1, y: 1 },
-    { x: 0, y: 1 },
-    { x: 1, y: 1 },
-    { x: -1, y: 0 },
-    { x: 0, y: 0 },
-    { x: 1, y: 0 },
-    { x: -1, y: -1 },
-    { x: 0, y: -1 },
-    { x: 1, y: -1 }
-]
-const STROKES: [number, number][] = [
-    [0, 1],
-    [1, 2],
-    [3, 4],
-    [4, 5],
-    [6, 7],
-    [7, 8],
-    [0, 3],
-    [3, 6],
-    [1, 4],
-    [4, 7],
-    [2, 5],
-    [5, 8],
-    [0, 4],
-    [4, 8],
-    [2, 4],
-    [4, 6]
-]
-function hash(n: number): number {
-    const v = Math.sin(n * 127.1 + 311.7) * 43758.5453
-    return v - Math.floor(v)
-}
-function glyphDistance(index: number, u: number, v: number): number {
-    let d = Infinity
-    const half = GLYPH * 0.36
-    for (let k = 0; k < STROKES.length; k++) {
-        if (hash(index * 17 + k) > 0.3) continue
-        const [a, b] = STROKES[k]
-        const pa = LATTICE[a]
-        const pb = LATTICE[b]
-        const ax = pa.x * half,
-            ay = pa.y * half,
-            bx = pb.x * half,
-            by = pb.y * half
-        const dx = bx - ax,
-            dy = by - ay
-        const t = clamp(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy))
-        d = Math.min(d, Math.hypot(u - ax - dx * t, v - ay - dy * t))
-    }
-    if (hash(index * 5 + 99) > 0.55) d = Math.min(d, Math.abs(Math.hypot(u, v) - half * 0.55))
-    if (hash(index * 7 + 3) > 0.6) d = Math.min(d, Math.hypot(u, v - half * 1.25) - 0.004)
-    return d - GLYPH_STROKE / 2
-}
-function glyphsAt(x: number, y: number): number {
-    const band = RIM_WIDTH / 2
-    if (y > ROWS && x > -0.1 && x < COLUMNS + 0.1) {
-        const along = x + 0.05
-        const index = Math.floor(along / (GLYPH * 1.1))
-        const u = along - (index + 0.5) * GLYPH * 1.1
-        return glyphDistance(index, u, y - ROWS - band)
-    }
-    if (x > COLUMNS && y > -0.1 && y < ROWS) {
-        const along = y + 0.05
-        const index = Math.floor(along / (GLYPH * 1.1)) + 100
-        const u = along - (Math.floor(along / (GLYPH * 1.1)) + 0.5) * GLYPH * 1.1
-        return glyphDistance(index, x - COLUMNS - band, u)
-    }
-    return Infinity
-}
-
-// PROTOTYPE: the retro frame's starburst rivets, at its corners and between every second lot of
-// its far and right sides.
-const RIVET_RISE = 0.012
-const RIVET_STAR: Point[] = Array.from({ length: 16 }, (_, index) => {
-    const angle = Math.PI / 4 + (index * Math.PI) / 8
-    const radius = index % 4 === 0 ? 0.12 : index % 2 === 0 ? 0.07 : 0.035
-    return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius }
-})
-function rivetsAt(x: number, y: number): number {
-    const band = RIM_WIDTH / 2
-    const spots: Point[] = [
-        { x: -band, y: -band },
-        { x: COLUMNS + band, y: -band },
-        { x: -band, y: ROWS + band },
-        { x: COLUMNS + band, y: ROWS + band }
-    ]
-    for (let c = 2; c < COLUMNS; c += 2) spots.push({ x: c, y: ROWS + band })
-    for (let r = 2; r < ROWS; r += 2) spots.push({ x: COLUMNS + band, y: r })
-    let d = Infinity
-    for (const spot of spots) {
-        if (Math.abs(x - spot.x) > 0.15 || Math.abs(y - spot.y) > 0.15) continue
-        d = Math.min(d, polygonDistance({ x: x - spot.x, y: y - spot.y }, RIVET_STAR))
-    }
-    return d
-}
-
-const BRASS = linear('#d9b56a')
-const RUNNING_LIGHT = linear('#5fe3ff')
-const GLYPH_LIGHT = linear('#b78cff')
 
 const brushed = noise2(71)
 
@@ -769,66 +400,14 @@ function frameSurface(view: BoardView): Surface {
             const nh = Math.max(0, (normal[0] * h[0] + normal[1] * h[1] + normal[2] * h[2]) / hl)
             const sky = 0.012 + 0.03 * smoothstep(COLUMNS + ROWS, -ROWS, x - y)
             const shine = nh ** 600 * 0.9 + sky * (0.8 + grain * 0.4)
-            const lit: Rgb = [
-                color[0] * light[0] + shine,
-                color[1] * light[1] + shine,
-                color[2] * light[2] + shine
+            return [
+                [
+                    color[0] * light[0] + shine,
+                    color[1] * light[1] + shine,
+                    color[2] * light[2] + shine
+                ],
+                1
             ]
-            const outside = Math.max(-x, x - COLUMNS, -y, y - ROWS)
-            if (THEME === 'night') {
-                // A strip of light running round the frame's outer edge.
-                const strip = Math.exp(-(((outside - RIM_WIDTH + 0.07) / 0.012) ** 2))
-                const halo = Math.exp(-(((outside - RIM_WIDTH + 0.07) / 0.04) ** 2)) * 0.25
-                const k = strip * 1.4 + halo
-                return [
-                    [
-                        lit[0] + RUNNING_LIGHT[0] * k,
-                        lit[1] + RUNNING_LIGHT[1] * k,
-                        lit[2] + RUNNING_LIGHT[2] * k
-                    ],
-                    1
-                ]
-            }
-            if (THEME === 'alien') {
-                const g = glyphsAt(x, y)
-                const inGlyph = 1 - smoothstep(-0.004, 0.006, g)
-                const halo = Math.exp(-((Math.max(0, g) / 0.02) ** 2)) * 0.12
-                const k = inGlyph * 0.9 + halo
-                return [
-                    [
-                        lit[0] * (1 - inGlyph * 0.6) + GLYPH_LIGHT[0] * k,
-                        lit[1] * (1 - inGlyph * 0.6) + GLYPH_LIGHT[1] * k,
-                        lit[2] * (1 - inGlyph * 0.6) + GLYPH_LIGHT[2] * k
-                    ],
-                    1
-                ]
-            }
-            if (THEME === 'retro') {
-                // Polished chrome, rounded across, mirroring a bright sky over a dark horizon;
-                // the rivets brass.
-                const rivet = 1 - smoothstep(-0.004, 0.004, rivetsAt(x, y))
-                const v = view.toViewer
-                const nv = normal[0] * v[0] + normal[1] * v[1] + normal[2] * v[2]
-                const rz = 2 * nv * normal[2] - v[2]
-                const env =
-                    rz > 0.84
-                        ? 0.62 + 0.25 * smoothstep(0.84, 1, rz)
-                        : rz > 0.74
-                          ? 0.3 + 0.32 * smoothstep(0.74, 0.84, rz)
-                          : rz > 0.68
-                            ? 0.035
-                            : 0.14 + 0.12 * smoothstep(0.3, 0.68, rz)
-                const chrome: Rgb = [env * 0.92, env * 0.96, env * 1.04]
-                const brass = mix(BRASS, [0, 0, 0], 0.2)
-                const base = mix(
-                    chrome,
-                    [brass[0] * light[0], brass[1] * light[1], brass[2] * light[2]],
-                    rivet
-                )
-                const spark = nh ** 300 * 1.2
-                return [[base[0] + spark, base[1] + spark, base[2] + spark], 1]
-            }
-            return [lit, 1]
         }
     }
 }
@@ -848,6 +427,24 @@ export function faceRaster(view: BoardView, pixels: number): Raster {
         const top = 1 - smoothstep(0, 2, j)
         const color = mix(METAL, METAL_EDGE, top * 0.8)
         return [[color[0] * lit * 1.4, color[1] * lit * 1.4, color[2] * lit * 1.4], 1]
+    })
+}
+
+// The table: dark blue-grey slate, clouded broadly and grained finely, in a square that tiles.
+// Its lighting is the table's own shade round the board (tableView.ts).
+const SLATE = TABLE_SIZE
+const SLATE_BASE = linear('#171c26')
+const slateBroad = periodicNoise2(41, 6)
+const slateMiddle = periodicNoise2(43, 21)
+const slateFine = periodicNoise2(47, 128)
+
+export function slateRaster(): Raster {
+    return rasterOf(SLATE, SLATE, 0, 0, (i, j) => {
+        const at = (noise: (x: number, y: number) => number, period: number) =>
+            (noise((i / SLATE) * period, (j / SLATE) * period) - 0.5) / 0.2
+        const slate =
+            0.6 * at(slateBroad, 6) + 0.3 * at(slateMiddle, 21) + 0.25 * at(slateFine, 128)
+        return [scale(SLATE_BASE, 1 + 0.13 * slate), 1]
     })
 }
 

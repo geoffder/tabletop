@@ -39,9 +39,9 @@ export function emblemLook(emblems: Emblems, guild: Guild, view: BoardView): str
     return `emblem-${emblems}-${guild}${suffix(view)}`
 }
 
-// The emblem on its medallion, where a locked street paves its lot.
-export function medallionLook(emblems: Emblems, guild: Guild, view: BoardView): string {
-    return `medallion-${emblems}-${guild}${suffix(view)}`
+// The emblem on its cast-iron cover, where a locked street paves its lot.
+export function coverLook(emblems: Emblems, guild: Guild, view: BoardView): string {
+    return `cover-${emblems}-${guild}${suffix(view)}`
 }
 
 export function tileLook(guild: Guild, view: BoardView): string {
@@ -57,3 +57,7 @@ export function shadowLook(view: BoardView): string {
 }
 
 export const FACE_LOOK = 'board-face'
+
+// The slate table the board stands on, a square of TABLE_SIZE pixels that tiles.
+export const TABLE_LOOK = 'table-slate'
+export const TABLE_SIZE = 256
