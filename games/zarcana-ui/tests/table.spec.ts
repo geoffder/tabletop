@@ -87,7 +87,8 @@ test('a card of the hand is dragged along it, dragged out of it to play, or tapp
         .first()
         .click()
     await expect(played).toHaveCount(0)
-    await drag(0, 0)
+    // Once it is back in its place, which a click waits for.
+    await page.locator('.hand .fan .hit').first().click()
     await expect(played).toHaveCount(1)
 })
 
