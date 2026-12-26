@@ -105,6 +105,7 @@ type TableMembers =
     | 'spaceTargets'
     | 'stackAt'
     | 'squareCards'
+    | 'suitOptions'
     | 'swatchOf'
     | 'tapDeck'
     | 'tapDiscard'

@@ -149,6 +149,16 @@ export class OwnSelection<V extends Record<string, unknown>> {
 // A card-territory title's game session: the view the player picks, the hand's order, the cards
 // flying and the hand moving as a change plays, which every title's table shares; and what the
 // shared hand, piles and board ask of the title, which it fills in.
+// A suit a wild power could be used as: its coin, what it does, whether it could do anything now,
+// and whether it is the one chosen.
+export type SuitOption = {
+    face: CoinFace
+    name: string
+    usable: boolean
+    chosen: boolean
+    choose: () => void
+}
+
 export abstract class CardTableSession<
     T extends GameState,
     U extends HydratedGameState<T> & T & TableState
@@ -582,6 +592,10 @@ export abstract class CardTableSession<
     // The hand's cards the title lets the viewer tap now; while the card just played is still
     // unused, every card may be tapped besides, to play in its place (playableCards).
     abstract readonly tappableHand: ReadonlySet<number>
+    // The suits a wild power could be used as, while one is being used.
+    get suitOptions(): readonly SuitOption[] {
+        return []
+    }
     abstract readonly picks: readonly number[]
     abstract readonly pickedCard: number | undefined
     abstract readonly recallLimit: number

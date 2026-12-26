@@ -76,13 +76,6 @@
             )
     )
 
-    const SUITS = [
-        { suit: Power.Cup, name: 'Cup: grow or add a pyramid' },
-        { suit: Power.Rod, name: 'Rod: move' },
-        { suit: Power.Disc, name: 'Disc: lay a card' },
-        { suit: Power.Sword, name: 'Sword: attack' }
-    ] as const
-
     // What the board marks, before a target is tapped: pyramids, and territories; a sword's
     // pyramids said as destroyed where every blow destroys.
     const marked = $derived.by(() => {
@@ -102,6 +95,10 @@
 
 {#snippet noUndo()}
     <em class="note">(can't be undone)</em>
+{/snippet}
+
+{#snippet skip()}
+    {@render button('Skip', () => session.skipPower(), true)}
 {/snippet}
 
 {#snippet button(label: string, onclick: () => void, quiet = false, disabled = false)}
@@ -189,19 +186,7 @@
             >
             {#if session.usableSuits.size > 0}
                 {#if frame.copied !== undefined}as {cardName(frame.copied)}{/if}
-                <SuitCoins
-                    suits={SUITS.map(({ suit, name }) => ({
-                        suit,
-                        name,
-                        face: powerCoin(suit) ?? 'any',
-                        usable: session.usableSuits.has(suit)
-                    }))}
-                    chosen={session.chosenSuit}
-                    onchoose={(suit) => session.chooseSuit(suit)}
-                />
-                {#if session.canSkip}<span class="beside"
-                        >{@render button('Skip', () => session.skipPower(), true)}</span
-                    ><span class="live-line"></span>{/if}
+                <SuitCoins suits={session.suitOptions} skip={session.canSkip ? skip : undefined} />
             {:else if coin}<svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
                     ><PowerCoin kind={coin} /></svg
                 >{/if}
@@ -300,9 +285,7 @@
                 {#if session.devilTurning && session.newFacings.length > 0}
                     {@render button('Done', () => session.turnAround())}
                 {:else if session.canSkip}
-                    <span class:after={session.usableSuits.size > 0}
-                        >{@render button('Skip', () => session.skipPower(), true)}</span
-                    >
+                    <span class:wide-only={session.usableSuits.size > 0}>{@render skip()}</span>
                 {/if}
             </span>
         {/if}
@@ -320,35 +303,9 @@
         opacity: 0.72;
     }
 
-    /* A wild power's Skip stands beside its suits on a phone, leaving the line below to the
-       prompt and its choices; elsewhere it ends the line as ever. */
-    .beside {
-        display: none;
-    }
-
     @media (max-width: 639px) {
         .limits:not(.reason) {
             display: none;
-        }
-
-        .beside {
-            display: inline;
-        }
-
-        .beside::after {
-            content: '\A';
-            white-space: pre;
-        }
-
-        /* The line below is as tall as its choices will be, so the board stays put as they come. */
-        .live-line {
-            display: inline-block;
-            height: 34px;
-            vertical-align: middle;
-        }
-
-        .after {
-            display: none !important;
         }
     }
 

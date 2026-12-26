@@ -24,7 +24,8 @@ import {
     targetSpace,
     type TableBoard,
     type BidsShown,
-    type StackedCard
+    type StackedCard,
+    type SuitOption
 } from '@tabletop/card-territory-ui'
 import {
     ActionType,
@@ -104,6 +105,14 @@ import {
     withTarget,
     withoutUse
 } from './selection.js'
+
+// The coin of each suit a wild power could be used as, and what it would do.
+const SUIT_COINS: Record<SuitPower, Pick<SuitOption, 'face' | 'name'>> = {
+    [Power.Cup]: { face: 'cup', name: 'Cup: grow or add a pyramid' },
+    [Power.Rod]: { face: 'rod', name: 'Rod: move' },
+    [Power.Disc]: { face: 'disc', name: 'Disc: lay a card' },
+    [Power.Sword]: { face: 'sword', name: 'Sword: attack' }
+}
 
 // What the hand's cards are being picked for.
 export type PickMode = 'bid' | 'wild' | 'tribute'
@@ -494,8 +503,18 @@ export class ZarcanaGameSession extends CardTableSession<
 
     choosingSuit: boolean = $derived(this.usableSuits.size > 0 && this.chosenSuit === undefined)
 
-    chooseSuit(suit: SuitPower) {
+    private chooseSuit(suit: SuitPower) {
         if (this.choosing && this.usableSuits.has(suit)) this.play.set(withSuit({}, suit))
+    }
+
+    override get suitOptions(): SuitOption[] {
+        if (this.usableSuits.size === 0) return []
+        return SUIT_POWERS.map((suit) => ({
+            ...SUIT_COINS[suit],
+            usable: this.usableSuits.has(suit),
+            chosen: this.chosenSuit === suit,
+            choose: () => this.chooseSuit(suit)
+        }))
     }
 
     // The power as it is being used: a wild one as the suit chosen for it.
