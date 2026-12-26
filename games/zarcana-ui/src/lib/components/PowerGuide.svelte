@@ -2,10 +2,12 @@
     import { Power } from '@tabletop/zarcana'
     import { PowerCoin } from '@tabletop/card-territory-ui'
     import { powerCoin } from '$lib/board/cardFaces.js'
-    import { restrictionWords } from '$lib/model/names.js'
+    import { RESTRICTIONS, restrictionsOn, restrictionWords } from '$lib/model/names.js'
+    import RestrictionIcon from './RestrictionIcon.svelte'
 
     // A player aid: what every suit, major arcana and extra card does, as the rulebook's power
-    // reference words it, with the coins the cards show and each power's restrictions.
+    // reference words it, with the coins the cards show and the rulebook's icons for
+    // each power's restrictions, which a key explains.
     type Entry = { power: Power; name: string; text: string }
     const SUITS: Entry[] = [
         {
@@ -153,7 +155,7 @@
 
 {#snippet row(entry: Entry)}
     {@const coin = powerCoin(entry.power)}
-    {@const limits = restrictionWords(entry.power)}
+    {@const limits = restrictionsOn(entry.power)}
     <div class="row">
         <svg class="coins" viewBox="-13 -13 26 26" aria-hidden="true">
             {#if coin}<PowerCoin kind={coin} />{/if}
@@ -161,12 +163,21 @@
         <div>
             <strong>{entry.name}.</strong>
             {entry.text}
-            {#if limits.length > 0}<span class="limits">{limits.join(' ')}</span>{/if}
         </div>
+        <span class="limits">
+            {#each limits as kind (kind)}<RestrictionIcon {kind} size={22} />{/each}
+        </span>
     </div>
 {/snippet}
 
 <div class="guide">
+    <h3>Restrictions</h3>
+    <dl class="key">
+        {#each RESTRICTIONS as kind (kind)}
+            <dt><RestrictionIcon {kind} size={22} /></dt>
+            <dd>{restrictionWords([kind])[0]}</dd>
+        {/each}
+    </dl>
     <h3>Suits</h3>
     {#each SUITS as entry (entry.power)}{@render row(entry)}{/each}
     <p class="note">
@@ -213,7 +224,7 @@
 
     .row {
         display: grid;
-        grid-template-columns: 26px 1fr;
+        grid-template-columns: 26px 1fr auto;
         align-items: center;
         gap: 8px;
         padding: 3px 0;
@@ -226,9 +237,28 @@
     }
 
     .limits {
-        display: block;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .key {
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        align-items: center;
+        gap: 4px 8px;
+        margin: 0 0 8px;
         color: var(--ct-ink-quiet);
         font-size: 12px;
+    }
+
+    .key dt {
+        display: flex;
+        justify-content: center;
+    }
+
+    .key dd {
+        margin: 0;
     }
 
     .note {

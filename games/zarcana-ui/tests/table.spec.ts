@@ -211,6 +211,25 @@ test('a power that stands its minion up asks which, where it matters', async ({ 
     await expect(page.locator('[aria-label="Pyramid 0"]')).toBeAttached()
 })
 
+test("a power's restrictions show as the rulebook's icons, in the rules and as the reason", async ({
+    page
+}) => {
+    await page.setViewportSize({ width: 390, height: 700 })
+    await openScenario(page, 'Middle game')
+    const THREE_OF_CUPS = 24
+    // Cups need an upright pyramid.
+    await dealt(page, THREE_OF_CUPS, [{ id: 5, x: 0, y: 0, facing: 'west' }])
+    await page.locator('.fan .hit[aria-label="Three of Cups"]').click()
+    const panel = page.locator('.panel')
+    await expect(panel).toContainText('nothing it can do here')
+    await expect(panel.getByRole('img', { name: 'Only an upright pyramid' })).toBeVisible()
+    await page.getByRole('button', { name: 'Rules summary' }).click()
+    const guide = page.locator('.guide')
+    await expect(guide.locator('.key dd').first()).toHaveText('Only an upright pyramid may use it.')
+    // The key's, Cups', the Empress's and Strength's.
+    await expect(guide.getByRole('img', { name: 'Only an upright pyramid' })).toHaveCount(4)
+})
+
 test('it does not ask where every minion stands already', async ({ page }) => {
     await pickMinionsForMe(page)
     await dealt(page, LOVERS, [
