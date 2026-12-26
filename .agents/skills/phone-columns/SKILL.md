@@ -7,7 +7,7 @@ description: Page a game UI's phone columns and add the small player cards above
 
 On a phone held upright the table's columns are **pages** one swipe apart, and a **strip** of
 small player cards above the turn row turns the table to the players' column. `docs/game-ui-layout.md`
-(_Columns on a phone_) owns the `phoneColumns` options; this skill is the order of work and the
+(*Columns on a phone*) owns the `phoneColumns` options; this skill is the order of work and the
 bugs found as four titles adopted it. Reference titles, each on its fork branch:
 Tak (`tak-phone-columns`, #418), Amazons (`amazons-phone-columns`, #419), Homeworlds
 (`homeworlds-phone-columns`, #420), Ponte del Diavolo (`ponte-phone-columns`, #421).
@@ -109,9 +109,9 @@ Tak (`tak-phone-columns`, #418), Amazons (`amazons-phone-columns`, #419), Homewo
 
     Test it: `document.elementFromPoint` midway between two toggles is not inside the row.
 
-7. **Record it** in the title's `docs/ui-interaction-visual-contract.md`: a _Small player cards_
+7. **Record it** in the title's `docs/ui-interaction-visual-contract.md`: a *Small player cards*
    primitive (where it shows, what each card holds, how the turn and winner show, what a press
-   does), a _Phone held upright_ line for the pages, and a verification row naming the specs.
+   does), a *Phone held upright* line for the pages, and a verification row naming the specs.
 
 Done when the full suite passes, the screenshots at 390×844, 320×568 and 568×320 have been looked
 at, and the PR description names each bug above as covered.
