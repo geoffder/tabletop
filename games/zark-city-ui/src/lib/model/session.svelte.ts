@@ -38,6 +38,7 @@ import {
     Build,
     Discard,
     DrawCard,
+    DRAW_MORE,
     DrawMore,
     drawsChange,
     Fly,
@@ -182,6 +183,7 @@ export class ZarkCityGameSession extends CardTableSession<
 
     tapHandCard(cardId: number) {
         if (!this.pickable(cardId)) return
+        this.putDownLift()
         // Choosing the card is the bid.
         if (this.canBid) {
             this.bid(cardId)
@@ -197,6 +199,7 @@ export class ZarkCityGameSession extends CardTableSession<
 
     letGo() {
         this.selection.set({})
+        this.putDownLift()
     }
 
     // ---- Spaces and pieces marked ----
@@ -285,6 +288,7 @@ export class ZarkCityGameSession extends CardTableSession<
 
     tapPiece(pieceId: number) {
         if (!this.choosing) return
+        this.putDownLift()
         if (this.attackTargets.has(pieceId)) {
             this.selection.set(
                 setStagedSelectionValue(
@@ -469,6 +473,8 @@ export class ZarkCityGameSession extends CardTableSession<
     drawMore() {
         const faction = this.myFaction
         if (faction && this.canDrawMore) {
+            if (this.liftedCards === 0) this.selection.set({})
+            if (!this.liftedToDraw(DRAW_MORE)) return
             this.act(
                 this.createPlayerAction(DrawMore, { factionId: faction.id, revealsInfo: true })
             )
@@ -532,12 +538,16 @@ export class ZarkCityGameSession extends CardTableSession<
 
     protected readonly usingCardPowers = false
 
-    // The draw pile gives the card every turn starts with.
-    deckAction: DeckAction = $derived(this.canDrawCard && this.choosing ? 'draw' : undefined)
-    readonly drawRoom = 1
+    // The draw pile gives the card every turn starts with, and three more for the turn's action.
+    deckAction: DeckAction = $derived(
+        (this.canDrawCard || this.canDrawMore) && this.choosing ? 'draw' : undefined
+    )
+    drawRoom: number = $derived(this.canDrawMore ? DRAW_MORE : 1)
 
     tapDeck() {
-        if (this.deckAction === 'draw') this.drawCard()
+        if (this.deckAction !== 'draw') return
+        if (this.canDrawCard) this.drawCard()
+        else this.drawMore()
     }
 
     cardLetter(_cardId: number, _fromDiscard?: boolean): string | undefined {

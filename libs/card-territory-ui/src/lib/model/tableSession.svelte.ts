@@ -13,7 +13,9 @@ import {
     type LocalSelection,
     type PresentedTransition,
     type StagedSelectionState,
-    undoableStagedSelection
+    undoableStagedSelection,
+    getStagedSelectionValue,
+    setStagedSelectionValue
 } from '@tabletop/frontend-components'
 import {
     carriesPlay,
@@ -127,6 +129,9 @@ type Stage = { playerId: string; factionId: number; cardIds: readonly number[]; 
 
 // A title's colour, as its own state has it.
 export type FactionOf<U extends TableState> = U['factions'][number]
+
+type LiftValues = { lifted: number }
+const LiftOrder = ['lifted'] as const satisfies readonly (keyof LiftValues)[]
 
 // A choice made in stages, kept for the viewer who made it: another viewer at the same table,
 // as in hotseat, starts with nothing chosen.
@@ -508,6 +513,31 @@ export abstract class CardTableSession<
     }
     // Whether each of the title's own choices has a stage Undo would take back.
     private readonly titleChoices: (() => boolean)[] = []
+
+    // ---- Lifting the draw pile's top cards ----
+
+    // A draw that spends the turn is chosen in two steps, as a card played is, as nothing takes it
+    // back: the cards lifted off the pile, then drawn by a second tap.
+    private lift = this.ownSelection<LiftValues>(LiftOrder)
+
+    // How many cards are lifted off the pile, waiting to be drawn.
+    get liftedCards(): number {
+        return getStagedSelectionValue<LiftValues, 'lifted'>(this.lift.current, 'lifted') ?? 0
+    }
+
+    // Whether a draw of `count` cards may go ahead: the first tap only lifts them.
+    protected liftedToDraw(count: number): boolean {
+        if (this.liftedCards > 0) {
+            this.cardFlights.leaveFromLift()
+            return true
+        }
+        this.lift.set(setStagedSelectionValue({}, LiftOrder, 'lifted', count, 'manual'))
+        return false
+    }
+
+    protected putDownLift() {
+        this.lift.set({})
+    }
 
     // ---- Picking minions, the same in every title whose powers minions use ----
 

@@ -78,7 +78,18 @@ export class CardFlights {
         }
     }
 
+    // Where the cards lifted off the draw pile hung as they were drawn, which they fly from though
+    // the pile is whole again.
+    private lift: Spot | undefined
+
+    leaveFromLift() {
+        this.lift = this.drawPileNode && spotOf(this.drawPileNode)
+    }
+
     drawPileSpot(): SpotOf | undefined {
+        const lift = this.lift
+        this.lift = undefined
+        if (lift) return () => lift
         const node = this.drawPileNode
         return node ? () => spotOf(node) : undefined
     }

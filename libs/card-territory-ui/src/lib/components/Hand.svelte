@@ -517,7 +517,7 @@
     const deckLabel = $derived.by(() => {
         switch (session.deckAction) {
             case 'draw':
-                return `Draw ${session.drawRoom}`
+                return session.liftedCards > 0 ? 'Draw it' : `Draw ${session.drawRoom}`
             case 'turnOver':
                 return 'Turn over the top card'
             case 'lay':
@@ -779,12 +779,24 @@
                     class="back"
                     class:live={deckLabel !== undefined}
                     style:background={backs === 'tarot' ? tarotBackground() : undefined}
-                    {@attach session.cardFlights.drawPile}
                     aria-disabled={deckLabel === undefined}
                     aria-label={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
                     onclick={() => session.tapDeck()}
                     >{#if backs !== 'tarot'}<BackPicture look={backs} />{/if}</button
                 >
+                <!-- The cards about to be drawn, lifted off the pile until they fly from there. -->
+                {#each { length: Math.max(1, session.liftedCards) } as _, index (index)}
+                    <div
+                        class="lifted-back"
+                        class:up={session.liftedCards > 0 && !instant}
+                        style:--spread={Math.max(0, session.liftedCards - 1) / 2 - index}
+                        style:background={backs === 'tarot' ? tarotBackground() : undefined}
+                        aria-hidden="true"
+                        {@attach index === 0 ? session.cardFlights.drawPile : undefined}
+                    >
+                        {#if backs !== 'tarot'}<BackPicture look={backs} />{/if}
+                    </div>
+                {/each}
                 <span class="count" aria-hidden="true">{game.deck.remaining}</span>
                 <span class="caption">Draw</span>
             </div>
@@ -1183,6 +1195,42 @@
         background-size: cover;
         border: none;
         box-shadow: 0 3px 6px rgb(0 0 0 / 0.45);
+    }
+
+    .lifted-back {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: var(--ct-card-width);
+        aspect-ratio: 144 / var(--ct-place-long, 244);
+        border-radius: 6px;
+        overflow: hidden;
+        background-position: center;
+        background-size: cover;
+        transform-origin: 50% 100%;
+        pointer-events: none;
+        opacity: 0;
+        transition: transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
+    }
+
+    .lifted-back.up {
+        z-index: 8;
+        opacity: 1;
+        outline: 3px solid var(--ct-target);
+        box-shadow: 0 9px 14px -1px rgb(0 0 0 / 0.55);
+        transform: translate(calc(var(--spread) * 16%), var(--ct-deck-lift, -24%))
+            rotate(calc(-4deg + var(--spread) * 9deg));
+    }
+
+    /* Clear of the zoom buttons just above it. */
+    @media (max-width: 639px) {
+        .piles {
+            --ct-deck-lift: -13%;
+        }
+    }
+
+    .instant .lifted-back {
+        transition: none;
     }
 
     .empty-pile {

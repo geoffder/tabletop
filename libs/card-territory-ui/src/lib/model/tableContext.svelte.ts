@@ -59,6 +59,7 @@ type TableMembers =
     | 'lookedThrough'
     | 'lookThrough'
     | 'letGo'
+    | 'liftedCards'
     | 'lookingAtOtherHand'
     | 'markedMinion'
     | 'markedSpaces'
