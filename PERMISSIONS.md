@@ -73,3 +73,7 @@ Permission granted by Cole Wehrle to Justin Waugh for non-commercial use of Pax 
 ### Mexica
 
 Permission granted by Wolfgang Kramer to Geoff deRosenroll on 2026-12-03 for a non-commercial online implementation of Mexica
+
+### Splotter Spellen
+
+Permission granted by Joris Wiersinga (Splotter Spellen) to Justin Waugh on 2026-12-25 for non-commercial use of Splotter Spellen's games, including Antiquity, when hosted on https://boardtogether.games. A game that Splotter asks to have excluded will be listed here.

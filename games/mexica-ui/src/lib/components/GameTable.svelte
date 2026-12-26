@@ -1,5 +1,4 @@
 <script lang="ts">
-    import type { Attachment } from 'svelte/attachments'
     import { MediaQuery } from 'svelte/reactivity'
     import { devicePixelRatio } from 'svelte/reactivity/window'
     import {
@@ -61,19 +60,7 @@
     let scaler: ScalingWrapper | undefined = $state()
     let sideTab: DefaultTab | undefined = $state()
 
-    // The shared wrapper exposes full screen only as its dialog becoming modal.
     let expanded = $state(false)
-    const watchExpansion: Attachment<HTMLElement> = (node) => {
-        const dialog = node.closest('dialog')
-        if (!dialog) return
-        const read = () => {
-            expanded = dialog.matches(':modal')
-        }
-        const observer = new MutationObserver(read)
-        observer.observe(dialog, { attributes: true, attributeFilter: ['role'] })
-        read()
-        return () => observer.disconnect()
-    }
 
     // The columns a phone swipes between.
     let table: HTMLElement | undefined = $state()
@@ -183,8 +170,9 @@
             >
                 <ScalingWrapper
                     bind:this={scaler}
+                    bind:expanded
                     justify="center"
-                    controls="top-left"
+                    controls={boardSpace.wide ? corner : 'none'}
                     maxScale={zoom.maxScale}
                     maxFitScale={zoom.maxFitScale}
                     renderAtViewScale
@@ -204,13 +192,10 @@
                         />
                     {/snippet}
                     {#snippet toolbar()}
-                        <!-- Full screen is a modal dialog, so the turn controls must come inside it. -->
-                        <div {@attach watchExpansion}>
-                            {#if expanded}
-                                <!-- Laid over the board, so its lake runs on under the band as it does on the page. -->
-                                <div class="over">{@render turnControls()}</div>
-                            {/if}
-                        </div>
+                        {#if expanded}
+                            <!-- Laid over the board, so its lake runs on under the band as it does on the page. -->
+                            <div class="over">{@render turnControls()}</div>
+                        {/if}
                     {/snippet}
                 </ScalingWrapper>
                 {#if !phone.current}<div class="depths" aria-hidden="true"></div>{/if}
@@ -293,11 +278,6 @@
         z-index: 2;
     }
 
-    /* The board's own water runs to every edge in full screen too. */
-    .lake :global(dialog .scaling-surface) {
-        padding: 0 !important;
-    }
-
     /* From here on the lake fills the window, the side column and the turn's band lying on it. */
     @media (width >= 40rem) {
         .lake {
@@ -366,57 +346,35 @@
        corner; where that corner is small, the menu alone. */
     .lake {
         --zoom-height: 41px;
+        --zoom-controls-margin: calc(var(--clear-top) - 2px) calc(var(--clear-right) + 6px)
+            calc(var(--clear-bottom) + 4px) calc(var(--clear-left) + 6px);
+        --zoom-controls-padding: 6px 8px;
+        --zoom-controls-border: 0;
+        --zoom-controls-radius: 7px;
+        --zoom-controls-background: var(--mx-water-deep);
+        --zoom-controls-color: var(--mx-on-water);
+        --zoom-controls-off-color: var(--mx-on-water-off);
+        /* The board's own water runs to every edge in full screen too. */
+        --full-screen-padding: 0;
     }
 
     .lake.cramped {
         --zoom-height: 0px;
     }
 
-    .lake :global(div:has(> button[aria-label='Zoom in'])) {
-        inset: auto;
-        margin: 0;
-        height: 36px;
-        padding: 0 8px;
-        border: 0;
-        border-radius: 7px;
-        background: var(--mx-water-deep);
-    }
-
-    .lake.cramped :global(div:has(> button[aria-label='Zoom in'])) {
-        display: none;
-    }
-
-    .lake :global(div:has(> button[aria-label='Zoom in']) svg.text-gray-300) {
-        color: var(--mx-on-water);
-    }
-
-    .lake :global(div:has(> button[aria-label='Zoom in']) svg.text-gray-700) {
-        color: var(--mx-on-water-off);
-    }
-
-    .top-left :global(:is(.view-menu, div:has(> button[aria-label='Zoom in']))),
-    .bottom-left :global(:is(.view-menu, div:has(> button[aria-label='Zoom in']))) {
+    .top-left :global(.view-menu),
+    .bottom-left :global(.view-menu) {
         left: calc(var(--clear-left) + 6px);
     }
 
-    .top-right :global(:is(.view-menu, div:has(> button[aria-label='Zoom in']))),
-    .bottom-right :global(:is(.view-menu, div:has(> button[aria-label='Zoom in']))) {
+    .top-right :global(.view-menu),
+    .bottom-right :global(.view-menu) {
         right: calc(var(--clear-right) + 6px);
-    }
-
-    .top-left :global(div:has(> button[aria-label='Zoom in'])),
-    .top-right :global(div:has(> button[aria-label='Zoom in'])) {
-        top: calc(var(--clear-top) - 2px);
     }
 
     .top-left :global(.view-menu),
     .top-right :global(.view-menu) {
         top: calc(var(--clear-top) - 2px + var(--zoom-height));
-    }
-
-    .bottom-left :global(div:has(> button[aria-label='Zoom in'])),
-    .bottom-right :global(div:has(> button[aria-label='Zoom in'])) {
-        bottom: calc(var(--clear-bottom) + 4px);
     }
 
     .bottom-left :global(.view-menu),
