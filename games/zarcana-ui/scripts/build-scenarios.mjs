@@ -65,6 +65,11 @@ function position({
         territories: territories.map(([x, y, ...layers]) => ({ x, y, layers })),
         pyramids: pyramids.map(([id, x, y, facing]) => ({ id, x, y, facing }))
     }
+    // The players in the order they are named, whatever the seed drew: Alice the first colour.
+    state.players.forEach((player, index) => {
+        player.playerId = startedGame.players[index].id
+        state.factions[index].playerId = player.playerId
+    })
     state.factions.forEach((faction, index) => {
         faction.hand = [...(hands[index] ?? [])]
         faction.handCount = faction.hand.length
@@ -78,14 +83,9 @@ function position({
     state.mandatoryBids = false
     state.reshuffled = reshuffled
     const faction = state.factions[turn]
-    state.turn = newTurn(turn)
-    state.turnManager.turnOrder = [
-        ...state.turnManager.turnOrder.slice(state.turnManager.turnOrder.indexOf(faction.playerId)),
-        ...state.turnManager.turnOrder.slice(
-            0,
-            state.turnManager.turnOrder.indexOf(faction.playerId)
-        )
-    ]
+    state.turn = newTurn()
+    const order = state.factions.map(({ playerId }) => playerId)
+    state.turnManager.turnOrder = [...order.slice(turn), ...order.slice(0, turn)]
     state.turnManager.series = [{ type: 'turn', playerId: faction.playerId, start: 0 }]
     state.machineState = MachineState.ChoosingOption
     state.activePlayerIds = [faction.playerId]
@@ -185,3 +185,60 @@ write('call-the-end', 'Ready to call the end', {
     ],
     hands: [[S(13), C(5)], [R(1), D(3)], [Major.Tower]]
 })
+
+// One for each power, on its own: Alice's medium pyramid stands on the card in the middle, turned
+// as the power asks, with Bob's small one east of it, his large one north, his medium one west and
+// her own small one on the south-east corner. The space south has nobody on it.
+const POWERS = [
+    ['suit-cups', C(3), Up],
+    ['suit-rods', R(4), South],
+    ['suit-discs', D(3), South],
+    ['suit-swords', S(3), East],
+    ['major-00-fool', Major.Fool, Up],
+    ['major-01-magician', Major.Magician, Up],
+    ['major-02-high-priestess', Major.HighPriestess, Up],
+    ['major-03-empress', Major.Empress, Up],
+    ['major-04-emperor', Major.Emperor, East],
+    ['major-05-hierophant', Major.Hierophant, North],
+    ['major-06-lovers', Major.Lovers, East],
+    ['major-07-chariot', Major.Chariot, Up],
+    ['major-08-strength', Major.Strength, Up],
+    ['major-09-hermit', Major.Hermit, Up],
+    ['major-10-wheel-of-fortune', Major.WheelOfFortune, South],
+    ['major-11-justice', Major.Justice, Up],
+    ['major-12-hanged-man', Major.HangedMan, Up],
+    ['major-13-death', Major.Death, North],
+    ['major-14-temperance', Major.Temperance, East],
+    ['major-15-devil', Major.Devil, Up],
+    ['major-16-tower', Major.Tower, East],
+    ['major-17-star', Major.Star, Up],
+    ['major-18-moon', Major.Moon, East],
+    ['major-19-sun', Major.Sun, South],
+    ['major-20-judgement', Major.Judgement, Up],
+    ['major-21-world', Major.World, Up],
+    ['extra-gateway', GATEWAY, East],
+    ['extra-doppelganger', DOPPELGANGER, Up]
+]
+
+for (const [slug, cardId, facing] of POWERS) {
+    write(slug, slug, {
+        config: { extraCards: cardId === GATEWAY || cardId === DOPPELGANGER },
+        territories: square([C(8), S(8), D(8), R(7), cardId, C(7), D(7), S(6), R(6)]).map(
+            // A second major for the World to copy.
+            (territory) =>
+                cardId === Major.World && territory[2] === C(8) ? [-1, -1, Major.Hermit] : territory
+        ),
+        pyramids: [
+            [piece(0, 2), 0, 0, facing],
+            [piece(0, 1), 1, 1, Up],
+            [piece(1, 1), 1, 0, Up],
+            [piece(1, 3), 0, -1, South],
+            [piece(1, 2), -1, 0, Up]
+        ],
+        hands: [
+            [C(5), D(5)],
+            [S(5), R(5), S(4)]
+        ],
+        discard: [R(2), S(2), Major.Star]
+    })
+}

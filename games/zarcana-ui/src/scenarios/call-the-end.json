@@ -34,16 +34,16 @@
         "hotseat": false,
         "winningPlayerIds": [],
         "seed": 1756679064,
-        "activePlayerIds": ["player-3"],
-        "createdAt": "2026-12-24T08:10:46.348Z",
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2026-12-26T19:14:57.994Z",
         "storage": "remote",
         "category": "standard",
-        "startedAt": "2026-12-24T08:10:46.349Z",
+        "startedAt": "2026-12-26T19:14:57.994Z",
         "protectedInformation": true
     },
     "state": {
         "systemVersion": 3,
-        "id": "kfdqPQ1hLDIRIvCGAqHtZ",
+        "id": "Bk_h6UAzQX4LojX9Hisfx",
         "gameId": "scenario-call-the-end",
         "seed": 1756679064,
         "prng": {
@@ -56,13 +56,13 @@
             "invocations": 77
         },
         "masterSeed": "7a3e1d2b4a69788796a5b4c3d2e1f002",
-        "activePlayerIds": ["player-3"],
+        "activePlayerIds": ["player-1"],
         "winningPlayerIds": [],
         "actionCount": 0,
         "actionChecksum": 0,
         "players": [
             {
-                "playerId": "player-3",
+                "playerId": "player-1",
                 "color": "red"
             },
             {
@@ -70,7 +70,7 @@
                 "color": "blue"
             },
             {
-                "playerId": "player-1",
+                "playerId": "player-3",
                 "color": "yellow"
             }
         ],
@@ -78,11 +78,11 @@
             "series": [
                 {
                     "type": "turn",
-                    "playerId": "player-3",
+                    "playerId": "player-1",
                     "start": 0
                 }
             ],
-            "turnOrder": ["player-3", "player-2", "player-1"],
+            "turnOrder": ["player-1", "player-2", "player-3"],
             "turnCounts": {
                 "player-1": 0,
                 "player-2": 0,
@@ -94,7 +94,7 @@
         "factions": [
             {
                 "id": 0,
-                "playerId": "player-3",
+                "playerId": "player-1",
                 "color": "red",
                 "hand": [62, 26],
                 "handCount": 2
@@ -108,7 +108,7 @@
             },
             {
                 "id": 2,
-                "playerId": "player-1",
+                "playerId": "player-3",
                 "color": "yellow",
                 "hand": [16],
                 "handCount": 1
@@ -215,11 +215,9 @@
         "mandatoryBids": false,
         "reshuffled": true,
         "turn": {
-            "factionId": 0,
             "frames": [],
             "extraTurns": 0,
-            "barred": [],
-            "optionTaken": false
+            "barred": []
         }
     },
     "actions": []
