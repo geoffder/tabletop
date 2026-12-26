@@ -10,6 +10,7 @@ import type {
     TransitionStep
 } from '@tabletop/frontend-components'
 import type { GameAction, HydratedGameState, Point } from '@tabletop/common'
+import { piledCards } from '../board/pile.js'
 import { neighbours, PyramidSize, type Space } from '@tabletop/card-territory'
 import type { TableState } from '../model/tableSession.svelte.js'
 import type { CardTable } from '../model/tableContext.svelte.js'
@@ -64,6 +65,8 @@ const LIFT = 48
 // slides in, and they drop back.
 const HOVER = 34
 const RISE = 0.22 * TEMPO
+// A card laid on, or uncovered, turning where it lies (board/pile.ts).
+const LEAN = 0.3 * TEMPO
 const UNDER = 0.26 * TEMPO
 const LAND = 0.24 * TEMPO
 const BOUNCE = 6
@@ -124,12 +127,6 @@ export class BoardAnimator {
         return new Set<string>()
     })
 
-    // The cards seen under those turned over while they are off their space.
-    bared: Territory[] = $derived.by(() => {
-        void this.session.gameState
-        return []
-    })
-
     // Pyramids turning while a move plays, drawn live in the pose each starts from; the animator
     // paints every later frame straight onto their elements.
     readonly turning = new SvelteMap<number, PyramidPose>()
@@ -146,6 +143,7 @@ export class BoardAnimator {
     private readonly pieceNodes = new Map<number, SVGGElement>()
     private readonly cardNodes = new Map<number, SVGGElement>()
     private readonly leavingPieceNodes = new Map<number, SVGGElement>()
+    private readonly piledCardNodes = new Map<number, SVGGElement>()
     private readonly leavingCardNodes = new Map<number, SVGGElement>()
     private readonly arrivingCardNodes = new Map<number, SVGGElement>()
     private readonly listener = (step: TransitionStep<U, AnimationContext>) =>
@@ -174,6 +172,11 @@ export class BoardAnimator {
 
     card(cardId: number): Attachment<SVGGElement> {
         return (node) => this.register(this.cardNodes, cardId, node)
+    }
+
+    // A card lying under another on its space.
+    piledCard(cardId: number): Attachment<SVGGElement> {
+        return (node) => this.register(this.piledCardNodes, cardId, node)
     }
 
     leavingPiece(pieceId: number): Attachment<SVGGElement> {
@@ -290,10 +293,6 @@ export class BoardAnimator {
         const overs = [...turnedOver].flatMap(([cardId, was]) => {
             const territory = toCards.get(cardId)
             return territory ? [{ territory, was }] : []
-        })
-        this.bared = overs.flatMap(({ territory: { x, y } }) => {
-            const under = this.session.stackAt(to, { x, y }).at(-2)
-            return under ? [{ x, y, cardId: under.cardId }] : []
         })
         const changing = new Set([...flights, ...overs].map((each) => spaceKeyOf(each.territory)))
         const hovering = new Map<string, { placed: PlacedPiece; was: PlacedPiece }[]>()
@@ -492,6 +491,8 @@ export class BoardAnimator {
             }
         }
 
+        this.settlePiles(timeline, from, to, cardAt, landings, move)
+
         // A sword's blade flies before the blow lands, and the Hierophant's beam comes down
         // before the pyramid is replaced; every other power's flavour plays as its piece or card
         // moves.
@@ -512,6 +513,51 @@ export class BoardAnimator {
             this.settle()
             if (power?.after) this.playAfter(power.after)
         })
+    }
+
+    // A card laid over another leaves the one under it turned a little as it lands; one uncovered
+    // comes square as the card over it goes; and those under a card that moves go with it.
+    private settlePiles(
+        timeline: gsap.core.Timeline,
+        from: U,
+        to: U,
+        cardAt: (territory: Space) => Point,
+        landings: ReadonlyMap<number, number>,
+        move: number
+    ) {
+        const pilesOf = (state: U) =>
+            piledCards(this.session.boardOf(state).territories, (space) =>
+                this.session.stackAt(state, space)
+            )
+        const [was, now] = [pilesOf(from), pilesOf(to)]
+        const lean = { duration: LEAN, ease: 'power2.out' }
+        for (const [cardId, piled] of now) {
+            const node = this.piledCardNodes.get(cardId)
+            if (!node) continue
+            const before = was.get(cardId)
+            if (before) {
+                const [start, end] = [cardAt(before.space), cardAt(piled.space)]
+                if (start.x !== end.x || start.y !== end.y) {
+                    this.slide(timeline, node, start.x - end.x, start.y - end.y, move)
+                }
+                continue
+            }
+            const top = territoryOn(this.session.boardOf(to), piled.space)
+            const landing = (top && landings.get(top.cardId)) ?? move
+            this.touched.push(node)
+            setPose(node, { turn: -piled.lean })
+            gsap.set(node, { opacity: 0 })
+            timeline.set(node, { opacity: 1 }, landing)
+            timeline.to(poseOf(node), { turn: 0, ...lean }, landing)
+        }
+        for (const { cardId } of this.session.boardOf(to).territories) {
+            const piled = was.get(cardId)
+            const node = this.cardNodes.get(cardId)
+            if (!piled || !node) continue
+            this.touched.push(node)
+            setPose(node, { turn: piled.lean })
+            timeline.to(poseOf(node), { turn: 0, ...lean }, LEAN * 0.5)
+        }
     }
 
     // The spaces whose card is not the one that lay there.
@@ -1529,7 +1575,7 @@ export class BoardAnimator {
     private settle() {
         for (const node of this.touched) {
             gsap.killTweensOf(poseOf(node))
-            setPose(node, { x: 0, y: 0, scale: 1 })
+            setPose(node, { x: 0, y: 0, scale: 1, turn: 0 })
             gsap.set(node, { clearProps: 'opacity' })
             const shadow = shadowOf(node)
             shadow?.removeAttribute('transform')

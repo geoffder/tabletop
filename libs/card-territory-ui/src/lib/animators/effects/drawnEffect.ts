@@ -15,6 +15,8 @@ export type Ink = {
     width?: number
     // Lying on the table, under the pyramids.
     under?: boolean
+    // Lying on the card there, under one that slides in over it, as well as under the pyramids.
+    beneath?: boolean
 }
 
 // Draws one of the flavour's inks, by number, afresh: SVG path data in the board's units, how opaque

@@ -7,7 +7,6 @@ import { cardRules } from './cardRules.js'
 export const CARD_SHORT = 140
 export const CARD_LONG = 240
 export const SQUARE_SIDE = 172
-const GAP = 10
 
 // How far a card of this shape is from a tarot card's 7:12 towards a square tile, 0 to 1, lying
 // either way: a card flying between the two changes shape on the way (animators/cardFlights),
@@ -58,7 +57,7 @@ function pieceScaleOf(shape: CardShape): number {
 
 export function cardLayoutOf(shape: CardShape, turned = false): CardLayout {
     const square = shape.short === shape.long
-    const pitch = square ? shape.short + GAP : (shape.long + shape.short) / 2 + GAP
+    const pitch = (shape.long + shape.short) / 2 + cardRules.spaceGap
     return { shape, square, turned, pitch, pieceScale: pieceScaleOf(shape) }
 }
 

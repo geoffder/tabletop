@@ -43,7 +43,22 @@ const DRAWN: Record<string, DrawnEffect> = {
     glint: glint({ at, outline: foot, height: 60, when: 0 }),
     'a card glinting': glint({ at, outline: card, height: 40, when: 0.5 }),
     'a pyramid sealed': seal({ at, outline: foot, height: 60, when: 0 }),
-    'a disc tossed on a card': pentacle({ at, outline: card, height: 40, when: 0.5 }),
+    'a disc tossed on a card': pentacle({
+        at: to,
+        from: at,
+        outline: card,
+        height: 40,
+        stood: false,
+        when: 0.5
+    }),
+    'a disc tossed under pyramids': pentacle({
+        at: to,
+        from: at,
+        outline: card,
+        height: 40,
+        stood: true,
+        when: 0.9
+    }),
     compel: compel({
         kind: 'compel',
         at: to,

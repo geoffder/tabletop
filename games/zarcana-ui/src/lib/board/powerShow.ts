@@ -246,12 +246,15 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
                         landing
                     }
             }
+            if (!minion) return { charges }
             return {
                 effect: {
                     kind: 'pentacle',
                     at: centre,
                     outline: card(territory),
                     height: 40,
+                    from: tip(minion),
+                    stood: scene.from.board.countAt(territory) > 0,
                     when: FLY
                 },
                 charges,

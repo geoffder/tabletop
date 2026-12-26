@@ -69,6 +69,9 @@ export type CardRules = {
     // A tall card's long side in table units, its short side a tarot card's 140: a tarot card's
     // 240, or a playing card's 196.
     tallLong: number
+    // The room between one space's card and the next, in table units: more for a title whose cards
+    // lie in piles, those under the top one reaching past it (board/pile.ts).
+    spaceGap: number
     // How large the view menu lets the coins be drawn, if not COIN_SIZE_RANGE.max: larger for a
     // title whose cards have one coin each.
     coinSizeMax?: number
@@ -80,7 +83,8 @@ export const cardRules: CardRules = {
     artUrl: (cardId) => CARD_URLS[cardId],
     extraCard: () => undefined,
     faceDown: () => false,
-    tallLong: 240
+    tallLong: 240,
+    spaceGap: 10
 }
 
 // Whether a card is drawn as the majors are: numbered over its art and named on every face.
