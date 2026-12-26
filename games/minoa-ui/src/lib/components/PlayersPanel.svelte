@@ -5,7 +5,7 @@
     } from '@tabletop/minoa'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import LookIcon from './LookIcon.svelte'
-    import { plateOutline } from './cardOutline.js'
+    import { plateOutline, waterBody } from './cardOutline.js'
     import { TRIAL } from '$lib/board/trial.js'
     import cracked from '$lib/images/boards/dry-cracked.webp'
 
@@ -33,17 +33,6 @@
     // With a partner, a second basin along the card's foot holds their water, a bar of the rim
     // between it and the plate: the basin's height and the bar's.
     const PARTNER = { basin: 34, bar: 9 }
-
-    // A body of water `width` wide, its rippling surface along y 0, its bottom far below.
-    function waterBody(width: number): string {
-        const step = width / WATER.ripples
-        const ripples = Array.from(
-            { length: WATER.ripples },
-            (_, i) =>
-                `q ${step / 4} ${i % 2 ? WATER.ripple : -WATER.ripple} ${step / 2} 0 t ${step / 2} 0`
-        )
-        return `M 0 0 ${ripples.join(' ')} V 400 H 0 Z`
-    }
 
     // Each card's size, to draw its plate to.
     let sizes = $state<Record<string, { width: number; height: number }>>({})
@@ -96,8 +85,8 @@
     <!-- Water risen to just under the rim's wall from `top`, or drained away below the card. -->
     {@const surface = full ? top + WATER.below : size.height + WATER.ripple * 2}
     <g class="water-body" style:transform="translateY({surface}px)">
-        <path d={waterBody(size.width)} fill="url(#{gradient})"></path>
-        <path class="water-surface" d={waterBody(size.width).split(' V')[0]}></path>
+        <path d={waterBody(size.width, WATER)} fill="url(#{gradient})"></path>
+        <path class="water-surface" d={waterBody(size.width, WATER).split(' V')[0]}></path>
     </g>
 {/snippet}
 

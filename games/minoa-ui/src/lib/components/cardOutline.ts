@@ -1,5 +1,6 @@
-// The outline the player cards' counts sit on: a plate of dried earth, cracked away from the
-// ground round it, a fixed shape per card, from its seed.
+// The outline the player cards' and the action panel's text sits on: a plate of dried earth,
+// cracked away from the ground round it, a fixed shape per card, from its seed; and the water
+// that floods it.
 type Point = [number, number]
 
 const f = (n: number) => n.toFixed(1)
@@ -55,4 +56,15 @@ export function plateOutline(
         })
     )
     return `M ${points.map(([x, y]) => `${f(x)} ${f(y)}`).join(' L ')} Z`
+}
+
+// A body of water `width` wide, its rippling surface along y 0, its bottom far below: `ripples`
+// waves across, rising and falling `ripple`.
+export function waterBody(width: number, { ripples, ripple }: { ripples: number; ripple: number }) {
+    const step = width / ripples
+    const waves = Array.from(
+        { length: ripples },
+        (_, i) => `q ${step / 4} ${i % 2 ? ripple : -ripple} ${step / 2} 0 t ${step / 2} 0`
+    )
+    return `M 0 0 ${waves.join(' ')} V 400 H 0 Z`
 }
