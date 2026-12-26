@@ -3,7 +3,6 @@
     import type { Point } from '@tabletop/common'
     import { isMajor, rankOf } from '@tabletop/card-territory'
     import { cardRules, type CoinPlace, drawnAsMajor } from '../board/cardRules.js'
-    import bannerGroundUrl from '../images/banner-ground.webp'
     import { BANNER_FONT, letteredWidth, loadBannerFont, onceLettered } from '../fonts/fonts.js'
     import { coinRadius, coinSlots } from '../board/coins.js'
     import { type SquareCut, cardArt } from '../board/squareCut.js'
@@ -64,7 +63,7 @@
     } = $props()
 
     const uid = $props.id()
-    loadBannerFont()
+    loadBannerFont(cardRules.banner?.fontUrl)
     const slots = $derived(coinSlots(cardId, place))
     const radius = $derived(Math.min(width, height) * 0.11)
     const corner = $derived(Math.min(width, height) * 0.06)
@@ -352,7 +351,7 @@
             height={groundTile.height}
         >
             <image
-                href={bannerGroundUrl}
+                href={cardRules.banner?.groundUrl}
                 width={groundTile.width}
                 height={groundTile.height}
                 preserveAspectRatio="none"
@@ -377,7 +376,9 @@
         />
     {:else}
         <!-- Decoded off the frame: a card's art first drawn, as a card is drawn into the hand, would
-         otherwise hold up the frame it first paints in (a 3x phone stalled 0.4 s on a draw). -->
+         otherwise hold up the frame it first paints in (a 3x phone stalled 0.4 s on a draw).
+         Drawn at its box, which is the art's own 7:12 (cardArt), and clipped to the card, rather
+         than fitted by "slice", which browsers disagree on (docs/phone-rendering.md). -->
         <image
             {...ASYNC_DECODING}
             href={cardRules.artUrl(cardId)}
@@ -385,7 +386,7 @@
             y={art.y}
             width={art.width}
             height={art.height}
-            preserveAspectRatio="xMidYMid slice"
+            preserveAspectRatio="none"
             clip-path="url(#{uid}-clip)"
         ></image>
         {#if drawCoins}

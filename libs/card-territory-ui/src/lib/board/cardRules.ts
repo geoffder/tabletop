@@ -1,6 +1,5 @@
 import type { Component } from 'svelte'
 import { isMajor, tarotCardName } from '@tabletop/card-territory'
-import { CARD_URLS } from '../images/cardUrls.generated.js'
 import type { CoinFace } from './icons.js'
 import type { BackDesign } from './cardBacks.js'
 import type { DodgeCircle } from './dodgeZones.js'
@@ -35,7 +34,8 @@ export type ExtraCard = {
 // name, its art, and whether it lies face down; for a deck that is not the tarot, the drawing of
 // its faces, what a pyramid on one stands aside from, how a pile of them is grouped, and how long
 // its tall cards are. A title sets them once, as it loads (setCardRules); they default to the
-// tarot's names and art, without coins.
+// tarot's names, without coins or art. A tarot title takes its art from
+// @tabletop/card-territory-ui/tarot (TAROT_ART), which no other title loads.
 // Where a card is drawn, for the coins it shows there: in a hand (or played from one), or on the
 // board (or about to be laid there, as a card picked from the hand to lay shows what it will do
 // on the board). Zarcana's royalty is wild in the hand, and only its suit on the board.
@@ -45,6 +45,8 @@ export type CardRules = {
     coinFaces: (cardId: number, place: CoinPlace) => readonly (CoinFace | undefined)[]
     cardName: (cardId: number) => string
     artUrl: (cardId: number) => string | undefined
+    // The ground and lettering of the name banners drawn on the tarot art (TAROT_ART).
+    banner?: { groundUrl: string; fontUrl: string }
     // A card of the title's own beside the tarot's.
     extraCard: (cardId: number) => ExtraCard | undefined
     // A card on the board laid face down, drawn by its back.
@@ -80,7 +82,7 @@ export type CardRules = {
 export const cardRules: CardRules = {
     coinFaces: () => [],
     cardName: tarotCardName,
-    artUrl: (cardId) => CARD_URLS[cardId],
+    artUrl: () => undefined,
     extraCard: () => undefined,
     faceDown: () => false,
     tallLong: 240,
