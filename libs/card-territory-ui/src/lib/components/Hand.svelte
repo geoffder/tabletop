@@ -4,7 +4,7 @@
     import { untrack } from 'svelte'
     import type { Point } from '@tabletop/common'
     import { flip } from 'svelte/animate'
-    import { backOut } from 'svelte/easing'
+    import { backOut, cubicOut } from 'svelte/easing'
     import { prefersReducedMotion } from 'svelte/motion'
     import HandCard from './HandCard.svelte'
     import { cardRules } from '../board/cardRules.js'
@@ -530,8 +530,17 @@
         `calc(var(--ct-deck-lift) * ${up} - ${6 * (1 - up)}px)) ` +
         `rotate(${(LIFT_FAN.lean + from * LIFT_FAN.turn) * up}deg)`
     function rise(_card: Element, from: number) {
+        if (instant || prefersReducedMotion.current) return { duration: 0 }
+        // Put back, a card is no longer chosen, so its amber edge goes as it leaves.
+        if (session.liftedCards === 0) {
+            return {
+                duration: 140,
+                easing: cubicOut,
+                css: (up: number) => `transform: ${liftPose(from, up)}; outline-color: transparent`
+            }
+        }
         return {
-            duration: instant || prefersReducedMotion.current ? 0 : 220,
+            duration: 220,
             easing: backOut,
             css: (up: number) => `transform: ${liftPose(from, up)}`
         }
