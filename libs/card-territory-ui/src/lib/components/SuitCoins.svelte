@@ -1,5 +1,6 @@
-<script lang="ts" generics="S extends string">
-    import type { CoinFace } from '../board/icons.js'
+<script lang="ts">
+    import type { Snippet } from 'svelte'
+    import type { SuitOption } from '../model/tableSession.svelte.js'
     import PowerCoin from './PowerCoin.svelte'
 
     // The suits a wild power could be used as, each its coin, in place of the wild coin beside the
@@ -7,29 +8,31 @@
     // the power is used. A suit with nothing to do now is dimmed.
     let {
         suits,
-        chosen,
-        onchoose
+        skip
     }: {
-        suits: readonly { suit: S; face: CoinFace; name: string; usable: boolean }[]
-        chosen: S | undefined
-        onchoose: (suit: S) => void
+        suits: readonly SuitOption[]
+        // The button to pass, which stands beside the suits on a phone, leaving the line below to
+        // the prompt and its choices. A title drawing it among its choices too marks that one
+        // `wide-only`.
+        skip?: Snippet
     } = $props()
 </script>
 
 <span class="suits" role="group" aria-label="Use it as">
-    {#each suits as { suit, face, name, usable } (suit)}
+    {#each suits as { face, name, usable, chosen, choose } (face)}
         <button
             type="button"
             aria-label={name}
             title={name}
-            aria-pressed={chosen === suit}
+            aria-pressed={chosen}
             disabled={!usable}
-            onclick={() => onchoose(suit)}
+            onclick={choose}
         >
             <svg viewBox="-13 -13 26 26" aria-hidden="true"><PowerCoin kind={face} /></svg>
         </button>
     {/each}
 </span>
+{#if skip}<span class="beside">{@render skip()}</span><span class="live-line"></span>{/if}
 
 <style>
     .suits {
@@ -68,6 +71,28 @@
     @media (hover: hover) {
         button:hover:not(:disabled) {
             background: rgb(239 230 208 / 0.15);
+        }
+    }
+
+    .beside {
+        display: none;
+    }
+
+    @media (max-width: 639px) {
+        .beside {
+            display: inline;
+        }
+
+        .beside::after {
+            content: '\A';
+            white-space: pre;
+        }
+
+        /* The line below is as tall as its choices will be, so the board stays put as they come. */
+        .live-line {
+            display: inline-block;
+            height: 34px;
+            vertical-align: middle;
         }
     }
 </style>

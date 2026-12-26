@@ -6,7 +6,8 @@
     // buttons following its last words on their line where there is room, held at the tallest it
     // has been so the board below never moves as the prompt changes. Inside it a title uses the
     // shared classes: `inline` for a button (`quiet` for one that passes), `name` for a card's
-    // name, `coin` for a power's coin, `note` for an aside, `choices` for a row of choices.
+    // name, `coin` for a power's coin, `note` for an aside, `choices` for a row of choices,
+    // `wide-only` for what a phone shows elsewhere or not at all.
     let { children }: { children: Snippet } = $props()
 </script>
 
@@ -101,6 +102,10 @@
             min-height: 2lh;
             font-size: 14px;
             padding: 0 8px;
+        }
+
+        .panel :global(.wide-only) {
+            display: none;
         }
     }
 </style>

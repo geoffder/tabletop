@@ -69,13 +69,6 @@ export const SHARED_PROMPTS = {
         where: 'move it where?',
         how: 'move how far?'
     },
-    // Any suit's power: the Magician, and wild cards.
-    any: {
-        ...GENERIC_PROMPTS,
-        // Not "any suit": the major arcana are a suit of their own.
-        target: 'use a cup, rod, disc or sword',
-        how: 'use which power?'
-    },
     // A grown pyramid or territory.
     grow: {
         minion: GENERIC_PROMPTS.minion,
@@ -101,14 +94,6 @@ export const SHARED_PROMPTS = {
 // The prompts for a power, for its targets offered at once or after the minion is chosen.
 export function withMinionFirst(prompts: PowerPrompts, minionFirst: boolean): PowerPrompts {
     return minionFirst ? { ...prompts, ...prompts.minionFirst, chosen: true } : prompts
-}
-
-// Any suit's power, naming the suits that could be used now.
-export function anySuitPrompt(suits: readonly string[]): string {
-    const last = suits.at(-1)
-    if (last === undefined) return SHARED_PROMPTS.any.target
-    const others = suits.slice(0, -1)
-    return `use a ${others.length > 0 ? `${others.join(', ')} or ${last}` : last}`
 }
 
 // "move a minion, or push a pyramid a minion targets", with only what is marked.
