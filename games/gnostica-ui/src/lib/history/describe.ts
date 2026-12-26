@@ -245,3 +245,18 @@ export function describeAction(action: GameAction, names: Describer): string | u
     if (step === undefined || factionId === undefined) return undefined
     return `${who(factionId)} ${step}`
 }
+
+// What a player's action did, for the Undo and Redo lists, which name every kind: those the
+// history leaves to a line about something else, or until all have bid, among them.
+export function describeMove(action: GameAction, names: Describer): string {
+    if (isBid(action)) return `bid ${cardName(action.cardId)}`
+    if (isTakeBidCards(action)) return `took ${andList(action.cardIds.map(cardName))}`
+    if (isPlacePyramid(action)) return 'placed a small pyramid'
+    if (isSkipPower(action)) {
+        const played = describeStep(action, names)
+        return played === undefined ? 'skipped a power' : `${played} and skipped its power`
+    }
+    const step = describeStep(action, names)
+    if (step !== undefined) return step
+    return isEndTurn(action) ? 'ended their turn' : 'took an action'
+}

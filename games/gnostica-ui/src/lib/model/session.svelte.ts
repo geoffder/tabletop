@@ -62,7 +62,9 @@ import {
     type TableBoard,
     type TwoLegStop
 } from '@tabletop/card-territory-ui'
-import { describeAction } from '$lib/history/describe.js'
+import { describeAction, describeMove } from '$lib/history/describe.js'
+import { GNOSTICA_HISTORY } from '$lib/history/historyEntries.js'
+import { actionCoins } from '$lib/history/useCoins.js'
 import {
     choiceKey,
     choiceLabel,
@@ -77,7 +79,13 @@ import {
     withFacing
 } from './useChoices.js'
 import { strongestBidders } from '@tabletop/card-territory'
-import { type BidsShown, pieceTargetKey, spaceTargetKey } from '@tabletop/card-territory-ui'
+import {
+    type BidsShown,
+    type CoinFace,
+    type HistoryRules,
+    pieceTargetKey,
+    spaceTargetKey
+} from '@tabletop/card-territory-ui'
 import {
     chosenChoice,
     chosenCard,
@@ -279,6 +287,18 @@ export class GnosticaGameSession extends CardTableSession<
 
     protected describeAction(action: GameAction): string | undefined {
         return describeAction(action, this.describer)
+    }
+
+    get historyRules(): HistoryRules {
+        return GNOSTICA_HISTORY
+    }
+
+    moveWords(action: GameAction): string {
+        return describeMove(action, this.describer)
+    }
+
+    override moveCoins(action: GameAction): CoinFace[] {
+        return actionCoins(action)
     }
 
     canBid = $derived(this.canAct(ActionType.Bid))

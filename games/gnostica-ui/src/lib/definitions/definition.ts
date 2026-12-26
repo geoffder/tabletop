@@ -10,7 +10,7 @@ export const UiDefinition: GameUiDefinition<GnosticaProjectedState, HydratedGnos
     info: {
         ...GnosticaInfo,
         thumbnailUrl: coverImg,
-        clientCapabilities: gameClientCapabilities()
+        clientCapabilities: gameClientCapabilities({ replay: true })
     },
     runtime: async () => {
         return (await import('./runtime.js')).GnosticaUiRuntime
