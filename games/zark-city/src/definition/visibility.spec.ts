@@ -107,6 +107,14 @@ describe('what each player sees of the table', () => {
         }
     })
 
+    it('lets no player turn the bids up before every bid is in', () => {
+        const { game, state } = startGame(createGame({}, playerIdsFor(3)))
+        const cardId = state.factions[0]?.hand?.find(isNumberCard)
+        const bid = run(game, state, 0, { type: ActionType.Bid, cardId })
+        const reveal = { type: ActionType.RevealBids, revealsInfo: true }
+        expect(() => run(game, bid.updatedState, 1, reveal)).toThrow()
+    })
+
     it('names the cards drawn, and an attack’s change, to the drawing player alone', () => {
         const kings = [cardOf(ZarkSuit.Stars, KING)]
         const draw = position({

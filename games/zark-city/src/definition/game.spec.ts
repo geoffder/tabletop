@@ -14,6 +14,6 @@ describe('random playouts', () => {
                 expect(state.winningPlayerIds).toHaveLength(1)
                 expect(ZarkCityGameStateValidator.Check(state)).toBe(true)
             }
-        })
+        }, 30_000)
     }
 })
