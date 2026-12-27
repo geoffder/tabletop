@@ -724,7 +724,7 @@ export class ZarcanaGameSession extends CardTableSession<
         )
     )
 
-    // What to lay where cards of the hand are offered: from there, or from the draw pile too.
+    // What to lay where cards of the hand are offered: from there, or from the deck too.
     layPrompt: { fromPile: boolean } | undefined = $derived.by(() =>
         this.handLays.size > 0 ? { fromPile: this.pileChoice !== undefined } : undefined
     )
@@ -1019,7 +1019,7 @@ export class ZarcanaGameSession extends CardTableSession<
         this.pickMode ? this.tappableHand : new Set(this.handLays.keys())
     )
     // A card picked from the hand to lay on the board shows the coin it will have there; a card a
-    // turn's Fool played from the draw pile has its own power, royalty not wild.
+    // turn's Fool played from the deck has its own power, royalty not wild.
     override coinPlaceInHand(cardId: number, inPlay: boolean): CoinPlace {
         if (inPlay) {
             const { played, joined } = this.inPlay
@@ -1054,7 +1054,7 @@ export class ZarcanaGameSession extends CardTableSession<
     readonly recallLimit = 0
     readonly canTakePool = false
 
-    // The draw pile's top card laid, where it is offered.
+    // The deck's top card laid, where it is offered.
     private pileChoice: UseChoice | undefined = $derived(
         this.choosing && this.canUsePower
             ? this.openChoices.find(

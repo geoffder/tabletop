@@ -69,11 +69,11 @@ export const DID = {
     passed: 'passed',
     turnedOver: (card?: string) =>
         card === undefined
-            ? 'turned over nothing: the draw pile was empty'
+            ? 'turned over nothing: the deck was empty'
             : `turned over ${card} and played it`,
     added: (size: string, on?: string) => `added a ${size} pyramid${on ? ` on ${on}` : ''}`,
     laid: (card: string, fromDrawPile = false) =>
-        fromDrawPile ? `laid ${card} from the draw pile` : `laid ${card}`,
+        fromDrawPile ? `laid ${card} from the deck` : `laid ${card}`,
     moved: (piece: string, spaces?: number, onto?: string) =>
         `moved ${piece}${spaces === undefined ? '' : ` ${spacesWord(spaces)}`}${onto ? ` onto ${onto}` : ''}`,
     grew: (piece: string, size?: string) =>

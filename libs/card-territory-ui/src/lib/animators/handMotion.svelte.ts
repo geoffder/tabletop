@@ -551,7 +551,7 @@ function sameHand(from: TableState, to: TableState, factionId: number): boolean 
     return was.length === now.length && was.every((cardId) => now.includes(cardId))
 }
 
-// Where a card arriving by the hand comes from: the discard pile, the draw pile, the colour it
+// Where a card arriving by the hand comes from: the discard pile, the deck, the colour it
 // was traded from, or nowhere shown, when it fades in.
 function originOf<U extends TableState>(
     session: HandMotionHost<U>,
@@ -582,7 +582,7 @@ function originOf<U extends TableState>(
 }
 
 // Where a card leaving the hand's area goes: onto the board (the board's flights carry it), the
-// discard pile, back on the draw pile, to the colour it is traded to, or nowhere shown, when it
+// discard pile, back on the deck, to the colour it is traded to, or nowhere shown, when it
 // fades where it was.
 function destinationOf<U extends TableState>(
     session: HandMotionHost<U>,

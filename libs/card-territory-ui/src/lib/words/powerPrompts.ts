@@ -34,7 +34,7 @@ export interface PowerPrompts {
 export const ASK = {
     facing: 'which way should it point?',
     nothing: 'nothing it can do here',
-    turnOver: 'turn over and play from the draw pile',
+    turnOver: 'turn over and play from the deck',
     drawFromDiscards: 'draw from the discards',
     which: 'choose a minion'
 }

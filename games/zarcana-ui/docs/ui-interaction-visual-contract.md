@@ -11,7 +11,7 @@ The shared table's behaviour is in [the card-territory contract](../../../libs/c
 - **Turning pyramids.** Each pyramid turns on the board as it is chosen, for the turn's option and for the Devil; End turn or Done sends them together. The Devil's flavour plays as each turns, not again when they are sent.
 - **Who acts.** Where a power stands its minion up and several could use it, some lying down, those pyramids are marked after the target is chosen.
 - **Any minion's.** A plain draw, Justice's trade and Judgement do the same whichever minion uses them, so none is asked for.
-- **The Sun.** Its cards from the hand are offered in the hand, raised, and the draw pile is marked beside them: a tap on either lays it, and none is listed in the prompt.
+- **The Sun.** Its cards from the hand are offered in the hand, raised, and the deck is marked beside them: a tap on either lays it, and none is listed in the prompt.
 - **The Moon.** The territory is chosen first, then where it goes.
 - **The Emperor.** The blow is chosen first, then the cards demanded, drawn as fans of card backs.
 - **Cards on a card.** What the Fool turns over and what the World copies lie on it, each on the last, the coins of those under showing, until the last has no power left; then all go to the discard pile together. A card turned over has no Skip while it can be used.

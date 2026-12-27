@@ -105,7 +105,7 @@ export type InPlay = { cards: number[]; played?: number; joined?: CoinFace }
 // A pool of cards beside the hand to take from, such as bid cards waiting to be taken back.
 export type CardPool = { label: string; cards: number[] }
 
-// What the draw pile does when tapped now, if anything.
+// What the deck does when tapped now, if anything.
 export type DeckAction = 'draw' | 'turnOver' | 'lay' | undefined
 
 // The view menu's settings, as the shared table reads and writes them. With the tarot cards'
@@ -523,7 +523,7 @@ export abstract class CardTableSession<
     // Whether each of the title's own choices has a stage Undo would take back.
     private readonly titleChoices: (() => boolean)[] = []
 
-    // ---- Lifting the draw pile's top cards ----
+    // ---- Lifting the deck's top cards ----
 
     // A draw that spends the turn is chosen in two steps, as a card played is, as nothing takes it
     // back: the cards lifted off the pile, then drawn by a second tap.

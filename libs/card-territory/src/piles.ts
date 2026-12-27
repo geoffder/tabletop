@@ -3,7 +3,7 @@ import { AnyDrawBag, HydratedDrawBag, type RandomFunction, shuffle } from '@tabl
 
 const DeckValidator = Compile(AnyDrawBag)
 
-// The draw pile, top card last. Its order is the host's secret. Titles keep it in State as
+// The deck, top card last. Its order is the host's secret. Titles keep it in State as
 // `DrawBag(CardId)`.
 export class HydratedDeck extends HydratedDrawBag<number, typeof AnyDrawBag> {
     constructor(data: AnyDrawBag) {

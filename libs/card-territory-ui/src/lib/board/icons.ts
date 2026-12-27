@@ -24,7 +24,7 @@ export const POWER_TINTS: Record<SuitIcon, string> = {
 }
 
 // What a coin shows: a power, or a marked version of a suit power as the stickers draw them: a
-// cup or rod among pyramids (no limit of three), a cup with a question (from the draw pile), and
+// cup or rod among pyramids (no limit of three), a cup with a question (from the deck), and
 // a sword or disc ringed by arrows (from the discards). Each title says which its cards show.
 export type CoinFace =
     | SuitIcon

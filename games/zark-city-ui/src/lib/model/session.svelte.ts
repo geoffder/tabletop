@@ -538,7 +538,7 @@ export class ZarkCityGameSession extends CardTableSession<
 
     protected readonly usingCardPowers = false
 
-    // The draw pile gives the card every turn starts with, and three more for the turn's action.
+    // The deck gives the card every turn starts with, and three more for the turn's action.
     deckAction: DeckAction = $derived(
         (this.canDrawCard || this.canDrawMore) && this.choosing ? 'draw' : undefined
     )
