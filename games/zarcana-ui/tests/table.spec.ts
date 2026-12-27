@@ -515,3 +515,39 @@ test('with a mouse, the card pressed is the card pointed at', async ({ page }) =
         await expect(taken).toHaveAttribute('aria-label', name)
     }
 })
+
+test('on a phone a hand past six rises no higher, and its piles stay on screen', async ({
+    page
+}) => {
+    await page.setViewportSize({ width: 390, height: 664 })
+    await openScenario(page, 'Middle game')
+    const file = new URL('../src/scenarios/middle-game.json', import.meta.url)
+    const reach = async (cards: number) => {
+        const position = JSON.parse(readFileSync(file, 'utf8'))
+        const { deck, factions } = position.state
+        const drawn = deck.items.splice(0, cards - factions[0].hand.length)
+        factions[0].hand.push(...drawn)
+        factions[0].handCount = cards
+        deck.remaining = deck.items.length
+        await page.getByLabel('Scenario file').setInputFiles({
+            name: 'position.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(position))
+        })
+        await expect(page.locator('.fit .fan .hit')).toHaveCount(cards)
+        return page.locator('.fit').evaluate((fit) => {
+            const tops = [...fit.querySelectorAll('.fan .face')].map(
+                (face) => face.getBoundingClientRect().top
+            )
+            const piles = [...fit.querySelectorAll('.pile')].map(
+                (pile) => pile.getBoundingClientRect().right
+            )
+            const { top, right } = fit.getBoundingClientRect()
+            return { rise: top - Math.min(...tops), spill: Math.max(...piles) - right }
+        })
+    }
+    const six = await reach(6)
+    const ten = await reach(10)
+    expect(ten.rise).toBeLessThan(six.rise + 2)
+    expect(ten.spill).toBeLessThanOrEqual(0)
+})

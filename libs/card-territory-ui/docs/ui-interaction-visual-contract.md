@@ -7,6 +7,7 @@ What every title on the shared table (Gnostica, Zarcana, Zark City) shows and do
 - **Choosable** (a pyramid, a space, a hand card, a pile, a coin's quarter): marked in cyan. A pyramid has a mark round its foot on the table, a space an outline round its card or wasteland, a hand card an outline. Nothing else on the table is cyan.
 - **Chosen**: the same mark in amber: the minion acting, the target tapped, a card picked, the draw pile's lifted card. A chosen pyramid that is also a target keeps its amber mark and gains a cyan one outside it.
 - **Offered hand cards**: raised and outlined where cards are being picked, the rest dimmed.
+- **Hand past six cards**: closes up into six cards' arc and, where the table is narrow, their width, so it rises no further over the board and leaves the piles where they are.
 - **Hovered hand card**: lifts upright and clear to read. Its tap area stays in its place in the fan, so the card pressed is always the one pointed at.
 - **Staged card**: a hand card tapped to play rises over the hand and its power is offered. Nothing is sent, and no other player sees it, until the first thing done with it. Two cards played together lie across each other, their coins crashing into one.
 - **Wild coin**: while a wild power's suit is unchosen, its coin lies large on the card in play and each usable quarter may be tapped, as the panel's coins may. Once chosen it turns to that suit and goes back to its corner.

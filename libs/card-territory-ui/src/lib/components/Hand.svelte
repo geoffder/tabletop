@@ -78,9 +78,11 @@
     const discardOpener = `ct-discard-${uid}`
 
     // How far round from upright each card of the hand leans, and how far it rises, in a fan:
-    // the outer cards stand on the strip's foot and those between rise in an arc above them.
+    // the outer cards stand on the strip's foot and those between rise in an arc above them. A
+    // hand past the limit closes up into the same arc, so it rises no further over the board.
     const LEAN = 3.5
     const DROP = 2.2
+    const FULL_HAND = 6
 
     // The hand's places, in order. The card played from the hand keeps its place while it is out,
     // so it rises from where it was and the hand does not close up under it until it is spent.
@@ -134,7 +136,9 @@
         return at(shownInPlay.played) < at(partner) ? -JOINED_LEAN : JOINED_LEAN
     })
     const joined = $derived(shownInPlay.joined !== undefined)
-    const arcOf = (offset: number) => (offset * offset - ((slots.length - 1) / 2) ** 2) * DROP
+    const closed = $derived(Math.min(1, (FULL_HAND - 1) / Math.max(slots.length - 1, 1)))
+    const arcOf = (offset: number) =>
+        (offset * offset - ((slots.length - 1) / 2) ** 2) * DROP * closed ** 2
     // Cards in play that did not come from the hand, turned over or copied. They lie upright on
     // the card played from the hand, the cards under them splayed out to the left, SPLAY degrees
     // apart; with no card out of the hand, as when the Fool is activated on the board, they show
@@ -631,7 +635,7 @@
                         {/each}
                     </div>
                 {/if}
-                <div class="cards fan">
+                <div class="cards fan" style:--gaps={Math.max(slots.length - 1, 1)}>
                     {#each slots as { cardId, out, away }, index (cardId)}
                         {@const offset = index - (slots.length - 1) / 2}
                         {@const spread =
@@ -651,7 +655,7 @@
                             style:translate={spread === 0 ? undefined : `${spread}px 0`}
                             style:--tilt="{out
                                 ? joinedLean || splayOf(extras.length)
-                                : offset * LEAN}deg"
+                                : offset * LEAN * closed}deg"
                             style:--drop="{out ? 0 : arcOf(offset)}px"
                             animate:flip={{
                                 duration:
@@ -953,8 +957,13 @@
     }
 
     /* Each card covers the right half of the one before, leaning out from a point below. The
-       fan keeps the width of a full hand, so the piles beside it stay put as cards come and go. */
+       fan keeps the width of a full hand, so the piles beside it stay put as cards come and go;
+       a larger hand spreads into what room the strip has beside them, and then closes up. */
     .fan {
+        --step: min(
+            calc(var(--ct-card-width) * 0.52),
+            calc((100cqi - 50px - var(--ct-card-width) * 3) / var(--gaps))
+        );
         justify-content: center;
         gap: 0;
         /* Room for the outer cards' lean. */
@@ -964,7 +973,7 @@
     }
 
     .fan .slot + .slot {
-        margin-left: calc(var(--ct-card-width) * -0.48);
+        margin-left: calc(var(--step) - var(--ct-card-width));
     }
 
     /* The card played rises from its place, over the hand and the cards beside it; taps pass to
