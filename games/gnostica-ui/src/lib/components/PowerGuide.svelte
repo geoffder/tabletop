@@ -53,7 +53,7 @@
         [Major.Strength]: 'Two discs; on one target they skip the step between.',
         [Major.Hermit]:
             'Send a targeted pyramid to any empty space, or a territory to any wasteland.',
-        [Major.WheelOfFortune]: 'A cup that may lay the top card of the draw pile.',
+        [Major.WheelOfFortune]: 'A cup that may lay the top card of the deck.',
         [Major.Justice]: 'Trade hands with the owner of the pyramid targeted, then a sword.',
         [Major.HangedMan]: 'A rod, then trade hands with the owner of the pyramid targeted.',
         [Major.Death]: 'Two swords; on one target they skip the step between.',

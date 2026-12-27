@@ -31,7 +31,7 @@ export function powerTint(kind: PowerKind): string | undefined {
 }
 
 // A power as its sticker draws it: the Empress's cup and the Emperor's rod among pyramids (no
-// limit of three), the Wheel of Fortune's cup with a question (from the draw pile), and the
+// limit of three), the Wheel of Fortune's cup with a question (from the deck), and the
 // Tower's sword and the Star's disc ringed by arrows (from the discards).
 export function coinFace(step: PowerStep): CoinFace {
     if (step.unlimited && step.kind === PowerKind.Cup) return 'cupUnlimited'

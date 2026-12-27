@@ -294,7 +294,7 @@
                     />
                     {#if session.deckAction === 'lay'}
                         <span
-                            >{session.listedChoices.length > 0 ? 'or lay' : 'Lay'} from the draw pile
+                            >{session.listedChoices.length > 0 ? 'or lay' : 'Lay'} from the deck
                             <NoUndo /></span
                         >
                     {/if}

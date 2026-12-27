@@ -535,7 +535,7 @@ export class GnosticaGameSession extends CardTableSession<
         const chosen = this.targetedChoices.find((choice) => choice.key === key)
         if (chosen) return chosen
         const [only] = this.targetedChoices
-        // A card laid from the draw pile is drawn only by tapping the pile.
+        // A card laid from the deck is drawn only by tapping the pile.
         return this.targetedChoices.length === 1 && only && !only.destination && !fromPile(only)
             ? only
             : undefined
@@ -843,7 +843,7 @@ export class GnosticaGameSession extends CardTableSession<
             })
     )
 
-    // Laying the top card of the draw pile on the target, chosen by tapping the pile.
+    // Laying the top card of the deck on the target, chosen by tapping the pile.
     pileChoice: Choice | undefined = $derived(this.choices.find(fromPile))
 
     // The use chosen and ready to send but for its orientation.
@@ -1375,7 +1375,7 @@ export class GnosticaGameSession extends CardTableSession<
         )
     }
 
-    // What tapping the draw pile does now. Every draw is the player's own tap, on the pile or
+    // What tapping the deck does now. Every draw is the player's own tap, on the pile or
     // the panel's Draw button, as a draw reveals cards and cannot be taken back.
     deckAction: 'draw' | 'turnOver' | 'lay' | undefined = $derived.by(() => {
         if (this.canTurnOver) return 'turnOver'

@@ -479,7 +479,7 @@ describe('drawing', () => {
         expect(session.turnState.machineState).toBe(MachineState.FinishingTurn)
     })
 
-    it('waits for a tap on the draw pile to turn over a card for the Fool', async () => {
+    it('waits for a tap on the deck to turn over a card for the Fool', async () => {
         const session = await sessionFor(scenario('major-arcana'))
         await staged(session, Major.Fool)
         expect(session.deckAction).toBe('turnOver')
@@ -713,7 +713,7 @@ describe('cards from the hand a use takes', () => {
     })
 })
 
-describe('laying a territory from the draw pile', () => {
+describe('laying a territory from the deck', () => {
     it('lays it by a tap on the pile rather than a listed choice', async () => {
         const session = await sessionFor(
             arranged(
