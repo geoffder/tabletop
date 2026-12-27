@@ -308,6 +308,11 @@ export class ZarcanaGameSession extends CardTableSession<
             this.pickSelection.set(withPicks(this.pickSelection.current, picks))
             return
         }
+        const lay = this.handLays.get(cardId)
+        if (lay) {
+            this.chooseUse(lay)
+            return
+        }
         // Staged, not sent: the first use, skip or turn-over carries it (stagedCards)
         if (this.canTakeBackPlay || this.canPlay) {
             this.putDownLift()
@@ -702,10 +707,33 @@ export class ZarcanaGameSession extends CardTableSession<
     // How many cards the blow chosen may demand besides: none, or one to three.
     demandChoices: UseChoice[] = $derived(this.chosenBlow ? this.demandsOf(this.chosenBlow) : [])
 
-    // What the panel lists: what the target chosen offers, or the uses that need none; the
-    // Emperor's blows, until one is chosen and its demand asked for.
-    listedChoices: UseChoice[] = $derived(
+    // What the target chosen offers, or the uses that need none; the Emperor's blows, until one is
+    // chosen and its demand asked for.
+    private openChoices: UseChoice[] = $derived(
         this.chosenBlow || this.actorChoices.size > 0 ? [] : this.blows
+    )
+
+    // The Sun's cards to lay from the hand, by card: chosen there, not listed.
+    private handLays: ReadonlyMap<number, UseChoice> = $derived(
+        new Map(
+            (this.choosing && this.canUsePower ? this.openChoices : []).flatMap((choice) =>
+                choice.use.kind === UseKind.Build && choice.use.cardId !== undefined
+                    ? [[choice.use.cardId, choice] as const]
+                    : []
+            )
+        )
+    )
+
+    // What to lay where cards of the hand are offered: from there, or from the draw pile too.
+    layPrompt: { fromPile: boolean } | undefined = $derived.by(() =>
+        this.handLays.size > 0 ? { fromPile: this.pileChoice !== undefined } : undefined
+    )
+
+    // What the panel lists.
+    listedChoices: UseChoice[] = $derived(
+        this.handLays.size > 0
+            ? this.openChoices.filter((choice) => choice.use.kind !== UseKind.Build)
+            : this.openChoices
     )
 
     // Whether a use shows cards nobody knew, which Undo cannot take back.
@@ -983,11 +1011,12 @@ export class ZarcanaGameSession extends CardTableSession<
         if (!this.choosing) return new Set()
         if (this.pickMode) return new Set(hand.filter((cardId) => this.pickable(cardId)))
         if (this.canPlay) return new Set(hand.filter((cardId) => this.mayPlay(cardId)))
-        return new Set()
+        return new Set(this.handLays.keys())
     })
-    // Raised above the rest: the cards that may be picked for a bid, a tribute or a wild power.
+    // Raised above the rest: the cards that may be picked for a bid, a tribute or a wild power, or
+    // laid.
     offeredHand: ReadonlySet<number> = $derived(
-        this.pickMode ? this.tappableHand : new Set<number>()
+        this.pickMode ? this.tappableHand : new Set(this.handLays.keys())
     )
     // A card picked from the hand to lay on the board shows the coin it will have there; a card a
     // turn's Fool played from the draw pile has its own power, royalty not wild.
@@ -1025,10 +1054,10 @@ export class ZarcanaGameSession extends CardTableSession<
     readonly recallLimit = 0
     readonly canTakePool = false
 
-    // The draw pile's top card laid, among the uses listed.
+    // The draw pile's top card laid, where it is offered.
     private pileChoice: UseChoice | undefined = $derived(
         this.choosing && this.canUsePower
-            ? this.listedChoices.find(
+            ? this.openChoices.find(
                   ({ use }) => use.kind === UseKind.Build && use.cardId === undefined
               )
             : undefined

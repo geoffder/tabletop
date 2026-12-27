@@ -35,8 +35,7 @@ const MOVE: PowerPrompts = {
 const BUILD: PowerPrompts = {
     ...GENERIC_PROMPTS,
     target: 'lay a card where a minion targets',
-    minionFirst: { target: 'lay a card where your minion targets' },
-    how: 'lay which card?'
+    minionFirst: { target: 'lay a card where your minion targets' }
 }
 
 // Swords: a pyramid shrunk or destroyed, or an empty territory destroyed.
