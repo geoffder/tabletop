@@ -261,17 +261,9 @@
             const height = PYRAMID_HEIGHT[pieceSize(piece.pyramid.id)] * layout.pieceScale
             reach.top = Math.min(reach.top, piece.at.y - height * view.rise - 8)
         }
-        // The view lays the board out from its top, so the wasteland above is cut off while the
-        // rest shows below. Where the width limits the fit, the height left over takes in the
-        // wasteland above, up to all of it, without drawing the board any smaller.
-        const width = reach.right - reach.left + 2 * MARGIN
-        const height = reach.bottom - reach.top + 2 * MARGIN
-        if (viewSize && viewSize.width > 0 && viewSize.height > 0) {
-            const scale = Math.min(viewSize.width / width, viewSize.height / height)
-            const spare = viewSize.height / scale - height - 1
-            const highest = Math.min(...around.map((space) => boxOf(space).top))
-            reach.top -= Math.max(0, Math.min(spare, reach.top - highest))
-        }
+        // The view lays the board out from its top, so the height left over where the width limits
+        // the fit lies below, for the hand's cards to rise into, and the wasteland above only
+        // peeks in.
         return {
             x: reach.left - MARGIN,
             y: reach.top - MARGIN,

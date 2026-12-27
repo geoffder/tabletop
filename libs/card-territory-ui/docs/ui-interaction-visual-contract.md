@@ -7,6 +7,8 @@ What every title on the shared table (Gnostica, Zarcana, Zark City) shows and do
 - **Choosable** (a pyramid, a space, a hand card, a pile, a coin's quarter): marked in cyan. A pyramid has a mark round its foot on the table, a space an outline round its card or wasteland, a hand card an outline. Nothing else on the table is cyan.
 - **Chosen**: the same mark in amber: the minion acting, the target tapped, a card picked, the draw pile's lifted card. A chosen pyramid that is also a target keeps its amber mark and gains a cyan one outside it.
 - **Offered hand cards**: raised and outlined where cards are being picked, the rest dimmed.
+- **Hand past six cards**: closes up into six cards' arc and, where the table is narrow, their width, so it rises no further over the board and leaves the piles where they are.
+- **Hovered hand card**: lifts upright and clear to read. Its tap area stays in its place in the fan, so the card pressed is always the one pointed at.
 - **Staged card**: a hand card tapped to play rises over the hand and its power is offered. Nothing is sent, and no other player sees it, until the first thing done with it. Two cards played together lie across each other, their coins crashing into one.
 - **Wild coin**: while a wild power's suit is unchosen, its coin lies large on the card in play and each usable quarter may be tapped, as the panel's coins may. Once chosen it turns to that suit and goes back to its corner.
 - **Lifted draw**: a draw that spends the turn first lifts its cards off the pile, edged in amber, the top card fanned left over the rest, the fan opening from the pile and closing back onto it at Undo; a second tap on either draws. Each card then flies to the hand from where it hung in the fan, the top one first, turning over on its way.
@@ -48,6 +50,7 @@ History View offers no choices. Stepping, and Undo, move everything directly wit
 
 ## Render ownership
 
+- **Board fit**: the board is fitted to its cards, the wasteland around them only peeking in, and lies at the top of its view. Height left over lies below it, where the hand's cards rise.
 - **The board** (`Board.svelte`) is one SVG, from the back: wasteland, covered cards, cards, recent turns, choices on spaces, flavours on the table, coins and pyramids together from far to near, leaving pyramids, flavours over them, stack marks, letters, the facing picker. Coins stand among the pyramids at rest and go with their cards while a change disturbs them (`animators/coinsStirred.ts`).
 - **One writer for each moving node.** World placement is on an outer group that Svelte writes; the group inside it belongs to the animator. A flavour's shapes are written only by the flavour.
 - **Cards between the board, hand and piles** are drawn over the whole table by `CardFlights.svelte`; the card at either end is hidden while its flight shows it.

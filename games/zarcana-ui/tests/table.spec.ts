@@ -485,3 +485,69 @@ test.describe('a phone held upright', () => {
         )
     })
 })
+
+test('with a mouse, the card pressed is the card pointed at', async ({ page }) => {
+    await openScenario(page, 'Middle game')
+    // The middle of what shows of each card, level with the middle of the hand.
+    const strips = await page.locator('.fit .fan').evaluate((fan) => {
+        const { top, height } = fan.getBoundingClientRect()
+        const y = top + height * 0.4
+        const shown = (x: number) => document.elementFromPoint(x, y)?.closest('.hit')
+        return [...fan.querySelectorAll('.hit')].map((hit) => {
+            const { left, right } = hit.getBoundingClientRect()
+            const xs = Array.from({ length: Math.floor(right - left) }, (_, x) => left + x)
+            const own = xs.filter((x) => shown(x) === hit)
+            return {
+                name: hit.getAttribute('aria-label') ?? '',
+                x: own[Math.floor(own.length / 2)] ?? left,
+                y
+            }
+        })
+    })
+    expect(strips.length).toBeGreaterThan(3)
+    for (const { name, x, y } of strips) {
+        // Gliding in, the card lifts as the pointer reaches it.
+        await page.mouse.move(x, y - 140)
+        await page.mouse.move(x, y, { steps: 6 })
+        const taken = page.locator('.fit .fan .hit:hover')
+        await expect(taken).toHaveAttribute('aria-label', name)
+        await page.mouse.move(x + 1, y)
+        await expect(taken).toHaveAttribute('aria-label', name)
+    }
+})
+
+test('on a phone a hand past six rises no higher, and its piles stay on screen', async ({
+    page
+}) => {
+    await page.setViewportSize({ width: 390, height: 664 })
+    await openScenario(page, 'Middle game')
+    const file = new URL('../src/scenarios/middle-game.json', import.meta.url)
+    const reach = async (cards: number) => {
+        const position = JSON.parse(readFileSync(file, 'utf8'))
+        const { deck, factions } = position.state
+        const drawn = deck.items.splice(0, cards - factions[0].hand.length)
+        factions[0].hand.push(...drawn)
+        factions[0].handCount = cards
+        deck.remaining = deck.items.length
+        await page.getByLabel('Scenario file').setInputFiles({
+            name: 'position.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(position))
+        })
+        await expect(page.locator('.fit .fan .hit')).toHaveCount(cards)
+        return page.locator('.fit').evaluate((fit) => {
+            const tops = [...fit.querySelectorAll('.fan .face')].map(
+                (face) => face.getBoundingClientRect().top
+            )
+            const piles = [...fit.querySelectorAll('.pile')].map(
+                (pile) => pile.getBoundingClientRect().right
+            )
+            const { top, right } = fit.getBoundingClientRect()
+            return { rise: top - Math.min(...tops), spill: Math.max(...piles) - right }
+        })
+    }
+    const six = await reach(6)
+    const ten = await reach(10)
+    expect(ten.rise).toBeLessThan(six.rise + 2)
+    expect(ten.spill).toBeLessThanOrEqual(0)
+})
