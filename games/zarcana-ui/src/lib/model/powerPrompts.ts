@@ -42,7 +42,7 @@ const BUILD: PowerPrompts = {
 // Swords: a pyramid shrunk or destroyed, or an empty territory destroyed.
 const ATTACK: PowerPrompts = {
     ...SHARED_PROMPTS.attack,
-    target: 'shrink a pyramid, or destroy an empty territory',
+    target: 'shrink a pyramid or destroy an empty territory',
     territory: 'destroy an empty territory'
 }
 
@@ -101,7 +101,7 @@ export const POWER_PROMPTS: Record<Power, PowerPrompts> = {
     },
     [Power.Tower]: {
         ...ATTACK,
-        target: 'shrink a pyramid, or destroy a territory',
+        target: 'shrink a pyramid or destroy a territory',
         territory: 'destroy a territory'
     },
     [Power.Star]: DRAW,

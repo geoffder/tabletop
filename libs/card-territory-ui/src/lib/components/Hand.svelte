@@ -23,7 +23,8 @@
     import { backLook, tarotBackground } from '../board/cardBacks.js'
     import BackPicture from './BackPicture.svelte'
 
-    // The hand's tray parts it from the board cut off behind it; beside the board it needs none.
+    // The hand's tray, parting it from the board cut off behind it; beside the board it takes more
+    // room than the hand, and is laid out round it.
     let { tray }: { tray?: Snippet } = $props()
 
     // Along the bottom of the table: the hand fanned, the bid cards waiting to be taken, the

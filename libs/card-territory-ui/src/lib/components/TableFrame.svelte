@@ -40,7 +40,7 @@
         extraToggles = []
     }: {
         guide: Snippet
-        // What the hand lies on (HandTray), but beside the board, where it needs nothing.
+        // What the hand lies on (HandTray).
         tray: Snippet
         actionPanel: Snippet
         players: Snippet<[onopen?: () => void]>
@@ -454,7 +454,10 @@
 {#snippet besideBoard()}
     <div class="beside-board">
         {@render turnPanel()}
-        <Hand />
+        <div class="under-prompt">
+            {@render tray()}
+            <Hand />
+        </div>
     </div>
 {/snippet}
 
@@ -744,16 +747,30 @@
         padding-top: 0;
     }
 
-    /* The prompt over the hand beside the board, as far as the room's foot, the hand's tray the
-       whole of it. */
+    /* The prompt over the hand beside the board, as far as the room's foot. */
     .beside-board {
         position: relative;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
         width: var(--beside-width);
         height: 100%;
         margin-left: 6px;
+    }
+
+    /* The hand at the foot of its tray, which takes all the room there and is as wide as the
+       prompt. */
+    .under-prompt :global(.tray) {
+        right: 0;
+    }
+    .under-prompt {
+        isolation: isolate;
+        position: relative;
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: flex-end;
+        min-height: 0;
+        margin-top: 8px;
     }
 
     /* The hand's tray runs to the screen's edges, the game column let down over the table's

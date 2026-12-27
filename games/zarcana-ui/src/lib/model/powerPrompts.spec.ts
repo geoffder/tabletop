@@ -24,12 +24,16 @@ describe("what Zarcana's powers ask", () => {
     })
 
     it('a sword and the Emperor, for all that is marked', () => {
-        const either = 'shrink a pyramid, or destroy an empty territory'
+        const either = 'shrink a pyramid or destroy an empty territory'
         expect(asked(Power.Sword, BOTH)).toBe(either)
         expect(asked(Power.Emperor, BOTH)).toBe(either)
         expect(asked(Power.Emperor, PYRAMIDS)).toBe('shrink a pyramid')
         expect(asked(Power.Sword, { ...BOTH, lowestPyramids: true })).toBe(
-            'destroy a pyramid, or an empty territory'
+            'destroy a pyramid or an empty territory'
+        )
+        expect(asked(Power.Tower, BOTH)).toBe('shrink a pyramid or destroy a territory')
+        expect(asked(Power.Tower, { ...BOTH, lowestPyramids: true })).toBe(
+            'destroy a pyramid or a territory'
         )
     })
 })

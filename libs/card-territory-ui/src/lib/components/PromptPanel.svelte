@@ -160,4 +160,11 @@
             vertical-align: middle;
         }
     }
+
+    /* As many lines as the title's longest prompt of an ordinary turn takes there. */
+    @media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+        .panel {
+            min-height: calc(var(--ct-sideways-lines, 2) * 23.5px);
+        }
+    }
 </style>

@@ -115,7 +115,7 @@
         {
             power: Power.Tower,
             name: 'The Tower',
-            text: 'Attack as usual, or discard the targeted card whoever holds it.'
+            text: 'Attack as a sword does, or destroy the targeted territory even if it is occupied.'
         },
         { power: Power.Star, name: 'The Star', text: 'Draw four cards, ignoring the hand limit.' },
         {
