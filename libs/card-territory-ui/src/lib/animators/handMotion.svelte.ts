@@ -7,6 +7,7 @@ import { COLLISION, type CollisionParts, drawCollision, type FlyingCoin } from '
 import type { InPlay, TableState } from '../model/tableSession.svelte.js'
 import type { CardFlights } from './cardFlights.svelte.js'
 import { type Flight, type Spot, type SpotOf, spotOfFace, tallShape } from './cardFlights.svelte.js'
+import { quickOut } from './quickOut.js'
 
 // What the hand's motion reads of the table's session.
 export interface HandMotionHost<U extends TableState> {
@@ -42,8 +43,9 @@ export const PILE_SHOWN = 8
 // change leaves it. Cards passed between places go one after another, then those drawn.
 const FLY = 0.38
 const SETTLE = 0.22
-// A card played from the hand, or staged, rises out of it as a card flies; put back, it sinks.
-const RISE = FLY
+// A card played from the hand, or staged, is up out of it almost as it is tapped; put back, it
+// sinks as fast.
+const RISE = 0.4
 const QUICK = 0.18
 const FADE = 0.16
 const PASS_GAP = 0.07
@@ -331,8 +333,9 @@ export class HandMotion<U extends TableState = TableState> {
         for (const move of plan.moves) {
             if (move.kind === 'ease') {
                 const entry = this.cards.get(move.cardId)
-                const time = quick ? QUICK : move.rises ? RISE : SETTLE
-                if (entry) this.ease(timeline, entry, move.was.spot, time)
+                const rises = move.rises && !quick
+                const time = quick ? QUICK : rises ? RISE : SETTLE
+                if (entry) this.ease(timeline, entry, move.was.spot, time, rises ? quickOut : EASE)
                 continue
             }
             if (move.kind === 'leave') {
@@ -431,7 +434,8 @@ export class HandMotion<U extends TableState = TableState> {
         timeline: gsap.core.Timeline,
         { element, place }: { element: HTMLElement; place: HandPlace },
         was: Spot,
-        time: number
+        time: number,
+        ease: gsap.EaseString | gsap.EaseFunction
     ) {
         const now = spotOfFace(element)
         // A card of the fan is held in its place by its slot.
@@ -454,7 +458,7 @@ export class HandMotion<U extends TableState = TableState> {
         timeline.fromTo(
             mover,
             { x: dx / k, y: dy / k, rotation: turn, scale },
-            { x: 0, y: 0, rotation: 0, scale: 1, duration: time, ease: EASE },
+            { x: 0, y: 0, rotation: 0, scale: 1, duration: time, ease },
             0
         )
     }
