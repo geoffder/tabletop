@@ -849,7 +849,6 @@
                     </div>
                 {/each}
                 <span class="count" aria-hidden="true">{game.deck.remaining}</span>
-                <span class="caption">Draw</span>
             </div>
             <div class="pile discard-pile" class:offering={offering || takeBacks.length > 0}>
                 <div class="empty-pile" {@attach session.cardFlights.discardPile}></div>
@@ -876,7 +875,6 @@
                         : `Look through the discard pile, ${discard.length} cards`}
                 ></button>
                 <span class="count">{discard.length}</span>
-                <span class="caption">Discards</span>
             </div>
             {#if takeOpen}{@render takeBack()}{/if}
         </div>
@@ -1213,6 +1211,7 @@
     .piles {
         --ct-deck-lift: -24%;
         position: relative;
+        align-self: center;
         display: flex;
         gap: 10px;
         padding-left: 6px;
@@ -1313,7 +1312,7 @@
     }
 
     .empty-pile {
-        border: 1.5px dashed var(--ct-panel-rule);
+        border: 1.5px dashed rgb(214 181 104 / 0.55);
     }
 
     .discard-pile {
@@ -1512,21 +1511,6 @@
         }
     }
 
-    .caption {
-        font-size: 10px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        white-space: nowrap;
-        color: var(--ct-table-ink-quiet);
-    }
-
-    /* Two words too long to stand side by side under small piles. */
-    @container (width < 350px) {
-        .caption {
-            display: none;
-        }
-    }
-
     @media (max-width: 639px) {
         .view-groups {
             --ct-card-width: 56px;
@@ -1546,11 +1530,6 @@
         .piles {
             gap: 6px;
             padding-left: 4px;
-        }
-
-        .caption {
-            font-size: 9px;
-            letter-spacing: 0.04em;
         }
 
         .cards {
