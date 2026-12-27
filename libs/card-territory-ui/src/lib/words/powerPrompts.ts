@@ -152,7 +152,10 @@ export function boardPrompt(asks: PowerPrompts, marked: Marked): string {
     if (territories && !pyramids) return asks.territory ?? asks.target
     // Every pyramid destroyed, whatever the territories suffer.
     if (territories && marked.lowestPyramids && asks.lowest && asks.territory) {
-        return orCard(`${asks.lowest} a pyramid`, asks.territory)
+        const [verb, ...territory] = asks.territory.split(' ')
+        return verb === asks.lowest
+            ? `${verb} a pyramid or ${territory.join(' ')}`
+            : orCard(`${asks.lowest} a pyramid`, asks.territory)
     }
     return asks.target
 }

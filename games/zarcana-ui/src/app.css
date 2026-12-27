@@ -47,4 +47,6 @@
     --ct-table: #13261f;
     --ct-table-glow: #1f3d31;
     --ct-panel: #1e3329;
+    /* The turn's options take three lines beside the board. */
+    --ct-sideways-lines: 3;
 }

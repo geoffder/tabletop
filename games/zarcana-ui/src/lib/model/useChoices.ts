@@ -97,9 +97,7 @@ export function useChoice(
             return {
                 ...base,
                 target: spaceTargetKey(target),
-                label: use.regardless
-                    ? `${CHOOSE.destroyTerritory(territoryName(state, target))}, whoever stands on it`
-                    : CHOOSE.destroyTerritory(territoryName(state, target))
+                label: CHOOSE.destroyTerritory(territoryName(state, target))
             }
         case UseKind.Convert: {
             const same = use.size === STOCK.sizeOf(use.pieceId)
