@@ -54,7 +54,10 @@ A title fills in what the library asks of it and draws nothing of the table itse
 
 A title's `app.css` must also `@source` this library so its Tailwind classes are generated.
 
-The pyramid looks are rendered by Gnostica's `scripts/render-looks.mjs`; rerun it after changing
-how a pyramid is drawn.
+`pnpm run dev` serves the library's own pages, for setting by eye what some of its files hold: `/dodge`
+(`board/dodgeZones.ts`, what a lone pyramid on each card stands aside from) and `/crop`
+(`board/squareFocus.ts`, where each square tile is cut from its art) write their files on Save. With
+them served, `pnpm run render-looks` draws the pyramid looks again from `/looks`; rerun it after
+changing how a pyramid is drawn. `pnpm run write-card-urls` lists the card images.
 
 [What the table shows and does as players choose](docs/ui-interaction-visual-contract.md) is written once for every title.
