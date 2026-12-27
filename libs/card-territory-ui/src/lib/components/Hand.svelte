@@ -644,6 +644,7 @@
                             class="slot"
                             class:out
                             class:away
+                            class:parted={spread !== 0}
                             class:over={drawOver && session.offeredHand.has(cardId)}
                             class:dragged={dragged?.cardId === cardId}
                             data-offered={!out && session.offeredHand.has(cardId) ? '' : undefined}
@@ -988,7 +989,8 @@
 
     /* A slot is translated only while the hand parts: any translate makes it a stacking
        context, which keeps its lifted face under the next card, and draws its tilted card
-       blurred. A parted slot rises with its lifted face. */
+       blurred. Only a parted slot rises with its lifted face: raised where it sits, it would hold
+       its tap area under those of the cards beside it, which would take its clicks. */
     .fan .slot {
         transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
         /* A press on a card may drag it, which the browser must not take to scroll, zoom or
@@ -1008,16 +1010,16 @@
         transition: opacity 0.25s ease;
     }
 
-    .fan .slot:not(.out, .over):has(:global(.liftable.lifted)) {
+    .fan .slot.parted:not(.out, .over):has(:global(.liftable.lifted)) {
         z-index: 5;
     }
 
     @media (hover: hover) {
-        .fan .slot:not(.out, .over):has(:global(.liftable .hit:hover)) {
+        .fan .slot.parted:not(.out, .over):has(:global(.liftable .hit:hover)) {
             z-index: 5;
         }
 
-        .fan .slot:not(.out, .over):has(:global(.offered.liftable .hit:hover)) {
+        .fan .slot.parted:not(.out, .over):has(:global(.offered.liftable .hit:hover)) {
             z-index: 21;
         }
     }
