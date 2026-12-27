@@ -72,7 +72,7 @@ export function describeAction(action: GameAction, names: Describer): string | u
     return step === undefined ? undefined : `${who(action.factionId)} ${step}`
 }
 
-// The cards an action drew from the draw pile: the option's one at a time, or a power's.
+// The cards an action drew from the deck: the option's one at a time, or a power's.
 function drawnBy(action: GameAction): number | undefined {
     if (isDrawCards(action)) return action.metadata?.drawnCount ?? 1
     if (isUsePower(action) && action.use.kind === UseKind.Draw) {

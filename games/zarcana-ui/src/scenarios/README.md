@@ -47,7 +47,7 @@ part, then:
 | ------------------------- | ---------------------------------------------------------------------------------- |
 | Suit cups                 | Grow the medium to large, or add a small or medium beside it.                      |
 | Suit rods                 | The medium moves south and stands up.                                              |
-| Suit discs                | The draw pile's top card covers the south territory, once the button is pressed.   |
+| Suit discs                | The deck's top card covers the south territory, once the button is pressed.        |
 | Suit swords               | Destroy Bob's small pyramid.                                                       |
 | Major 00 fool             | Turn over two cards, each used at once if any pyramid can.                         |
 | Major 01 magician         | Choose a suit first; it then plays as that suit.                                   |
@@ -68,7 +68,7 @@ part, then:
 | Major 16 tower            | Destroy Bob's small pyramid, or the territory under it.                            |
 | Major 17 star             | Draw four.                                                                         |
 | Major 18 moon             | Send the middle card and the medium on it to an empty space.                       |
-| Major 19 sun              | Lay the draw pile's top card to the south, or tap one in the hand.                 |
+| Major 19 sun              | Lay the deck's top card to the south, or tap one in the hand.                      |
 | Major 20 judgement        | Take back up to three discards.                                                    |
 | Major 21 world            | Copy the Hermit in the far corner.                                                 |
 | Extra gateway             | Send the medium to any other territory, standing up.                               |

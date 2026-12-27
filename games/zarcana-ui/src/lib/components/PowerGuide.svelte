@@ -35,7 +35,7 @@
         {
             power: Power.Fool,
             name: 'The Fool',
-            text: 'Turn over a card and play it, twice. Royalty is not wild.'
+            text: 'Turn over a card from the deck and play it, twice. You must play it if any of your pyramids can. Royalty is not wild.'
         },
         {
             power: Power.Wild,

@@ -3,7 +3,7 @@
 // state projected for that player and guarded so that it refuses to give up anything the player
 // may not know (docs/hidden-information.md, "Local execution"). Such a state will not list its
 // fields where a protected one may have been left out, so a trial copy reads each field it takes
-// by name, and leaves out the secrets: the draw pile's cards, the other colours' hands and the
+// by name, and leaves out the secrets: the deck's cards, the other colours' hands and the
 // protected randomness. A trial never draws or rolls.
 
 // The named fields of `source` that are set, each read by name.

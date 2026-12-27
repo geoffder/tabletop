@@ -3,7 +3,7 @@
     import type { BackLook } from '../board/cardBacks.js'
     import CardBack from './CardBack.svelte'
 
-    // A card's back filling a box drawn in HTML, as the draw pile and the players' hands are: the
+    // A card's back filling a box drawn in HTML, as the deck and the players' hands are: the
     // minimal backs drawn as on the board (CardBack), the design's ink edge drawn as a border in
     // its place, which stays crisp as the box is turned, as a fanned hand's cards are; drawn in
     // the picture, the browser turns the line as an image, and steps its slant.

@@ -271,7 +271,7 @@ test('a wild power is used as the suit chosen for it, and only that suit', async
     await expect(page.locator('.history')).toContainText('grew their medium pyramid to large')
 })
 
-test('a card may be laid from the draw pile itself, which stays level with the discards', async ({
+test('a card may be laid from the deck itself, which stays level with the discards', async ({
     page
 }) => {
     await openScenario(page, 'Suit discs')
@@ -304,7 +304,7 @@ test('the Sun lays a card tapped in the hand, or the top card from its pile', as
     await page.locator('[role="button"][aria-label="Space 0, 0"]').dispatchEvent('click')
     await expect(panel).toContainText('choose a minion')
     await page.locator('[aria-label="Pyramid 5"]').dispatchEvent('click')
-    await expect(panel).toContainText('lay a card from hand, or from the draw pile')
+    await expect(panel).toContainText('lay a card from hand, or from the deck')
     await expect(panel.getByRole('button', { name: /^Lay/ })).toHaveCount(0)
     await expect(offered).toHaveCount(2)
     await expect(page.locator('.pile .back')).toHaveAccessibleName('Lay the top card')

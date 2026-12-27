@@ -98,7 +98,7 @@ export class CardFlights {
         }
     }
 
-    // A card lifted off the draw pile, by how many of those lifted lie under it.
+    // A card lifted off the deck, by how many of those lifted lie under it.
     lifted(index: number): Attachment<HTMLElement> {
         return (node) => register(this.liftedNodes, index, node)
     }
@@ -347,7 +347,7 @@ function spotOf(node: HTMLElement, turn = 0): Spot {
     }
 }
 
-// The spot a card lifted off the draw pile hangs at, turned as it is fanned, its back filling
+// The spot a card lifted off the deck hangs at, turned as it is fanned, its back filling
 // its box.
 function liftedSpot(node: HTMLElement): Spot {
     const box = node.getBoundingClientRect()

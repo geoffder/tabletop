@@ -12,7 +12,7 @@ its turn and its Actions.
   their own territory and pyramid shapes: territory, wasteland and void, occupy and control,
   stashes, and pyramids lost to the void. `targetSpaceOf` for titles whose pyramids point.
 - `tarot.ts`: the 78-card tarot, its majors, suits and ranks, and their names.
-- `piles.ts`: a draw pile that shuffles the discards in when it runs out, and taking cards from a
+- `piles.ts`: a deck that shuffles the discards in when it runs out, and taking cards from a
   pile or hand.
 - `factions.ts`: the fields every colour at the table has, its hand seen only by its player.
 - `bids.ts`: the strongest of sealed bids, for each title's own tie rule.

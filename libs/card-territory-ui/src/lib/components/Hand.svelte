@@ -816,7 +816,7 @@
                     class:live={deckLabel !== undefined}
                     style:background={backs === 'tarot' ? tarotBackground() : undefined}
                     aria-disabled={deckLabel === undefined}
-                    aria-label={deckLabel ?? `Draw pile, ${game.deck.remaining} cards`}
+                    aria-label={deckLabel ?? `Deck, ${game.deck.remaining} cards`}
                     onclick={() => session.tapDeck()}
                     {@attach session.cardFlights.drawPile}
                     >{#if backs !== 'tarot'}<BackPicture look={backs} />{/if}</button
@@ -1207,7 +1207,7 @@
         color: var(--ct-table-ink-quiet);
     }
 
-    /* The rule sits nearer the draw pile than the piles are to each other, leaving the hand
+    /* The rule sits nearer the deck than the piles are to each other, leaving the hand
        the room. */
     .piles {
         --ct-deck-lift: -24%;
