@@ -104,7 +104,11 @@
             aria-expanded={undoList.offered ? undoList.shown : undefined}
             aria-controls={undoList.shown ? undoListId : undefined}
             {...undoList.handlers}
-            disabled={!canUndo}>UNDO</button
+            disabled={!canUndo}
+            aria-label="Undo"
+            ><span class="said">UNDO</span><svg class="drawn" viewBox="0 0 20 20" aria-hidden="true"
+                ><path d="M7.5 4 3.5 8l4 4M3.8 8h8a4.4 4.4 0 0 1 0 8.8H8"></path></svg
+            ></button
         >
         {#if undoList.shown}
             <UndoList
@@ -124,7 +128,15 @@
             {...redoList.handlers}
             disabled={replayPlan === undefined
                 ? blocked || session.redoableAction === undefined
-                : !listed}>{replayPlan === undefined ? 'REDO' : 'REPLAY'}</button
+                : !listed}
+            aria-label={replayPlan === undefined ? 'Redo' : 'Replay'}
+            ><span class="said">{replayPlan === undefined ? 'REDO' : 'REPLAY'}</span><svg
+                class="drawn"
+                viewBox="0 0 20 20"
+                aria-hidden="true"
+                ><path d="M12.5 4l4 4-4 4M16.2 8h-8a4.4 4.4 0 0 0 0 8.8H12"
+                ></path>{#if replayPlan !== undefined}<path d="M8.5 4l4 4-4 4"></path>{/if}</svg
+            ></button
         >
         {#if plan !== undefined && session.replayListShown}
             <ReplayList
@@ -190,6 +202,10 @@
         }
     }
 
+    .drawn {
+        display: none;
+    }
+
     .restart svg {
         display: block;
         width: 1em;
@@ -209,13 +225,29 @@
         vertical-align: -0.3em;
     }
 
-    @media (max-width: 639px) {
-        .reversals {
+    /* Arrows in place of the words, along the panel's heading. */
+    @media (max-width: 639px),
+        (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+        .reversals > button {
+            display: grid;
+            place-items: center;
+            width: 28px;
+            height: 24px;
+            padding: 0;
             font-size: 14px;
         }
-
-        .reversals > button {
-            padding: 8px 6px;
+        .said {
+            display: none;
+        }
+        .drawn {
+            display: block;
+            width: 20px;
+            height: 20px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
         }
     }
 </style>

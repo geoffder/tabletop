@@ -85,7 +85,8 @@ export const SHARED_PROMPTS = {
         target: 'replace an enemy pyramid a minion targets',
         minionFirst: { target: 'replace an enemy pyramid your minion targets' }
     },
-    // Cards taken back from the discards: Judgement. Nothing to aim at: the buttons say which.
+    // Cards taken back from the discards: Judgement. Nothing to aim at: the cards show
+    // over the pile.
     recall: { ...GENERIC_PROMPTS, target: '' },
     // Another major's powers taken on: the World.
     copy: { ...GENERIC_PROMPTS, target: "copy another major's powers" }

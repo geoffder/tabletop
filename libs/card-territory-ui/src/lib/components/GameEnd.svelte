@@ -85,7 +85,8 @@
         opacity: 0.85;
     }
 
-    @media (max-width: 639px) {
+    @media (max-width: 639px),
+        (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
         .headline {
             font-size: 16px;
         }

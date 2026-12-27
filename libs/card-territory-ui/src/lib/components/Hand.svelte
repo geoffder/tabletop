@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Popover } from 'flowbite-svelte'
     import { getTableSession } from '../model/tableContext.svelte.js'
-    import { untrack } from 'svelte'
+    import { untrack, type Snippet } from 'svelte'
     import type { Point } from '@tabletop/common'
     import { flip } from 'svelte/animate'
     import { backOut, cubicOut } from 'svelte/easing'
@@ -22,6 +22,9 @@
     import { COIN_DOWN, FULL_COIN } from '../animators/wildCoin.js'
     import { backLook, tarotBackground } from '../board/cardBacks.js'
     import BackPicture from './BackPicture.svelte'
+
+    // The hand's tray parts it from the board cut off behind it; beside the board it needs none.
+    let { tray }: { tray?: Snippet } = $props()
 
     // Along the bottom of the table: the hand fanned, the bid cards waiting to be taken, the
     // piles. A card played rises over the hand while its powers are used, then goes to the
@@ -60,6 +63,12 @@
     const discardGroups = $derived(pileGroups(viewed))
     // The card in play may be one of them, and a tap on it there uses it, as one in the view.
     const offeredInPlay = (cardId: number) => offering && session.offeredDiscards.has(cardId)
+    // Cards a power takes back off the top of the pile: shown above it from when they are offered,
+    // until a tap on the pile puts them away, as many of them chosen as may be until the viewer
+    // says fewer.
+    const takeBacks = $derived(session.takeBacks)
+    let takeCount = $derived(takeBacks.length)
+    let takeOpen = $derived(takeBacks.length > 0)
     let viewOpen = $state(false)
     function chooseFromView(cardId: number) {
         viewOpen = false
@@ -275,7 +284,10 @@
     function overBoard(): Element[] {
         const table = tableOf()
         const zoom = table?.querySelector('button[aria-label="Zoom in"]')?.parentElement
-        return [...(zoom ? [zoom] : []), ...(table?.querySelectorAll('.view-menu, .wheel') ?? [])]
+        // Beside the board, the prompt stands over the hand.
+        const over =
+            table?.querySelectorAll('.view-menu, .wheel, .beside-board > .turn-panel') ?? []
+        return [...(zoom ? [zoom] : []), ...over]
     }
     // The table this hand lies along, which holds the board: no element outside it is looked at.
     const tableOf = () => fit?.closest('.ct-table') ?? undefined
@@ -520,8 +532,8 @@
         session.letGo()
     }
     // The cards about to be drawn hang off the pile fanned to the left, the pile's top card
-    // furthest and over the rest, `from` places from the fan's middle. They rise from the pile,
-    // raised as it is, and go back to it.
+    // furthest and over the rest, `from` places from the fan's middle. They rise from the pile and
+    // go back to it.
     const LIFT_FAN = { apart: 16, turn: 9, lean: -4 }
     const liftFan = $derived(
         Array.from(
@@ -531,7 +543,7 @@
     )
     const liftPose = (from: number, up: number) =>
         `translate(${from * LIFT_FAN.apart * up}%, ` +
-        `calc(var(--ct-deck-lift) * ${up} - ${6 * (1 - up)}px)) ` +
+        `calc(var(--ct-deck-lift) * ${up})) ` +
         `rotate(${(LIFT_FAN.lean + from * LIFT_FAN.turn) * up}deg)`
     function rise(_card: Element, from: number) {
         if (instant || prefersReducedMotion.current) return { duration: 0 }
@@ -596,6 +608,7 @@
             </div>
         {/each}
     </div>
+    {@render tray?.()}
     <div class="strip">
         {#if faction}
             <div class="hand" aria-label="Your hand">
@@ -837,7 +850,7 @@
                 <span class="count" aria-hidden="true">{game.deck.remaining}</span>
                 <span class="caption">Draw</span>
             </div>
-            <div class="pile discard-pile" class:offering>
+            <div class="pile discard-pile" class:offering={offering || takeBacks.length > 0}>
                 <div class="empty-pile" {@attach session.cardFlights.discardPile}></div>
                 {#each pileTop as cardId (cardId)}
                     <div class="top" {@attach session.handMotion.card(cardId, 'pile')}>
@@ -855,16 +868,19 @@
                     id={discardOpener}
                     class="open-pile"
                     disabled={viewed.length === 0}
-                    aria-label={offering
+                    aria-expanded={takeBacks.length > 0 ? takeOpen : undefined}
+                    onclick={() => (takeOpen = !takeOpen && takeBacks.length > 0)}
+                    aria-label={offering || takeBacks.length > 0
                         ? 'Choose a card from the discard pile'
                         : `Look through the discard pile, ${discard.length} cards`}
                 ></button>
                 <span class="count">{discard.length}</span>
                 <span class="caption">Discards</span>
             </div>
+            {#if takeOpen}{@render takeBack()}{/if}
         </div>
     </div>
-    {#if viewed.length > 0}
+    {#if viewed.length > 0 && takeBacks.length === 0}
         <Popover
             bind:isOpen={viewOpen}
             triggeredBy="#{discardOpener}"
@@ -920,8 +936,35 @@
     {/if}
 </div>
 
+<!-- The top cards of the discard pile, the top one on the left: a tap on one chooses it and those
+     over it, and the button takes them. -->
+{#snippet takeBack()}
+    <div class="take-back" role="group" aria-label="Cards to take back">
+        <div class="view-title">Top of the discards</div>
+        <div class="take-row">
+            {#each takeBacks as { cardId }, index (cardId)}
+                <HandCard
+                    {cardId}
+                    plain={session.plainFaces}
+                    pipNames={session.pipNames}
+                    indices={session.cornerNumbers}
+                    choosable
+                    chosen={index < takeCount}
+                    dimmed={index >= takeCount}
+                    onclick={() => (takeCount = index + 1)}
+                />
+            {/each}
+        </div>
+        <button type="button" class="take" onclick={() => takeBacks[takeCount - 1]?.take()}
+            >Take {takeCount} {takeCount === 1 ? 'card' : 'cards'}</button
+        >
+    </div>
+{/snippet}
+
 <style>
     .fit {
+        /* Its tray lies behind its cards, and over the table. */
+        isolation: isolate;
         container-type: inline-size;
         position: relative;
         /* Nothing in the hand is text to select: a press there is a tap or a drag. */
@@ -1168,6 +1211,7 @@
        the room. */
     .piles {
         --ct-deck-lift: -24%;
+        position: relative;
         display: flex;
         gap: 10px;
         padding-left: 6px;
@@ -1213,12 +1257,6 @@
         font-variant-numeric: tabular-nums;
         line-height: 1;
         color: var(--ct-ink);
-        transition: transform 0.15s ease;
-    }
-
-    /* The draw pile's count rides with the pile as it rises. */
-    .back.live ~ .count {
-        transform: translateY(-6px);
     }
 
     /* Over the cards drawn too, as they hang waiting to fly (CardFlights, z-index 60). */
@@ -1237,9 +1275,7 @@
     .back {
         position: relative;
         padding: 0;
-        transition:
-            transform 0.15s ease,
-            box-shadow 0.15s ease;
+        transition: box-shadow 0.15s ease;
         background-position: center;
         background-size: cover;
         border: none;
@@ -1311,11 +1347,7 @@
         }
     }
 
-    /* Holding cards a power may take: marked as an offered card is, and raised a little. */
-    .discard-pile.offering {
-        transform: translateY(-6px);
-    }
-
+    /* Holding cards a power may take: marked as an offered card is. */
     .offering .open-pile {
         outline: 2px solid var(--ct-mark);
         outline-offset: 2px;
@@ -1364,6 +1396,75 @@
         box-sizing: border-box;
     }
 
+    /* Above the piles, over the board and the card in play. */
+    .take-back {
+        position: absolute;
+        z-index: 30;
+        right: 0;
+        bottom: calc(100% + 14px);
+        width: max-content;
+        border-radius: 10px;
+        background: var(--ct-panel);
+        box-shadow:
+            inset 0 0 0 1px var(--ct-panel-edge),
+            0 8px 22px rgb(0 0 0 / 0.45);
+        color: var(--ct-ink);
+    }
+    .take-row {
+        --ct-card-width: 96px;
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        padding: 8px 14px 12px;
+    }
+    /* Level with those left: its edge alone marks a card chosen. */
+    .take-row :global(.chosen .face) {
+        transform: none;
+    }
+    .take {
+        display: block;
+        margin: 0 auto 12px;
+        padding: 4px 16px;
+        border: 1px solid rgb(214 181 104 / 0.8);
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--ct-ink);
+    }
+    @media (max-width: 639px) {
+        .take-row {
+            --ct-card-width: min(84px, calc((100vw - 72px) / 3));
+        }
+    }
+    /* Beside the board there is little height over the piles: the button stands by the cards. */
+    @media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+        .take-back {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            gap: 8px;
+        }
+        .take-back .view-title {
+            display: none;
+        }
+        .take-row {
+            --ct-card-width: 54px;
+            gap: 6px;
+            padding: 0;
+        }
+        .take {
+            width: min-content;
+            margin: 0;
+            padding: 4px 10px;
+            line-height: 1.2;
+        }
+    }
+    @media (hover: hover) {
+        .take:hover {
+            background: rgb(239 230 208 / 0.1);
+        }
+    }
+
     .group-label {
         display: flex;
         align-items: center;
@@ -1391,10 +1492,10 @@
         margin-left: calc(var(--ct-card-width) * -0.48);
     }
 
-    /* The pile to tap to draw: marked as a choosable card is, and raised a little. */
+    /* The pile to tap to draw or lay from: marked as a choosable card is, and level with the
+       discards. */
     .back.live {
         cursor: pointer;
-        transform: translateY(-6px);
         outline: 2px solid var(--ct-mark);
         outline-offset: 2px;
         box-shadow:
@@ -1404,11 +1505,9 @@
 
     @media (hover: hover) {
         .back.live:hover {
-            transform: translateY(-9px);
-        }
-
-        .back.live:hover ~ .count {
-            transform: translateY(-9px);
+            box-shadow:
+                0 3px 6px rgb(0 0 0 / 0.45),
+                0 0 18px 5px rgb(94 240 255 / 0.65);
         }
     }
 
@@ -1418,6 +1517,13 @@
         text-transform: uppercase;
         white-space: nowrap;
         color: var(--ct-table-ink-quiet);
+    }
+
+    /* Two words too long to stand side by side under small piles. */
+    @container (width < 350px) {
+        .caption {
+            display: none;
+        }
     }
 
     @media (max-width: 639px) {

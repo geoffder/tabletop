@@ -165,6 +165,9 @@ export type SuitOption = {
     choose: () => void
 }
 
+// A card on top of the discard pile that may be taken back, with those over it: `take` takes them.
+export type TakeBackOption = { cardId: number; take: () => void }
+
 export abstract class CardTableSession<
     T extends GameState,
     U extends HydratedGameState<T> & T & TableState
@@ -627,6 +630,11 @@ export abstract class CardTableSession<
     abstract readonly tappableHand: ReadonlySet<number>
     // The suits a wild power could be used as, while one is being used.
     get suitOptions(): readonly SuitOption[] {
+        return []
+    }
+    // The cards that may be taken back off the top of the discard pile, the top one first, while a
+    // power offers them: the hand shows them over the pile.
+    get takeBacks(): readonly TakeBackOption[] {
         return []
     }
     abstract readonly picks: readonly number[]

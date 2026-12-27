@@ -1,6 +1,6 @@
 import type { PresentedTransition, TitlePreferences } from '@tabletop/frontend-components'
 import { hasManualStagedSelection } from '@tabletop/frontend-components'
-import type { GameAction } from '@tabletop/common'
+import { assertExists, type GameAction } from '@tabletop/common'
 import { Facing, FACINGS, type Space, spaceOf } from '@tabletop/card-territory'
 import {
     CardTableSession,
@@ -25,7 +25,8 @@ import {
     type TableBoard,
     type BidsShown,
     type StackedCard,
-    type SuitOption
+    type SuitOption,
+    type TakeBackOption
 } from '@tabletop/card-territory-ui'
 import {
     ActionType,
@@ -56,6 +57,7 @@ import {
     PlayCard,
     Power,
     type PowerUse,
+    recallable,
     revealsCards,
     Reorient,
     restrictionsOf,
@@ -149,6 +151,9 @@ function withoutMinion(use: PowerUse): object {
     const { minionId: _minion, ...rest } = use
     return rest
 }
+
+// What a power does the same whichever minion uses it: neither its size nor its place counts.
+const ANY_MINION: ReadonlySet<UseKind> = new Set([UseKind.Draw, UseKind.Trade, UseKind.Recall])
 
 export class ZarcanaGameSession extends CardTableSession<
     ZarcanaProjectedState,
@@ -538,10 +543,13 @@ export class ZarcanaGameSession extends CardTableSession<
             .map((use) => useChoice(this.turnState, use, (id) => this.factionLabel(id)))
     })
 
-    // Whether the power's targets are offered at once (Auto-pick minions): every power but a
-    // move, where the minion moves itself and so is what the player picks.
+    // Whether the power's targets are offered at once: with Auto-pick minions, every power but a
+    // move, where the minion moves itself and so is what the player picks; without it, only those
+    // that do the same whichever minion uses them.
     targetFirst: boolean = $derived(
-        this.autoMinions && !this.everyChoice.some((choice) => choice.use.kind === UseKind.Move)
+        this.autoMinions
+            ? !this.everyChoice.some(({ use }) => use.kind === UseKind.Move)
+            : this.everyChoice.every(({ use }) => ANY_MINION.has(use.kind))
     )
 
     // With targets offered at once, the uses alike but for their minion, by the key of the one
@@ -994,17 +1002,47 @@ export class ZarcanaGameSession extends CardTableSession<
         return laid ? 'board' : 'hand'
     }
 
+    // Judgement's cards, each taken with those over it.
+    private recalls: TakeBackOption[] = $derived.by(() => {
+        if (!this.choosing || !this.canUsePower) return []
+        const cards = recallable(this.turnState)
+        return this.listedChoices
+            .flatMap((choice) => {
+                if (choice.use.kind !== UseKind.Recall) return []
+                const { count } = choice.use
+                const cardId = cards[count - 1]
+                assertExists(cardId, `No ${count} cards to take back`)
+                return [{ count, cardId, take: () => this.chooseUse(choice) }]
+            })
+            .toSorted((a, b) => a.count - b.count)
+    })
+    override get takeBacks(): TakeBackOption[] {
+        return this.recalls
+    }
+
     readonly offeredDiscards: ReadonlySet<number> = new Set()
     readonly pickedCard = undefined
     readonly recallLimit = 0
     readonly canTakePool = false
 
-    deckAction: DeckAction = $derived(
-        this.canTurnOver ? 'turnOver' : this.canDraw && this.drawRoom > 0 ? 'draw' : undefined
+    // The draw pile's top card laid, among the uses listed.
+    private pileChoice: UseChoice | undefined = $derived(
+        this.choosing && this.canUsePower
+            ? this.listedChoices.find(
+                  ({ use }) => use.kind === UseKind.Build && use.cardId === undefined
+              )
+            : undefined
     )
+
+    deckAction: DeckAction = $derived.by(() => {
+        if (this.canTurnOver) return 'turnOver'
+        if (this.pileChoice) return 'lay'
+        return this.canDraw && this.drawRoom > 0 ? 'draw' : undefined
+    })
 
     tapDeck() {
         if (this.deckAction === 'turnOver') this.turnOver()
+        else if (this.deckAction === 'lay' && this.pileChoice) this.chooseUse(this.pileChoice)
         else if (this.deckAction === 'draw') this.draw()
     }
 

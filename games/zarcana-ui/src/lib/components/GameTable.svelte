@@ -8,9 +8,10 @@
     import { setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { useZarcanaCards } from '$lib/board/cardFaces.js'
     import ActionPanel from './ActionPanel.svelte'
-    import Header from './Header.svelte'
     import History from './History.svelte'
     import PlayersPanel from './PlayersPanel.svelte'
+    import PowerGuide from './PowerGuide.svelte'
+    import WallTray from './WallTray.svelte'
 
     useZarcanaCards()
 
@@ -26,7 +27,8 @@
 </script>
 
 <TableFrame {extraToggles}>
-    {#snippet header()}<Header />{/snippet}
+    {#snippet guide()}<PowerGuide />{/snippet}
+    {#snippet tray()}<WallTray />{/snippet}
     {#snippet actionPanel()}<ActionPanel />{/snippet}
     {#snippet players(onopen)}<PlayersPanel {onopen} />{/snippet}
     {#snippet log()}<History />{/snippet}

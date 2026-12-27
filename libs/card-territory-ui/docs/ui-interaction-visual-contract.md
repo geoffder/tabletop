@@ -10,9 +10,16 @@ What every title on the shared table (Gnostica, Zarcana, Zark City) shows and do
 - **Hand past six cards**: closes up into six cards' arc and, where the table is narrow, their width, so it rises no further over the board and leaves the piles where they are.
 - **Hovered hand card**: lifts upright and clear to read. Its tap area stays in its place in the fan, so the card pressed is always the one pointed at.
 - **Staged card**: a hand card tapped to play rises over the hand and its power is offered. Nothing is sent, and no other player sees it, until the first thing done with it. Two cards played together lie across each other, their coins crashing into one.
-- **Wild coin**: while a wild power's suit is unchosen, its coin lies large on the card in play and each usable quarter may be tapped, as the panel's coins may. Once chosen it turns to that suit and goes back to its corner.
+- **Wild coin**: while a wild power's suit is unchosen, its coin lies large on the card in play and again in the prompt, two lines tall, and each usable quarter of either may be tapped. Once chosen both turn over to that suit, the card's going back to its corner; Undo brings the choice back.
+- **Piles to tap**: a draw pile that a tap would draw, turn over or lay from is outlined and glows, as is a discard pile a power takes from. Both keep their place, level with each other. The prompt's button does the same.
+- **Cards taken back off the discard pile**: the top cards stand in a panel over the pile as soon as they are offered, the top one on the left, as many of them amber as may be taken. A tap on one leaves it and those over it chosen; the button takes them. A tap on the pile puts the panel away and brings it back.
 - **Lifted draw**: a draw that spends the turn first lifts its cards off the pile, edged in amber, the top card fanned left over the rest, the fan opening from the pile and closing back onto it at Undo; a second tap on either draws. Each card then flies to the hand from where it hung in the fan, the top one first, turning over on its way.
-- **Small player cards** (`PlayerStrip.svelte`, below 40rem held upright only): one for each colour in turn order, side by side above the turn row: score, hand and stash, with the full cards' edges for the turn, a challenge and a colour that is out. Pressing one turns the table to the players' column, the Players tab open. Cards traded with a colour fly to and from whichever of its two cards is on screen.
+- **Turn panel** (`TurnPanel.svelte`): washed in the colour whose turn it is, with that colour's pyramid. Its heading says whose turn it is (or `History`, `End of game`, or whose bids are waited on), with Restart turn, Undo, Redo and the rules at its right end; the prompt stands centred under it. It keeps room for a phone's two lines whatever the prompt, so the board stays put, and grows for a longer one only while that is shown.
+- **Pictured choices**: on a phone, choices that leave a pyramid are buttons drawing it. What is common to several is said once before them: "Add a", "Replace it with your".
+- **(can't be undone)**: said of what turns up a hidden card, whose result may surprise. A plain draw goes without it.
+- **Hand's tray** (`HandTray.svelte`): what the hand and piles lie on, from the board's foot to the screen's edges, so the board cut off behind it ends at something. Each title draws its own, quieter than the cards and the marks on them, the piles' names readable on it. A tap on it is a tap off. A phone held sideways has none.
+- **Phone held sideways** (520px tall or less): the turn panel and hand stand beside the board, and the players' column folds to a rail of small cards, History, Chat and the history controls, any of which opens it.
+- **Small player cards** (`PlayerStrip.svelte`, below 40rem held upright only): one for each colour in turn order, side by side above the turn panel: score, hand and stash, with the full cards' edges for the turn, a challenge and a colour that is out. Pressing one turns the table to the players' column, the Players tab open. Cards traded with a colour fly to and from whichever of its two cards is on screen.
 - **Phone's columns**: pages, the players' column 90vw wide with none of it showing beside the game; one swipe turns one page.
 - **Facing picker**: arrows round the pyramid to be turned, an upright pyramid in the middle, and a tick where turning is optional. Its buttons never draw smaller than 28 px.
 - **Recent turns**: each colour's changes since the viewer's own turn, in that colour: a solid ring or card edge where something came or changed, a dashed one where it left. A preference turns them off.
@@ -20,7 +27,7 @@ What every title on the shared table (Gnostica, Zarcana, Zark City) shows and do
 - **Stack mark**: a count on a space's far corner where cards lie under its top one, or an eye on the viewer's own face-down card. A tap opens the cards beside it; a tap elsewhere or Escape closes them.
 - **Dragging a hand card**: along the hand it takes a new place, the others parting; let go above the hand it counts as a tap. Press and drag never count as both.
 
-Marked spaces, pyramids and stack marks can be focused and take Enter. The wild coin's quarters repeat the panel's buttons and are left out of the tab order.
+Marked spaces, pyramids and stack marks can be focused and take Enter. The quarters of the wild coin on the card repeat the prompt's buttons and are left out of the tab order.
 
 ## Coexistence and precedence
 
@@ -29,7 +36,7 @@ Marked spaces, pyramids and stack marks can be focused and take Enter. The wild 
 - **Picker over targets.** A pyramid being turned has the picker round it; the board refits so all of it shows.
 - **Choices over recent turns.** A pyramid with a recent ring has its choice mark outside it; a space's recent mark lies inside the card's edge, its choice mark outside.
 - **Coins over marks.** A pyramid's mark is cut away where it crosses a coin.
-- **Card in play over the hand, under the board.** It shrinks or slides to keep off the board, the zoom buttons and the view menu. Offered cards it would cover part to show, or are drawn over it.
+- **Card in play over the hand, under the board.** It shrinks or slides to keep off the board, the zoom buttons, the view menu and, beside the board, the turn panel. Offered cards it would cover part to show, or are drawn over it.
 - **Pyramid over its card.** A tap on a pyramid that is no choice falls to the space under it. A target pyramid on a target space lists its own uses first, then the space's.
 - **A tap away** from every choice lets go of the last stage chosen; with none, it puts the card in play back while Undo can reach it. A drag to pan is no tap.
 
@@ -50,7 +57,7 @@ History View offers no choices. Stepping, and Undo, move everything directly wit
 
 ## Render ownership
 
-- **Board fit**: the board is fitted to its cards, the wasteland around them only peeking in, and lies at the top of its view. Height left over lies below it, where the hand's cards rise.
+- **Board fit**: the board is fitted to its cards, the wasteland around them only peeking in, and lies at the top of its view. Height left over lies below it, where the hand's cards rise, but for what brings a card out from under the view menu's button in the top right.
 - **The board** (`Board.svelte`) is one SVG, from the back: wasteland, covered cards, cards, recent turns, choices on spaces, flavours on the table, coins and pyramids together from far to near, leaving pyramids, flavours over them, stack marks, letters, the facing picker. Coins stand among the pyramids at rest and go with their cards while a change disturbs them (`animators/coinsStirred.ts`).
 - **One writer for each moving node.** World placement is on an outer group that Svelte writes; the group inside it belongs to the animator. A flavour's shapes are written only by the flavour.
 - **Cards between the board, hand and piles** are drawn over the whole table by `CardFlights.svelte`; the card at either end is hidden while its flight shows it.

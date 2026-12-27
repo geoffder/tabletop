@@ -64,11 +64,12 @@ export const POWER_PROMPTS: Record<Power, PowerPrompts> = {
         pyramid: 'shrink a pyramid and demand cards',
         how: 'demand how many cards?'
     },
-    [Power.Hierophant]: { ...SHARED_PROMPTS.replace, how: 'replace it with which size?' },
+    // The buttons say it: Replace it with your [Small] [Medium].
+    [Power.Hierophant]: { ...SHARED_PROMPTS.replace, how: '' },
     [Power.Lovers]: {
         ...GENERIC_PROMPTS,
         target: 'add a pyramid in the wasteland',
-        how: 'add which pyramid?'
+        how: ''
     },
     [Power.Chariot]: MOVE,
     [Power.Strength]: GROW_OR_CLONE,
