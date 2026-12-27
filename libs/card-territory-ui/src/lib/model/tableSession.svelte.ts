@@ -165,6 +165,9 @@ export type SuitOption = {
     choose: () => void
 }
 
+// A card on top of the discard pile that may be taken back, with those over it: `take` takes them.
+export type TakeBackOption = { cardId: number; take: () => void }
+
 export abstract class CardTableSession<
     T extends GameState,
     U extends HydratedGameState<T> & T & TableState
@@ -629,8 +632,15 @@ export abstract class CardTableSession<
     get suitOptions(): readonly SuitOption[] {
         return []
     }
+    // The cards that may be taken back off the top of the discard pile, the top one first, while a
+    // power offers them: the hand shows them over the pile.
+    get takeBacks(): readonly TakeBackOption[] {
+        return []
+    }
     abstract readonly picks: readonly number[]
     abstract readonly pickedCard: number | undefined
+    // How many cards may be taken back from anywhere in the discard pile, by picking them there
+    // (picks, tapDiscard) and then `recall`.
     abstract readonly recallLimit: number
     abstract readonly cardsInPlay: readonly number[]
     abstract readonly canTakePool: boolean
@@ -644,6 +654,7 @@ export abstract class CardTableSession<
     }
     abstract tapHandCard(cardId: number): void
     abstract tapDiscard(cardId: number): void
+    recall(): void {}
     abstract tapPoolCard(cardId: number): void
     abstract tapDeck(): void
     abstract letGo(): void

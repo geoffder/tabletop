@@ -22,9 +22,10 @@ A title fills in what the library asks of it and draws nothing of the table itse
   settings (`TABLE_VIEW_PREFERENCES` in `@tabletop/card-territory`). A title's `GameTable` calls
   `setTableSession` with it.
 - **The table**: `TableFrame.svelte` lays out the board, the hand and piles, the tabs and the view
-  menu round the title's header, action panel, players panel and history (snippets), and anything
-  it draws over the board. `TableHeader.svelte`, `PlayersPanel.svelte` and `History.svelte` are
-  the header, players and history a title fills with its own guide, extras and wording
+  menu round the title's rules guide, action panel, players panel and history (snippets), and anything
+  it draws over the board. Its `TurnPanel.svelte` holds
+  the action panel, under whose turn it is. `PlayersPanel.svelte` and `History.svelte` are
+  the players and history a title fills with its own extras and wording
   (`history/historyEntries.ts` turns its actions into turns by its `HistoryRules`).
   `PromptPanel.svelte` holds a title's prompts, and `GameEnd.svelte` shows the end in it: the
   winners in their colours, or a called or conceded game, the title saying how it was won (or,

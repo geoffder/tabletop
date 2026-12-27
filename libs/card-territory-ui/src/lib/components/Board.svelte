@@ -171,6 +171,12 @@
     // and take the pointer.
     const MARGIN = 10
     const mouse = new MediaQuery('(pointer: fine)')
+    // The room the view menu's button in the board's top right takes, on screen, with a gap round it
+    // that a stack's count, standing past its card's corner, fits in; and half a pyramid's width.
+    const CONTROLS = { width: 52, height: 54 }
+    // The room the zoom takes in its bottom right.
+    const ZOOM = { width: 116, height: 42 }
+    const PYRAMID_HALF = 26
     const PEEK = $derived(mouse.current ? 45 : 30)
     // How far the facing picker's buttons reach from its centre, in the board's units, and the
     // smallest a button is drawn on screen: where the board is drawn small, as on a phone, the
@@ -263,7 +269,44 @@
         }
         // The view lays the board out from its top, so the height left over where the width limits
         // the fit lies below, for the hand's cards to rise into, and the wasteland above only
-        // peeks in.
+        // peeks in; but for what brings a card out from under the view menu's button.
+        const width = reach.right - reach.left + 2 * MARGIN
+        const height = reach.bottom - reach.top + 2 * MARGIN
+        if (viewSize && viewSize.width > 0 && viewSize.height > 0) {
+            const scale = Math.min(viewSize.width / width, viewSize.height / height)
+            const spare = viewSize.height / scale - height - 1
+            const inset = (viewSize.width / scale - width) / 2
+            const under = [
+                ...core,
+                ...pieces.map((piece) => ({
+                    right: piece.at.x + PYRAMID_HALF * layout.pieceScale,
+                    top:
+                        piece.at.y -
+                        PYRAMID_HEIGHT[pieceSize(piece.pyramid.id)] * layout.pieceScale * view.rise
+                }))
+            ].filter((box) => reach.right + MARGIN + inset - box.right < CONTROLS.width / scale)
+            const covered = Math.max(
+                0,
+                ...under.map((box) => CONTROLS.height / scale - (box.top - reach.top + MARGIN))
+            )
+            // Where the height left over is not enough, the wasteland peeking in below gives way
+            // too, the board drawn no smaller for it, as far as brings no card under the zoom.
+            const overZoom = core.filter(
+                (box) => reach.right + MARGIN + inset - box.right < ZOOM.width / scale
+            )
+            const lent = Math.max(
+                0,
+                Math.min(
+                    covered - Math.max(0, spare),
+                    (reach.bottom - fitted.bottom) * 0.7,
+                    ...overZoom.map(
+                        (box) => reach.bottom + MARGIN - box.bottom - ZOOM.height / scale
+                    )
+                )
+            )
+            reach.top -= Math.max(0, Math.min(spare, covered)) + lent
+            reach.bottom -= lent
+        }
         return {
             x: reach.left - MARGIN,
             y: reach.top - MARGIN,

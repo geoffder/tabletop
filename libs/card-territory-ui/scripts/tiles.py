@@ -1,0 +1,48 @@
+"""What the titles' tray pictures are drawn with (their own scripts/render-tray.py): noise that
+repeats over a tile, and colours laid on one another. Needs numpy and Pillow with WebP. Every random
+choice is seeded, so a run gives the same tiles.
+"""
+
+import numpy as np
+from PIL import Image
+
+PX = 3  # pixels drawn for each CSS pixel, a phone's
+
+
+def smooth(low, high, value):
+    t = np.clip((value - low) / (high - low), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def noise(height, width, cells_y, cells_x, seed):
+    """Smooth noise in 0..1 that repeats over the tile."""
+    grid = np.random.default_rng(seed).random((cells_y, cells_x))
+    y = np.arange(height) * cells_y / height
+    x = np.arange(width) * cells_x / width
+    y0, x0 = np.floor(y).astype(int), np.floor(x).astype(int)
+    fy, fx = (y - y0)[:, None], (x - x0)[None, :]
+    fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+    at = lambda dy, dx: grid[np.ix_((y0 + dy) % cells_y, (x0 + dx) % cells_x)]
+    return (at(0, 0) * (1 - fx) + at(0, 1) * fx) * (1 - fy) + (
+        at(1, 0) * (1 - fx) + at(1, 1) * fx
+    ) * fy
+
+
+def layered(height, width, size, octaves, seed):
+    """Noise of several sizes, the largest `size` CSS pixels across."""
+    total, weight = np.zeros((height, width)), 0
+    for octave in range(octaves):
+        cells = lambda length: max(2, round(length / PX / size * 2**octave))
+        total += noise(height, width, cells(height), cells(width), seed + octave) / 2**octave
+        weight += 1 / 2**octave
+    return total / weight
+
+
+def mix(a, b, t):
+    """From one colour to another as `t` goes from 0 to 1 over the tile."""
+    return np.asarray(a, float) * (1 - t[..., None]) + np.asarray(b, float) * t[..., None]
+
+
+def save(picture, path):
+    Image.fromarray(np.clip(picture, 0, 255).astype(np.uint8)).save(path, quality=72, method=6)
+    print(path.name, picture.shape[1], 'x', picture.shape[0], path.stat().st_size // 1024, 'KB')

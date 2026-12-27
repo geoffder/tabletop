@@ -35,7 +35,8 @@
     )
 
     // The pyramid a choice leaves, pictured on a phone in place of its words, as in Gnostica:
-    // what a sword leaves of the pyramid it attacks, or the one a cup or the Lovers add.
+    // what a sword leaves of the pyramid it attacks, the one a cup or the Lovers add,
+    // or the player's own the Hierophant leaves in its place.
     // One on its own has room for its words.
     function pictureOf(choice: UseChoice): { picture: ChoicePicture } | undefined {
         if (session.listedChoices.length === 1) return undefined
@@ -52,7 +53,11 @@
                 }
             }
         }
-        if (use.kind === UseKind.Clone || use.kind === UseKind.PlaceInWasteland) {
+        if (
+            use.kind === UseKind.Clone ||
+            use.kind === UseKind.PlaceInWasteland ||
+            use.kind === UseKind.Convert
+        ) {
             const faction = state.faction(STOCK.factionOf(use.minionId))
             return {
                 picture: {
@@ -67,15 +72,16 @@
         return undefined
     }
 
-    // Several pyramids added, offered after "Add a": Add a [Small] [Medium] [Large].
-    const creating = $derived(
-        session.listedChoices.length > 1 &&
-            session.listedChoices.every(
-                (choice) =>
-                    choice.use.kind === UseKind.Clone ||
-                    choice.use.kind === UseKind.PlaceInWasteland
-            )
-    )
+    // What is said once before several pyramids, only their sizes on the buttons:
+    // Add a [Small] [Medium] [Large].
+    const lead = $derived.by(() => {
+        const kinds = session.listedChoices.map((choice) => choice.use.kind)
+        if (kinds.length < 2) return undefined
+        if (kinds.every((kind) => kind === UseKind.Convert)) return 'Replace it with your'
+        return kinds.every((kind) => kind === UseKind.Clone || kind === UseKind.PlaceInWasteland)
+            ? 'Add a'
+            : undefined
+    })
 
     // What the board marks, before a target is tapped: pyramids, and territories; a sword's
     // pyramids said as destroyed where every blow destroys.
@@ -189,7 +195,7 @@
             >
             {#if session.usableSuits.size > 0}
                 {#if frame.copied !== undefined}as {cardName(frame.copied)}{/if}
-                <SuitCoins suits={session.suitOptions} skip={session.canSkip ? skip : undefined} />
+                <SuitCoins suits={session.suitOptions} />
             {:else if coin}<svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
                     ><PowerCoin kind={coin} /></svg
                 >{/if}
@@ -227,6 +233,10 @@
                 {ASK.facing}
             {:else if session.devilTurning}
                 {session.newFacings.length > 0 ? 'turn more, or' : asks.target}
+            {:else if session.takeBacks.length > 0}
+                {session.takeBacks.length === 1
+                    ? 'take back the top discard'
+                    : `take back up to ${session.takeBacks.length} discards`}
             {:else if session.selectedTarget === undefined}
                 {session.listedChoices.length > 0 && !marked.pyramids && !marked.territories
                     ? asks.target
@@ -243,7 +253,10 @@
         <!-- The choices and the button to pass on share a line, after the prompt and beside it
              where there is room. -->
         {@const listing =
-            !session.facingFor && !session.devilTurning && session.listedChoices.length > 0}
+            !session.facingFor &&
+            !session.devilTurning &&
+            session.takeBacks.length === 0 &&
+            session.listedChoices.length > 0}
         {@const demanding = session.demandChoices.length > 0}
         {#if session.choosing && (listing || demanding || session.canSkip)}
             <span class="choices">
@@ -270,10 +283,11 @@
                         choices={session.listedChoices.map((choice) => ({
                             key: choice.key,
                             label: choice.label,
-                            final: session.reveals(choice),
+                            // Of a plain draw it goes without saying.
+                            final: choice.use.kind !== UseKind.Draw && session.reveals(choice),
                             ...pictureOf(choice)
                         }))}
-                        {creating}
+                        {lead}
                         onchoose={(key) => {
                             const choice = session.listedChoices.find((each) => each.key === key)
                             if (choice) session.chooseUse(choice)
@@ -285,7 +299,7 @@
                 {#if session.devilTurning && session.newFacings.length > 0}
                     {@render button('Done', () => session.turnAround())}
                 {:else if session.canSkip}
-                    <span class:wide-only={session.usableSuits.size > 0}>{@render skip()}</span>
+                    {@render skip()}
                 {/if}
             </span>
         {/if}
@@ -303,7 +317,8 @@
         opacity: 0.72;
     }
 
-    @media (max-width: 639px) {
+    @media (max-width: 639px),
+        (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
         .limits:not(.reason) {
             display: none;
         }

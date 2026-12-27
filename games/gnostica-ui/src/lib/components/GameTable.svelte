@@ -6,7 +6,8 @@
     import { autoMinionsToggle, setTableSession, TableFrame } from '@tabletop/card-territory-ui'
     import History from './History.svelte'
     import PlayersPanel from './PlayersPanel.svelte'
-    import Header from './Header.svelte'
+    import PowerGuide from './PowerGuide.svelte'
+    import SwordTray from './SwordTray.svelte'
     import ActionPanel from './ActionPanel.svelte'
     import StarWheel from './StarWheel.svelte'
     import ChallengeNotice from './ChallengeNotice.svelte'
@@ -29,7 +30,8 @@
 </script>
 
 <TableFrame {extraToggles}>
-    {#snippet header()}<Header />{/snippet}
+    {#snippet guide()}<PowerGuide />{/snippet}
+    {#snippet tray()}<SwordTray />{/snippet}
     {#snippet actionPanel()}<ActionPanel />{/snippet}
     {#snippet players(onopen)}<PlayersPanel {onopen} />{/snippet}
     {#snippet log()}<History />{/snippet}

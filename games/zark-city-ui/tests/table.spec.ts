@@ -54,7 +54,7 @@ test.describe('with motion', () => {
 
         await deck.click()
         await expect(lifted).toHaveCount(3)
-        await page.getByRole('button', { name: 'UNDO', exact: true }).click()
+        await page.getByRole('button', { name: 'Undo', exact: true }).click()
         await expect(lifted).toHaveCount(0)
 
         // Without the pointer over the pile, which raises it and its count further.

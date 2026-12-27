@@ -42,10 +42,8 @@ describe('what to do to a target', () => {
         expect(howPrompt(asks, [attack, attackCard])).toBe('choose what to do')
     })
 
-    it('is a size for the Hierophant', () => {
+    it('is left to the buttons for the Hierophant', () => {
         const convert: PowerUse = { ...attack, kind: UseKind.Convert, size: 1 }
-        expect(howPrompt(promptsFor(Power.Hierophant, false), [convert])).toBe(
-            'replace it with which size?'
-        )
+        expect(howPrompt(promptsFor(Power.Hierophant, false), [convert])).toBe('')
     })
 })

@@ -1010,7 +1010,7 @@ export class GnosticaGameSession extends CardTableSession<
         }
     }
 
-    recall() {
+    override recall() {
         const minionId = this.selectedMinion
         if (this.quiet || minionId === undefined || this.picks.length === 0) return
         this.sendUse(

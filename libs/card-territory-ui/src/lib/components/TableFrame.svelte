@@ -16,6 +16,8 @@
     import Hand from './Hand.svelte'
     import CardFlights from './CardFlights.svelte'
     import StackView from './StackView.svelte'
+    import SideRail from './SideRail.svelte'
+    import TurnPanel from './TurnPanel.svelte'
     import { cardRules } from '../board/cardRules.js'
     import { coinLook } from '../board/coinLook.svelte.js'
     import { fetchAllLooks } from '../board/lookImages.js'
@@ -24,19 +26,22 @@
     import type { ToggleIcon, ViewToggle } from './viewToggles.js'
     import { BANNER_FONT } from '../fonts/fonts.js'
 
-    // A title's table: its turn header and action panel over the shared board, its players and
-    // history beside it, and anything of its own drawn over the board, such as a wheel; and any
+    // A title's table: its prompts and rules in the turn panel over the shared board, its players
+    // and history beside it, and anything of its own drawn over the board, such as a wheel; and any
     // view settings of its own, after the shared ones. Its players are drawn again as a phone's
     // small cards when given what those open.
     let {
-        header,
+        guide,
+        tray,
         actionPanel,
         players,
         log,
         onBoard,
         extraToggles = []
     }: {
-        header: Snippet
+        guide: Snippet
+        // What the hand lies on (HandTray), but beside the board, where it needs nothing.
+        tray: Snippet
         actionPanel: Snippet
         players: Snippet<[onopen?: () => void]>
         log: Snippet
@@ -61,7 +66,9 @@
     function tapOff(event: MouseEvent) {
         if (
             event.target instanceof Element &&
-            event.target.closest('button, a, input, [role="button"]:not([aria-disabled="true"])')
+            event.target.closest(
+                'button, a, input, [popover], [role="button"]:not([aria-disabled="true"])'
+            )
         ) {
             return
         }
@@ -193,6 +200,23 @@
     // upright does the game column show the small player cards: held sideways, however narrow, the
     // board keeps the height.
     const uprightPhone = new MediaQuery('(width < 40rem) and (orientation: portrait)')
+    // Held sideways a phone has width to spare and no height: the prompt and the hand stand beside
+    // the board, and the players' column folds to a rail, until the player opens it or the phone
+    // turns. A short desktop window keeps the desktop's table. The styles below repeat the query.
+    const sideways = new MediaQuery(
+        '(max-height: 520px) and (orientation: landscape) and (pointer: coarse)'
+    )
+    let foldChoice: { sideways: boolean; folded: boolean } | undefined = $state()
+    const sideFolded = $derived(
+        foldChoice?.sideways === sideways.current ? foldChoice.folded : sideways.current
+    )
+    function foldSide(folded: boolean) {
+        foldChoice = { sideways: sideways.current, folded }
+    }
+    function openSideAt(tab: DefaultTab) {
+        sideTab = tab
+        foldSide(false)
+    }
     // The columns a phone swipes between, the players' the first.
     let table: HTMLElement | undefined = $state()
     let sideTab: DefaultTab | undefined = $state()
@@ -230,18 +254,21 @@
     // in WebKit (docs/phone-rendering.md).
     const keepMenuTouches: Attachment<HTMLElement> = (menu) => {
         const keep = (event: Event) => {
-            if (event.target instanceof Element && event.target.closest('.list, .size')) {
+            if (
+                event.target instanceof Element &&
+                event.target.closest('.list, .size, [popover]')
+            ) {
                 event.stopPropagation()
             }
         }
-        const kinds = ['touchstart', 'touchmove', 'touchend', 'wheel'] as const
+        const kinds = ['touchstart', 'touchmove', 'touchend', 'wheel', 'pointerdown'] as const
         for (const kind of kinds) menu.addEventListener(kind, keep, { passive: true })
         return () => {
             for (const kind of kinds) menu.removeEventListener(kind, keep)
         }
     }
-    // The open menu stands beside its opener, its foot level with the opener's, and scrolls
-    // where the board is too short for it, rather than running off the board's top: a fade and
+    // The open menu hangs under its opener, and scrolls where the board is too short for it,
+    // rather than running off the board's foot: a fade and
     // a chevron at either end show there is more that way.
     let moreAbove = $state(false)
     let moreBelow = $state(false)
@@ -255,8 +282,9 @@
             const menu = list.parentElement
             const board = menu?.offsetParent
             if (!menu || !board) return
-            const room = menu.getBoundingClientRect().bottom - board.getBoundingClientRect().top
-            list.style.maxHeight = `${Math.max(room - 6, 0)}px`
+            const at = menu.getBoundingClientRect()
+            const over = board.getBoundingClientRect()
+            list.style.maxHeight = `${Math.max(over.bottom - at.bottom - 10, 0)}px`
             look()
         }
         fit()
@@ -423,8 +451,27 @@
     </svg>
 {/snippet}
 
+{#snippet besideBoard()}
+    <div class="beside-board">
+        {@render turnPanel()}
+        <Hand />
+    </div>
+{/snippet}
+
+{#snippet turnPanel()}
+    <TurnPanel {guide} small={uprightPhone.current || sideways.current}>
+        {@render actionPanel()}
+    </TurnPanel>
+{/snippet}
+
 <div class="ct-table" bind:this={table}>
-    <DefaultTableLayout phoneColumns={{ sidePeekVw: 0, paged: true, sideWidth: '90vw' }}>
+    <DefaultTableLayout
+        bind:sideFolded={() => sideFolded, foldSide}
+        phoneColumns={{ sidePeekVw: 0, paged: true, sideWidth: '90vw' }}
+    >
+        {#snippet foldedSideContent()}
+            <SideRail {players} onopen={openSideAt} />
+        {/snippet}
         {#snippet mobileControlsContent()}
             <HistoryControls
                 enabledColor="text-(--ct-ink)"
@@ -471,19 +518,18 @@
             {#if uprightPhone.current}
                 <div class="shrink-0">{@render players(showPlayers)}</div>
             {/if}
-            <div class="shrink-0">
-                {@render header()}
-                {@render actionPanel()}
-            </div>
+            {#if !sideways.current}<div class="shrink-0">{@render turnPanel()}</div>{/if}
             <div
-                class="grow-0 overflow-hidden pt-1"
-                style="flex:1; min-height: 34dvh;"
+                class="board-area relative grow-0 overflow-hidden pt-1"
+                class:sideways={sideways.current}
+                style="flex:1;"
                 role="presentation"
                 onclick={tapOff}
                 {@attach preload}
             >
                 <ScalingWrapper
                     bind:expanded
+                    beside={sideways.current ? besideBoard : undefined}
                     justify="center"
                     controls="bottom-right"
                     maxScale={3}
@@ -651,14 +697,13 @@
                         </div>
                     {/snippet}
                     {#snippet toolbar()}
-                        {#if expanded}
-                            {@render header()}
-                            {@render actionPanel()}
+                        {#if expanded && !sideways.current}
+                            {@render turnPanel()}
                         {/if}
                     {/snippet}
                     {#snippet below()}
                         {#if expanded}
-                            <Hand />
+                            {#if !sideways.current}<Hand {tray} />{/if}
                             <StackView />
                             <CardFlights />
                         {/if}
@@ -668,9 +713,9 @@
             <div
                 class="shrink-0"
                 bind:clientHeight={pageHandHeight}
-                style:height={expanded ? `${pageHandHeight}px` : undefined}
+                style:height={expanded && !sideways.current ? `${pageHandHeight}px` : undefined}
             >
-                {#if !expanded}<Hand />{/if}
+                {#if !expanded && !sideways.current}<Hand {tray} />{/if}
             </div>
         {/snippet}
     </DefaultTableLayout>
@@ -683,15 +728,53 @@
             radial-gradient(ellipse at 50% 40%, var(--ct-table-glow), transparent 70%),
             var(--ct-table);
         --full-screen-background: var(--ct-cloth);
+        --side-fold-tab-color: var(--ct-table-ink);
         height: 100%;
         touch-action: manipulation;
         background: var(--ct-cloth);
     }
 
+    .board-area {
+        min-height: 34dvh;
+    }
+
+    .board-area.sideways {
+        --beside-width: clamp(240px, 37vw, 340px);
+        min-height: 0;
+        padding-top: 0;
+    }
+
+    /* The prompt over the hand beside the board, as far as the room's foot, the hand's tray the
+       whole of it. */
+    .beside-board {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        width: var(--beside-width);
+        height: 100%;
+        margin-left: 6px;
+    }
+
+    /* The hand's tray runs to the screen's edges, the game column let down over the table's
+       margin. */
+    .ct-table :global(.table-scroller .game-column) {
+        height: calc(100dvh - var(--table-top-padding) - var(--app-shell-height));
+        margin-right: -8px;
+        margin-bottom: -8px;
+        padding-inline-end: 8px;
+    }
+    @media (max-width: 639px) {
+        .ct-table :global(.table-scroller .game-column) {
+            height: calc(100dvh - var(--table-top-padding) - 44px - var(--app-shell-height));
+            margin-right: 0;
+        }
+    }
+
     .view-menu {
         position: absolute;
         right: 0;
-        bottom: 40px;
+        top: 2px;
         z-index: 10;
         display: flex;
         pointer-events: auto;
@@ -701,8 +784,8 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 36px;
-        height: 32px;
+        width: 38px;
+        height: 34px;
         border: 2px solid rgb(55 65 81);
         border-radius: 8px;
         background: rgb(0 0 0 / 0.7);
@@ -711,13 +794,13 @@
 
     .view-menu .opener[aria-expanded='true'] {
         color: white;
-        border-color: var(--ct-toggle-on);
+        box-shadow: inset 0 0 0 1.5px var(--ct-toggle-on);
     }
 
     .view-menu .list {
         position: absolute;
-        right: calc(100% + 4px);
-        bottom: 0;
+        top: calc(100% + 4px);
+        right: 0;
         display: flex;
         flex-direction: column;
         overflow-y: auto;

@@ -135,31 +135,31 @@ test('a turn is undone from its list, redone, restarted, and told in the history
     await openScenario(page, 'Middle game')
     const control = (name: string) => page.getByRole('button', { name, exact: true })
     const list = page.locator('.step-list')
-    await expect(control('UNDO')).toBeHidden()
+    await expect(control('Undo')).toBeHidden()
     await page.locator('[aria-label="Space -1, 1"]').click({ force: true })
     const panel = page.locator('.panel')
     await expect(panel).toContainText('The Lovers')
-    await expect(control('REDO')).toBeDisabled()
+    await expect(control('Redo')).toBeDisabled()
     await panel.getByRole('button', { name: 'Skip' }).click()
     await expect(control('Restart turn')).toBeVisible()
 
-    await control('UNDO').click({ button: 'right' })
+    await control('Undo').click({ button: 'right' })
     await expect(list).toContainText('Skipped a power')
     await list.getByRole('button', { name: 'Activated The Lovers' }).click()
     await expect(panel).toContainText('Play or activate a card')
-    await expect(control('UNDO')).toBeDisabled()
+    await expect(control('Undo')).toBeDisabled()
 
-    await control('REDO').click()
+    await control('Redo').click()
     await expect(panel).toContainText('The Lovers')
-    await control('REDO').click()
+    await control('Redo').click()
     await control('Restart turn').click()
     await page.getByRole('dialog').getByRole('button', { name: 'Restart turn' }).click()
-    await expect(control('REDO')).toBeEnabled()
-    await expect(control('UNDO')).toBeDisabled()
+    await expect(control('Redo')).toBeEnabled()
+    await expect(control('Undo')).toBeDisabled()
 
-    await control('REDO').click({ button: 'right' })
+    await control('Redo').click({ button: 'right' })
     await list.getByRole('button', { name: 'Skipped a power' }).click()
-    await expect(control('REDO')).toBeDisabled()
+    await expect(control('Redo')).toBeDisabled()
     await page.getByText('History', { exact: true }).click()
     await expect(page.locator('.history')).toContainText('activated The Lovers')
     expect(errors).toEqual([])
@@ -204,7 +204,7 @@ test('a power that stands its minion up asks which, where it matters', async ({ 
     await page.locator('[aria-label="Space 0, 2"]').dispatchEvent('click')
     await panel.getByRole('button', { name: /small/i }).click()
     await expect(panel).toContainText(asked)
-    await page.getByRole('button', { name: 'UNDO', exact: true }).click()
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
     await expect(panel).not.toContainText(asked)
     await panel.getByRole('button', { name: /small/i }).click()
     await page.locator('[aria-label="Pyramid 10"]').dispatchEvent('click')
@@ -245,21 +245,23 @@ test('a wild power is used as the suit chosen for it, and only that suit', async
     await expect(panel).toContainText('use it as which suit?')
     await expect(pyramid(10)).toHaveAttribute('aria-disabled', 'true')
 
-    // As a cup it grows or adds; another suit may be taken instead.
+    // As a cup it grows or adds. Undo steps back through the minion, the suit and the card, and
+    // another suit may be taken instead.
     await suit('Cup').click()
+    await expect(panel.getByRole('img', { name: 'Cup' })).toBeVisible()
     await pyramid(10).dispatchEvent('click')
     await expect(panel).toContainText('grow a pyramid, or add one')
-    await suit('Disc').click()
-    await expect(suit('Disc')).toHaveAttribute('aria-pressed', 'true')
-    await pyramid(10).dispatchEvent('click')
-    await expect(panel).toContainText("Lay the top card (can't be undone)")
-
-    // Undo steps back through the minion, the suit and the card.
-    const undo = page.getByRole('button', { name: 'UNDO', exact: true })
+    const undo = page.getByRole('button', { name: 'Undo', exact: true })
     await undo.click()
     await expect(panel).toContainText('choose a minion')
     await undo.click()
     await expect(panel).toContainText('use it as which suit?')
+    await suit('Disc').click()
+    await expect(panel.getByRole('img', { name: 'Disc' })).toBeVisible()
+    await pyramid(10).dispatchEvent('click')
+    await expect(panel).toContainText("Lay the top card (can't be undone)")
+    await undo.click()
+    await undo.click()
 
     // A pyramid of the player's own is grown as a cup, not struck.
     await suit('Cup').click()
@@ -267,6 +269,32 @@ test('a wild power is used as the suit chosen for it, and only that suit', async
     await pyramid(5).dispatchEvent('click')
     await page.getByText('History', { exact: true }).click()
     await expect(page.locator('.history')).toContainText('grew their medium pyramid to large')
+})
+
+test('a card may be laid from the draw pile itself, which stays level with the discards', async ({
+    page
+}) => {
+    await openScenario(page, 'Suit discs')
+    const panel = page.locator('.panel')
+    const pile = page.locator('.pile .back')
+    const level = () =>
+        page.evaluate(() => {
+            const top = (part: string) => document.querySelector(part)?.getBoundingClientRect().top
+            return [top('.pile .back'), top('.pile .empty-pile')]
+        })
+    await page.locator('[role="button"][aria-label="Space 0, 0"]').dispatchEvent('click')
+    await expect(panel).toContainText('choose a minion')
+    await page.locator('[aria-label="Pyramid 5"]').dispatchEvent('click')
+    await expect(panel).toContainText('Lay the top card')
+    await expect(pile).toHaveAccessibleName('Lay the top card')
+    const [back, discards] = await level()
+    expect(back).toBeDefined()
+    expect(back).toBeCloseTo(discards ?? 0, 0)
+
+    const cards = Number(await page.locator('.pile .count').first().textContent())
+    await pile.click()
+    await expect(page.locator('.pile .count').first()).toHaveText(String(cards - 1))
+    await expect(panel).not.toContainText('Lay the top card')
 })
 
 test('it does not ask where every minion stands already', async ({ page }) => {
@@ -355,8 +383,8 @@ test("a wild power's suit may be tapped on its coin, one card's or two discarded
         { id: 5, x: 0, y: 0, facing: 'north' }
     ])
     const panel = page.locator('.panel')
-    const chosen = panel.locator('[aria-pressed="true"]')
-    const undo = page.getByRole('button', { name: 'UNDO', exact: true })
+    const chosen = (suit: string) => panel.getByRole('img', { name: suit })
+    const undo = page.getByRole('button', { name: 'Undo', exact: true })
     // The suits' quarters of the coin, tapped where they are drawn.
     const tapQuarter = async (across: number, down: number) => {
         const coin = page.locator('.slot.out .coin.open')
@@ -367,10 +395,10 @@ test("a wild power's suit may be tapped on its coin, one card's or two discarded
     }
     await page.locator('.fan .hit[aria-label="King of Rods"]').click()
     await tapQuarter(0.5, 0.15)
-    await expect(chosen).toHaveAccessibleName(/^Cup/)
+    await expect(chosen('Cup')).toBeVisible()
     await undo.click()
     await tapQuarter(0.5, 0.85)
-    await expect(chosen).toHaveAccessibleName(/^Disc/)
+    await expect(chosen('Disc')).toBeVisible()
     await undo.click()
     await undo.click()
     await expect(panel).toContainText('Play or activate a card')
@@ -380,7 +408,7 @@ test("a wild power's suit may be tapped on its coin, one card's or two discarded
     await page.locator('.fan .hit[aria-label="The Emperor"]').click()
     await page.locator('.fan .hit[aria-label="Judgement"]').click()
     await tapQuarter(0.5, 0.15)
-    await expect(chosen).toHaveAccessibleName(/^Cup/)
+    await expect(chosen('Cup')).toBeVisible()
 })
 
 test('a face-down card is destroyed only by a button that says it cannot be undone', async ({
@@ -414,6 +442,32 @@ test('a face-down card is destroyed only by a button that says it cannot be undo
     await expect(panel).not.toContainText('The Tower')
 })
 
+test('Judgement shows the top discards over their pile, and takes as many as are chosen', async ({
+    page
+}) => {
+    await openScenario(page, 'Middle game')
+    const cards = page.getByRole('group', { name: 'Cards to take back' })
+    const pile = page.getByRole('button', { name: 'Choose a card from the discard pile' })
+    const undo = page.getByRole('button', { name: 'Undo', exact: true })
+    await page.locator('.fan .hit[aria-label="Judgement"]').click()
+    // Whichever minion uses it, it does the same, so none is asked for.
+    await expect(page.locator('.panel')).toContainText('take back up to 2 discards')
+    await expect(cards.getByRole('button', { name: 'Take 2 cards' })).toBeVisible()
+
+    await pile.click()
+    await expect(cards).toHaveCount(0)
+    await pile.click()
+    await cards.getByRole('button', { name: 'Seven of Cups' }).click()
+    await cards.getByRole('button', { name: 'Take 1 card' }).click()
+    await expect(cards).toHaveCount(0)
+    await expect(page.locator('.discard-pile .count')).toHaveText('3')
+
+    await undo.click()
+    await cards.getByRole('button', { name: 'Three of Swords' }).click()
+    await cards.getByRole('button', { name: 'Take 2 cards' }).click()
+    await expect(page.locator('.discard-pile .count')).toHaveText('2')
+})
+
 test('the draw that spends the turn lifts the card first, and draws it at a second tap', async ({
     page
 }) => {
@@ -423,7 +477,7 @@ test('the draw that spends the turn lifts the card first, and draws it at a seco
     const deck = page.locator('.pile button.back')
     const lifted = page.locator('.lifted-back')
     const hand = page.locator('.hand .fan .hit')
-    const undo = page.getByRole('button', { name: 'UNDO', exact: true })
+    const undo = page.getByRole('button', { name: 'Undo', exact: true })
     const held = await hand.count()
     const left = page.locator('.pile').first().locator('.count')
     const cards = Number(await left.innerText())

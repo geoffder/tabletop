@@ -56,6 +56,7 @@ test("the Magician's power is used as the suit chosen for it, and only that suit
     })
     const panel = page.locator('.panel')
     const suit = (name: string) => panel.getByRole('button', { name })
+    const chosen = (name: string) => panel.getByRole('img', { name })
     const minion = page.locator('[aria-label="Pyramid 0"]')
     await page.locator('.fan .hit[aria-label="The Magician"]').click()
     await expect(panel).toContainText('use it as which suit?')
@@ -64,13 +65,15 @@ test("the Magician's power is used as the suit chosen for it, and only that suit
     await suit('Disc').click()
     await minion.dispatchEvent('click')
     await expect(panel).toContainText('grow')
-    // Another suit may be taken instead.
-    await suit('Cup').click()
-    await expect(suit('Cup')).toHaveAttribute('aria-pressed', 'true')
+    // Undo steps back through the minion to choosing a suit, where another may be taken instead,
+    // then puts the card down.
+    const undo = page.getByRole('button', { name: 'Undo', exact: true })
+    await undo.click()
     await expect(panel).toContainText('choose a minion')
-
-    // Undo steps back to choosing a suit, then puts the card down.
-    const undo = page.getByRole('button', { name: 'UNDO', exact: true })
+    await undo.click()
+    await expect(panel).toContainText('use it as which suit?')
+    await suit('Cup').click()
+    await expect(chosen('Cup')).toBeVisible()
     await undo.click()
     await expect(panel).toContainText('use it as which suit?')
 
@@ -80,8 +83,31 @@ test("the Magician's power is used as the suit chosen for it, and only that suit
             .locator('.slot.out .coin')
             .evaluate((coin) => ({ x: coin.clientWidth * 0.15, y: coin.clientHeight * 0.5 }))
     })
-    await expect(suit('Sword')).toHaveAttribute('aria-pressed', 'true')
+    await expect(chosen('Sword')).toBeVisible()
     await undo.click()
     await undo.click()
     await expect(panel).toContainText('Play or activate a card')
+})
+
+test('Judgement shows every discard over their pile, and takes those picked', async ({ page }) => {
+    const file = new URL('../src/scenarios/more-major-arcana.json', import.meta.url)
+    await page.goto('/', { waitUntil: 'networkidle' })
+    await page.getByLabel('Scenario file').setInputFiles({
+        name: 'position.json',
+        mimeType: 'application/json',
+        buffer: readFileSync(file)
+    })
+    const cards = page.getByRole('group', { name: 'Cards to take back' })
+    const count = page.locator('.discard-pile .count')
+    await page.locator('.fan .hit[aria-label="Judgement"]').click()
+    await page.locator('[aria-label="Pyramid 10"]').dispatchEvent('click')
+    await expect(page.locator('.panel')).toContainText('take back up to 2 discards')
+    await expect(cards.getByRole('button', { name: 'Take 0 cards' })).toBeDisabled()
+    const held = Number(await count.innerText())
+
+    await cards.locator('.hit').first().dispatchEvent('click')
+    await cards.locator('.hit').last().dispatchEvent('click')
+    await cards.getByRole('button', { name: 'Take 2 cards' }).click()
+    await expect(cards).toHaveCount(0)
+    await expect(count).toHaveText(String(held - 1))
 })

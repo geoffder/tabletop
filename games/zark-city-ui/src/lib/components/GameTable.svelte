@@ -8,9 +8,10 @@
     import { setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { useZarkCityCards } from '$lib/board/cards.js'
     import ActionPanel from './ActionPanel.svelte'
-    import Header from './Header.svelte'
     import History from './History.svelte'
     import PlayersPanel from './PlayersPanel.svelte'
+    import RulesGuide from './RulesGuide.svelte'
+    import DawnTray from './DawnTray.svelte'
 
     useZarkCityCards()
 
@@ -24,7 +25,8 @@
 </script>
 
 <TableFrame>
-    {#snippet header()}<Header />{/snippet}
+    {#snippet guide()}<RulesGuide />{/snippet}
+    {#snippet tray()}<DawnTray />{/snippet}
     {#snippet actionPanel()}<ActionPanel />{/snippet}
     {#snippet players(onopen)}<PlayersPanel {onopen} />{/snippet}
     {#snippet log()}<History />{/snippet}

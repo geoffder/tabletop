@@ -40,12 +40,6 @@
     const stepCard = $derived(frame && isCardFrame(frame) ? frame.cardId : undefined)
     const target = $derived(game.target)
     const myScore = $derived(session.actingFaction ? game.scoreOf(session.actingFaction.id) : 0)
-    const twoColours = $derived(session.myFactions.length > 1)
-    const factionNote = $derived(
-        twoColours && session.actingFaction
-            ? `${session.factionLabel(session.actingFaction.id)}: `
-            : ''
-    )
 
     // What the board marks beside the territories `spaces`: the pyramids, and the one territory
     // among them named, each said to be at its lowest level where a sword would destroy it.
@@ -132,7 +126,7 @@
     {:else if !session.acting}
         <span>{session.waitingLine}</span>
     {:else if machineState === MachineState.Bidding}
-        <span>{factionNote}{session.bidPrompt}</span>
+        <span>{session.bidPrompt}</span>
     {:else if machineState === MachineState.TakingBidCards}
         {@const room = session.actingFaction?.room() ?? 0}
         <span
@@ -162,9 +156,9 @@
         >
     {:else if machineState === MachineState.MovingZodiac}
         <span
-            >{factionNote}{session.actingFaction?.zodiac === undefined
-                ? 'Choose your sign: place your zodiac pyramid on any sign of the Star Wheel (top left)'
-                : 'Move your zodiac pyramid one to three signs on round the Star Wheel (top left)'}</span
+            >{session.actingFaction?.zodiac === undefined
+                ? 'Choose your sign: place your zodiac pyramid on the Star Wheel'
+                : 'Move your zodiac pyramid one to three signs round the Star Wheel'}</span
         >
     {:else if machineState === MachineState.ChoosingOption}
         {#if session.facingFor && session.selectedPieceCard !== undefined}
@@ -177,12 +171,11 @@
         {:else if session.facingFor}
             <span>Which way should it point?</span>
         {:else if session.canPlace}
-            <span>{factionNote}Place a small pyramid on an empty space</span>
+            <span>Place a small pyramid on an empty space</span>
         {:else}
             <span
-                >{factionNote}Play or activate a card, turn a pyramid, or {@render button(
-                    'Draw',
-                    () => session.openDraw()
+                >Play or activate a card, turn a pyramid, or {@render button('Draw', () =>
+                    session.openDraw()
                 )}</span
             >
         {/if}
@@ -201,7 +194,7 @@
             {#if stepCard !== undefined}<strong class="name">{cardName(stepCard)}</strong
                 >{:else}<strong class="name">Star Wheel</strong>{/if}
             {#if session.usableSuits.size > 0}
-                <SuitCoins suits={session.suitOptions} skip={skipping ? skip : undefined} />
+                <SuitCoins suits={session.suitOptions} />
             {:else}
                 <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
                     ><PowerCoin kind={coinFace(step.step)} /></svg
@@ -216,10 +209,9 @@
             {:else if session.deckAction === 'turnOver'}
                 {ASK.turnOver} <NoUndo />
             {:else if session.recallLimit > 0}
-                draw from the discards
-                {#if session.picks.length > 0}{@render button(`Take ${session.picks.length}`, () =>
-                        session.recall()
-                    )}{/if}
+                take back {session.recallLimit === 1
+                    ? 'a discard'
+                    : `up to ${session.recallLimit} discards`}
             {:else if session.choosingSuit}
                 use it as which suit?
             {:else if session.uses.length === 0}
@@ -297,7 +289,7 @@
                                       final: choice.use !== undefined && revealsCards(choice.use)
                                   }
                         })}
-                        {creating}
+                        lead={creating ? 'Add a' : undefined}
                         onchoose={(key) => session.chooseChoice(key)}
                     />
                     {#if session.deckAction === 'lay'}
@@ -308,13 +300,13 @@
                     {/if}
                 {/if}
                 {#if skipping}
-                    <span class:wide-only={session.usableSuits.size > 0}>{@render skip()}</span>
+                    {@render skip()}
                 {/if}
             </span>
         {/if}
     {:else if machineState === MachineState.FinishingTurn}
         <span
-            >{factionNote}Score {myScore} of {target}.
+            >Score {myScore} of {target}.
             {#if canEnd}{@render button('End turn', () => session.endTurn(false))}{/if}
             {#if rolling && canEnd && canCallChallenge}or{/if}
             {#if canCallChallenge}{@render button('Challenge', () => session.endTurn(true))}{/if}

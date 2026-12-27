@@ -1,98 +1,104 @@
 <script lang="ts">
-    import type { Snippet } from 'svelte'
+    import { prefersReducedMotion } from 'svelte/motion'
     import type { SuitOption } from '../model/tableSession.svelte.js'
+    import type { CoinFace } from '../board/icons.js'
     import PowerCoin from './PowerCoin.svelte'
 
-    // The suits a wild power could be used as, each its coin, in place of the wild coin beside the
-    // card's name: one is chosen before anything on the board, and any other in its place until
-    // the power is used. A suit with nothing to do now is dimmed.
-    let {
-        suits,
-        skip
-    }: {
-        suits: readonly SuitOption[]
-        // The button to pass, which stands beside the suits on a phone, leaving the line below to
-        // the prompt and its choices. A title drawing it among its choices too marks that one
-        // `wide-only`.
-        skip?: Snippet
-    } = $props()
+    // The wild power's coin beside its card's name, as large as the panel's two lines, a button to
+    // each quarter: the suit is chosen before anything on the board, and one with nothing to do now
+    // is pale. Chosen, it turns over to that suit's coin, as large as any other power's, and Undo
+    // brings the choice back.
+    let { suits }: { suits: readonly SuitOption[] } = $props()
+
+    const chosen = $derived(suits.find((suit) => suit.chosen))
+    // Where the wild coin draws each suit, clockwise from the top.
+    const QUARTERS: Partial<Record<CoinFace, number>> = { cup: 0, rod: 1, disc: 2, sword: 3 }
+    const R = 24
+    function turnOver(_node: Element) {
+        return {
+            duration: prefersReducedMotion.current ? 0 : 260,
+            css: (t: number) => `transform: scaleX(${Math.abs(Math.cos(Math.PI * (1 - t)))})`
+        }
+    }
 </script>
 
-<span class="suits" role="group" aria-label="Use it as">
-    {#each suits as { face, name, usable, chosen, choose } (face)}
-        <button
-            type="button"
-            aria-label={name}
-            title={name}
-            aria-pressed={chosen}
-            disabled={!usable}
-            onclick={choose}
-        >
-            <svg viewBox="-13 -13 26 26" aria-hidden="true"><PowerCoin kind={face} /></svg>
-        </button>
-    {/each}
-</span>
-{#if skip}<span class="beside">{@render skip()}</span><span class="live-line"></span>{/if}
+{#if chosen === undefined}
+    <span class="wheel" role="group" aria-label="Use it as">
+        <svg viewBox="-27 -27 54 54" aria-hidden="true">
+            <PowerCoin kind="any" r={R} />
+            {#each suits as { face, usable } (face)}
+                <g transform="rotate({(QUARTERS[face] ?? 0) * 90})">
+                    {#if usable}
+                        <path
+                            class="rim"
+                            d="M{-R * 0.616} {-R * 0.788} A{R} {R} 0 0 1 {R * 0.616} {-R * 0.788}"
+                        ></path>
+                    {:else}
+                        <path
+                            class="unusable"
+                            d="M0 0 L{-R * 0.67} {-R * 0.67} A{R * 0.95} {R * 0.95} 0 0 1 {R *
+                                0.67} {-R * 0.67} Z"
+                        ></path>
+                    {/if}
+                </g>
+            {/each}
+        </svg>
+        {#each suits as { face, name, usable, choose } (face)}
+            <button
+                type="button"
+                class="quarter"
+                aria-label={name}
+                title={name}
+                disabled={!usable}
+                style:rotate="{(QUARTERS[face] ?? 0) * 90}deg"
+                onclick={choose}
+            ></button>
+        {/each}
+    </span>
+{:else}
+    <svg class="coin" viewBox="-13 -13 26 26" role="img" aria-label={chosen.name} in:turnOver
+        ><PowerCoin kind={chosen.face} /></svg
+    >
+{/if}
 
 <style>
-    .suits {
-        display: inline-flex;
-        gap: 4px;
-        margin: 0 4px;
-        vertical-align: middle;
-    }
-
-    button {
-        display: flex;
-        padding: 2px;
-        border: 2px solid var(--ct-mark);
-        border-radius: 999px;
-    }
-
-    button:disabled {
-        border-color: transparent;
-        opacity: 0.3;
-    }
-
-    .suits:has([aria-pressed='true']) button:not(:disabled) {
-        border-color: rgb(214 181 104 / 0.45);
-    }
-
-    .suits button[aria-pressed='true']:not(:disabled) {
-        border-color: var(--ct-target);
-    }
-
-    svg {
+    .wheel {
+        position: relative;
         display: block;
-        width: 24px;
-        height: 24px;
+        width: 52px;
+        height: 52px;
+    }
+
+    .wheel svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    .rim {
+        fill: none;
+        stroke: var(--ct-mark);
+        stroke-width: 2.4;
+        stroke-linecap: round;
+    }
+
+    .unusable {
+        fill: #f5ecd6;
+        opacity: 0.72;
+    }
+
+    /* The top quarter, turned about the wheel's middle to its own; a box to itself, so its middle
+       is a place to press. */
+    .quarter {
+        position: absolute;
+        inset: -4px -4px 50%;
+        transform-origin: 50% 100%;
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
     }
 
     @media (hover: hover) {
-        button:hover:not(:disabled) {
-            background: rgb(239 230 208 / 0.15);
-        }
-    }
-
-    .beside {
-        display: none;
-    }
-
-    @media (max-width: 639px) {
-        .beside {
-            display: inline;
-        }
-
-        .beside::after {
-            content: '\A';
-            white-space: pre;
-        }
-
-        /* The line below is as tall as its choices will be, so the board stays put as they come. */
-        .live-line {
-            display: inline-block;
-            height: 34px;
-            vertical-align: middle;
+        .quarter:hover:not(:disabled) {
+            background: rgb(94 240 255 / 0.14);
         }
     }
 </style>

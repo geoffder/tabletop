@@ -27,15 +27,15 @@
 
     // The choices a power offers on its target, as buttons in the action panel. On a phone, the
     // pyramid each leaves, so the choices and the buttons to pass on keep to one line; kept
-    // together, as one row of what could be. Several pyramids added (`creating`) follow "Add a",
-    // their buttons naming only what tells them apart: Add a [Small red] [Small blue].
+    // together, as one row of what could be. After a `lead`, said once for them all, the
+    // buttons name only what tells them apart: Add a [Small red] [Small blue].
     let {
         choices,
-        creating = false,
+        lead,
         onchoose
     }: {
         choices: readonly PicturedChoice[]
-        creating?: boolean
+        lead?: string
         onchoose: (key: string) => void
     } = $props()
 
@@ -47,7 +47,7 @@
 
 {#if pictured.length > 0}
     <span class="pictured">
-        {#if creating}<span class="lead">Add a</span>{/if}
+        {#if lead}<span class="lead">{lead}</span>{/if}
         {#each pictured as choice (choice.key)}
             {@const picture = choice.picture}
             {#if picture}
@@ -59,9 +59,7 @@
                     onclick={() => onchoose(choice.key)}
                 >
                     <span class="word"
-                        >{creating && picture.words
-                            ? capitalized(picture.words)
-                            : choice.label}</span
+                        >{lead && picture.words ? capitalized(picture.words) : choice.label}</span
                     >
                     <PyramidGlyph
                         color={picture.color}
@@ -105,7 +103,8 @@
         display: none;
     }
 
-    @media (max-width: 639px) {
+    @media (max-width: 639px),
+        (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
         .pictured .inline.pictured-choice {
             padding: 1px 9px;
         }
