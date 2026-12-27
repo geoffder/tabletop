@@ -297,6 +297,26 @@ test('a card may be laid from the draw pile itself, which stays level with the d
     await expect(panel).not.toContainText('Lay the top card')
 })
 
+test('the Sun lays a card tapped in the hand, or the top card from its pile', async ({ page }) => {
+    await openScenario(page, 'Major 19 sun')
+    const panel = page.locator('.panel')
+    const offered = page.locator('.fan .slot[data-offered]')
+    await page.locator('[role="button"][aria-label="Space 0, 0"]').dispatchEvent('click')
+    await expect(panel).toContainText('choose a minion')
+    await page.locator('[aria-label="Pyramid 5"]').dispatchEvent('click')
+    await expect(panel).toContainText('lay a card from hand, or from the draw pile')
+    await expect(panel.getByRole('button', { name: /^Lay/ })).toHaveCount(0)
+    await expect(offered).toHaveCount(2)
+    await expect(page.locator('.pile .back')).toHaveAccessibleName('Lay the top card')
+
+    const cards = await page.locator('.pile .count').first().innerText()
+    const name = await offered.first().locator('.hit').getAttribute('aria-label')
+    await offered.first().locator('.hit').click()
+    await page.getByText('History', { exact: true }).click()
+    await expect(page.locator('.history')).toContainText(`laid ${name}`)
+    await expect(page.locator('.pile .count').first()).toHaveText(cards)
+})
+
 test('it does not ask where every minion stands already', async ({ page }) => {
     await pickMinionsForMe(page)
     await dealt(page, LOVERS, [

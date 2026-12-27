@@ -68,7 +68,7 @@ part, then:
 | Major 16 tower            | Destroy Bob's small pyramid, or the territory under it.                            |
 | Major 17 star             | Draw four.                                                                         |
 | Major 18 moon             | Send the middle card and the medium on it to an empty space.                       |
-| Major 19 sun              | Lay the draw pile's top card to the south, or one from the hand.                   |
+| Major 19 sun              | Lay the draw pile's top card to the south, or tap one in the hand.                 |
 | Major 20 judgement        | Take back up to three discards.                                                    |
 | Major 21 world            | Copy the Hermit in the far corner.                                                 |
 | Extra gateway             | Send the medium to any other territory, standing up.                               |

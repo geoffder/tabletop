@@ -243,6 +243,9 @@
                     : boardPrompt(asks, marked)}
             {:else if session.sentTerritory}
                 send {session.sentTerritory} where?
+            {:else if session.layPrompt}
+                lay a card from hand{#if session.layPrompt.fromPile}, or from the draw pile <NoUndo
+                    />{/if}
             {:else if session.listedChoices.length !== 1}
                 {howPrompt(
                     asks,
