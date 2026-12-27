@@ -111,3 +111,29 @@ test('Judgement shows every discard over their pile, and takes those picked', as
     await expect(cards).toHaveCount(0)
     await expect(count).toHaveText(String(held - 1))
 })
+
+test('on a short phone the open Star Wheel fits the board, every sign within reach', async ({
+    page
+}) => {
+    await page.setViewportSize({ width: 375, height: 548 })
+    await page.goto('/', { waitUntil: 'networkidle' })
+    const entry = page.getByText('Star wheel', { exact: true })
+    await expect(async () => {
+        await page.getByRole('button', { name: 'Scenarios' }).click()
+        await expect(entry).toBeVisible({ timeout: 1000 })
+    }).toPass()
+    await entry.click()
+    await expect(page.locator('.panel')).toContainText('Choose your sign')
+    const wheel = page.getByLabel('Star Wheel')
+    await expect(async () => {
+        const [open, board] = [
+            await wheel.boundingBox(),
+            await page.locator('.board-area').boundingBox()
+        ]
+        if (!open || !board) throw Error('The wheel lies on the board')
+        expect(open.height).toBeGreaterThan(100)
+        expect(open.y + open.height).toBeLessThanOrEqual(board.y + board.height)
+    }).toPass()
+    await wheel.getByRole('button', { name: 'Libra' }).click()
+    await expect(page.locator('.panel')).toContainText('Play or activate a card')
+})

@@ -35,7 +35,8 @@
     // each colour's zodiac pyramid on its sign, and the twelve-sided die in the hub showing the
     // last roll. Tapping a sign moves the acting colour's pyramid there. On a narrow table the
     // wheel sits small over the board's corner: a tap opens it, and a tap off it or Escape
-    // shrinks it again. It opens of itself while the zodiac pyramid is to move.
+    // shrinks it again. It opens of itself while the zodiac pyramid is to move, no taller than the
+    // board's room (GameTable), so the hand never cuts it off.
     let { interactive = false }: { interactive?: boolean } = $props()
 
     const session = getGameSession()
@@ -972,8 +973,9 @@
     }
 
     .dock.narrow {
-        width: min(300px, calc(100vw - 40px));
-        height: min(300px, calc(100vw - 40px));
+        --open: min(300px, calc(100vw - 40px), calc(100cqh - 6px));
+        width: var(--open);
+        height: var(--open);
     }
 
     .dock.narrow.small {

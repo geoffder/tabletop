@@ -38,9 +38,16 @@
     {#snippet onBoard()}
         <ChallengeNotice />
         {#if session.gameState.starWheel}
-            <div class="pointer-events-none absolute top-0 left-0 z-10">
+            <div class="wheel-room pointer-events-none absolute inset-0 z-10">
                 <StarWheel interactive={session.canMoveZodiac} />
             </div>
         {/if}
     {/snippet}
 </TableFrame>
+
+<style>
+    /* The board's own room, by whose height the open Star Wheel is sized. */
+    .wheel-room {
+        container-type: size;
+    }
+</style>
