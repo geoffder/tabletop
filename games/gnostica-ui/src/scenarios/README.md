@@ -132,3 +132,36 @@ The Sun lying across holds Alice's small pyramid pointing away, her medium stand
 
 - Play the King of Discs, tap the medium (the minion), tap it again (the pyramid to grow) and tap the tick: the medium swells into a large where it stands, the small and Bob's large staying at their ends, nudged a little to make room.
 - Undo: the card is laid out exactly as before.
+
+## One for each power
+
+`suit-…` and `major-…`: the card is in the middle with Alice's medium pyramid on it, turned as its power asks. Bob has a small pyramid east of it, a large one north and a medium one west, Alice a small one on the south-east corner, and nobody stands to the south. For the Empress, the Emperor and the Moon, Bob has three to the east. Tap the middle card's uncovered part, then:
+
+| Scenario                  | What should happen                                                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Suit cups                 | Add a small pyramid beside Bob's, one of Alice's or a copy of his.                                                               |
+| Suit rods                 | The medium moves south one or two spaces, and may turn.                                                                          |
+| Suit discs                | Grow the medium to large, or the Six of Cups to the south into a knight from the hand.                                           |
+| Suit swords               | Destroy Bob's small pyramid.                                                                                                     |
+| Major 00 fool             | Turn over two cards, the King then the Queen of Rods, using each or skipping its power; the turn-overs themselves offer no Skip. |
+| Major 01 magician         | Choose a suit first; it then plays as that suit.                                                                                 |
+| Major 02 high priestess   | Discard and draw, twice.                                                                                                         |
+| Major 03 empress          | Turn the medium east, then add a fourth pyramid to Bob's three there.                                                            |
+| Major 04 emperor          | Turn the medium east, then move it in with Bob's three there.                                                                    |
+| Major 05 hierophant       | Replace Bob's large pyramid with one of Alice's.                                                                                 |
+| Major 06 lovers           | Move the medium, then add a pyramid where it points.                                                                             |
+| Major 07 chariot          | Move the medium twice, turning it between if wanted.                                                                             |
+| Major 08 strength         | Grow the Six of Cups to the south, then the medium.                                                                              |
+| Major 09 hermit           | Send Bob's large pyramid, or the medium, to any empty space.                                                                     |
+| Major 10 wheel of fortune | Lay the deck's top card to the south, or the Five of Cups, or add a pyramid.                                                     |
+| Major 11 justice          | Trade hands with Bob, then destroy his small pyramid.                                                                            |
+| Major 12 hanged man       | Skip the rod, then trade hands with Bob; pushing his pyramid away first leaves nobody to trade with.                             |
+| Major 13 death            | Shrink Bob's large pyramid by two, then destroy it with the second sword.                                                        |
+| Major 14 temperance       | Lay the Five of Cups to the south, then add a pyramid on it.                                                                     |
+| Major 15 devil            | Turn the medium, or whatever it points at, three times.                                                                          |
+| Major 16 tower            | Turn the medium south, then shrink the Knight of Cups there into a card from the discards.                                       |
+| Major 17 star             | Turn the medium south, then grow the Six of Cups there into the Page of Swords from the discards.                                |
+| Major 18 moon             | Move the medium in with Bob's three to the east, then thin that space, with no Skip.                                             |
+| Major 19 sun              | Add a small pyramid or a medium one to the south; after a small one, the disc grows the medium or the territory.                 |
+| Major 20 judgement        | Take back up to two discards, one for each of the medium's pips.                                                                 |
+| Major 21 world            | Copy the Hierophant in the far corner, then replace Bob's large pyramid.                                                         |

@@ -608,3 +608,71 @@ write(
         })
     )
 }
+
+// One for each suit's power and each major arcana, its card in the middle of the board to
+// activate. Alice's medium pyramid stands on it, turned as the power asks, with Bob's small one
+// east of it, his large one north, his medium one west and her own small one on the south-east
+// corner. The space south has nobody on it. `south` is another card there, or none, for a power
+// that lays one; `crowded` puts three of Bob's pyramids to the east, for a power that passes the
+// limit.
+const POWERS = [
+    ['suit-cups', C(3), East],
+    ['suit-rods', R(4), South],
+    ['suit-discs', D(3), South],
+    ['suit-swords', S(3), East],
+    ['major-00-fool', Major.Fool, East],
+    ['major-01-magician', Major.Magician, East],
+    ['major-02-high-priestess', Major.HighPriestess, Up],
+    ['major-03-empress', Major.Empress, South, { crowded: true }],
+    ['major-04-emperor', Major.Emperor, South, { crowded: true }],
+    ['major-05-hierophant', Major.Hierophant, North],
+    ['major-06-lovers', Major.Lovers, South],
+    ['major-07-chariot', Major.Chariot, South],
+    ['major-08-strength', Major.Strength, South],
+    ['major-09-hermit', Major.Hermit, North],
+    ['major-10-wheel-of-fortune', Major.WheelOfFortune, South, { south: undefined }],
+    ['major-11-justice', Major.Justice, East],
+    ['major-12-hanged-man', Major.HangedMan, East],
+    ['major-13-death', Major.Death, North],
+    ['major-14-temperance', Major.Temperance, South, { south: undefined }],
+    ['major-15-devil', Major.Devil, East],
+    ['major-16-tower', Major.Tower, East, { south: C(12) }],
+    ['major-17-star', Major.Star, East],
+    ['major-18-moon', Major.Moon, East, { crowded: true }],
+    ['major-19-sun', Major.Sun, South],
+    ['major-20-judgement', Major.Judgement, Up],
+    ['major-21-world', Major.World, North]
+]
+
+for (const [slug, cardId, facing, { crowded = false, ...board } = {}] of POWERS) {
+    const south = 'south' in board ? board.south : C(6)
+    // A second major for the World to copy.
+    const corner = cardId === Major.World ? Major.Hierophant : C(8)
+    write(
+        slug,
+        slug,
+        position({
+            territories: grid([corner, S(8), D(8), R(7), cardId, C(7), D(7), south, R(6)]).filter(
+                ([, , id]) => id !== undefined
+            ),
+            pyramids: [
+                [piece(0, 2), 0, 0, facing],
+                [piece(0, 1), 1, 1, Up],
+                [piece(1, 1), 1, 0, Up],
+                [piece(1, 3), 0, -1, South],
+                [piece(1, 2), -1, 0, Up],
+                ...(crowded
+                    ? [
+                          [piece(1, 1, 1), 1, 0, East],
+                          [piece(1, 2, 1), 1, 0, North]
+                      ]
+                    : [])
+            ],
+            hands: [
+                [C(5), D(12), R(12)],
+                [S(5), R(5), S(4)]
+            ],
+            discard: [R(2), S(2), S(11), D(2)]
+        })
+    )
+}
