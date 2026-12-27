@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { assert, type GameAction, GameResult } from '@tabletop/common'
 import { Facing, Major, minorCard, PAGE, PyramidSize, Suit } from '@tabletop/card-territory'
 import { drawsLeft } from '../actions/drawCards.js'
+import { maySkip } from '../actions/skipPower.js'
 import { ActionType } from './actions.js'
 import { Length } from './config.js'
 import { ZarcanaRuntime } from './runtime.js'
@@ -634,6 +635,7 @@ describe('major arcana', () => {
         const turned = act(game, played, { type: ActionType.TurnOverCard, revealsInfo: true })
         expect(turned.discard).toEqual([Major.Fool, ROD + 1])
         fails(() => act(game, turned, { type: ActionType.SkipPower }))
+        expect(maySkip(hydrate(turned))).toBe(false)
         const moved = use(game, turned, { kind: UseKind.Move, minionId: small(0), x: 1, y: 0 })
         const second = act(game, moved, { type: ActionType.TurnOverCard, revealsInfo: true })
         expect(hydrate(second).currentFrame()?.power).toBe(Power.Cup)

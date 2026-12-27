@@ -747,6 +747,7 @@
                                                     plain={session.plainFaces}
                                                     pipNames={session.pipNames}
                                                     indices={session.cornerNumbers}
+                                                    place={session.coinPlaceInHand(above, true)}
                                                     choosable={offeredInPlay(above)}
                                                     offered={offeredInPlay(above)}
                                                     coinless={joined || wildCard?.cardId === above}
