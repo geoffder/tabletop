@@ -153,6 +153,14 @@ describe('what each Perspective sees', () => {
         expectSecretsKept(game, held.state)
     })
 
+    it('lets no player turn the bids up before every bid is in', () => {
+        const { game, state } = startGame(createGame({}, playerIdsFor(3)))
+        const cardId = state.factions[0]?.hand?.[0]
+        const bid = take(game, state, { type: ActionType.Bid, cardId }, 0)
+        const reveal = { type: ActionType.RevealBids, revealsInfo: true }
+        expect(() => take(game, bid.state, reveal, 1)).toThrow()
+    })
+
     it('shows a card drawn only to the player who drew it', () => {
         const { game, state } = position({
             config: EXTRA_CARDS,

@@ -1,4 +1,4 @@
-// What a pyramid alone on a card stands aside from, as circles placed by eye on the dev harness's
+// What a pyramid alone on a card stands aside from, as circles placed by eye on the library's
 // /dodge page, which writes this file. Each circle is its centre, its radius and its weight (how
 // much it tells the card).
 export type DodgeCircle = readonly [x: number, y: number, r: number, weight: number]

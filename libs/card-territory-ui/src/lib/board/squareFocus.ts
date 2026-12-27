@@ -1,5 +1,5 @@
 // Where each card's square tile is cut from its art (board drawn with square tiles), set by eye
-// on the dev harness's /crop page, which writes this file.
+// on the library's /crop page, which writes this file.
 // How far the art is blown up, the same for every card: at 1 the inside of its black frame
 // (board/squareCut.ts) is as wide as the tile.
 export const SQUARE_ZOOM = 1
