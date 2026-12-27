@@ -52,6 +52,5 @@ export class HydratedMoveZodiac extends HydratableAction<typeof MoveZodiac> impl
         const faction = state.faction(this.factionId)
         this.metadata = faction.zodiac === undefined ? {} : { from: faction.zodiac }
         faction.zodiac = this.segment
-        state.currentTurn().zodiacMoved = true
     }
 }

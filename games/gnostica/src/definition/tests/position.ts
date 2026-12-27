@@ -152,8 +152,8 @@ export class Table {
         })
     }
 
-    skip(rest = false) {
-        return this.act({ type: ActionType.SkipPower, rest })
+    skip() {
+        return this.act({ type: ActionType.SkipPower })
     }
 
     turnOver() {

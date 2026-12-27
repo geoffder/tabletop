@@ -121,8 +121,7 @@ export function chooseAction(
                 ? userAction({
                       ...base(),
                       type: ActionType.SkipPower,
-                      factionId: faction.id,
-                      rest: false
+                      factionId: faction.id
                   })
                 : drawAction(state, base(), random)
         }
@@ -266,8 +265,7 @@ function powerAction(state: HydratedGnosticaGameState, base: Base, random: () =>
     const skip = userAction({
         ...base,
         type: ActionType.SkipPower,
-        factionId: faction.id,
-        rest: false
+        factionId: faction.id
     })
     if (kind === PowerKind.Reveal) {
         return userAction({

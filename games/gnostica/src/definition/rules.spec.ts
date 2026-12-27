@@ -481,6 +481,24 @@ describe('major arcana', () => {
         expect(table.state.machineState).toBe(MachineState.UsingPowers)
     })
 
+    it('the Fool’s cards must be turned over, though the power of each may be skipped', () => {
+        const setup = {
+            territories: grid(),
+            pyramids: [pyramid(10, 0, 0, Facing.East)],
+            hands: [[Major.Fool]],
+            deck: [CUPS(7), RODS(8)]
+        }
+        expect(() =>
+            Table.at(setup).act({ type: ActionType.SkipPower, play: Major.Fool })
+        ).toThrow()
+        const table = Table.at(setup).play(Major.Fool)
+        expect(() => table.skip()).toThrow()
+        table.turnOver().skip()
+        expect(() => table.skip()).toThrow()
+        table.turnOver().skip()
+        expect(table.state.machineState).toBe(MachineState.FinishingTurn)
+    })
+
     it('the Wheel of Fortune creates territory from the draw pile', () => {
         const table = Table.at({
             territories: grid(Major.WheelOfFortune),
@@ -707,6 +725,29 @@ describe('challenges', () => {
             winningPlayerIds: [table.state.factions[1]?.playerId]
         })
     })
+
+    it.each([false, true])(
+        'cannot be put off by rolling for the Star Wheel (starWheel: %s)',
+        (starWheel) => {
+            const table = Table.at({
+                config: { starWheel },
+                territories: grid(),
+                pyramids: [pyramid(0, 0, 0)]
+            })
+            const sign = (segment: number) => {
+                if (starWheel) table.act({ type: ActionType.MoveZodiac, segment })
+            }
+            sign(1)
+            table.draw([], 0).endTurn(true)
+            sign(1)
+            table.act({ type: ActionType.PlacePyramid, x: 1, y: 1, facing: Facing.Up }).endTurn()
+            sign(2)
+            table.draw([], 0)
+            expect(() => table.act({ type: ActionType.RollZodiac, revealsInfo: true })).toThrow()
+            table.endTurn()
+            expect(table.state.factions[0]?.eliminated).toBe(true)
+        }
+    )
 
     it('eliminate a failed challenger and play on with three', () => {
         const table = Table.at({

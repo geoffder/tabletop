@@ -32,7 +32,8 @@ export class UsingPowersStateHandler implements MachineStateHandler<
         context: MachineContext<HydratedGnosticaGameState>
     ): action is PowerAction {
         const kind = context.gameState.currentStep()?.step.kind
-        if (isTurnOverCard(action)) return kind === PowerKind.Reveal
+        if (kind === PowerKind.Reveal) return isTurnOverCard(action)
+        if (isTurnOverCard(action)) return false
         if (isDrawCards(action)) return kind === PowerKind.Refresh
         return isUsePower(action) || isSkipPower(action)
     }

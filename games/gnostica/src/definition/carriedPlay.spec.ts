@@ -52,11 +52,9 @@ describe('a play carried by the step after it', () => {
     })
 
     it('plays the card and skips its power, as for a card with nothing to use', () => {
-        for (const rest of [false, true]) {
-            const { separate, carried } = bothWays(cups, CUPS(), (table) => table.skip(rest))
-            expect(outcome(carried.state)).toEqual(outcome(separate.state))
-            expect(carried.state.machineState).toBe(MachineState.FinishingTurn)
-        }
+        const { separate, carried } = bothWays(cups, CUPS(), (table) => table.skip())
+        expect(outcome(carried.state)).toEqual(outcome(separate.state))
+        expect(carried.state.machineState).toBe(MachineState.FinishingTurn)
     })
 
     it("plays the Fool and turns over the draw pile's top card", () => {
@@ -103,7 +101,7 @@ describe('a play carried by the step after it', () => {
 
     it('is refused once a card is already in play', () => {
         const table = Table.at(cups).play(CUPS())
-        expect(() => table.act({ type: ActionType.SkipPower, rest: false, play: RODS() })).toThrow()
+        expect(() => table.act({ type: ActionType.SkipPower, play: RODS() })).toThrow()
         expect(table.state.factions[0]?.hand).toEqual([RODS()])
     })
 })

@@ -1,4 +1,9 @@
-import { type HydratedAction, type MachineStateHandler, MachineContext } from '@tabletop/common'
+import {
+    ActionSource,
+    type HydratedAction,
+    type MachineStateHandler,
+    MachineContext
+} from '@tabletop/common'
 import { HydratedEndTurn, isEndTurn } from '../actions/endTurn.js'
 import { HydratedRollZodiac, isRollZodiac } from '../actions/rollZodiac.js'
 import { ActionType } from '../definition/actions.js'
@@ -17,7 +22,8 @@ export class FinishingTurnStateHandler implements MachineStateHandler<
         action: HydratedAction,
         context: MachineContext<HydratedGnosticaGameState>
     ): action is FinishingAction {
-        if (isRollZodiac(action)) return true
+        // Only the game rolls, once the turn is closed: a player sending this would skip that
+        if (isRollZodiac(action)) return action.source === ActionSource.System
         if (!isEndTurn(action)) return false
         return !wouldRepeat(context.gameState, action.challenge, context.gameConfig)
     }

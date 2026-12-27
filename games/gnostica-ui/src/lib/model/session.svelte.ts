@@ -1410,7 +1410,7 @@ export class GnosticaGameSession extends CardTableSession<
     skipPower() {
         const faction = this.actingFaction
         if (this.quiet || !faction || !this.canSkip) return
-        this.act(this.createPlayerAction(SkipPower, { factionId: faction.id, rest: false }))
+        this.act(this.createPlayerAction(SkipPower, { factionId: faction.id }))
     }
 
     zodiacOptions: number[] = $derived(

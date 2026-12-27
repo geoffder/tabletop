@@ -68,7 +68,7 @@ describe("a player's own client applying a step ahead of the host", () => {
     })
 
     it('plays a card with its power skipped', () => {
-        const skip = { type: ActionType.SkipPower, rest: false, play: CUPS() }
+        const skip = { type: ActionType.SkipPower, play: CUPS() }
         bothWays(Table.at(cups), skip).same()
     })
 

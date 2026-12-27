@@ -58,8 +58,6 @@ export const Turn = Type.Object({
     moonSpace: Type.Optional(Space),
     // Set once the Star Wheel's bonus has been offered this turn.
     bonusOffered: Type.Optional(Type.Boolean()),
-    // The Star Wheel's zodiac pyramid moved at the start of this turn.
-    zodiacMoved: Type.Optional(Type.Boolean()),
     // The turn's option is taken; what remains is to end the turn.
     optionTaken: Type.Optional(Type.Boolean())
 })

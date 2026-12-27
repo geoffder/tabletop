@@ -85,6 +85,25 @@ describe('what each Perspective sees', () => {
     })
 })
 
+it('no player may turn the bids up before every bid is in', () => {
+    const { game, state } = startGame(createGame({}, playerIdsFor(3)))
+    const [first, second] = state.factions
+    assert(first !== undefined && second !== undefined, 'Colours to bid')
+    const bid = {
+        ...actionBase(game, first.playerId),
+        type: ActionType.Bid,
+        factionId: first.id,
+        cardId: first.hand?.[0]
+    }
+    const reveal = {
+        ...actionBase(game, second.playerId),
+        type: ActionType.RevealBids,
+        revealsInfo: true
+    }
+    const after = execute(game, state, bid)
+    expect(() => execute(game, after, reveal)).toThrow()
+})
+
 // Every card of a populated hypothetical game, wherever it lies.
 function everyCard(state: GnosticaProjectedState): number[] {
     return [

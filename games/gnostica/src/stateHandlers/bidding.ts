@@ -1,4 +1,9 @@
-import { type HydratedAction, type MachineStateHandler, MachineContext } from '@tabletop/common'
+import {
+    ActionSource,
+    type HydratedAction,
+    type MachineStateHandler,
+    MachineContext
+} from '@tabletop/common'
 import { awaitBids } from '@tabletop/card-territory'
 import { HydratedBid, isBid } from '../actions/bid.js'
 import { HydratedRevealBids, isRevealBids, RevealBids } from '../actions/revealBids.js'
@@ -18,7 +23,8 @@ export class BiddingStateHandler implements MachineStateHandler<
         action: HydratedAction,
         _context: MachineContext<HydratedGnosticaGameState>
     ): action is BiddingAction {
-        return isBid(action) || isRevealBids(action)
+        // Only the game turns the bids up: a player sending this would see the bids laid so far
+        return isBid(action) || (isRevealBids(action) && action.source === ActionSource.System)
     }
 
     validActionsForPlayer(
