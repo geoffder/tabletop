@@ -50,6 +50,7 @@ History View offers no choices. Stepping, and Undo, move everything directly wit
 
 ## Render ownership
 
+- **Board fit**: the board is fitted to its cards, the wasteland around them only peeking in, and lies at the top of its view. Height left over lies below it, where the hand's cards rise.
 - **The board** (`Board.svelte`) is one SVG, from the back: wasteland, covered cards, cards, recent turns, choices on spaces, flavours on the table, coins and pyramids together from far to near, leaving pyramids, flavours over them, stack marks, letters, the facing picker. Coins stand among the pyramids at rest and go with their cards while a change disturbs them (`animators/coinsStirred.ts`).
 - **One writer for each moving node.** World placement is on an outer group that Svelte writes; the group inside it belongs to the animator. A flavour's shapes are written only by the flavour.
 - **Cards between the board, hand and piles** are drawn over the whole table by `CardFlights.svelte`; the card at either end is hidden while its flight shows it.
