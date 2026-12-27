@@ -1,6 +1,6 @@
 import { type HydratedAction, type MachineStateHandler, MachineContext } from '@tabletop/common'
 import { carriesFromHand } from '../actions/carriedPlay.js'
-import { HydratedSkipPower, isSkipPower } from '../actions/skipPower.js'
+import { HydratedSkipPower, isSkipPower, maySkip } from '../actions/skipPower.js'
 import { HydratedTurnOverCard, isTurnOverCard } from '../actions/turnOverCard.js'
 import { HydratedUsePower, isUsePower } from '../actions/usePower.js'
 import { ActionType } from '../definition/actions.js'
@@ -41,7 +41,7 @@ export class UsingPowersStateHandler implements MachineStateHandler<
         const { gameState: state } = context
         if (turnHolder(state) !== playerId) return []
         if (state.currentFrame()?.power === Power.Fool) return [ActionType.TurnOverCard]
-        return [ActionType.UsePower, ActionType.SkipPower]
+        return maySkip(state) ? [ActionType.UsePower, ActionType.SkipPower] : [ActionType.UsePower]
     }
 
     enter(context: MachineContext<HydratedZarcanaGameState>) {

@@ -1022,8 +1022,8 @@ export class ZarcanaGameSession extends CardTableSession<
     // turn's Fool played from the draw pile has its own power, royalty not wild.
     override coinPlaceInHand(cardId: number, inPlay: boolean): CoinPlace {
         if (inPlay) {
-            const frame = this.turnState.turn?.frames.find((each) => each.cardId === cardId)
-            return frame?.forced ? 'board' : 'hand'
+            const { played, joined } = this.inPlay
+            return joined !== undefined || cardId === played ? 'hand' : 'board'
         }
         const laid = this.choices.some(
             (choice) => choice.use.kind === UseKind.Build && choice.use.cardId === cardId

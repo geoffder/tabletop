@@ -14,6 +14,7 @@ The shared table's behaviour is in [the card-territory contract](../../../libs/c
 - **The Sun.** Its cards from the hand are offered in the hand, raised, and the draw pile is marked beside them: a tap on either lays it, and none is listed in the prompt.
 - **The Moon.** The territory is chosen first, then where it goes.
 - **The Emperor.** The blow is chosen first, then the cards demanded, drawn as fans of card backs.
+- **Cards on a card.** What the Fool turns over and what the World copies lie on it, each on the last, the coins of those under showing, until the last has no power left; then all go to the discard pile together. A card turned over has no Skip while it can be used.
 - **Restriction icons.** Beside the prompt on a wide screen; on a phone only as the reason a power can do nothing.
 - **Face-down cards.** Drawn by their back. Only the player who laid one has its eye. At the end they lift out from under their pyramids, turn over and slip back before the tally.
 

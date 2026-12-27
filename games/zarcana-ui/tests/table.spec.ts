@@ -317,6 +317,30 @@ test('the Sun lays a card tapped in the hand, or the top card from its pile', as
     await expect(page.locator('.pile .count').first()).toHaveText(cards)
 })
 
+test('the Fool turns over two cards, which lie on it until both are used', async ({ page }) => {
+    await openScenario(page, 'Middle game')
+    const panel = page.locator('.panel')
+    const pile = page.locator('.pile .back')
+    const inPlay = () =>
+        page
+            .locator('.slot.out .hit')
+            .evaluateAll((cards) => cards.map((card) => card.getAttribute('aria-label')))
+    const open = '[role="button"]:not([aria-disabled="true"])'
+    await page.locator('.fan .hit[aria-label="The Fool"]').click()
+    await pile.click()
+    await expect.poll(inPlay).toEqual(['The Fool', 'King of Rods'])
+    // A card that can be used must be.
+    await expect(panel).toContainText('choose a minion')
+    await expect(panel.getByRole('button', { name: 'Skip' })).toHaveCount(0)
+
+    await page.locator(`${open}[aria-label^="Pyramid"]`).first().dispatchEvent('click')
+    await panel.getByRole('button', { name: 'Move here' }).click()
+    await expect(pile).toHaveAccessibleName('Turn over the top card')
+    expect(await inPlay()).toEqual(['The Fool', 'King of Rods'])
+    await pile.click()
+    await expect.poll(inPlay).toEqual(['The Fool', 'King of Rods', 'Queen of Rods'])
+})
+
 test('it does not ask where every minion stands already', async ({ page }) => {
     await pickMinionsForMe(page)
     await dealt(page, LOVERS, [

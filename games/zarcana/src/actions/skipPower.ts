@@ -30,6 +30,13 @@ export function isSkipPower(action?: GameAction): action is SkipPower {
     return action?.type === ActionType.SkipPower
 }
 
+// Whether the rules let the power being used be left unused.
+export function maySkip(state: HydratedZarcanaGameState): boolean {
+    const frame = state.currentFrame()
+    if (frame === undefined || frame.power === Power.Fool) return false
+    return frame.forced !== true || frame.used > 0 || !hasLegalUse(state)
+}
+
 export class HydratedSkipPower extends HydratableAction<typeof SkipPower> implements SkipPower {
     declare type: ActionType.SkipPower
     declare playerId: string
@@ -42,10 +49,7 @@ export class HydratedSkipPower extends HydratableAction<typeof SkipPower> implem
     }
 
     isValid(state: HydratedZarcanaGameState): boolean {
-        if (!isTurnFaction(state, this.playerId, this.factionId)) return false
-        const frame = state.currentFrame()
-        if (frame === undefined || frame.power === Power.Fool) return false
-        return frame.forced !== true || frame.used > 0 || !hasLegalUse(state)
+        return isTurnFaction(state, this.playerId, this.factionId) && maySkip(state)
     }
 
     apply(state: HydratedZarcanaGameState) {
