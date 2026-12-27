@@ -51,7 +51,7 @@ The middle game with Bob's challenge standing, Alice to play before his last tur
 
 The middle game on Alice's own challenge's last turn, Alice to play it.
 
-- The banner in the board's bottom left corner reads **Your last turn | 5/9**, deep red and breathing.
+- The banner in the board's bottom left corner reads **Your last turn | 5/9**, in a deeper red.
 - End the turn short of 9 points (Draw, Pass, **End turn**): Alice is out, and the banner and card band go. Bob is the last standing, so the game ends: the header reads **End of game**, and the action area reads **[blue pyramid] Bob won**, over "The last standing after Alice failed the challenge" (in a hosted game Bob reads **You won**, and Alice "after you failed"). The history's last line is "Alice failed the challenge and is out, leaving Bob the last standing".
 
 ## Challenge won
