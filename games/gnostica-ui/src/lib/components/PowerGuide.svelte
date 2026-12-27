@@ -42,7 +42,8 @@
     ]
 
     const MAJOR_TEXT: Record<Major, string> = {
-        [Major.Fool]: 'Turn over the top card and play it, twice.',
+        [Major.Fool]:
+            'Turn over the top card of the deck and play it, then do the same with the next card.',
         [Major.Magician]: 'Use as a cup, rod, disc or sword.',
         [Major.HighPriestess]: 'Discard and draw, twice.',
         [Major.Empress]: 'Orient a minion, then a cup that ignores the limit of three.',
