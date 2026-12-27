@@ -488,31 +488,50 @@ test.describe('a phone held upright', () => {
 
 test('with a mouse, the card pressed is the card pointed at', async ({ page }) => {
     await openScenario(page, 'Middle game')
-    // The middle of what shows of each card, level with the middle of the hand.
-    const strips = await page.locator('.fit .fan').evaluate((fan) => {
-        const { top, height } = fan.getBoundingClientRect()
-        const y = top + height * 0.4
-        const shown = (x: number) => document.elementFromPoint(x, y)?.closest('.hit')
-        return [...fan.querySelectorAll('.hit')].map((hit) => {
-            const { left, right } = hit.getBoundingClientRect()
-            const xs = Array.from({ length: Math.floor(right - left) }, (_, x) => left + x)
-            const own = xs.filter((x) => shown(x) === hit)
-            return {
-                name: hit.getAttribute('aria-label') ?? '',
-                x: own[Math.floor(own.length / 2)] ?? left,
-                y
+    // Only what a press lands on is told: nothing is played.
+    await page.evaluate(() => {
+        const landed: string[] = []
+        Object.assign(window, { landed })
+        for (const kind of ['pointerdown', 'pointerup', 'click']) {
+            const tell = (event: Event) => {
+                const { target } = event
+                const hit = target instanceof Element ? target.closest('.hit') : null
+                landed.push(`${kind} ${hit?.getAttribute('aria-label') ?? 'nothing'}`)
+                event.stopPropagation()
+                event.preventDefault()
             }
-        })
+            window.addEventListener(kind, tell, true)
+        }
     })
-    expect(strips.length).toBeGreaterThan(3)
-    for (const { name, x, y } of strips) {
-        // Gliding in, the card lifts as the pointer reaches it.
-        await page.mouse.move(x, y - 140)
-        await page.mouse.move(x, y, { steps: 6 })
-        const taken = page.locator('.fit .fan .hit:hover')
-        await expect(taken).toHaveAttribute('aria-label', name)
-        await page.mouse.move(x + 1, y)
-        await expect(taken).toHaveAttribute('aria-label', name)
+    const hits = page.locator('.fit .fan .hit')
+    const count = await hits.count()
+    expect(count).toBeGreaterThan(3)
+    for (let index = 0; index < count; index++) {
+        await page.mouse.move(200, 300)
+        await page.waitForTimeout(100)
+        // The middle of what shows of the card.
+        const at = await hits.nth(index).evaluate((hit) => {
+            const { left, right, top, height } = hit.getBoundingClientRect()
+            const y = top + height * 0.4
+            const xs = Array.from({ length: Math.floor(right - left) }, (_, x) => left + x)
+            const own = xs.filter((x) => document.elementFromPoint(x, y) === hit)
+            const x = own[Math.floor(own.length / 2)] ?? left
+            return { x, y, name: hit.getAttribute('aria-label') }
+        })
+        await page.mouse.move(at.x, at.y - 120)
+        await page.mouse.move(at.x, at.y, { steps: 8 })
+        await page.waitForTimeout(100)
+        await page.mouse.down()
+        await page.mouse.up()
+        const landed = await page.evaluate(() => {
+            const told: unknown = Reflect.get(window, 'landed')
+            return Array.isArray(told) ? told.splice(0) : []
+        })
+        expect(landed).toEqual([
+            `pointerdown ${at.name}`,
+            `pointerup ${at.name}`,
+            `click ${at.name}`
+        ])
     }
 })
 
