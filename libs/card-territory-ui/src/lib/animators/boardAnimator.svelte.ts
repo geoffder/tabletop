@@ -162,10 +162,12 @@ export class BoardAnimator {
     readonly attach: Attachment<HTMLElement> = (node) => {
         this.container = node
         this.session.turnNow = (change, showOf) => this.turnNow(change, showOf)
+        this.session.hurry = () => finishPlaying(this.playing)
         this.session.addGameStateChangeListener(this.listener)
         return () => {
             this.container = undefined
             this.session.turnNow = (change) => change()
+            this.session.hurry = () => {}
             this.session.removeGameStateChangeListener(this.listener)
             this.stop()
         }
@@ -220,9 +222,16 @@ export class BoardAnimator {
         animationContext
     }: TransitionStep<U, AnimationContext>) {
         this.stop()
+        this.playing = animationContext
+        this.session.showingOwnMove = kind === 'own-action' && !action?.revealsInfo
+        animationContext.afterAnimations(() => (this.session.showingOwnMove = false))
         const quick = action === undefined
         const animated =
-            from !== undefined && ANIMATED_KINDS.has(kind) && !prefersReducedMotion.current
+            from !== undefined &&
+            ANIMATED_KINDS.has(kind) &&
+            !prefersReducedMotion.current &&
+            !this.session.hurrying
+        if (this.session.hurrying) finishOnceStarted(animationContext)
         if (!animated) return
         const layout = this.session.layout
         const view = this.session.view
@@ -537,10 +546,11 @@ export class BoardAnimator {
             this.effects.play(whole, power, this.session.view)
         }
         this.running = whole
+        if (this.session.hurrying) finishOnceStarted(animationContext)
         animationContext.actionTimeline.add(whole, 0)
         animationContext.afterAnimations(() => {
             this.settle()
-            if (power?.after) this.playAfter(power.after)
+            if (power?.after && !this.session.hurrying) this.playAfter(power.after)
         })
     }
 
@@ -647,6 +657,9 @@ export class BoardAnimator {
     celebrating = $state(false)
     private awaited: object | undefined
     private finale: gsap.core.Timeline | undefined
+
+    // What plays the change being shown.
+    private playing: AnimationContext | undefined
 
     private stopAfter() {
         this.celebrating = false
@@ -1682,6 +1695,7 @@ export class BoardAnimator {
     }
 
     private stop() {
+        this.session.showingOwnMove = false
         this.stopTurning()
         this.stopAfter()
         this.running?.kill()
@@ -1718,6 +1732,17 @@ function unclip(node: SVGGElement) {
     if (!clip) return
     clip.remove()
     node.querySelector('g.pyramid > g.slots')?.removeAttribute('clip-path')
+}
+
+// Jumps what is playing for a change to its end, the board's part in it and any other.
+function finishPlaying(context: AnimationContext | undefined) {
+    const whole = context?.actionTimeline.parent
+    // Until it plays, its timelines are on GSAP's own.
+    if (whole && whole !== gsap.globalTimeline) whole.progress(1)
+}
+
+function finishOnceStarted(context: AnimationContext) {
+    context.actionTimeline.call(() => gsap.delayedCall(0, finishPlaying, [context]), [], 0)
 }
 
 function spaceKeyOf(space: { x: number; y: number }): string {

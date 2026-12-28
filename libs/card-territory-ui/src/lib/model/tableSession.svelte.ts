@@ -984,6 +984,42 @@ export abstract class CardTableSession<
 
     // ---- Taking a turn back ----
 
+    // Whether a move of the viewer's that Undo can take back is being shown.
+    showingOwnMove = $state(false)
+    // Whether moves are shown at once, for an Undo pressed as one was being shown.
+    hurrying = false
+    // Ends the move being shown, set by the board that shows it.
+    hurry: () => void = () => {}
+
+    // Undo pressed over a move still being shown ends it and takes it back, once it is recorded; one
+    // the host turned down is gone already.
+    override async undo() {
+        if (!this.isViewingHistory && !(await this.endShownMove())) return
+        await super.undo()
+    }
+
+    private async endShownMove(): Promise<boolean> {
+        const shown = this.incomingGameState
+        if (!shown || shown.actionCount <= this.gameState.actionCount) return true
+        this.hurrying = true
+        this.hurry()
+        await this.idle()
+        this.hurrying = false
+        return this.gameState.actionCount >= shown.actionCount
+    }
+
+    private idle(): Promise<void> {
+        return new Promise((resolve) => {
+            const stop = $effect.root(() => {
+                $effect(() => {
+                    if (this.busy) return
+                    resolve()
+                    queueMicrotask(() => stop())
+                })
+            })
+        })
+    }
+
     // What makes a turn, as the title's history lists them.
     abstract get historyRules(): HistoryRules
     // What a player's action did, in the history's words after their name, for the Undo and Redo

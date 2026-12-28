@@ -141,4 +141,23 @@ test.describe('with motion', () => {
         await expect(left).toHaveText('51')
         await expect(page.locator('.flyer')).toHaveCount(0)
     })
+
+    test('Undo pressed as a move plays ends it there and takes it back, and it alone', async ({
+        page
+    }) => {
+        await openScenario(page, 'Attack every size')
+        const pyramids = page.locator('[aria-label^="Pyramid "]')
+        await expect(pyramids).toHaveCount(4)
+        await page.locator('.fan button.hit[aria-label="King of Stars"]').dispatchEvent('click')
+        await page.locator('[aria-label="Pyramid 15"]').dispatchEvent('click')
+        await page.getByRole('button', { name: 'Demolish' }).click()
+        await expect(page.locator('.fx path').first()).toBeAttached()
+        const undo = page.getByRole('button', { name: 'Undo' })
+        await undo.dispatchEvent('click')
+        await undo.dispatchEvent('click')
+        // Long before the crane would have swung its ball and gone.
+        await expect(pyramids).toHaveCount(4, { timeout: 600 })
+        await expect(page.locator('.fx path')).toHaveCount(0, { timeout: 600 })
+        await expect(page.locator('.panel')).toContainText('Play a card, use a pyramid')
+    })
 })
