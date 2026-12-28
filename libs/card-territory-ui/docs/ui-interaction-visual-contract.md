@@ -8,6 +8,8 @@ What every title on the shared table (Gnostica, Zarcana, Zark City) shows and do
 - **Chosen**: the same mark in amber: the minion acting, the target tapped, a card picked, the deck's lifted card. A chosen pyramid that is also a target keeps its amber mark and gains a cyan one outside it.
 - **Offered hand cards**: raised and outlined where cards are being picked, the rest dimmed.
 - **Hand past six cards**: closes up into six cards' arc and, where the table is narrow, their width, so it rises no further over the board and leaves the piles where they are.
+- **A spectator's hand**: one who plays no colour sees the hand of the colour whose turn it is, or that a bid is waited on, by its backs. They cannot be tapped, dragged or lifted. A card played, laid or discarded leaves from one of them, turning over on its way; one drawn flies to them face down.
+- **Empty hand**: the bare tray, with no notice.
 - **Hovered hand card**: lifts upright and clear to read. Its tap area stays in its place in the fan, so the card pressed is always the one pointed at.
 - **Staged card**: a hand card tapped to play rises over the hand and its power is offered. Nothing is sent, and no other player sees it, until the first thing done with it. Two cards played together lie across each other, their coins crashing into one.
 - **Wild coin**: while a wild power's suit is unchosen, its coin lies large on the card in play and again in the prompt, two lines tall, and each usable quarter of either may be tapped. Once chosen both turn over to that suit, the card's going back to its corner; Undo brings the choice back.
