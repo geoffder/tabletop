@@ -3,7 +3,7 @@
     import { GameSession } from '@tabletop/frontend-components'
     import { assert } from '@tabletop/common'
     import type { HydratedZarkCityGameState, ZarkCityProjectedState } from '@tabletop/zark-city'
-    import { setTableSession, TableFrame } from '@tabletop/card-territory-ui'
+    import { setTableSession, TableFrame, type ViewToggle } from '@tabletop/card-territory-ui'
     import { ZarkCityGameSession } from '$lib/model/session.svelte.js'
     import { setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { useZarkCityCards } from '$lib/board/cards.js'
@@ -22,9 +22,15 @@
     assert(mounted instanceof ZarkCityGameSession, 'Zark City needs its own game session')
     setGameSession(mounted)
     setTableSession(mounted)
+    const nearWins: ViewToggle = {
+        label: 'Mark near wins',
+        icon: 'marquee',
+        pressed: () => mounted.nearWins,
+        onToggle: () => mounted.toggleNearWins()
+    }
 </script>
 
-<TableFrame>
+<TableFrame extraToggles={[nearWins]}>
     {#snippet guide()}<RulesGuide />{/snippet}
     {#snippet tray()}<DawnTray />{/snippet}
     {#snippet actionPanel()}<ActionPanel />{/snippet}

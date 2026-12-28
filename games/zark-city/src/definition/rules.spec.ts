@@ -397,3 +397,23 @@ describe('winning', () => {
         expect(won.winningPlayerIds).toEqual(['p1'])
     })
 })
+
+describe('a power block one card short', () => {
+    const run = [card(Hearts, 2), card(Hearts, 3), card(Hearts, 4)]
+    const near = (pyramids: { id: number; x: number; y: number }[], factionId = 0) =>
+        hydrate(
+            position({ territories: row(run), pyramids, hands: [[], []] }).state
+        ).board.nearPowerBlocks(factionId)
+
+    it('is one whose other two cards the colour is alone on', () => {
+        const blocks = near([at(small(0), 0, 0), at(medium(0), 2, 0), at(small(1), 1, 0)])
+        expect(blocks.map(({ missing }) => missing)).toEqual([{ x: 1, y: 0 }])
+        expect(near([at(small(0), 0, 0), at(small(1), 0, 0), at(medium(0), 2, 0)])).toEqual([])
+    })
+
+    it('is not one already won, nor one held by another', () => {
+        const all = [at(small(0), 0, 0), at(small(0, 1), 1, 0), at(small(0, 2), 2, 0)]
+        expect(near(all)).toEqual([])
+        expect(near(all, 1)).toEqual([])
+    })
+})

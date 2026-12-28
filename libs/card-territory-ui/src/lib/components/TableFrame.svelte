@@ -434,6 +434,14 @@
             <path d="M5.5 6 Q7.5 2.5 10.5 3.5" stroke-dasharray="1.4 1.3"></path>
             <circle cx="12" cy="5" r="2.6"></circle>
             <circle cx="12" cy="5" r="0.6" fill="currentColor"></circle>
+        {:else if icon === 'marquee'}
+            <!-- A frame of bulbs, lit but for its last side. -->
+            <path
+                d="M1.8 4 V3 A1.2 1.2 0 0 1 3 1.8 H13 A1.2 1.2 0 0 1 14.2 3 V13 A1.2 1.2 0 0 1 13 14.2 H3 A1.2 1.2 0 0 1 1.8 13 Z"
+            ></path>
+            <path d="M5 5 H5.01 M8 5 H8.01 M11 5 H11.01 M5 8 H5.01 M5 11 H5.01" stroke-width="2.2"
+            ></path>
+            <path d="M11 8 H11.01 M11 11 H11.01 M8 11 H8.01" stroke-width="1.1"></path>
         {:else if icon === 'dark'}
             <!-- A card filled in, a pale spot in its middle. -->
             <path

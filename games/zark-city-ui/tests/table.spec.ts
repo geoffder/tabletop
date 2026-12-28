@@ -65,6 +65,20 @@ test('the cards to discard go by a tap on the pile, once enough are chosen', asy
     await expect(pile).toHaveAccessibleName('Look through the discard pile, 2 cards')
 })
 
+test('a power block an opponent is a card short of is marked, if asked for', async ({ page }) => {
+    await openScenario(page, 'Near a win')
+    const frame = page.locator('svg.board .fx path')
+    const draw = page.locator('.panel').getByRole('button', { name: 'Draw 3' })
+    await draw.click()
+    await draw.click()
+    // Bob's turn, Alice alone on two sevens of three.
+    await expect(page.locator('.panel')).toContainText('to begin your turn')
+    await expect(frame).toHaveCount(0)
+    await page.getByRole('button', { name: 'View options' }).click()
+    await page.locator('.view-menu .list button', { hasText: 'Mark near wins' }).click()
+    await expect(frame).not.toHaveCount(0)
+})
+
 test('the cards turn dark and light from the view menu, and stay as left', async ({ page }) => {
     await openScenario(page, 'Court cards')
     const menu = page.getByRole('button', { name: 'View options' })

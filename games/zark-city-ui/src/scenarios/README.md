@@ -13,6 +13,8 @@ Stars beside them is empty.
 - Or pick the King of Stars and attack Bob's medium on the Nine of Diamonds: demolish it, or convert
   it to one of Alice's, drawing one card in change.
 - Or pick the Ace of Hearts and fly a card Alice occupies to an empty space beside another.
+- Or draw, for Bob's turn: with Mark near wins on in the view menu, a half-lit marquee stands round the
+  three sevens.
 
 ## Crowded card
 

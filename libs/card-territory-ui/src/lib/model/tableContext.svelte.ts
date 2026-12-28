@@ -50,6 +50,7 @@ type TableMembers =
     | 'handHomes'
     | 'closeStack'
     | 'coveredCards'
+    | 'frames'
     | 'handMotion'
     | 'headroom'
     | 'hurry'
@@ -143,7 +144,6 @@ type TableMembers =
     | 'updatingVisibleState'
     | 'view'
     | 'watching'
-    | 'wonFrame'
     | 'wonSpaces'
 
 export type CardTable = Pick<

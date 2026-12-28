@@ -122,4 +122,12 @@ export class HydratedZarkCityBoard extends HydratedPyramidBoard<typeof Board, Te
             spaces.every((space) => this.controls(factionId, space))
         )
     }
+
+    // The power sets the colour alone occupies but for one card.
+    nearPowerBlocks(factionId: number): { spaces: Space[]; missing: Space }[] {
+        return this.powerSets().flatMap((spaces) => {
+            const [missing, ...more] = spaces.filter((space) => !this.controls(factionId, space))
+            return missing && more.length === 0 ? [{ spaces, missing }] : []
+        })
+    }
 }

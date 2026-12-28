@@ -29,7 +29,7 @@ What every title on the shared table (Gnostica, Zarcana, Zark City) shows and do
 - **Phone's columns**: pages, the players' column 90vw wide with none of it showing beside the game; one swipe turns one page.
 - **Facing picker**: arrows round the pyramid to be turned, an upright pyramid in the middle, and a tick where turning is optional. Its buttons never draw smaller than 28 px.
 - **Recent turns**: each colour's changes since the viewer's own turn, in that colour: a solid ring or card edge where something came or changed, a dashed one where it left. A preference turns them off.
-- **Won spaces**: outlined in the winner's colour once the tally has played. A title may draw one frame of its own round them all instead (`wonFrame`), as Zark City's marquee is left lit round its power block: under the pyramids, still, and clear of every card's numbers.
+- **Won spaces**: outlined in the winner's colour once the tally has played. A title may draw one frame of its own round them all instead (`frames`), as Zark City's marquee is left lit round its power block: under the pyramids, still, and clear of every card's numbers. Zark City also draws one there, half lit and in the opponent's colour, round a power block an opponent holds two cards of, for a viewer who asks for it (`Mark near wins`).
 - **Stack mark**: a count on a space's far corner where cards lie under its top one, or an eye on the viewer's own face-down card. A tap opens the cards beside it; a tap elsewhere or Escape closes them.
 - **Dragging a hand card**: along the hand it takes a new place, the others parting; let go above the hand it counts as a tap. Press and drag never count as both.
 

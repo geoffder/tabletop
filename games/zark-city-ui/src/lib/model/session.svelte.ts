@@ -64,6 +64,7 @@ import {
 import { type AttackOffer, attackOffer, pickedWith } from '$lib/model/attackPicks.js'
 import { powerShowOf } from '$lib/board/powerShow.js'
 import { marqueeAtRest } from '$lib/board/flavours/marquee.js'
+import { nearWinFrames } from '$lib/board/flavours/nearWin.js'
 import { wonIn } from '$lib/board/flavours/won.js'
 import { describeAction, describeMove } from '$lib/history/describe.js'
 import { zarkCityHistory } from '$lib/history/historyEntries.js'
@@ -544,8 +545,18 @@ export class ZarkCityGameSession extends CardTableSession<
     // The city and the crane go up behind a card (board/flavours).
     override readonly headroom = 68
 
-    override get wonFrame(): readonly StillInk[] | undefined {
-        return this.winningFrame
+    nearWins: boolean = $derived(this.preferences.values.nearWins)
+    toggleNearWins() {
+        this.preferences.set({ nearWins: !this.nearWins })
+    }
+    private nearFrames: readonly StillInk[] | undefined = $derived(
+        this.nearWins && !this.gameState.result
+            ? nearWinFrames(this.gameState, this.myFaction?.id, this.layout, this.view)
+            : undefined
+    )
+
+    override get frames(): readonly StillInk[] | undefined {
+        return this.winningFrame ?? this.nearFrames
     }
 
     // ---- What the shared hand and piles read ----

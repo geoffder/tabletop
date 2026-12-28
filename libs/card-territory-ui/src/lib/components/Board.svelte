@@ -896,10 +896,10 @@
             </g>
         {/each}
 
-        <!-- What a title leaves round what won, as its last flavour left it. -->
-        {#if marking && !animator.celebrating && session.wonFrame}
+        <!-- What a title draws of its own round cards, under the pyramids. -->
+        {#if marking && !animator.celebrating && session.frames}
             <g class="fx">
-                {#each session.wonFrame as { ink, d, opacity, width }, index (index)}
+                {#each session.frames as { ink, d, opacity, width }, index (index)}
                     <path
                         class="fx-ink"
                         {d}

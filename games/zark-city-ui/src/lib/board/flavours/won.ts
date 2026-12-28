@@ -9,10 +9,12 @@ import {
 } from '@tabletop/card-territory-ui'
 import type { HydratedZarkCityGameState } from '@tabletop/zark-city'
 
+// A card of a power block as it lies, and which row and column of the screen it is in.
+export type BlockCard = { at: Point; cell: Point }
+
 // A power block that won, as it lies on the board, and the middles of the cards that did not.
 export type Won = {
-    // The three cards, as they lie, and which row and column of the screen each is in.
-    cards: readonly { at: Point; cell: Point; cardId: number }[]
+    cards: readonly (BlockCard & { cardId: number })[]
     rest: readonly Point[]
     // A space's step across the table, and a card's side.
     pitch: number
@@ -45,7 +47,11 @@ export function wonIn(
 
 // The way round the three cards together, clockwise from a corner, `grow` out from the gap between
 // them and their neighbours.
-export function around({ cards, pitch }: Won, view: BoardView, grow: number): Point[] {
+export function around(
+    { cards, pitch }: { cards: readonly BlockCard[]; pitch: number },
+    view: BoardView,
+    grow: number
+): Point[] {
     const first = cards[0]
     if (!first) return []
     const has = (x: number, y: number) => cards.some(({ cell }) => cell.x === x && cell.y === y)

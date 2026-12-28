@@ -1187,8 +1187,8 @@ export abstract class CardTableSession<
     get wonSpaces(): ReadonlyMap<string, PyramidColor> {
         return NOTHING_WON
     }
-    // What a title draws of its own round what won, instead of a mark on each space.
-    get wonFrame(): readonly StillInk[] | undefined {
+    // What a title draws of its own round cards while the board is at rest, as round what won.
+    get frames(): readonly StillInk[] | undefined {
         return undefined
     }
 }
