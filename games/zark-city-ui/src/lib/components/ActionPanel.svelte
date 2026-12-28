@@ -88,7 +88,7 @@
                 false,
                 !session.readyToDiscard
             )}
-            {plural(session.excess, 'card')} down to six.</span
+            {plural(session.excess, 'card')} down to six</span
         >
     {:else if session.victim !== undefined}
         <span

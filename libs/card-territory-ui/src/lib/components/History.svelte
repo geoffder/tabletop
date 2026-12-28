@@ -1,4 +1,5 @@
-<script lang="ts">
+<script lang="ts" generics="Step = string">
+    import type { Snippet } from 'svelte'
     import { fade } from 'svelte/transition'
     import type { GameAction } from '@tabletop/common'
     import { getTableSession } from '../model/tableContext.svelte.js'
@@ -16,18 +17,21 @@
 
     // The game's history, newest first, by round: each colour's turn with a line for each of its
     // steps and the coins of the powers it used, a turn that changed the board replaying on it;
-    // and what happened outside any turn. The title words each action and says what makes a turn.
+    // and what happened outside any turn. The title words each action and says what makes a turn, and
+    // may draw a step itself (`line`), with its own cards and pieces among the words.
     let {
         rules,
         describeAction,
         describeStep,
-        actionCoins
+        actionCoins,
+        line
     }: {
         rules: HistoryRules
         describeAction: (action: GameAction) => string | undefined
         // A step's line, with the turn's actions about it, so a title may tell several as one.
-        describeStep: (action: GameAction, turn: readonly GameAction[]) => string | undefined
+        describeStep: (action: GameAction, turn: readonly GameAction[]) => Step | undefined
         actionCoins: (action: GameAction) => CoinFace[]
+        line?: Snippet<[Step]>
     } = $props()
 
     const session = getTableSession()
@@ -56,10 +60,10 @@
     }
 
     // Each line of a turn, with the coins of the powers it took.
-    function steps(entry: TurnEntry): { text: string; coins: CoinFace[] }[] {
+    function steps(entry: TurnEntry): { step: Step; coins: CoinFace[] }[] {
         return entry.actions.flatMap((action) => {
-            const text = describeStep(action, entry.actions)
-            return text === undefined ? [] : [{ text, coins: actionCoins(action) }]
+            const step = describeStep(action, entry.actions)
+            return step === undefined ? [] : [{ step, coins: actionCoins(action) }]
         })
     }
 
@@ -74,18 +78,21 @@
     {/each}
 {/snippet}
 
+{#snippet words(step: Step)}{#if line}{@render line(step)}{:else}{step}{/if}{/snippet}
+
 {#snippet turn(entry: TurnEntry)}
     {@const [first, ...rest] = steps(entry)}
     <span class="seat" style:background={seatColor(entry.factionId)}></span>
     <span class="body">
         <span class="opening"
             ><b>{session.factionLabel(entry.factionId)}</b>
-            {#if first}{@render coins(first.coins)}{first.text}{:else}is taking their turn{/if}</span
+            {#if first}{@render coins(first.coins)}{@render words(first.step)}{:else}is taking their
+                turn{/if}</span
         >
-        {#each rest as line, index (index)}
+        {#each rest as each, index (index)}
             <span class="step"
-                >{#if line.coins.length > 0}<span class="coins">{@render coins(line.coins)}</span
-                    >{/if}<span>{line.text}</span></span
+                >{#if each.coins.length > 0}<span class="coins">{@render coins(each.coins)}</span
+                    >{/if}<span>{@render words(each.step)}</span></span
             >
         {/each}
     </span>

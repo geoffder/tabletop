@@ -11,6 +11,7 @@ import {
 import { Color } from '@tabletop/common'
 import * as flavours from './flavours.js'
 import type { Body } from './flavours/body.js'
+import { folded } from './flavours/blueprint.js'
 import { built } from './flavours/building.js'
 import { wrecked } from './flavours/crane.js'
 import { flagged } from './flavours/flag.js'
@@ -78,6 +79,7 @@ const bodyOf = (pieceId: number, size: PyramidSize): Body => ({
 })
 
 const DRAWN: Record<string, DrawnEffect> = {
+    'a small folded off its blueprint': folded(bodyOf(1, PyramidSize.Small), TILTED).effect,
     'demolished from the left': wrecked(bodyOf(1, PyramidSize.Large), { x: -90, y: 0 }, TILTED)
         .effect,
     'demolished from the right': wrecked(bodyOf(1, PyramidSize.Small), { x: 90, y: 0 }, TILTED)
@@ -218,5 +220,14 @@ describe('a pyramid converted', () => {
         expect(heights.every((up, index) => up <= (heights[index - 1] ?? up) + 1e-9)).toBe(true)
         const taller = PYRAMID_HEIGHT[PyramidSize.Large] - PYRAMID_HEIGHT[PyramidSize.Small]
         expect(heights[0]).toBeCloseTo(taller * TILTED.rise)
+    })
+})
+
+describe('a pyramid spawned', () => {
+    it('shows once its sides have closed, and is left standing as it is', () => {
+        const { length, pose } = folded(bodyOf(1, PyramidSize.Small), TILTED).appears
+        expect(pose(0).opacity).toBe(0)
+        expect(pose(length)).toMatchObject({ up: 0, opacity: 1, shadow: 1 })
+        expect(pose(length).scale).toBeCloseTo(1, 1)
     })
 })

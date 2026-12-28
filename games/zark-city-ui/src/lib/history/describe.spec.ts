@@ -1,33 +1,74 @@
 import { describe, expect, it } from 'vitest'
 import { ActionSource, type GameAction } from '@tabletop/common'
 import { ActionType } from '@tabletop/zark-city'
-import { describeMove } from './describe.js'
+import { describeAction, describeMove, describeStep } from './describe.js'
 
 function taken(type: ActionType, more: object = {}): GameAction {
     const own = { factionId: 0, ...more }
     return { id: 'a', gameId: 'game', source: ActionSource.User, playerId: 'p1', type, ...own }
 }
+const nameOf = (factionId: number) => ['Alice', 'Bob'][factionId] ?? ''
 
+// Cards 3, 16 and 25 are the Four of Stars, the Four of Spades and the King of Spades; pyramids 0, 3
+// and 15 Alice's first small and medium and Bob's first large.
+const attack = { pieceId: 15, cardIds: [25] }
+const struck = { removed: { id: 15, x: 0, y: 0 }, cardId: 3, drawnCount: 0 }
 const MOVES: [string, GameAction][] = [
     ['bid Four of Stars', taken(ActionType.Bid, { cardId: 3 })],
-    ['laid a starting card', taken(ActionType.PlaceStarter)],
-    ['drew a card', taken(ActionType.DrawCard)],
-    ['drew 3 more', taken(ActionType.DrawMore)],
-    ['grew a pyramid', taken(ActionType.Grow)],
-    ['spawned a small pyramid', taken(ActionType.Spawn)],
-    ['built Four of Stars', taken(ActionType.Build, { cardId: 3 })],
-    ['hatched Four of Stars', taken(ActionType.Hatch, { cardId: 3 })],
-    ['moved a pyramid', taken(ActionType.Move)],
-    ['flew a card with Four of Stars', taken(ActionType.Fly, { aceId: 3 })],
     [
-        'demolished a small with Four of Stars',
-        taken(ActionType.Attack, { pieceId: 0, cardIds: [3] })
+        'started on Four of Stars',
+        taken(ActionType.PlaceStarter, { metadata: { cardId: 3, pieceId: 0 } })
     ],
-    ['discarded 1 card down to six', taken(ActionType.Discard, { cardIds: [3] })]
+    ['drew a card', taken(ActionType.DrawCard)],
+    ['drew 3 cards', taken(ActionType.DrawMore, { metadata: { drawnCount: 3 } })],
+    [
+        'grew to a medium on Four of Stars',
+        taken(ActionType.Grow, { pieceId: 0, metadata: { to: 3, cardId: 3 } })
+    ],
+    [
+        'spawned a small on Four of Stars',
+        taken(ActionType.Spawn, { metadata: { pieceId: 0, cardId: 3 } })
+    ],
+    ['built Four of Stars', taken(ActionType.Build, { cardId: 3 })],
+    [
+        'hatched a small on Four of Stars',
+        taken(ActionType.Hatch, { cardId: 3, metadata: { pieceId: 0 } })
+    ],
+    [
+        'moved a small from Four of Stars to Four of Spades',
+        taken(ActionType.Move, { pieceId: 0, metadata: { fromCardId: 3, toCardId: 16 } })
+    ],
+    [
+        'flew Four of Stars with Ace of Spades',
+        taken(ActionType.Fly, { aceId: 13, metadata: { cardId: 3 } })
+    ],
+    [
+        'demolished Bob’s large on Four of Stars with King of Spades',
+        taken(ActionType.Attack, { ...attack, metadata: struck })
+    ],
+    [
+        'converted Bob’s large on Four of Stars to a small with King of Spades, drawing 1 card',
+        taken(ActionType.Attack, {
+            ...attack,
+            convertTo: 1,
+            metadata: { ...struck, added: 0, drawnCount: 1 }
+        })
+    ],
+    ['discarded 1 card', taken(ActionType.Discard, { cardIds: [3] })]
 ]
 
 describe('the words for a move', () => {
     it.each(MOVES)('%s', (words, action) => {
-        expect(describeMove(action)).toBe(words)
+        expect(describeMove(action, nameOf)).toBe(words)
+    })
+
+    it('name who made it, told outside a turn', () => {
+        expect(describeAction(taken(ActionType.Build, { cardId: 3 }), nameOf)).toBe(
+            'Alice built Four of Stars'
+        )
+    })
+
+    it('leave out of a turn the card it starts by drawing', () => {
+        expect(describeStep(taken(ActionType.DrawCard), nameOf)).toBeUndefined()
     })
 })

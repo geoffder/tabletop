@@ -114,7 +114,7 @@ export class ZarkCityGameSession extends CardTableSession<
     }
 
     protected override get biddableWords(): string {
-        return 'a number card'
+        return 'your starting card'
     }
 
     protected bidsShownBy(action: GameAction): BidsShown | undefined {
@@ -130,7 +130,7 @@ export class ZarkCityGameSession extends CardTableSession<
     }
 
     moveWords(action: GameAction): string {
-        return describeMove(action)
+        return describeMove(action, (factionId) => this.factionLabel(factionId))
     }
 
     canBid = $derived(this.canAct(ActionType.Bid))

@@ -334,7 +334,8 @@ export class BoardAnimator {
         if (power?.exchange && swapped) {
             this.exchanging = new Set([power.exchange.pieceId, swapped.pyramid.id])
         }
-        if (power?.leaves) this.exchanging = new Set([power.leaves.pieceId])
+        const posed = power?.leaves ?? power?.appears
+        if (posed) this.exchanging = new Set([posed.pieceId])
         const hops = this.planHops(before, after, stop?.pyramid.id)
         for (const pieceId of hops.keys()) this.airborne.add(pieceId)
         if (power?.rocket) {
@@ -1471,11 +1472,7 @@ export class BoardAnimator {
     // A pyramid new to the board comes up as its title's flavour has it.
     private appear(timeline: gsap.core.Timeline, node: SVGGElement, { length, pose }: Appearance) {
         this.touched.push(node)
-        const draw = (t: number) => {
-            const { up, scale, shown } = pose(t)
-            setPose(node, { y: -up, scale })
-            node.style.opacity = shown ? '' : '0'
-        }
+        const draw = (t: number) => this.stand(node, pose(t), 0, 0)
         draw(0)
         const clock = { t: 0 }
         timeline.to(

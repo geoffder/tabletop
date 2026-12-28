@@ -8,6 +8,10 @@ import { isConnected, isSpace, sameSpace, Space } from '@tabletop/card-territory
 import { CardId, isAce } from '../model/cards.js'
 import { isTurnFaction } from './acting.js'
 
+export type FlyMetadata = Type.Static<typeof FlyMetadata>
+// The card flown.
+export const FlyMetadata = Type.Object({ cardId: CardId })
+
 // The turn's option to spend an ace to fly a card the player occupies, with every pyramid on
 // it, to an empty space beside another card. The cards must stay joined, a corner enough.
 export type Fly = Type.Static<typeof Fly>
@@ -20,7 +24,8 @@ export const Fly = Type.Evaluate(
             factionId: FactionId,
             aceId: CardId,
             from: Space,
-            to: Space
+            to: Space,
+            metadata: Type.Optional(FlyMetadata)
         })
     ])
 )
@@ -38,6 +43,7 @@ export class HydratedFly extends HydratableAction<typeof Fly> implements Fly {
     declare aceId: number
     declare from: Space
     declare to: Space
+    declare metadata?: FlyMetadata
 
     constructor(data: Fly) {
         super(data, FlyValidator)
@@ -69,5 +75,6 @@ export class HydratedFly extends HydratableAction<typeof Fly> implements Fly {
         }
         territory.x = this.to.x
         territory.y = this.to.y
+        this.metadata = { cardId: territory.cardId }
     }
 }

@@ -101,7 +101,7 @@ export function hatchling(pieceId: number, height: number, outline: Outline): Ap
             const landing = through(t, STANDS, 0.16 * TEMPO)
             const settling = 7 * Math.sin(Math.PI * landing)
             return {
-                shown: t >= LAID,
+                opacity: t >= LAID ? 1 : 0,
                 up:
                     step < 1
                         ? rises * out * (1 - easeIn(step)) + 9 * Math.sin(Math.PI * step)

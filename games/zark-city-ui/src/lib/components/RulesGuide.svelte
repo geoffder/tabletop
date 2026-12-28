@@ -1,5 +1,5 @@
 <script lang="ts">
-    // A player aid: the turn, its eight options as the rulebook lists them, the attack's points,
+    // A player aid: how the game starts, the turn, its eight options as the rulebook lists them, the attack's points,
     // and how to win.
     const OPTIONS: { name: string; text: string }[] = [
         { name: 'Draw', text: 'Draw three more cards, four in all this turn.' },
@@ -26,6 +26,12 @@
 </script>
 
 <div class="guide">
+    <h3>Starting</h3>
+    <p class="text">
+        Everyone bids a number card face down: it is the card you start on. The highest goes first,
+        laid in the middle; the others lay theirs beside any card in turn order, each with a small
+        pyramid on it.
+    </p>
     <h3>Your turn</h3>
     <p class="text">
         Draw a card, then take one of the options below. At the end of your turn, discard down to
