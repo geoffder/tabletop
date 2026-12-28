@@ -67,7 +67,16 @@ export {
     type Winner
 } from './animators/effects/victoryEffects.js'
 export { MAJOR_TINTS } from './animators/effects/majorEffects.js'
-export type { DrawnEffect, Ink, LayBack, Pen, Shade } from './animators/effects/drawnEffect.js'
+export {
+    stillOf,
+    together,
+    type DrawnEffect,
+    type Ink,
+    type LayBack,
+    type Pen,
+    type Shade,
+    type StillInk
+} from './animators/effects/drawnEffect.js'
 export * as fx from './animators/effects/fx.js'
 export { default as Board } from './components/Board.svelte'
 export * from './components/viewToggles.js'

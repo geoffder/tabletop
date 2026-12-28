@@ -46,3 +46,35 @@ export type DrawnEffect = {
     backs?: readonly { edge?: string }[]
     draw(t: number, pen: Pen, view: BoardView, lay: LayBack): void
 }
+
+// Several flavours played at once, as one, the later over the earlier.
+export function together(effects: readonly DrawnEffect[]): DrawnEffect {
+    return {
+        kind: 'drawn',
+        length: Math.max(0, ...effects.map(({ length }) => length)),
+        inks: effects.flatMap(({ inks }) => inks),
+        draw(t, pen, view, lay) {
+            let before = 0
+            for (const effect of effects) {
+                const first = before
+                const own: Pen = (ink, ...drawn) => pen(first + ink, ...drawn)
+                effect.draw(t, own, view, lay)
+                before += effect.inks.length
+            }
+        }
+    }
+}
+
+// One ink of a flavour as it stands at a moment.
+export type StillInk = { ink: Ink; d: string; opacity: number; width?: number }
+
+// A flavour as it stands `t` in, for the board to go on showing once it has played.
+export function stillOf(effect: DrawnEffect, t: number, view: BoardView): StillInk[] {
+    const drawn: StillInk[] = []
+    const pen: Pen = (index, d, opacity = 1, width) => {
+        const ink = effect.inks[index]
+        if (ink && d !== '' && opacity > 0) drawn[index] = { ink, d, opacity, width }
+    }
+    effect.draw(t, pen, view, () => {})
+    return drawn.flat()
+}

@@ -52,7 +52,7 @@
                 {#if slot.tag === 'polygon'}
                     <polygon {...slot.attrs}></polygon>
                 {:else}
-                    <path {...slot.attrs}></path>
+                    <path class:pip={slot.pip} {...slot.attrs}></path>
                 {/if}
             {/each}
         </g>
@@ -62,5 +62,10 @@
 <style>
     .shadow {
         fill: rgb(10 5 20 / 0.32);
+    }
+
+    /* A flavour that moves a pyramid's pips itself hides these (animators/powerScene.ts). */
+    .pip {
+        opacity: var(--pips, 1);
     }
 </style>

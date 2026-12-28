@@ -26,7 +26,7 @@ import {
     swell,
     through
 } from './shapes.js'
-import { GOLD, GOLD_EDGE, halo, ringInks } from './tones.js'
+import { halo, ringInks } from './tones.js'
 import { noSword, sword, SWORD_INKS, SWORD_PARTS, swordShape } from './wares.js'
 
 // The suits' own flavours, after their emblems:
@@ -34,7 +34,7 @@ import { noSword, sword, SWORD_INKS, SWORD_PARTS, swordShape } from './wares.js'
 // - a rod sprouts: a vine grows along the way a piece or card goes, and sheds its leaves;
 // - a cup's new piece or card lands in a crown of water, and ripples spread over the table;
 // - a disc is tossed onto a territory it grows, the coin its cards show, for the new card to cover, and
-//   a pentagram traced round a pyramid it grows; a title without the tarot's discs has a gold coin with a star (`glint`).
+//   a pentagram traced round a pyramid it grows.
 
 // How long a sword flies, which the move waits for before the blow lands.
 export const STRIKE = 0.2 * TEMPO
@@ -466,75 +466,6 @@ export function splash({ at, outline, when }: Landing): DrawnEffect {
             }
             pen(part('ring'), rings, 0.75 * strongest)
             pen(part('ringLight'), rings, strongest)
-        }
-    }
-}
-
-const COIN = 0.72 * TEMPO
-const RISE = 0.8 * TEMPO
-
-export function glint({ at, outline, height, when }: Landing): DrawnEffect {
-    const reach = outlineReach(outline)
-    const wide = Math.max(34, outline.kind === 'card' ? reach * 0.72 : reach * 1.55)
-    const { inks, at: part } = kit({
-        glow: { fill: halo('255, 214, 90', 0.95), under: true },
-        ...ringInks('230, 160, 20', '#fff3bd'),
-        coin: { fill: GOLD, stroke: GOLD_EDGE, width: 1.3, under: true },
-        groove: { stroke: 'rgba(110, 64, 6, 0.8)', width: 1.4, under: true },
-        starShaded: { fill: '#a8650c', stroke: GOLD_EDGE, width: 0.8, under: true },
-        starLit: { fill: '#fff0a0', stroke: GOLD_EDGE, width: 0.5, under: true },
-        shaded: { fill: '#e79a12', stroke: GOLD_EDGE, width: 0.8 },
-        lit: { fill: '#ffee9c' },
-        glints: { fill: '#fffdf0' }
-    })
-    return {
-        kind: 'drawn',
-        length: when + Math.max(COIN, RISE),
-        inks,
-        draw(t, pen, view) {
-            const after = t - when
-            // The pentacle opens under it, turning a little as it comes to rest, and fades.
-            const u = through(after, 0, COIN)
-            const shown = u > 0 && u < 1
-            const open = easeOut(through(u, 0, 0.42))
-            const fade = 1 - easeIn(through(u, 0.45, 0.55))
-            const r = wide * (0.45 + 0.55 * open)
-            const turn = -Math.PI / 2 - 0.9 * (1 - open)
-            const circle = (size: number) => loop(at, { kind: 'round', reach: size }, view, 0)
-            pen(part('coin'), shown ? circle(r) : '', fade * 0.88)
-            pen(part('groove'), shown ? circle(r * 0.86) : '', fade)
-            const star = cutStar(at, shown ? r * 0.8 : 0, r * 0.32, 5, turn, view.tilt)
-            pen(part('starShaded'), star.shaded, fade)
-            pen(part('starLit'), star.lit, fade)
-            pen(part('glow'), shown ? circle(r * 1.9) : '', 0.9 * swell(u ** 0.7))
-            const ring = shown ? loop(at, outline, view, 2 + 40 * easeOut(u)) : ''
-            pen(part('ring'), ring, 0.8 * (1 - u))
-            pen(part('ringLight'), ring, 1 - u)
-            // Stars rising round it, and glints among them.
-            const drawn = { shaded: '', lit: '', glints: '' }
-            for (let index = 0; index < 13; index++) {
-                const v = through(after, (index % 5) * 0.05 * TEMPO, RISE * 0.78)
-                if (v <= 0 || v >= 1) continue
-                const angle = index * 2.4
-                const out = Math.max(26, reach) * (0.85 + 0.28 * (index % 3))
-                const from = onTable(at, out, angle, view)
-                const place = {
-                    x: from.x + 4 * Math.sin(v * 6 + index),
-                    y: from.y - (height * 0.25 + (34 + 9 * (index % 4)) * easeOut(v)) * view.rise
-                }
-                if (index % 2 === 0) {
-                    const each = cutStar(
-                        place,
-                        (10 + 3 * (index % 3)) * swell(v ** 0.7),
-                        5.2 * swell(v ** 0.7),
-                        5,
-                        -Math.PI / 2 + v * 2.4 * (index % 4 ? 1 : -1)
-                    )
-                    drawn.shaded += each.shaded
-                    drawn.lit += each.lit
-                } else drawn.glints += sparkle(place.x, place.y, (9 + 3 * (index % 3)) * swell(v))
-            }
-            for (const name of ['shaded', 'lit', 'glints'] as const) pen(part(name), drawn[name])
         }
     }
 }

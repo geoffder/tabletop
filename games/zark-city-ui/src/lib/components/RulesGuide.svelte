@@ -12,7 +12,7 @@
         { name: 'Move', text: 'Slide one of your pyramids onto a card beside it.' },
         {
             name: 'Demolish or convert',
-            text: 'Spend face cards and aces worth at least a pyramid’s pips, on a card you occupy or one beside it, to remove it, or to swap it for one of yours no larger. Points left over draw one or two cards.'
+            text: 'Spend face cards and aces worth at least a pyramid’s pips, on a card you occupy or one beside it, to remove it, or to swap it for one of yours no larger. Spend no card the others make unneeded. Points left over draw one or two cards.'
         },
         {
             name: 'Fly',

@@ -30,6 +30,10 @@ export type PowerShow = Flavour & {
     // A standing pyramid flown to its space like a rocket (rocket.ts).
     rocket?: RocketFlight
     appears?: Appearance
+    // A pyramid exchanged for another on its space, moved as the flavour has it.
+    exchange?: Exchange
+    // A pyramid leaving the board, moved as the flavour has it.
+    leaves?: Departure
     // Played over the board at rest once the change has shown, as the game's end is.
     after?: DrawnEffect
 }
@@ -40,6 +44,30 @@ export type Appearance = {
     pieceId: number
     length: number
     pose(t: number): { up: number; scale: number; shown: boolean }
+}
+
+// How a pyramid takes the place of another on its space, `t` seconds in: how far the two have slid
+// from where the old one stood to where the new one stands, and each one's height up the screen from
+// there, its size and how much it and its pips show.
+export type Exchange = {
+    pieceId: number
+    length: number
+    pose(t: number): { along: number; gone: Stance; placed: Stance }
+}
+// As a pyramid goes, `t` seconds in.
+export type Departure = { pieceId: number; length: number; pose(t: number): Stance }
+
+// How a flavour has a pyramid stand: how far across and up the screen from its place, its size, how much it
+// and its pips show, the part of it that shows (SVG path data about its foot in its own units, a
+// second loop inside the first leaving a hole), and the size of its shadow, kept on the table.
+export type Stance = {
+    across?: number
+    up: number
+    scale: number
+    opacity: number
+    pips?: number
+    clip?: string
+    shadow?: number
 }
 
 // A change on the board as a title's power flavour reads it: the states before and after, every

@@ -17,7 +17,6 @@ import { midpoint, round, seeded } from './shapes.js'
 import {
     type Charge,
     charged,
-    glint,
     type Landing,
     pentacle,
     seal,
@@ -58,7 +57,6 @@ export type PowerEffect =
     | (Strike & { piece?: Drawn & { shatter: boolean } })
     | Trail
     | (Landing & { kind: 'splash' })
-    | (Landing & { kind: 'glint' })
     | (Landing & { kind: 'seal' })
     | (Toss & { kind: 'pentacle' })
     | MajorEffect
@@ -72,8 +70,6 @@ function drawnOf(effect: PowerEffect): DrawnEffect {
             return trail(effect)
         case 'splash':
             return splash(effect)
-        case 'glint':
-            return glint(effect)
         case 'seal':
             return seal(effect)
         case 'pentacle':

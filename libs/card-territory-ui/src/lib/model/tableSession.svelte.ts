@@ -60,6 +60,7 @@ import {
 } from '../board/tableBoard.js'
 import { ranksAbove } from './minionChoosing.svelte.js'
 import type { CornerNumbers } from '../board/indexFigures.js'
+import type { StillInk } from '../animators/effects/drawnEffect.js'
 import type { PowerScene, PowerShow } from '../animators/powerScene.js'
 import { pyramidPlayerColorPalette } from '../definitions/playerColors.js'
 
@@ -219,6 +220,15 @@ export abstract class CardTableSession<
     flatBoard: boolean = $derived(this.viewPreferences().values.flatBoard)
     squareCards: boolean = $derived(this.viewPreferences().values.squareCards)
     turnedBoard: boolean = $derived(this.viewPreferences().values.turnedBoard)
+    // What a tap on the discard pile does while the cards chosen are ready to go there; without it,
+    // the tap looks through the pile.
+    get discardLabel(): string | undefined {
+        return undefined
+    }
+    discardChosen() {}
+    // How far over the top row of cards a title's flavours reach, in the board's units, for the board
+    // to keep in view where it can be no smaller for it.
+    readonly headroom: number = 0
     // A title with faces of its own (cardRules.face) has no minimal ones, only their light and dark.
     plainFaces: boolean = $derived(
         cardRules.face === undefined && this.viewPreferences().values.plainFaces
@@ -1139,10 +1149,13 @@ export abstract class CardTableSession<
     abstract readonly markedMinion: number | undefined
     // The letters on the board's cards a choice is picked by, by space.
     abstract readonly cardSpaces: ReadonlyMap<string, string>
-    // The spaces that won the game, marked on the board, each in its winner's colour, or in gold if
-    // the title gives none, as for a power block. A getter, not a
+    // The spaces that won the game, marked on the board, each in its winner's colour. A getter, not a
     // field, so a title's own (a $derived, an accessor) is not hidden by one on the instance.
-    get wonSpaces(): ReadonlyMap<string, PyramidColor | undefined> {
+    get wonSpaces(): ReadonlyMap<string, PyramidColor> {
         return NOTHING_WON
+    }
+    // What a title draws of its own round what won, instead of a mark on each space.
+    get wonFrame(): readonly StillInk[] | undefined {
+        return undefined
     }
 }

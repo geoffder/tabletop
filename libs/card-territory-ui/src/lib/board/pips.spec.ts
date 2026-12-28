@@ -18,7 +18,7 @@ const RESTING = FACINGS.map(poseOfFacing).filter((pose) => pose.kind !== 'turnin
 const TEARDROP_TIP = 2.4
 
 function axesOf(pip: Pip): { across: Point; point: Point } {
-    const [a, b, c, d] = pip.axes.slice('matrix('.length, -1).split(' ').map(Number)
+    const { a, b, c, d } = pip.axes
     return { across: { x: a!, y: b! }, point: { x: c!, y: d! } }
 }
 

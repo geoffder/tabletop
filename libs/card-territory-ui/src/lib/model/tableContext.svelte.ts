@@ -32,6 +32,8 @@ type TableMembers =
     | 'cornerNumbers'
     | 'darkFaces'
     | 'deckAction'
+    | 'discardChosen'
+    | 'discardLabel'
     | 'describer'
     | 'drawRoom'
     | 'faces'
@@ -49,6 +51,7 @@ type TableMembers =
     | 'closeStack'
     | 'coveredCards'
     | 'handMotion'
+    | 'headroom'
     | 'handOfTurn'
     | 'handTarget'
     | 'hasLocalSelection'
@@ -138,6 +141,7 @@ type TableMembers =
     | 'updatingVisibleState'
     | 'view'
     | 'watching'
+    | 'wonFrame'
     | 'wonSpaces'
 
 export type CardTable = Pick<
