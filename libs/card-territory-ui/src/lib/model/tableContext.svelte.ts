@@ -50,8 +50,11 @@ type TableMembers =
     | 'handHomes'
     | 'closeStack'
     | 'coveredCards'
+    | 'frames'
     | 'handMotion'
     | 'headroom'
+    | 'hurry'
+    | 'hurrying'
     | 'handOfTurn'
     | 'handTarget'
     | 'hasLocalSelection'
@@ -106,6 +109,7 @@ type TableMembers =
     | 'selectedSpace'
     | 'setCoinSize'
     | 'showHand'
+    | 'showingOwnMove'
     | 'shownDiscardOf'
     | 'shownHandFaction'
     | 'spacesInPlayOf'
@@ -141,7 +145,6 @@ type TableMembers =
     | 'updatingVisibleState'
     | 'view'
     | 'watching'
-    | 'wonFrame'
     | 'wonSpaces'
 
 export type CardTable = Pick<

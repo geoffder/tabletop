@@ -11,6 +11,7 @@ export type ToggleIcon =
     | 'coinSize'
     | 'recent'
     | 'auto'
+    | 'marquee'
 
 // A row of the view menu that turns a setting on or off.
 export type ViewToggle = {

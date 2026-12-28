@@ -65,6 +65,20 @@ test('the cards to discard go by a tap on the pile, once enough are chosen', asy
     await expect(pile).toHaveAccessibleName('Look through the discard pile, 2 cards')
 })
 
+test('a power block an opponent is a card short of is marked, if asked for', async ({ page }) => {
+    await openScenario(page, 'Near a win')
+    const frame = page.locator('svg.board .fx path')
+    const draw = page.locator('.panel').getByRole('button', { name: 'Draw 3' })
+    await draw.click()
+    await draw.click()
+    // Bob's turn, Alice alone on two sevens of three.
+    await expect(page.locator('.panel')).toContainText('to begin your turn')
+    await expect(frame).toHaveCount(0)
+    await page.getByRole('button', { name: 'View options' }).click()
+    await page.locator('.view-menu .list button', { hasText: 'Mark near wins' }).click()
+    await expect(frame).not.toHaveCount(0)
+})
+
 test('the cards turn dark and light from the view menu, and stay as left', async ({ page }) => {
     await openScenario(page, 'Court cards')
     const menu = page.getByRole('button', { name: 'View options' })
@@ -140,5 +154,24 @@ test.describe('with motion', () => {
         for (const [index, x] of start.entries()) expect(Math.abs(x - hung[index])).toBeLessThan(6)
         await expect(left).toHaveText('51')
         await expect(page.locator('.flyer')).toHaveCount(0)
+    })
+
+    test('Undo pressed as a move plays ends it there and takes it back, and it alone', async ({
+        page
+    }) => {
+        await openScenario(page, 'Attack every size')
+        const pyramids = page.locator('[aria-label^="Pyramid "]')
+        await expect(pyramids).toHaveCount(4)
+        await page.locator('.fan button.hit[aria-label="King of Stars"]').dispatchEvent('click')
+        await page.locator('[aria-label="Pyramid 15"]').dispatchEvent('click')
+        await page.getByRole('button', { name: 'Demolish' }).click()
+        await expect(page.locator('.fx path').first()).toBeAttached()
+        const undo = page.getByRole('button', { name: 'Undo' })
+        await undo.dispatchEvent('click')
+        await undo.dispatchEvent('click')
+        // Long before the crane would have swung its ball and gone.
+        await expect(pyramids).toHaveCount(4, { timeout: 600 })
+        await expect(page.locator('.fx path')).toHaveCount(0, { timeout: 600 })
+        await expect(page.locator('.panel')).toContainText('Play a card, use a pyramid')
     })
 })

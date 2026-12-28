@@ -16,7 +16,9 @@
     // can be used, so a press too many never meets the other.
     const session = getTableSession()
 
-    const canUndo = $derived(session.hasLocalSelection || session.undoableAction !== undefined)
+    const canUndo = $derived(
+        session.hasLocalSelection || session.undoableAction !== undefined || session.showingOwnMove
+    )
     const replayPlan = $derived(session.replayPlan)
     const usable = $derived(
         canUndo || session.redoableAction !== undefined || replayPlan !== undefined
