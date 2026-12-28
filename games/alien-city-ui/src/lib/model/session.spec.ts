@@ -262,13 +262,14 @@ describe('A choice belongs to its maker', () => {
 })
 
 describe('The preferences', () => {
-    it('toggle the coordinates, both kinds of street, the values, the emblems and the top-down view', async () => {
+    it('toggle the coordinates, both kinds of street, the values, the spotlight, the emblems and the top-down view', async () => {
         const session = await aliceSession()
         const {
             showCoordinates,
             showLockedStreets,
             showPlannedStreets,
             showValues,
+            spotlight,
             looneyEmblems,
             flatBoard
         } = session
@@ -276,6 +277,7 @@ describe('The preferences', () => {
         session.toggleLockedStreets()
         session.togglePlannedStreets()
         session.toggleValues()
+        session.toggleSpotlight()
         session.toggleLooneyEmblems()
         session.toggleFlatBoard()
         expect([
@@ -283,6 +285,7 @@ describe('The preferences', () => {
             session.showLockedStreets,
             session.showPlannedStreets,
             session.showValues,
+            session.spotlight,
             session.looneyEmblems,
             session.flatBoard
         ]).toEqual([
@@ -290,6 +293,7 @@ describe('The preferences', () => {
             !showLockedStreets,
             !showPlannedStreets,
             !showValues,
+            !spotlight,
             !looneyEmblems,
             !flatBoard
         ])

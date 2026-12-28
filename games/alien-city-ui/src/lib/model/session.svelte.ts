@@ -146,6 +146,13 @@ export class AlienCityGameSession extends GameSession<
         this.preferences.set({ looneyEmblems: !this.looneyEmblems })
     }
 
+    // While the board explains a tower, the lots taking no part in it darkened.
+    spotlight: boolean = $derived(this.preferences.values.spotlight)
+
+    toggleSpotlight() {
+        this.preferences.set({ spotlight: !this.spotlight })
+    }
+
     canBuild = $derived(this.canAct(ActionType.Build))
     canCap = $derived(this.canAct(ActionType.CapTower))
 

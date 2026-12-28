@@ -2,6 +2,7 @@
     import type { Attachment } from 'svelte/attachments'
     import {
         capSide,
+        LOT_COUNT,
         lotName,
         StructureKind,
         tileOf,
@@ -131,6 +132,30 @@
         if (focus === undefined || structure(focus).kind !== StructureKind.Tower) return undefined
         return explain(board, focus)
     })
+
+    // With the spotlight on, the lots taking no part in the explanation: all but the tower's own,
+    // its customers', its walks' and the towers they lead to.
+    const unlit = $derived.by(() => {
+        if (!session.spotlight || !explained) return undefined
+        const lit = new Set<Lot>([explained.lot, ...explained.customers])
+        for (const rival of explained.rivals)
+            for (const lot of [rival.lot, ...rival.walk]) lit.add(lot)
+        for (const bonus of explained.bonuses) {
+            for (const lot of [bonus.from, bonus.to, ...bonus.walk]) lit.add(lot)
+        }
+        return Array.from({ length: LOT_COUNT }, (_, lot) => lot).filter((lot) => !lit.has(lot))
+    })
+
+    // The towers the explanation leads to, whose badges show, ringed: its nearest rivals, and the
+    // towers it pays a green bonus or is paid one by.
+    const rivalLots = $derived(new Set(explained?.rivals.map((rival) => rival.lot)))
+    const bonusLots = $derived(
+        new Set(
+            explained?.bonuses.map((bonus) =>
+                bonus.from === explained.lot ? bonus.to : bonus.from
+            )
+        )
+    )
 
     const choicePlots = $derived(plotsPath(view, session.legalLots, 0.1, 0.12))
     const pickedLot = $derived(session.previewLot)
@@ -368,6 +393,10 @@
                 <path d={lotsPath(view, [recent.built], 0.05)} class="recent"></path>
             {/if}
 
+            <!-- One shape over the unlit lots' tiles, under the marks and pieces. -->
+            {#if unlit}
+                <path d={lotsPath(view, unlit, 0)} class="unlit"></path>
+            {/if}
             {#if explained}
                 {#if explained.customers.length > 0}
                     <path d={ringsPath(view, explained.customers, 0.42)} class="customer band"
@@ -379,7 +408,7 @@
             <!-- Choices lie on the tiles under the pieces: a ring in each lot the chosen structure
                  may take, round each tower that may be capped. -->
             {#if session.legalLots.size > 0}
-                <g class="mark" {@attach animator.mark}>
+                <g class="mark" class:weighing={pickedLot !== undefined} {@attach animator.mark}>
                     <path d={choicePlots} class="choice band"></path>
                     <path d={choicePlots} class="choice plot"></path>
                     {#if pickedLot !== undefined}
@@ -394,6 +423,22 @@
                 </g>
             {/if}
 
+            <!-- Each walk lies on the tiles under the pieces, a step marked in each lot it crosses. -->
+            {#if explained}
+                {#each explained.rivals as rival (rival.lot)}
+                    {@const walk = walkPath(view, explained.lot, rival.walk, rival.lot)}
+                    <path d={walk} class="walk band"></path>
+                    <path d={walk} class="walk rival"></path>
+                    <path d={ringsPath(view, rival.walk, 0.12)} class="step rival"></path>
+                {/each}
+                {#each explained.bonuses as bonus (`${bonus.from}-${bonus.to}`)}
+                    {@const walk = walkPath(view, bonus.from, bonus.walk, bonus.to)}
+                    <path d={walk} class="walk band"></path>
+                    <path d={walk} class="walk bonus"></path>
+                    <path d={ringsPath(view, bonus.walk, 0.12)} class="step bonus"></path>
+                {/each}
+            {/if}
+
             {#each shown as item (item.ghost ? 'ghost' : item.building.id)}
                 {@const at = view.centre(item.building.lot)}
                 <g
@@ -405,37 +450,22 @@
                 </g>
             {/each}
 
-            {#if explained}
-                {#each explained.rivals as rival (rival.lot)}
-                    <path d={walkPath(view, explained.lot, rival.walk, rival.lot)} class="walk band"
-                    ></path>
-                    <path
-                        d={walkPath(view, explained.lot, rival.walk, rival.lot)}
-                        class="walk rival"
-                    ></path>
-                {/each}
-                {#each explained.bonuses as bonus (`${bonus.from}-${bonus.to}`)}
-                    <path d={walkPath(view, bonus.from, bonus.walk, bonus.to)} class="walk band"
-                    ></path>
-                    <path d={walkPath(view, bonus.from, bonus.walk, bonus.to)} class="walk bonus"
-                    ></path>
-                {/each}
-            {/if}
-
             {#if session.showValues || session.preview || explained}
                 {#each [...values] as [towerId, value] (towerId)}
                     {@const change = changed.get(towerId)}
                     {@const isCapped = value.cap !== undefined}
                     {@const at = badgeAt(value.lot, isCapped)}
-                    {@const focused = explained?.towerId === towerId}
-                    {#if session.showValues || change || focused}
+                    {@const rival = rivalLots.has(value.lot)}
+                    {@const paid = bonusLots.has(value.lot)}
+                    <!-- The tower explained shows its value in its formula instead. -->
+                    {#if (session.showValues || change || rival || paid) && explained?.towerId !== towerId}
                         <g transform="translate({round(at.x)} {round(at.y)})">
                             <g
                                 class="badge"
                                 class:white={value.cap === 'white'}
                                 class:black={value.cap === 'black'}
-                                class:changed={change !== undefined}
-                                class:focused
+                                class:rival
+                                class:paid
                                 {@attach animator.badge(towerId)}
                             >
                                 <circle r="7.5"></circle>
@@ -466,15 +496,16 @@
                 {@const isCapped = weighed.capOn(explained.towerId) !== undefined}
                 {@const at = labelAt(explained.lot, isCapped)}
                 {@const formula = `${explained.customers.length} × ${explained.distance} = ${explained.points}`}
+                {@const width = round(formula.length * 5.4 + 12)}
                 <g class="formula">
                     <rect
-                        x={round(at.x - formula.length * 3.1 - 6)}
-                        y={round(at.y - 8)}
-                        width={round(formula.length * 6.2 + 12)}
-                        height="16"
-                        rx="8"
+                        x={round(at.x - width / 2)}
+                        y={round(at.y - 7.5)}
+                        {width}
+                        height="15"
+                        rx="7.5"
                     ></rect>
-                    {@render badgeText(formula, at, 10, 'formula-text')}
+                    {@render badgeText(formula, at, 9, 'formula-text')}
                 </g>
             {/if}
 
@@ -555,8 +586,10 @@
     .mark,
     .streets,
     .recent,
+    .unlit,
     .customer,
     .walk,
+    .step,
     .badge,
     .formula,
     .coordinate-label {
@@ -620,6 +653,11 @@
         stroke-width: 1.4;
     }
 
+    .unlit {
+        fill: #05070c;
+        fill-opacity: 0.5;
+    }
+
     .choice {
         fill: none;
         stroke: var(--ac-mark);
@@ -632,11 +670,15 @@
     }
 
     .choice.band,
-    .customer.band,
-    .walk.band {
+    .customer.band {
         stroke: #000;
         stroke-opacity: 0.75;
         stroke-width: 3.4;
+    }
+
+    /* The lots left to choose from step back while one is weighed. */
+    .weighing .choice {
+        opacity: 0.35;
     }
 
     .picked {
@@ -654,23 +696,37 @@
 
     .walk {
         fill: none;
-        stroke-width: 2;
+        stroke-width: 2.6;
         stroke-linecap: round;
         stroke-linejoin: round;
     }
 
+    .walk.band {
+        stroke: #000;
+        stroke-opacity: 0.7;
+        stroke-width: 4.6;
+    }
+
     .walk.rival {
         stroke: #ff7a63;
-        stroke-dasharray: 4 3;
     }
 
     .walk.bonus {
         stroke: #63e08a;
-        stroke-dasharray: 2 3;
     }
 
-    .walk.band {
-        stroke-width: 3.6;
+    .step {
+        stroke-width: 1.2;
+    }
+
+    .step.rival {
+        fill: #ffb4a6;
+        stroke: #2a0b08;
+    }
+
+    .step.bonus {
+        fill: #b4f5c6;
+        stroke: #0b1a10;
     }
 
     .badge circle {
@@ -692,10 +748,14 @@
         stroke: #f3f4f7;
     }
 
-    .badge.changed circle,
-    .badge.focused circle {
-        stroke: var(--ac-mark);
-        stroke-width: 1.4;
+    .badge.rival circle {
+        stroke: #ff7a63;
+        stroke-width: 1.8;
+    }
+
+    .badge.paid circle {
+        stroke: #63e08a;
+        stroke-width: 1.8;
     }
 
     .badge :global(.badge-text) {

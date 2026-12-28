@@ -8,7 +8,8 @@ export const AlienCityPreferences = Type.Object(
         showLockedStreets: Type.Boolean(),
         showPlannedStreets: Type.Boolean(),
         showValues: Type.Boolean(),
-        looneyEmblems: Type.Boolean()
+        looneyEmblems: Type.Boolean(),
+        spotlight: Type.Boolean()
     },
     { additionalProperties: false }
 )
@@ -22,7 +23,8 @@ export const AlienCityPreferenceDefinition = {
             showLockedStreets: true,
             showPlannedStreets: false,
             showValues: true,
-            looneyEmblems: false
+            looneyEmblems: false,
+            spotlight: false
         },
         version: 1
     }

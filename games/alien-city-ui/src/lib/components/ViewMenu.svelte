@@ -6,7 +6,7 @@
     // board. It stays open while options are changed, closing on a tap anywhere else or Escape.
     const session = getGameSession()
 
-    type Icon = 'coordinates' | 'locked' | 'planned' | 'values' | 'emblems' | 'flat'
+    type Icon = 'coordinates' | 'locked' | 'planned' | 'values' | 'spotlight' | 'emblems' | 'flat'
     const options: { label: string; icon: Icon; checked: () => boolean; onToggle: () => void }[] = [
         {
             label: 'Coordinates',
@@ -31,6 +31,12 @@
             icon: 'values',
             checked: () => session.showValues,
             onToggle: () => session.toggleValues()
+        },
+        {
+            label: 'Spotlight',
+            icon: 'spotlight',
+            checked: () => session.spotlight,
+            onToggle: () => session.toggleSpotlight()
         },
         {
             label: 'Looney Labs emblems',
@@ -91,6 +97,10 @@
             <!-- A badge with a tower's value. -->
             <circle cx="9" cy="8" r="6.5" class="line"></circle>
             <text x="9" y="11.5" text-anchor="middle" class="glyph">8</text>
+        {:else if icon === 'spotlight'}
+            <!-- A board darkened round one lit lot. -->
+            <path d="M2 2 H16 V14 H2 Z M6 5 V11 H12 V5 Z" class="fill shade"></path>
+            <path d="M6 5 V11 H12 V5 Z" class="line"></path>
         {:else if icon === 'emblems'}
             <!-- The red guild's bolt. -->
             <path d="M10.5 1.5 L4.5 9 H8.5 L7 14.5 L13.5 6.5 H9.5 Z" class="fill"></path>
@@ -236,6 +246,11 @@
 
     svg :global(.fill) {
         fill: currentColor;
+    }
+
+    svg :global(.shade) {
+        fill-opacity: 0.45;
+        fill-rule: evenodd;
     }
 
     svg :global(.road) {
