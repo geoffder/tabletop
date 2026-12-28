@@ -549,10 +549,11 @@
             (_, index) => (session.liftedCards - 1) / 2 - index
         )
     )
+    const liftTurn = (from: number) => LIFT_FAN.lean + from * LIFT_FAN.turn
     const liftPose = (from: number, up: number) =>
         `translate(${from * LIFT_FAN.apart * up}%, ` +
         `calc(var(--ct-deck-lift) * ${up})) ` +
-        `rotate(${(LIFT_FAN.lean + from * LIFT_FAN.turn) * up}deg)`
+        `rotate(${liftTurn(from) * up}deg)`
     function rise(_card: Element, from: number) {
         if (instant || prefersReducedMotion.current) return { duration: 0 }
         // Put back, a card is no longer chosen, so its amber edge goes as it leaves.
@@ -835,6 +836,7 @@
                     <div
                         class="lifted-back"
                         style:transform={liftPose(from, 1)}
+                        style:--turn="{liftTurn(from)}deg"
                         style:background={backs === 'tarot' ? tarotBackground() : undefined}
                         aria-hidden="true"
                         transition:rise={from}
@@ -1115,7 +1117,8 @@
     }
 
     .out .lift {
-        --ct-card-shadow: 0 8px 14px -1px rgb(0 0 0 / 0.55);
+        --ct-shadow-fall: 8px;
+        --ct-shadow-shade: 14px -1px rgb(0 0 0 / 0.55);
     }
 
     .above {
@@ -1143,7 +1146,8 @@
     }
 
     .played {
-        --ct-card-shadow: 0 8px 14px -1px rgb(0 0 0 / 0.55);
+        --ct-shadow-fall: 8px;
+        --ct-shadow-shade: 14px -1px rgb(0 0 0 / 0.55);
     }
 
     /* The size of a card in play, for the card played from the hand to grow to. */
@@ -1272,7 +1276,8 @@
     .empty-pile {
         width: var(--ct-card-width);
         aspect-ratio: 144 / var(--ct-place-long, 244);
-        border-radius: 6px;
+        /* The card's own corners (CardDrawing: 6% of its width). */
+        border-radius: 6% / calc(864% / var(--ct-place-long, 244));
     }
 
     /* The deck's roses-and-lilies back; the count sits on its corner. */
@@ -1293,14 +1298,19 @@
         left: 0;
         width: var(--ct-card-width);
         aspect-ratio: 144 / var(--ct-place-long, 244);
-        border-radius: 6px;
+        /* The card's own corners (CardDrawing: 6% of its width). */
+        border-radius: 6% / calc(864% / var(--ct-place-long, 244));
         overflow: hidden;
         background-position: center;
         background-size: cover;
         transform-origin: 50% 100%;
         pointer-events: none;
-        outline: 3px solid var(--ct-target);
-        box-shadow: 0 9px 14px -1px rgb(0 0 0 / 0.55);
+        /* Reaching just over the card's edge, or the table shows through between them. */
+        outline: 3.5px solid var(--ct-target);
+        outline-offset: -0.5px;
+        /* Straight down the screen, however the card is turned. */
+        box-shadow: calc(sin(var(--turn)) * 9px) calc(cos(var(--turn)) * 9px) 14px -1px
+            rgb(0 0 0 / 0.55);
     }
 
     /* Clear of the zoom buttons just above it. */

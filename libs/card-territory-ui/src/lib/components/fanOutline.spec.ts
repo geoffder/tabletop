@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fanOutline, type FanCard } from './fanOutline.js'
+import { fanCorner, fanOutline, type FanCard } from './fanOutline.js'
 
 const CARD: FanCard = { width: 24, height: 40.6, top: 1, pivot: 1.4 }
 
@@ -53,5 +53,17 @@ describe('fanOutline', () => {
 
     it('fills each place once', () => {
         expect(fanOutline(CARD, [-6, 6]).fill.match(/M/g)).toHaveLength(2)
+    })
+})
+
+describe('fanCorner', () => {
+    it('is the top right corner of an upright card', () => {
+        expect(fanCorner(CARD, 0)).toEqual({ x: 24, y: 1 })
+    })
+
+    it('swings right and down as the card turns clockwise', () => {
+        const turned = fanCorner(CARD, 30)
+        expect(turned.x).toBeGreaterThan(24)
+        expect(turned.y).toBeGreaterThan(1)
     })
 })

@@ -13,9 +13,9 @@
     const session = getTableSession()
     // The backs as the table draws them: the tarot's, or white or black with the emblem.
     const look = $derived(backLook(session.faces))
-    // The back picture's own 7:12, so it is drawn at the card's box rather than fitted by "slice",
-    // which browsers disagree on (docs/phone-rendering.md).
-    const CARD = { width: 14, height: 24 }
+    // The title's own tall card: a tarot card's 7:12, as the back picture is, so it is drawn at the
+    // card's box rather than fitted by "slice", which browsers disagree on (docs/phone-rendering.md).
+    const CARD = { width: 14, height: (14 * cardRules.tallLong) / 140 }
     const STEP = 16
     const angles = $derived(
         Array.from({ length: count }, (_, index) => (index - (count - 1) / 2) * STEP)
@@ -43,7 +43,7 @@
     </defs>
     {#each angles as angle, index (index)}
         <g transform="rotate({angle} 0 2)">
-            {#if look === 'tarot' || !cardRules.backEmblem}
+            {#if look === 'tarot'}
                 <image
                     href={backUrl}
                     x={-CARD.width / 2}
@@ -66,7 +66,7 @@
             {:else}
                 <!-- The minimal back, as on the board. -->
                 <g transform="translate(0 {-CARD.height / 2}) scale({CARD.width / 140})">
-                    <CardBack width={140} height={240} {look} />
+                    <CardBack width={140} height={cardRules.tallLong} {look} />
                 </g>
             {/if}
         </g>

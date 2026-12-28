@@ -13,7 +13,7 @@
 
     // A card's back inside an SVG, centred on 0,0 and upright: the tarot's, or white or black
     // with the title's emblem (board/cardBacks.ts), or in the title's design if it has one
-    // (cardRules.backDesign).
+    // (cardRules.backDesign), or the title's own (cardRules.back).
     let {
         width,
         height,
@@ -26,6 +26,7 @@
         // Whether the design's ink edge is drawn here, or by the HTML round it (BackPicture).
         edged?: boolean
     } = $props()
+    const back = $derived(look === 'tarot' ? undefined : cardRules.back)
     const emblem = $derived(look === 'tarot' ? undefined : cardRules.backEmblem)
     const design = $derived(look === 'tarot' ? undefined : cardRules.backDesign)
     const size = $derived(Math.min(width, height) * EMBLEM_SHARE)
@@ -44,6 +45,9 @@
     const corner = $derived(Math.min(width, height) * 0.06)
     const left = $derived(-width / 2)
     const top = $derived(-height / 2)
+    // The picture ends under the middle of its edge: cut to the card's own corners as the edge is,
+    // it would show past them as a pale fringe.
+    const tucked = $derived((unit * (back?.edge.width ?? design?.edgeLine ?? 0)) / 2)
     // Either side of the slash from the top right corner to the bottom left, through the middle.
     const above = $derived(`${left},${top} ${-left},${top} ${left},${-top}`)
     const below = $derived(`${-left},${top} ${-left},${-top} ${left},${-top}`)
@@ -61,16 +65,38 @@
     })
 </script>
 
+{#snippet edgeOf(line: number, color: string)}
+    <rect
+        x={left + line / 2}
+        y={top + line / 2}
+        width={width - line}
+        height={height - line}
+        rx={Math.max(corner - line / 2, 1)}
+        fill="none"
+        stroke={color}
+        stroke-width={line}
+    ></rect>
+{/snippet}
+
 <defs>
     <clipPath id="back-{uid}">
-        <rect x={left} y={top} {width} {height} rx={corner}></rect>
+        <rect
+            x={left + tucked}
+            y={top + tucked}
+            width={width - 2 * tucked}
+            height={height - 2 * tucked}
+            rx={Math.max(corner - tucked, 0)}
+        ></rect>
     </clipPath>
     {#if design}
         <clipPath id="above-{uid}"><polygon points={above}></polygon></clipPath>
         <clipPath id="below-{uid}"><polygon points={below}></polygon></clipPath>
     {/if}
 </defs>
-{#if emblem && design}
+{#if back}
+    <g clip-path="url(#back-{uid})"><back.picture {width} {height} /></g>
+    {#if edged}{@render edgeOf(unit * back.edge.width, back.edge.color)}{/if}
+{:else if emblem && design}
     <g clip-path="url(#back-{uid})">
         {#if design.split && design.bolt}
             <rect x={left} y={top} {width} {height} fill={design.split[1]}></rect>
@@ -130,31 +156,12 @@
         {/if}
     {/if}
     {#if design.edgeLine && edged}
-        {@const line = unit * design.edgeLine}
-        <rect
-            x={left + line / 2}
-            y={top + line / 2}
-            width={width - line}
-            height={height - line}
-            rx={Math.max(corner - line / 2, 1)}
-            fill="none"
-            stroke={design.edgeColor ?? INK}
-            stroke-width={line}
-        ></rect>
+        {@render edgeOf(unit * design.edgeLine, design.edgeColor ?? INK)}
     {/if}
 {:else if emblem && look !== 'tarot'}
     <rect x={left} y={top} {width} {height} rx={corner} fill={BACK_PAPER[look]}></rect>
     {#if look === 'dark'}
-        <rect
-            x={left + edge / 2}
-            y={top + edge / 2}
-            width={width - edge}
-            height={height - edge}
-            rx={Math.max(corner - edge / 2, 1)}
-            fill="none"
-            stroke={BACK_EDGE}
-            stroke-width={edge}
-        ></rect>
+        {@render edgeOf(edge, BACK_EDGE)}
     {/if}
     <image href={emblem} x={-size / 2} y={-size / 2} width={size} height={size}></image>
 {:else}
@@ -168,7 +175,7 @@
         ></image>
     </g>
 {/if}
-{#if !design || !emblem}
+{#if !back && (!design || !emblem)}
     <rect
         x={left}
         y={top}

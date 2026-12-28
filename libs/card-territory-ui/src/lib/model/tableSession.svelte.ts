@@ -224,8 +224,10 @@ export abstract class CardTableSession<
         cardRules.face === undefined && this.viewPreferences().values.plainFaces
     )
     darkFaces: boolean = $derived(this.viewPreferences().values.darkFaces)
-    // The cards' faces: the art, or the minimal faces, light or dark.
-    faces: CardFaces = $derived(this.plainFaces ? (this.darkFaces ? 'dark' : 'light') : 'tarot')
+    // The cards' faces: the art, or the minimal faces or the title's own, light or dark.
+    faces: CardFaces = $derived(
+        this.plainFaces || cardRules.face ? (this.darkFaces ? 'dark' : 'light') : 'tarot'
+    )
     // The tarot cards' settings, as the title keeps them.
     private tarotView: TarotViewValues = $derived({
         ...TAROT_VIEW_DEFAULTS,

@@ -15,6 +15,14 @@ export type FaceProps = {
     dark: boolean
 }
 
+// A title's own drawing of its cards' back, upright and centred on 0,0, `width` by `height`,
+// filling the card, which clips it and is edged over it: `edge`, a tarot card being 140 across.
+export type BackProps = { width: number; height: number }
+export type TitleBack = {
+    picture: Component<BackProps>
+    edge: { width: number; color: string }
+}
+
 // A card a title adds to the tarot's 78, drawn as a major is: what the library keeps for the
 // tarot's own cards by their ids (emblems.ts, squareFocus.ts, dodgeZones.ts).
 export type ExtraCard = {
@@ -55,6 +63,8 @@ export type CardRules = {
     backEmblem?: string
     // How the minimal backs are drawn round the emblem, if not plain white or black (BackDesign).
     backDesign?: BackDesign
+    // The title's own back, in place of the emblem's.
+    back?: TitleBack
     // The title's own faces, light and dark, in place of the tarot art and the minimal faces.
     face?: Component<FaceProps>
     // Where on a face a lone pyramid would hide what matters; the tarot's, if not given. On a

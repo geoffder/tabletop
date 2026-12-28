@@ -11,8 +11,9 @@
     import { TILTED_VIEW } from '../board/view.js'
     import type { PyramidColor } from '../board/pyramid.js'
     import { backLook, tarotBackground } from '../board/cardBacks.js'
+    import { cardRules } from '../board/cardRules.js'
     import BackPicture from './BackPicture.svelte'
-    import { fanOutline, type FanCard } from './fanOutline.js'
+    import { fanCorner, fanOutline, type FanCard } from './fanOutline.js'
     import PlayerStrip from './PlayerStrip.svelte'
 
     // One card per colour in turn order: its score, against the target where there is one, its
@@ -88,8 +89,19 @@
         Array.from({ length: handLimit }, (_, index) => (index - (handLimit - 1) / 2) * 12)
     )
     // A card back in the fan, standing on the fan's foot a pixel below its top, fanned from a
-    // point 1.4 card heights below its top.
-    const BACK: FanCard = { width: 24, height: 40.6, top: 1, pivot: 1.4 }
+    // point 1.4 card heights below its top: a tarot card's 24 by 40.6, or as much shorter as the
+    // title's cards are.
+    const BACK: FanCard = {
+        width: 24,
+        height: (40.6 * cardRules.tallLong) / 240,
+        top: 1,
+        pivot: 1.4
+    }
+    // The count sits on the full fan's last card's top right corner, wherever the hand has got to.
+    const COUNT = $derived.by(() => {
+        const corner = fanCorner(BACK, FAN.at(-1) ?? 0)
+        return { x: Math.round(corner.x - 15.8), y: Math.round(corner.y - 16.6) }
+    })
     // The empty places' outline for each hand size: only the edges fanned cards would show,
     // each place lying over the one before.
     const EMPTY = $derived(
@@ -192,11 +204,13 @@
                                     style:background={backs === 'tarot'
                                         ? tarotBackground()
                                         : undefined}
-                                    style:rotate="{turn}deg"
+                                    style:--turn="{turn}deg"
                                     >{#if backs !== 'tarot'}<BackPicture look={backs} />{/if}</span
                                 >
                             {/each}
-                            <span class="chip">{faction.handCount}</span>
+                            <span class="chip" style:left="{COUNT.x}px" style:top="{COUNT.y}px"
+                                >{faction.handCount}</span
+                            >
                         </span>
                     </span>
                     {#each stash.placed as pyramid (pyramid.size)}
@@ -472,11 +486,8 @@
         translate: 0 -4px;
     }
 
-    /* On the top right corner of the full fan's last card, wherever the hand has got to. */
     .fan .chip {
         z-index: 2;
-        left: 35px;
-        top: -2px;
     }
 
     /* Just right of a pyramid's tip, at the same distance whatever its size. */
@@ -491,12 +502,16 @@
         bottom: 0;
         width: var(--back-width);
         height: var(--back-height);
-        border-radius: 3px;
+        /* The card's own corners (CardBack: 6% of its width). */
+        border-radius: calc(var(--back-width) * 0.06);
         background-size: cover;
         background-position: center;
+        /* Falling straight down the screen however the card is turned, with a soft line all round
+           to part a pale edge from the pale edge under it. */
         box-shadow:
-            0 0 0 0.5px rgb(0 0 0 / 0.6),
-            0 1px 2px rgb(0 0 0 / 0.5);
+            0 0 1px rgb(0 0 0 / 0.5),
+            calc(sin(var(--turn)) * 1px) calc(cos(var(--turn)) * 1px) 2px rgb(0 0 0 / 0.5);
+        rotate: var(--turn);
         transform-origin: 50% 140%;
     }
 
