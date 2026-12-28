@@ -426,12 +426,24 @@ export abstract class CardTableSession<
         return this.myFactions.find((faction) => this.awaits(faction))
     })
 
+    // Whether the viewer plays no colour, as a spectator.
+    watching: boolean = $derived(this.myFactions.length === 0)
+
+    private get watchedBetweenTurns(): FactionOf<U> | undefined {
+        const colours = this.turnState.factions
+            .filter((faction): faction is FactionOf<U> => faction !== undefined)
+            .filter((faction) => this.inGame(faction))
+        return colours.find((faction) => this.awaits(faction)) ?? colours[0]
+    }
+
     private isMine(faction: FactionOf<U> | undefined): faction is FactionOf<U> {
         return faction !== undefined && this.myFactions.some((mine) => mine.id === faction.id)
     }
 
-    // The hand along the bottom of the table: the acting colour's, or the viewer's next.
+    // The hand along the bottom of the table: the acting colour's, or the viewer's next. One who
+    // plays none is shown that of the colour whose turn it is, or that the game waits on.
     handOfTurn: FactionOf<U> | undefined = $derived.by(() => {
+        if (this.watching) return this.turnFaction ?? this.watchedBetweenTurns
         if (this.actingFaction) return this.actingFaction
         if (this.isMine(this.turnFaction)) return this.turnFaction
         return this.myFactions.find((faction) => this.inGame(faction)) ?? this.myFactions[0]

@@ -32,6 +32,8 @@ export type Flight = {
     place?: CoinPlace
     // Leaves showing its back, and turns over on its way.
     turnsOver?: boolean
+    // Shows its back all the way: a card the viewer may not see.
+    faceDown?: boolean
 }
 
 // A tall card's shape (a tarot card's, unless the title's deck is another, cardRules.tallLong).
@@ -176,7 +178,7 @@ export class CardFlights {
             const start = from()
             const end = to()
             if (!start || !end) return
-            const over = flight.turnsOver ? turnedOver(progress.t) : 1
+            const over = flight.faceDown ? -1 : flight.turnsOver ? turnedOver(progress.t) : 1
             draw(node, flight, { ...flightAt(start, end, progress.t), over })
         }
         write()

@@ -26,28 +26,28 @@
                 style:--over={flights.flying.length - index}
                 {@attach flights.flyer(flight.key)}
             >
-                <svg
-                    viewBox="{-width / 2} {-height / 2} {width} {height}"
-                    style:border-radius="6% / {(6 * width) / height}%"
-                >
-                    <CardDrawing
-                        cardId={flight.cardId}
-                        {width}
-                        {height}
-                        plain={session.plainFaces}
-                        pipNames={session.pipNames}
-                        indices={session.cornerNumbers}
-                        coins={coinSpots(
-                            { width, height },
-                            coinSlots(flight.cardId, flight.place).length,
-                            coinEdge(tilt) * lying,
-                            true
-                        )}
-                        table={{ turn, tilt }}
-                        place={flight.place}
-                    />
-                </svg>
-                {#if flight.turnsOver}
+                {#if !flight.faceDown}<svg
+                        viewBox="{-width / 2} {-height / 2} {width} {height}"
+                        style:border-radius="6% / {(6 * width) / height}%"
+                    >
+                        <CardDrawing
+                            cardId={flight.cardId}
+                            {width}
+                            {height}
+                            plain={session.plainFaces}
+                            pipNames={session.pipNames}
+                            indices={session.cornerNumbers}
+                            coins={coinSpots(
+                                { width, height },
+                                coinSlots(flight.cardId, flight.place).length,
+                                coinEdge(tilt) * lying,
+                                true
+                            )}
+                            table={{ turn, tilt }}
+                            place={flight.place}
+                        />
+                    </svg>{/if}
+                {#if flight.turnsOver || flight.faceDown}
                     <div
                         class="back"
                         style:background={backs === 'tarot' ? tarotBackground() : undefined}

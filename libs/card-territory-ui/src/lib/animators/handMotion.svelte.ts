@@ -8,6 +8,7 @@ import type { InPlay, TableState } from '../model/tableSession.svelte.js'
 import type { CardFlights } from './cardFlights.svelte.js'
 import { type Flight, type Spot, type SpotOf, spotOfFace, tallShape } from './cardFlights.svelte.js'
 import { quickOut } from './quickOut.js'
+import { heldCards, isHiddenCard } from '../model/hiddenHand.js'
 
 // What the hand's motion reads of the table's session.
 export interface HandMotionHost<U extends TableState> {
@@ -65,7 +66,7 @@ type Seen = { spot: Spot; element: HTMLElement; place: HandPlace }
 
 // Where a card leaving the hand's area goes, or a card arriving comes from.
 type Away =
-    | { kind: 'spot'; spot: SpotOf; drawn?: 'fromPile' | 'fromLift' }
+    | { kind: 'spot'; spot: SpotOf; drawn?: 'fromPile' | 'fromLift'; turnsOver?: true }
     | { kind: 'board' }
     | { kind: 'fade' }
 
@@ -222,6 +223,69 @@ export class HandMotion<U extends TableState = TableState> {
     }
     private before: Map<number, Seen> | undefined
 
+    // The hidden cards the hand shown loses in a change, where they show before it: what comes
+    // out of that hand for all to see is one of these.
+    hiddenLeaving(from: U, to: U): { cardId: number; spot: SpotOf }[] {
+        const factionId = this.session.shownHandFaction?.id
+        if (factionId === undefined) return []
+        const kept = new Set(heldCards(to.faction(factionId)))
+        return heldCards(from.faction(factionId)).flatMap((cardId) => {
+            const spot = this.spotBefore(cardId)
+            return isHiddenCard(cardId) && !kept.has(cardId) && spot
+                ? [{ cardId, spot: () => spot }]
+                : []
+        })
+    }
+
+    // Has each card played or discarded from a hidden hand leave from one of its backs, turning
+    // over on its way. Where as many are drawn as go, no back leaves for good: the one a card
+    // leaves from comes again off the deck.
+    private outOfHidden(
+        planned: readonly Move[],
+        from: U,
+        to: U,
+        places: ReadonlyMap<number, HandPlace>
+    ): Move[] {
+        const moves = [...planned]
+        const spent = new Set<Move>()
+        const draws = to.deck.remaining < from.deck.remaining
+        const deck = draws ? this.session.cardFlights.drawPileSpot() : undefined
+        const board = this.session.boardCardIds(from)
+        for (const [index, move] of moves.entries()) {
+            const { cardId } = move
+            if (move.kind !== 'arrive' || isHiddenCard(cardId)) continue
+            if (board.includes(cardId) || from.discard.includes(cardId)) continue
+            // One come off the deck instead, as the Fool turns it over, lies by the hand.
+            if (draws && places.get(cardId) !== 'pile') continue
+            const back = (kind: Move['kind']) =>
+                moves.findIndex(
+                    (other) =>
+                        other.kind === kind && isHiddenCard(other.cardId) && !spent.has(other)
+                )
+            const leaving = back('leave')
+            const at = leaving >= 0 ? leaving : deck ? back('ease') : -1
+            const hidden = moves[at]
+            if (!hidden || !('was' in hidden)) continue
+            const { spot } = hidden.was
+            moves[index] = {
+                kind: 'arrive',
+                cardId,
+                key: `hand-${cardId}`,
+                from: { kind: 'spot', spot: () => spot, turnsOver: true }
+            }
+            if (leaving >= 0) spent.add(hidden)
+            else if (deck) {
+                moves[at] = {
+                    kind: 'arrive',
+                    cardId: hidden.cardId,
+                    key: `hand-${hidden.cardId}`,
+                    from: { kind: 'spot', spot: deck, drawn: 'fromPile' }
+                }
+            }
+        }
+        return moves.filter((move) => !spent.has(move))
+    }
+
     // Plans the change from `from` to `to` for the hand of `factionId`, before it shows: the
     // flights it needs, for the table to draw before they fly. Cards the board's own flights
     // carry off it (`boardFlown`) are left to them.
@@ -251,7 +315,7 @@ export class HandMotion<U extends TableState = TableState> {
         // A card played from the hand rises out of it, or, taken back, sinks into it, quicker than
         // the rest of the fan settles.
         const held = (state: U) =>
-            new Set(factionId === undefined ? [] : (state.faction(factionId).hand ?? []))
+            new Set(factionId === undefined ? [] : heldCards(state.faction(factionId)))
         const heldBefore = held(from)
         const heldAfter = held(to)
         const moves: Move[] = []
@@ -282,8 +346,9 @@ export class HandMotion<U extends TableState = TableState> {
                 to: destinationOf(this.session, cardId, from, to, partner)
             })
         }
-        this.plan = { moves, quick }
-        return moves.flatMap((move) =>
+        const shown = this.outOfHidden(moves, from, to, will)
+        this.plan = { moves: shown, quick }
+        return shown.flatMap((move) =>
             'key' in move && move.key !== undefined
                 ? [
                       {
@@ -294,7 +359,8 @@ export class HandMotion<U extends TableState = TableState> {
                           turnsOver:
                               move.kind === 'arrive' &&
                               move.from.kind === 'spot' &&
-                              move.from.drawn === 'fromLift'
+                              (move.from.drawn === 'fromLift' || move.from.turnsOver === true),
+                          faceDown: isHiddenCard(move.cardId)
                       }
                   ]
                 : []
@@ -496,7 +562,7 @@ function placesOf<U extends TableState>(
 ): Map<number, HandPlace> {
     const places = new Map<number, HandPlace>()
     const inPlay = session.inPlayOf(state, actions)
-    const hand = factionId === undefined ? [] : (state.faction(factionId).hand ?? [])
+    const hand = factionId === undefined ? [] : heldCards(state.faction(factionId))
     for (const cardId of hand) places.set(cardId, 'fan')
     const played = inPlay.played
     const out =

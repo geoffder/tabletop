@@ -94,6 +94,8 @@ type CardFlight = {
     fadeIn: boolean
     // Leaving the hand shown, which the hand's own motion leaves to it.
     fromHand: boolean
+    // The hidden card of the hand shown that it is, which turns over as it flies.
+    hidden?: number
 }
 
 // Moves the board from one state to the next: the incoming state is drawn at once, and each
@@ -277,14 +279,19 @@ export class BoardAnimator {
             action,
             quick,
             factionId: this.session.shownHandFaction?.id,
-            boardFlown: new Set(flights.filter((flight) => flight.fromHand).map((f) => f.cardId))
+            boardFlown: new Set(
+                flights
+                    .filter((flight) => flight.fromHand)
+                    .map((flight) => flight.hidden ?? flight.cardId)
+            )
         })
         hand.show(handTo)
         this.session.cardFlights.flying = [
-            ...flights.map(({ cardId }) => ({
+            ...flights.map(({ cardId, hidden }) => ({
                 key: String(cardId),
                 cardId,
-                shape: tallShape()
+                shape: tallShape(),
+                turnsOver: hidden !== undefined
             })),
             ...handFlights
         ]
@@ -773,6 +780,7 @@ export class BoardAnimator {
             })
         }
         const uncovered = new Set(this.session.coveredCards(from))
+        const hiddenCards = this.session.handMotion.hiddenLeaving(from, to)
         for (const [cardId, territory] of toCards) {
             if (fromCards.has(cardId) || uncovered.has(cardId) || turnedOver.has(cardId)) continue
             const seen = this.session.handMotion.spotBefore(cardId)
@@ -780,9 +788,10 @@ export class BoardAnimator {
             const discarded = from.discard.includes(cardId) ? places.discardPileSpot() : undefined
             const drawn =
                 to.deck.remaining < from.deck.remaining ? places.drawPileSpot() : undefined
+            const unseen = hand || discarded || drawn ? undefined : hiddenCards.shift()
             const actor = from.turnFactionId
             const panel = actor === undefined ? undefined : places.factionSpot(actor)
-            const start = hand ?? discarded ?? drawn ?? panel
+            const start = hand ?? discarded ?? drawn ?? unseen?.spot ?? panel
             if (!start) continue
             flights.push({
                 cardId,
@@ -791,7 +800,8 @@ export class BoardAnimator {
                 to: this.boardSpot(territory),
                 arriving: true,
                 fadeIn: start === panel,
-                fromHand: start === hand
+                fromHand: start === hand || unseen !== undefined,
+                hidden: unseen?.cardId
             })
         }
         return flights

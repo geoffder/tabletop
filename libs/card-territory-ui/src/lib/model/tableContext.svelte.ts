@@ -135,6 +135,7 @@ type TableMembers =
     | 'undoableTargets'
     | 'updatingVisibleState'
     | 'view'
+    | 'watching'
     | 'wonSpaces'
 
 export type CardTable = Pick<
