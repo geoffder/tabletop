@@ -997,18 +997,19 @@ export abstract class CardTableSession<
     // Undo pressed over a move still being shown ends it and takes it back, once it is recorded; one
     // the host turned down is gone already.
     override async undo() {
-        if (!this.isViewingHistory && !(await this.endShownMove())) return
+        const shown = this.isViewingHistory ? undefined : this.incomingGameState
+        if (shown && shown.actionCount > this.gameState.actionCount) {
+            await this.endShownMove()
+            if (this.gameState.actionCount < shown.actionCount) return
+        }
         await super.undo()
     }
 
-    private async endShownMove(): Promise<boolean> {
-        const shown = this.incomingGameState
-        if (!shown || shown.actionCount <= this.gameState.actionCount) return true
+    private async endShownMove() {
         this.hurrying = true
         this.hurry()
         await this.idle()
         this.hurrying = false
-        return this.gameState.actionCount >= shown.actionCount
     }
 
     private idle(): Promise<void> {
