@@ -33,7 +33,7 @@ import { HandMotion } from '../animators/handMotion.svelte.js'
 import { cardLayout, type CardLayout, tableFacing } from '../board/geometry.js'
 import { bidAgainWords, type BidsShown, lastBidWords, ownBidWords } from '../words/bids.js'
 import type { Describer } from '../words/describer.js'
-import { type CoinPlace, drawnAsMajor } from '../board/cardRules.js'
+import { cardRules, type CoinPlace, drawnAsMajor } from '../board/cardRules.js'
 import type { CoinFace } from '../board/icons.js'
 import { LayoutMemory } from '../board/placement.js'
 import { boardView, type BoardView } from '../board/view.js'
@@ -219,7 +219,10 @@ export abstract class CardTableSession<
     flatBoard: boolean = $derived(this.viewPreferences().values.flatBoard)
     squareCards: boolean = $derived(this.viewPreferences().values.squareCards)
     turnedBoard: boolean = $derived(this.viewPreferences().values.turnedBoard)
-    plainFaces: boolean = $derived(this.viewPreferences().values.plainFaces)
+    // A title with faces of its own (cardRules.face) has no minimal ones, only their light and dark.
+    plainFaces: boolean = $derived(
+        cardRules.face === undefined && this.viewPreferences().values.plainFaces
+    )
     darkFaces: boolean = $derived(this.viewPreferences().values.darkFaces)
     // The cards' faces: the art, or the minimal faces, light or dark.
     faces: CardFaces = $derived(this.plainFaces ? (this.darkFaces ? 'dark' : 'light') : 'tarot')
@@ -273,6 +276,10 @@ export abstract class CardTableSession<
     pickMinimalFaces(faces: 'light' | 'dark') {
         if (this.faces === faces) this.viewPreferences().set({ plainFaces: false })
         else this.viewPreferences().set({ plainFaces: true, darkFaces: faces === 'dark' })
+    }
+
+    toggleDarkFaces() {
+        this.viewPreferences().set({ darkFaces: !this.darkFaces })
     }
 
     toggleColourWash() {

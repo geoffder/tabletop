@@ -27,6 +27,25 @@ test('a pyramid moved onto the last card of a power block wins', async ({ page }
     expect(errors).toEqual([])
 })
 
+test('the cards turn dark and light from the view menu, and stay as left', async ({ page }) => {
+    await openScenario(page, 'Court cards')
+    const menu = page.getByRole('button', { name: 'View options' })
+    const dark = page.locator('.view-menu .list button', { hasText: 'Dark cards' })
+    const stock = (fill: string) => page.locator(`rect[fill="${fill}"]`)
+    await expect(stock('#fffdf7')).not.toHaveCount(0)
+    await expect(stock('#1d2029')).toHaveCount(0)
+    await menu.click()
+    await expect(page.locator('.view-menu .list')).not.toContainText('Minimal faces')
+    await dark.click()
+    await expect(stock('#fffdf7')).toHaveCount(0)
+    await expect(stock('#1d2029')).not.toHaveCount(0)
+    await openScenario(page, 'Court cards')
+    await expect(stock('#1d2029')).not.toHaveCount(0)
+    await menu.click()
+    await dark.click()
+    await expect(stock('#1d2029')).toHaveCount(0)
+})
+
 test.describe('with motion', () => {
     test.use({ reducedMotion: 'no-preference' })
 

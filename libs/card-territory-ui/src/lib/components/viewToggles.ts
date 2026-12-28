@@ -4,6 +4,7 @@ export type ToggleIcon =
     | 'square'
     | 'turn'
     | 'plain'
+    | 'dark'
     | 'wash'
     | 'names'
     | 'index'

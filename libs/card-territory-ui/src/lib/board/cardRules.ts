@@ -6,13 +6,12 @@ import type { DodgeCircle } from './dodgeZones.js'
 import type { Emblem } from './emblems.js'
 import type { PileGroup } from '../model/pileGroups.js'
 
-// A title's own drawing of a card's face, upright and centred on 0,0, `width` by `height`: plain
-// for the minimal faces, dark for their dark kind.
+// A title's own drawing of a card's face, upright and centred on 0,0, `width` by `height`, light
+// or dark.
 export type FaceProps = {
     cardId: number
     width: number
     height: number
-    plain: boolean
     dark: boolean
 }
 
@@ -56,15 +55,15 @@ export type CardRules = {
     backEmblem?: string
     // How the minimal backs are drawn round the emblem, if not plain white or black (BackDesign).
     backDesign?: BackDesign
-    // The title's own faces, in place of the tarot art and the minimal faces.
+    // The title's own faces, light and dark, in place of the tarot art and the minimal faces.
     face?: Component<FaceProps>
     // Where on a face a lone pyramid would hide what matters; the tarot's, if not given. On a
     // title's own face, each circle's centre and radius are in hundredths of the card's shorter
     // side, its centre at 50, 50.
-    dodge?: (cardId: number, plain: boolean) => readonly DodgeCircle[]
+    dodge?: (cardId: number) => readonly DodgeCircle[]
     // Whether a face has a name along its foot for the pyramids to keep clear of; the tarot
     // art's, and a minimal face's on the majors, if not given.
-    named?: (cardId: number, plain: boolean) => boolean
+    named?: (cardId: number) => boolean
     // The groups a pile's cards are laid out in to read; the tarot's majors and suits, if not
     // given.
     pileGroups?: (cardIds: readonly number[]) => PileGroup[]

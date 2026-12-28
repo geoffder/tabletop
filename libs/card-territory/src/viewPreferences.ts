@@ -25,7 +25,8 @@ export const TABLE_VIEW_PREFERENCES = {
     turnedBoard: Type.Boolean(),
     // Plain faces with the powers' icons in place of the art.
     plainFaces: Type.Boolean(),
-    // The plain faces dark, their drawing pale and a pale line round their edge.
+    // The plain faces, or those of a title with its own deck, dark, their drawing pale and a pale
+    // line round their edge.
     darkFaces: Type.Boolean(),
     // The turns since the viewer's own marked on the board in each colour.
     recentTurns: Type.Boolean()

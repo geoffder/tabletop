@@ -8,7 +8,7 @@ import {
     type RocketFlight,
     TEMPO
 } from '@tabletop/card-territory-ui'
-import { SUIT_COLOURS } from '$lib/model/suits.js'
+import { SUIT_INKS } from '$lib/model/suits.js'
 import { exhaust, hatching, hatchling, powerBlock, shooters, volley, wings } from './flavours.js'
 import {
     attackTotal,
@@ -193,7 +193,7 @@ function optionShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
                 centreOf(was),
                 centreOf(now),
                 card(now),
-                SUIT_COLOURS[suitOf(action.aceId)]
+                SUIT_INKS.light[suitOf(action.aceId)].main
             ),
             charges: []
         }

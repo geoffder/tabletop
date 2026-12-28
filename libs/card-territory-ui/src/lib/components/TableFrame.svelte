@@ -82,9 +82,9 @@
     type MenuItem = ViewToggle | 'faces' | 'cornerNumbers' | 'coinSize'
     // What each of a row's kinds is drawn as.
     type PickGlyph = 'light' | 'dark' | 'figures' | 'numerals'
-    // A deck drawn by its title (cardRules.face) has neither the tarot art's names and corner
-    // numbers, the minimal faces' suit colours, nor the powers' coins.
-    const tarotOnly = cardRules.face !== undefined
+    // A deck drawn by its title (cardRules.face) has light and dark cards, and neither minimal
+    // faces, the tarot art's names and corner numbers, nor the powers' coins.
+    const ownDeck = cardRules.face !== undefined
     const viewToggles: MenuItem[] = $derived([
         {
             label: 'Top-down view',
@@ -104,14 +104,21 @@
             pressed: () => session.turnedBoard,
             onToggle: () => session.toggleTurnedBoard()
         },
-        'faces',
+        ownDeck
+            ? {
+                  label: 'Dark cards',
+                  icon: 'dark',
+                  pressed: () => session.darkFaces,
+                  onToggle: () => session.toggleDarkFaces()
+              }
+            : 'faces',
         {
             // On the minimal faces only.
             label: 'Suit colours',
             icon: 'wash',
             pressed: () => session.colourWash,
             onToggle: () => session.toggleColourWash(),
-            hidden: () => tarotOnly || !session.plainFaces
+            hidden: () => ownDeck || !session.plainFaces
         },
         {
             // Minimal faces name only the majors, whatever this says.
@@ -119,10 +126,10 @@
             icon: 'names',
             pressed: () => session.pipNames,
             onToggle: () => session.togglePipNames(),
-            hidden: () => tarotOnly || session.plainFaces
+            hidden: () => ownDeck || session.plainFaces
         },
         'cornerNumbers',
-        ...(tarotOnly ? [] : ['coinSize' as const]),
+        ...(ownDeck ? [] : ['coinSize' as const]),
         {
             label: 'Mark recent turns',
             icon: 'recent',
@@ -427,6 +434,14 @@
             <path d="M5.5 6 Q7.5 2.5 10.5 3.5" stroke-dasharray="1.4 1.3"></path>
             <circle cx="12" cy="5" r="2.6"></circle>
             <circle cx="12" cy="5" r="0.6" fill="currentColor"></circle>
+        {:else if icon === 'dark'}
+            <!-- A card filled in, a pale spot in its middle. -->
+            <path
+                d="M5 1.5 H11 A1.5 1.5 0 0 1 12.5 3 V13 A1.5 1.5 0 0 1 11 14.5 H5 A1.5 1.5 0 0 1 3.5 13 V3 A1.5 1.5 0 0 1 5 1.5 Z M8 5.4 A2.6 2.6 0 1 0 8 10.6 A2.6 2.6 0 1 0 8 5.4 Z"
+                fill="currentColor"
+                fill-rule="evenodd"
+                stroke-width="1"
+            ></path>
         {:else if icon === 'coinSize'}
             <!-- A small coin and a large one. -->
             <circle cx="4.5" cy="10" r="2.6"></circle>
@@ -604,7 +619,7 @@
                                                 ]
                                             )}
                                         {:else if item === 'cornerNumbers'}
-                                            {#if !tarotOnly && !session.plainFaces}
+                                            {#if !ownDeck && !session.plainFaces}
                                                 <!-- Minimal faces always have their numbers in
                                                      the corners. -->
                                                 {@render pickRow(
