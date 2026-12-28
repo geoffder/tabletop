@@ -154,9 +154,12 @@
         box-shadow: var(--ct-card-shadow, 0 3px 4px -1px rgb(0 0 0 / 0.45));
     }
 
+    /* A pale edge parts it from the back it lies over. */
     .down {
         position: relative;
         overflow: hidden;
+        border: 1.5px solid #f3ead6;
+        box-sizing: border-box;
     }
 
     /* A lettered card's outline is drawn with its tab, as one shape (SpaceLetter.svelte). */

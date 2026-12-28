@@ -622,11 +622,6 @@
                     ? `${session.factionLabel(faction.id)}, ${hand.length} cards in hand`
                     : 'Your hand'}
             >
-                {#if session.watching}
-                    <span class="owner watched" style:--swatch={session.swatchOf(faction.color)}
-                        >{session.factionLabel(faction.id)}</span
-                    >
-                {/if}
                 {#if session.myFactions.length > 1}
                     <!-- A tab for each of the viewer's colours, all theirs, so named by colour alone:
                          the other's hand only to look at, marked with an eye. -->
