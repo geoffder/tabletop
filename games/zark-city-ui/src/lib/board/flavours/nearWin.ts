@@ -5,6 +5,7 @@ import {
     type BoardView,
     type CardLayout,
     fx,
+    type Ink,
     plasticColor,
     type PyramidColor,
     screenCentre,
@@ -12,17 +13,16 @@ import {
 } from '@tabletop/card-territory-ui'
 import type { HydratedZarkCityGameState } from '@tabletop/zark-city'
 import { NIGHT } from '$lib/model/badgeInks.js'
-import { rounded } from './outlines.js'
-import { around, type BlockCard } from './won.js'
+import type { BlockCard } from './won.js'
 
 // The marquee that a power block would raise, left standing in the colour of an opponent who holds two
 // of its cards: its bulbs lit round those two and out round the one they want.
 
-const { dot } = fx
+const { dot, polyline } = fx
 
 const RIM = { edge: 14.5, color: 12.5, face: 8.6 }
 const BULB = { glow: 5.6, lit: 3.1, hot: 1.7, out: 2.7 }
-const CORNER = { rim: 7.4, boss: 3.6 }
+const STUD = { rim: 7.4, boss: 3.6 }
 // How many bulbs stand along a card's side, across the screen and down it.
 const ACROSS = 6
 const DOWN = 5
@@ -53,79 +53,106 @@ function nearBlocks(
         )
 }
 
-// The bulbs along the outer sides of a block, each where it stands whichever block draws it.
-function bulbsOf(
-    { cards }: NearBlock,
-    pitch: number,
-    view: BoardView
-): (Point & { lit: boolean })[] {
-    const inBlock = (x: number, y: number) => cards.some(({ cell }) => cell.x === x && cell.y === y)
+// One card's length of a frame between two corners of the board's grid, its bulbs lit or out.
+type Rail = { from: Point; to: Point; across: boolean; lit: boolean; color: PyramidColor }
+
+const OUTWARD = [
+    { x: 0, y: -1 },
+    { x: 0, y: 1 },
+    { x: -1, y: 0 },
+    { x: 1, y: 0 }
+] as const
+
+const spotOf = ({ x, y }: Point) => `${Math.round(x)},${Math.round(y)}`
+
+// The rails of every block, each once however many blocks it bounds, and lit if any of them lights it.
+function railsOf(blocks: readonly NearBlock[], pitch: number, view: BoardView): Rail[] {
     const half = { x: pitch / 2, y: (pitch * view.tilt) / 2 }
-    const along = (count: number) =>
-        Array.from({ length: count }, (_, index) => (2 * index + 1) / count - 1)
-    return cards.flatMap(({ at, cell, held }) =>
-        [
-            { x: 0, y: -1 },
-            { x: 0, y: 1 },
-            { x: -1, y: 0 },
-            { x: 1, y: 0 }
-        ]
-            .filter((out) => !inBlock(cell.x + out.x, cell.y + out.y))
-            .flatMap((out) =>
-                along(out.x === 0 ? ACROSS : DOWN).map((share) => ({
-                    x: at.x + half.x * (out.x === 0 ? share : out.x),
-                    y: at.y + half.y * (out.y === 0 ? share : out.y),
-                    lit: held
-                }))
-            )
-    )
+    const rails = new Map<string, Rail>()
+    for (const { cards, color } of blocks) {
+        const inBlock = (x: number, y: number) =>
+            cards.some(({ cell }) => cell.x === x && cell.y === y)
+        for (const { at, cell, held } of cards) {
+            for (const out of OUTWARD) {
+                if (inBlock(cell.x + out.x, cell.y + out.y)) continue
+                const across = out.x === 0
+                const end = (way: number): Point => ({
+                    x: at.x + half.x * (across ? way : out.x),
+                    y: at.y + half.y * (across ? out.y : way)
+                })
+                const [from, to] = [end(-1), end(1)]
+                const place = `${spotOf(from)} ${spotOf(to)}`
+                const lit = held || (rails.get(place)?.lit ?? false)
+                rails.set(place, { from, to, across, lit, color })
+            }
+        }
+    }
+    return [...rails.values()]
 }
 
-// Every such frame on the board for its viewer, a bulb that two of them share lit if either lights it.
+// Where the rails turn or meet, rather than run straight on.
+function studsOf(rails: readonly Rail[]): (Point & { color: PyramidColor })[] {
+    const ends = new Map<string, { at: Point; rails: Rail[] }>()
+    for (const rail of rails) {
+        for (const at of [rail.from, rail.to]) {
+            const met = ends.get(spotOf(at))
+            if (met) met.rails.push(rail)
+            else ends.set(spotOf(at), { at, rails: [rail] })
+        }
+    }
+    return [...ends.values()].flatMap(({ at, rails }) => {
+        const [first] = rails
+        const straight = rails.length === 2 && rails.every(({ across }) => across === first?.across)
+        return first && !straight ? [{ ...at, color: first.color }] : []
+    })
+}
+
+function bulbsAlong({ from, to, across }: Rail): Point[] {
+    const count = across ? ACROSS : DOWN
+    return Array.from({ length: count }, (_, index) => {
+        const share = (2 * index + 1) / (2 * count)
+        return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share }
+    })
+}
+
+// Every such block on the board for its viewer, their frames joined into one where they touch.
 export function nearWinFrames(
     state: HydratedZarkCityGameState,
     viewer: number | undefined,
     layout: CardLayout,
     view: BoardView
 ): StillInk[] {
-    const { pitch } = layout
-    const blocks = nearBlocks(state, viewer, layout, view)
-    const rims = blocks.flatMap(({ cards, color }): StillInk[] => {
-        const corners = around({ cards, pitch }, view, 0)
-        const line = rounded(corners, 9)
-        const discs = (radius: number) => corners.map(({ x, y }) => dot(x, y, radius)).join('')
-        const body = plasticColor(color, 'body')
-        return [
-            { ink: { stroke: NIGHT.edge, width: RIM.edge }, d: line, opacity: 1 },
-            { ink: { stroke: body, width: RIM.color }, d: line, opacity: 1 },
-            { ink: { stroke: NIGHT.deep, width: RIM.face }, d: line, opacity: 1 },
-            {
-                ink: { fill: body, stroke: NIGHT.edge, width: 1.2 },
-                d: discs(CORNER.rim),
-                opacity: 1
-            },
-            { ink: { fill: NIGHT.deep }, d: discs(CORNER.boss), opacity: 1 }
-        ]
-    })
-    const bulbs = new Map<string, Point & { lit: boolean }>()
-    for (const bulb of blocks.flatMap((block) => bulbsOf(block, pitch, view))) {
-        const spot = `${Math.round(bulb.x)},${Math.round(bulb.y)}`
-        if (bulb.lit || !bulbs.has(spot)) bulbs.set(spot, bulb)
-    }
-    const dots = (lit: boolean, radius: number) =>
-        [...bulbs.values()]
-            .filter((bulb) => bulb.lit === lit)
-            .map(({ x, y }) => dot(x, y, radius))
-            .join('')
+    const rails = railsOf(nearBlocks(state, viewer, layout, view), layout.pitch, view)
+    const studs = studsOf(rails)
+    const colors = [...new Set(rails.map(({ color }) => color))]
+    const lines = (of: readonly Rail[]) => of.map(({ from, to }) => polyline([from, to])).join('')
+    const discs = (of: readonly Point[], radius: number) =>
+        of.map(({ x, y }) => dot(x, y, radius)).join('')
+    const bulbs = (lit: boolean, radius: number) =>
+        discs(rails.filter((rail) => rail.lit === lit).flatMap(bulbsAlong), radius)
+    const drawn = (ink: Ink, d: string): StillInk => ({ ink, d, opacity: 1 })
     return [
-        ...rims,
-        {
-            ink: { fill: '#4d4459', stroke: NIGHT.edge, width: 0.7 },
-            d: dots(false, BULB.out),
-            opacity: 1
-        },
-        { ink: { fill: 'rgba(255, 205, 90, 0.35)' }, d: dots(true, BULB.glow), opacity: 1 },
-        { ink: { fill: '#ffcf4a' }, d: dots(true, BULB.lit), opacity: 1 },
-        { ink: { fill: '#fffdf0' }, d: dots(true, BULB.hot), opacity: 1 }
+        drawn({ stroke: NIGHT.edge, width: RIM.edge }, lines(rails)),
+        ...colors.map((color) =>
+            drawn(
+                { stroke: plasticColor(color, 'body'), width: RIM.color },
+                lines(rails.filter((rail) => rail.color === color))
+            )
+        ),
+        drawn({ stroke: NIGHT.deep, width: RIM.face }, lines(rails)),
+        ...colors.map((color) =>
+            drawn(
+                { fill: plasticColor(color, 'body'), stroke: NIGHT.edge, width: 1.2 },
+                discs(
+                    studs.filter((stud) => stud.color === color),
+                    STUD.rim
+                )
+            )
+        ),
+        drawn({ fill: NIGHT.deep }, discs(studs, STUD.boss)),
+        drawn({ fill: '#4d4459', stroke: NIGHT.edge, width: 0.7 }, bulbs(false, BULB.out)),
+        drawn({ fill: 'rgba(255, 205, 90, 0.35)' }, bulbs(true, BULB.glow)),
+        drawn({ fill: '#ffcf4a' }, bulbs(true, BULB.lit)),
+        drawn({ fill: '#fffdf0' }, bulbs(true, BULB.hot))
     ].filter(({ d }) => d !== '')
 }
