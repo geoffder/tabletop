@@ -10,7 +10,7 @@ import numpy as np
 
 TITLE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TITLE.parent.parent / 'libs/card-territory-ui/scripts'))
-from tiles import PX, layered, mix, noise, save, smooth  # noqa: E402
+from tiles import PX, layered, mix, noise, save, shrunk, smooth  # noqa: E402
 
 IMAGES = TITLE / 'src/lib/images'
 # An even number of rows of suns tall, each row set half a sun along from the last.
@@ -46,4 +46,5 @@ def lacquer():
 
 
 if __name__ == '__main__':
-    save(lacquer(), IMAGES / 'tray-ground.webp')
+    # At 2.5 pixels to each CSS pixel, compressed lightly to keep the gold of the fine lines.
+    save(shrunk(lacquer(), round(WIDE * 2.5)), IMAGES / 'tray-ground.webp', quality=80)

@@ -11,10 +11,12 @@ import numpy as np
 
 TITLE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TITLE.parent.parent / 'libs/card-territory-ui/scripts'))
-from tiles import PX, layered, noise, save, smooth  # noqa: E402
+from tiles import PX, layered, noise, save, shrunk, smooth  # noqa: E402
 
 IMAGES = TITLE / 'src/lib/images'
 WIDE = 384
+# The images' width: 2.5 pixels to each CSS pixel at the largest the wall is drawn (WallTray's 1.08).
+IMAGE = 1036
 COURSE = 17
 ROWS = 8
 # The battlements: eight to a tile, a slab capping each, on a ledge the wall's length.
@@ -136,5 +138,5 @@ def battlements():
 
 
 if __name__ == '__main__':
-    save(courses(), IMAGES / 'wall-courses.webp')
-    save(battlements(), IMAGES / 'wall-battlements.webp')
+    save(shrunk(courses(), IMAGE), IMAGES / 'wall-courses.webp', quality=80)
+    save(shrunk(battlements(), IMAGE), IMAGES / 'wall-battlements.webp', quality=80)

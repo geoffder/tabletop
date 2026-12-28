@@ -43,6 +43,16 @@ def mix(a, b, t):
     return np.asarray(a, float) * (1 - t[..., None]) + np.asarray(b, float) * t[..., None]
 
 
+def shrunk(picture, wide):
+    """A tile drawn at PX made `wide` pixels wide, its edges still meeting as it repeats."""
+    height, width = picture.shape[:2]
+    tall = round(height * wide / width)
+    around = np.pad(picture, ((height, height), (width, width), (0, 0)), mode='wrap')
+    channels = [Image.fromarray(channel.astype(np.float32)) for channel in np.moveaxis(around, 2, 0)]
+    small = [channel.resize((3 * wide, 3 * tall), Image.LANCZOS) for channel in channels]
+    return np.dstack(small)[tall : 2 * tall, wide : 2 * wide]
+
+
 def save(picture, path, quality=72):
     Image.fromarray(np.clip(picture, 0, 255).astype(np.uint8)).save(path, quality=quality, method=6)
     print(path.name, picture.shape[1], 'x', picture.shape[0], path.stat().st_size // 1024, 'KB')
