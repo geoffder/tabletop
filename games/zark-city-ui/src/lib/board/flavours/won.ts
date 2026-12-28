@@ -47,11 +47,7 @@ export function wonIn(
 
 // The way round the three cards together, clockwise from a corner, `grow` out from the gap between
 // them and their neighbours.
-export function around(
-    { cards, pitch }: { cards: readonly BlockCard[]; pitch: number },
-    view: BoardView,
-    grow: number
-): Point[] {
+export function around({ cards, pitch }: Won, view: BoardView, grow: number): Point[] {
     const first = cards[0]
     if (!first) return []
     const has = (x: number, y: number) => cards.some(({ cell }) => cell.x === x && cell.y === y)
