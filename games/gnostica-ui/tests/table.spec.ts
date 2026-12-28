@@ -137,3 +137,20 @@ test('on a short phone the open Star Wheel fits the board, every sign within rea
     await wheel.getByRole('button', { name: 'Libra' }).click()
     await expect(page.locator('.panel')).toContainText('Play or activate a card')
 })
+
+test('a spectator sees the hand in play by its backs', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'networkidle' })
+    const entry = page.getByText('Middle game', { exact: true })
+    await expect(async () => {
+        await page.getByRole('button', { name: 'Scenarios' }).click()
+        await expect(entry).toBeVisible({ timeout: 1000 })
+    }).toPass()
+    await entry.click()
+    await expect(page.getByLabel('Your hand').locator('.hit')).toHaveCount(6)
+    await page.getByRole('button', { name: 'Options', exact: true }).click()
+    await page.getByText('Protected mode').click()
+    await page.getByLabel('Protected view').selectOption('spectator')
+    const hand = page.getByLabel('Alice, 6 cards in hand')
+    await expect(hand.locator('.down')).toHaveCount(6)
+    await expect(hand.locator('.hit')).toHaveCount(0)
+})
