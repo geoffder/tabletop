@@ -27,6 +27,44 @@ test('a pyramid moved onto the last card of a power block wins', async ({ page }
     expect(errors).toEqual([])
 })
 
+test('an attack takes only the cards it needs', async ({ page }) => {
+    await openScenario(page, 'Near a win')
+    const tap = (name: string) =>
+        page.locator(`.fan button.hit[aria-label="${name}"]`).dispatchEvent('click')
+    const panel = page.locator('.panel')
+    await tap('Ace of Hearts')
+    await expect(panel).toContainText('Fly a card you occupy, or attack a small')
+    // The king alone is enough, and the ace goes back; tapped again, it is not taken.
+    await tap('King of Stars')
+    await expect(panel).toHaveText('Attack a pyramid (strength 3)')
+    await tap('Ace of Hearts')
+    await expect(panel).toHaveText('Attack a pyramid (strength 3)')
+    await page.locator('[aria-label="Pyramid 12"]').click({ force: true })
+    await expect(panel).toContainText('Demolish')
+    await expect(panel).toContainText('+1 card for overpowering')
+})
+
+test('the cards to discard go by a tap on the pile, once enough are chosen', async ({ page }) => {
+    // Five cards in hand and three drawn: two over the six that may be kept.
+    await openScenario(page, 'Court cards')
+    const panel = page.locator('.panel')
+    const pile = page.locator('.open-pile')
+    const cards = page.locator('.fan button.hit')
+    // The first press lifts them off the deck, the second draws them.
+    const draw = panel.getByRole('button', { name: 'Draw 3' })
+    await draw.click()
+    await draw.click()
+    await expect(panel).toContainText('Discard 2 cards')
+    await cards.nth(0).dispatchEvent('click')
+    await expect(page.locator('.offering')).toHaveCount(0)
+    await cards.nth(1).dispatchEvent('click')
+    await expect(page.locator('.offering')).toHaveCount(1)
+    await expect(pile).toHaveAccessibleName('Discard them')
+    await pile.click()
+    await expect(panel).not.toContainText('Discard')
+    await expect(pile).toHaveAccessibleName('Look through the discard pile, 2 cards')
+})
+
 test('the cards turn dark and light from the view menu, and stay as left', async ({ page }) => {
     await openScenario(page, 'Court cards')
     const menu = page.getByRole('button', { name: 'View options' })

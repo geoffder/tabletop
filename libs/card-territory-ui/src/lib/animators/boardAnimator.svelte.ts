@@ -24,7 +24,7 @@ import { type Outline, holdOf, leadOf, PowerEffects } from './effects/powerEffec
 import { turningCard } from './cardTurn.js'
 import { coinsStirred, type CardChange, type PieceSlide } from './coinsStirred.js'
 import { paintPyramid } from './paintPyramid.js'
-import { poseOf, setPose } from './svgPose.js'
+import { poseOf, put, setPose } from './svgPose.js'
 import { TEMPO } from './tempo.js'
 import { BoardFit } from '../board/boardFit.js'
 import { ROCKET_TIME, rocketAt, type RocketFlight } from './rocket.js'
@@ -35,7 +35,9 @@ import {
     LAND_TIME,
     MOVE_TIME,
     type Appearance,
+    type Departure,
     type Exchange,
+    type Stance,
     type PowerScene,
     type PowerShow,
     TURN_TIME
@@ -332,6 +334,7 @@ export class BoardAnimator {
         if (power?.exchange && swapped) {
             this.exchanging = new Set([power.exchange.pieceId, swapped.pyramid.id])
         }
+        if (power?.leaves) this.exchanging = new Set([power.leaves.pieceId])
         const hops = this.planHops(before, after, stop?.pyramid.id)
         for (const pieceId of hops.keys()) this.airborne.add(pieceId)
         if (power?.rocket) {
@@ -445,7 +448,9 @@ export class BoardAnimator {
             if (replaced.has(leaving.pyramid.id)) continue
             const node = this.leavingPieceNodes.get(leaving.pyramid.id)
             if (!node) continue
-            if (leaving.pyramid.id === shattered) {
+            if (leaving.pyramid.id === power?.leaves?.pieceId) {
+                this.leaveAs(timeline, node, power.leaves)
+            } else if (leaving.pyramid.id === shattered) {
                 // Broken by the blow: its shards take its place as the blade lands.
                 this.touched.push(node)
                 timeline.set(node, { opacity: 0 }, 0)
@@ -1565,13 +1570,8 @@ export class BoardAnimator {
         const draw = (t: number) => {
             const { along, gone: old, placed: now } = pose(t)
             const left = 1 - along
-            setPose(node, { x: dx * left, y: dy * left - now.up, scale: now.scale })
-            node.style.opacity = String(now.opacity)
-            node.style.setProperty('--pips', String(now.pips ?? 1))
-            if (!goneNode) return
-            setPose(goneNode, { x: -dx * along, y: -dy * along - old.up, scale: old.scale })
-            goneNode.style.opacity = String(old.opacity)
-            goneNode.style.setProperty('--pips', String(old.pips ?? 1))
+            this.stand(node, now, dx * left, dy * left)
+            if (goneNode) this.stand(goneNode, old, -dx * along, -dy * along)
         }
         draw(0)
         const clock = { t: 0 }
@@ -1580,6 +1580,32 @@ export class BoardAnimator {
             { t: length, duration: length, ease: 'none', onUpdate: () => draw(clock.t) },
             0
         )
+    }
+
+    // A pyramid leaving the board as a flavour has it.
+    private leaveAs(timeline: gsap.core.Timeline, node: SVGGElement, { length, pose }: Departure) {
+        this.touched.push(node)
+        const draw = (t: number) => this.stand(node, pose(t), 0, 0)
+        draw(0)
+        const clock = { t: 0 }
+        timeline.to(
+            clock,
+            { t: length, duration: length, ease: 'none', onUpdate: () => draw(clock.t) },
+            0
+        )
+    }
+
+    // Stands a pyramid as a flavour has it, `x` and `y` from its place.
+    private stand(node: SVGGElement, stance: Stance, x: number, y: number) {
+        const { across = 0, up, scale, opacity, pips = 1, clip, shadow } = stance
+        setPose(node, { x: x + across, y: y - up, scale })
+        node.style.opacity = String(opacity)
+        node.style.setProperty('--pips', String(pips))
+        if (clip !== undefined) clipTo(node, clip)
+        if (shadow === undefined) return
+        const down = up / (this.session.layout.pieceScale * scale)
+        const cast = shadowOf(node)
+        if (cast) put(cast, 'transform', `translate(0 ${down}) scale(${shadow})`)
     }
 
     private liftOut(timeline: gsap.core.Timeline, node: SVGGElement, time: number) {
@@ -1646,6 +1672,7 @@ export class BoardAnimator {
             const shadow = shadowOf(node)
             shadow?.removeAttribute('transform')
             shadow?.removeAttribute('opacity')
+            unclip(node)
         }
         this.touched = []
         this.turning.clear()
@@ -1669,6 +1696,31 @@ export class BoardAnimator {
 // A pyramid's own shadow, where it is drawn as shapes.
 function shadowOf(node: SVGGElement): SVGPolygonElement | null {
     return node.querySelector<SVGPolygonElement>('g.pyramid > polygon.shadow')
+}
+
+// Shows only the part of a pyramid inside `d`, in its own units; its shadow is left whole.
+let clips = 0
+function clipTo(node: SVGGElement, d: string) {
+    const drawn = node.querySelector<SVGGElement>('g.pyramid > g.slots')
+    if (!drawn) return
+    let way = node.querySelector<SVGPathElement>(':scope > clipPath > path')
+    if (!way) {
+        const clip = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath')
+        clip.id = `stance-${++clips}`
+        way = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        way.setAttribute('clip-rule', 'evenodd')
+        clip.append(way)
+        node.append(clip)
+        drawn.setAttribute('clip-path', `url(#${clip.id})`)
+    }
+    put(way, 'd', d)
+}
+
+function unclip(node: SVGGElement) {
+    const clip = node.querySelector(':scope > clipPath')
+    if (!clip) return
+    clip.remove()
+    node.querySelector('g.pyramid > g.slots')?.removeAttribute('clip-path')
 }
 
 function spaceKeyOf(space: { x: number; y: number }): string {

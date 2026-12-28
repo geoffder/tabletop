@@ -3,7 +3,7 @@ import { Facing, type PyramidSize, type Space } from '@tabletop/card-territory'
 import { cardFootprint, type CardLayout, liesAcross, planCentre, tableFacing } from './geometry.js'
 import { poseOfFacing } from './poses.js'
 import { PYRAMID_BASE, shipFootprint, type PyramidColor, type PyramidPose } from './pyramid.js'
-import { type Footprint, type KeepOff, slotOffsetsNear } from './slots.js'
+import { type Footprint, GROWN, hiddenMost, type KeepOff, slotOffsetsNear } from './slots.js'
 import { onTable, type BoardView } from './view.js'
 
 // A pyramid as the board knows it: oriented, or always upright where a title's pyramids never
@@ -74,9 +74,9 @@ export function footprintOf(
 export class LayoutMemory {
     // By what a space was laid out from (its setting's hash), its offsets.
     private readonly bySetting = new Map<string, Point[]>()
-    // By space and the card's shape, the setting it was last laid out from and where each of its
-    // pyramids stood.
-    private readonly lastOn = new Map<string, { setting: string; at: Map<number, Point> }>()
+    // By space and the card's shape, the setting it was last laid out from, and where each of its
+    // pyramids stood and the room it took.
+    private readonly lastOn = new Map<string, { setting: string; at: Map<number, Stood> }>()
 
     offsets(
         space: string,
@@ -99,32 +99,72 @@ export class LayoutMemory {
         const on = `${space}|${card.across}|${card.deep}`
         const known = this.bySetting.get(setting)
         if (known) {
-            if (learn) this.learned(on, setting, ids, known)
+            if (learn) this.learned(on, setting, ids, pieces, known)
             return known
         }
         const last = this.lastOn.get(on)?.at
         // A pyramid new to the space in place of one gone from it, as one grown, shrunk or
         // replaced is, starts where that one stood.
         const gone = last ? [...last.keys()].filter((id) => !ids.includes(id)) : []
+        const come = last ? ids.filter((id) => !last.has(id)) : []
+        // As many come as gone: each is one grown, shrunk or replaced where it stood.
+        const replacing = come.length > 0 && come.length === gone.length
         const previous = ids.map((id) => {
             const stood = last?.get(id)
             if (stood) return stood
             const replaced = gone.shift()
             return replaced === undefined ? undefined : last?.get(replaced)
         })
-        const offsets = slotOffsetsNear(card, pieces, keepOff, previous)
+        const offsets =
+            (replacing ? stayPut(pieces, keepOff, previous) : undefined) ??
+            slotOffsetsNear(
+                card,
+                pieces,
+                keepOff,
+                previous.map((stood) => stood?.at),
+                replacing ? GROWN : undefined
+            )
         if (learn) {
             if (this.bySetting.size >= MOST_KEPT) this.bySetting.clear()
             this.bySetting.set(setting, offsets)
-            this.learned(on, setting, ids, offsets)
+            this.learned(on, setting, ids, pieces, offsets)
         }
         return offsets
     }
 
-    private learned(on: string, setting: string, ids: readonly number[], offsets: Point[]) {
-        this.lastOn.set(on, { setting, at: byPiece(ids, offsets) })
+    private learned(
+        on: string,
+        setting: string,
+        ids: readonly number[],
+        pieces: readonly Footprint[],
+        offsets: readonly Point[]
+    ) {
+        const stood = ids.map((id, index): [number, Stood] => [
+            id,
+            { at: offsets[index] ?? { x: 0, y: 0 }, room: pieces[index] ?? { across: 0, deep: 0 } }
+        ])
+        this.lastOn.set(on, { setting, at: new Map(stood) })
     }
 }
+type Stood = { at: Point; room: Footprint }
+
+// A card's pyramids where they stood, when each still fits there: one shrunk, or replaced by one no
+// larger, needs no other place, so nothing moves, unless one before it would now hide most of it.
+function stayPut(
+    pieces: readonly Footprint[],
+    keepOff: KeepOff,
+    previous: readonly (Stood | undefined)[]
+): Point[] | undefined {
+    const offsets = pieces.flatMap(({ across, deep }, index) => {
+        const stood = previous[index]
+        const fits = stood && across <= stood.room.across + 0.01 && deep <= stood.room.deep + 0.01
+        return fits ? [stood.at] : []
+    })
+    if (offsets.length < pieces.length) return undefined
+    return hiddenMost(pieces, keepOff, offsets) > MOST_HIDDEN ? undefined : offsets
+}
+// How much of a pyramid another may hide before it is worth moving.
+const MOST_HIDDEN = 0.4
 // Layouts kept: enough for a long game's worth of positions.
 const MOST_KEPT = 4000
 
@@ -140,10 +180,6 @@ function hashOf(text: string): string {
     h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
-}
-
-function byPiece(ids: readonly number[], offsets: readonly Point[]): Map<number, Point> {
-    return new Map(ids.map((id, index) => [id, offsets[index] ?? { x: 0, y: 0 }]))
 }
 
 // Whether a board's layouts are kept by `memory`, or only read.

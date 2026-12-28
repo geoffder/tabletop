@@ -568,6 +568,20 @@
             css: (up: number) => `transform: ${liftPose(from, up)}`
         }
     }
+    // Whether a tap on the discard pile does something in the turn, rather than look through it.
+    const pileOffers = $derived(
+        offering || takeBacks.length > 0 || session.discardLabel !== undefined
+    )
+    const pileLabel = $derived(
+        session.discardLabel ??
+            (pileOffers
+                ? 'Choose a card from the discard pile'
+                : `Look through the discard pile, ${discard.length} cards`)
+    )
+    function tapPile() {
+        if (session.discardLabel === undefined) takeOpen = !takeOpen && takeBacks.length > 0
+        else session.discardChosen()
+    }
     // A back's frame laps it only enough to leave nothing showing between them (CardRing).
     const BACK_COVER = 0.002
     const deckLabel = $derived.by(() => {
@@ -870,7 +884,7 @@
                 {/each}
                 <span class="count" aria-hidden="true">{game.deck.remaining}</span>
             </div>
-            <div class="pile discard-pile" class:offering={offering || takeBacks.length > 0}>
+            <div class="pile discard-pile" class:offering={pileOffers}>
                 <div class="empty-pile" {@attach session.cardFlights.discardPile}></div>
                 {#each pileTop as cardId (cardId)}
                     <div class="top" {@attach session.handMotion.card(cardId, 'pile')}>
@@ -887,20 +901,18 @@
                     type="button"
                     id={discardOpener}
                     class="open-pile"
-                    disabled={viewed.length === 0}
+                    disabled={viewed.length === 0 && session.discardLabel === undefined}
                     aria-expanded={takeBacks.length > 0 ? takeOpen : undefined}
-                    onclick={() => (takeOpen = !takeOpen && takeBacks.length > 0)}
-                    aria-label={offering || takeBacks.length > 0
-                        ? 'Choose a card from the discard pile'
-                        : `Look through the discard pile, ${discard.length} cards`}
-                    >{#if offering || takeBacks.length > 0}<CardRing />{/if}</button
+                    onclick={tapPile}
+                    aria-label={pileLabel}
+                    >{#if pileOffers}<CardRing />{/if}</button
                 >
                 <span class="count">{discard.length}</span>
             </div>
             {#if takeOpen}{@render takeBack()}{/if}
         </div>
     </div>
-    {#if viewed.length > 0 && takeBacks.length === 0}
+    {#if viewed.length > 0 && takeBacks.length === 0 && session.discardLabel === undefined}
         <Popover
             bind:isOpen={viewOpen}
             triggeredBy="#{discardOpener}"

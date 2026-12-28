@@ -269,7 +269,8 @@
         }
         // The view lays the board out from its top, so the height left over where the width limits
         // the fit lies below, for the hand's cards to rise into, and the wasteland above only
-        // peeks in; but for what brings a card out from under the view menu's button.
+        // peeks in; but for what brings a card out from under the view menu's button, and the
+        // title's flavours into view over the top row.
         const width = reach.right - reach.left + 2 * MARGIN
         const height = reach.bottom - reach.top + 2 * MARGIN
         if (viewSize && viewSize.width > 0 && viewSize.height > 0) {
@@ -287,6 +288,7 @@
             ].filter((box) => reach.right + MARGIN + inset - box.right < CONTROLS.width / scale)
             const covered = Math.max(
                 0,
+                session.headroom - (fitted.top - reach.top + MARGIN),
                 ...under.map((box) => CONTROLS.height / scale - (box.top - reach.top + MARGIN))
             )
             // Where the height left over is not enough, the wasteland peeking in below gives way

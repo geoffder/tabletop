@@ -54,12 +54,14 @@ import {
     Move,
     paysFor,
     PlaceStarter,
+    type Pyramid,
     Spawn,
     STOCK,
     type ZarkCityPreferences,
     ZarkCityPreferenceDefinition,
     type ZarkCityProjectedState
 } from '@tabletop/zark-city'
+import { type AttackOffer, attackOffer, pickedWith } from '$lib/model/attackPicks.js'
 import { powerShowOf } from '$lib/board/powerShow.js'
 import { marqueeAtRest } from '$lib/board/flavours/marquee.js'
 import { wonIn } from '$lib/board/flavours/won.js'
@@ -179,9 +181,22 @@ export class ZarkCityGameSession extends CardTableSession<
         if (this.canDiscard) return this.picks.length < this.excess
         if (!this.canOption && !this.canHatch) return false
         const [first] = this.picks
-        if (first === undefined) return isNumberCard(cardId) || attackPoints(cardId) > 0
-        if (isNumberCard(first)) return false
-        return attackPoints(cardId) > 0 && !isNumberCard(cardId)
+        if (first === undefined && (isNumberCard(cardId) || (isAce(cardId) && this.canFly))) {
+            return true
+        }
+        if (first !== undefined && isNumberCard(first)) return false
+        if (isNumberCard(cardId) || attackPoints(cardId) === 0) return false
+        return this.pickedWith(cardId) !== undefined
+    }
+
+    // The cards an attack would spend with another picked, unless it would not be needed.
+    private pickedWith(cardId: number): number[] | undefined {
+        return pickedWith(
+            this.picks,
+            cardId,
+            this.myFaction?.knownHand() ?? [],
+            this.inReach.map(({ id }) => STOCK.sizeOf(id))
+        )
     }
 
     tapHandCard(cardId: number) {
@@ -196,7 +211,9 @@ export class ZarkCityGameSession extends CardTableSession<
             ? this.picks.filter((pick) => pick !== cardId)
             : this.canBid || (isNumberCard(cardId) && !this.canDiscard)
               ? [cardId]
-              : [...this.picks, cardId]
+              : this.canDiscard
+                ? [...this.picks, cardId]
+                : (this.pickedWith(cardId) ?? [cardId])
         this.selection.set(pushStagedSelectionValue({}, ChoiceOrder, 'cards', picks))
     }
 
@@ -206,6 +223,27 @@ export class ZarkCityGameSession extends CardTableSession<
     }
 
     // ---- Spaces and pieces marked ----
+
+    // Where a card of the board may fly: beside another, leaving none cut off.
+    private landingsFrom(from: Space): Space[] {
+        const board = this.gameState.board
+        return board.wastelands().filter((space) => {
+            if (!board.hasTerritoryNextTo(space, from)) return false
+            const after = board.territories.map((t) => (sameSpace(t, from) ? space : t))
+            return isConnected(after, true)
+        })
+    }
+
+    // The player's cards an ace may fly.
+    private flyable: readonly Space[] = $derived.by(() => {
+        const faction = this.myFaction
+        const board = this.gameState.board
+        if (!faction || !this.canOption) return []
+        return board.territories.filter(
+            (t) => board.occupies(faction.id, t) && this.landingsFrom(t).length > 0
+        )
+    })
+    canFly: boolean = $derived(this.flyable.length > 0)
 
     // Where a card may be laid: a starting card or a hatch beside any card, a build beside one
     // the player occupies, a flown card beside another.
@@ -222,12 +260,7 @@ export class ZarkCityGameSession extends CardTableSession<
             return new Set(spaces.map(spaceKey))
         }
         if (this.pickedFor === 'fly' && this.flyFromKey) {
-            const from = parseKey(this.flyFromKey)
-            const spaces = board.wastelands().filter((space) => {
-                if (!board.hasTerritoryNextTo(space, from)) return false
-                const after = board.territories.map((t) => (sameSpace(t, from) ? space : t))
-                return isConnected(after, true)
-            })
+            const spaces = this.landingsFrom(parseKey(this.flyFromKey))
             return new Set(spaces.map(spaceKey))
         }
         return new Set()
@@ -239,9 +272,7 @@ export class ZarkCityGameSession extends CardTableSession<
         const board = this.gameState.board
         if (!faction) return new Set()
         if (this.pickedFor === 'fly' && !this.flyFromKey) {
-            return new Set(
-                board.territories.filter((t) => board.occupies(faction.id, t)).map(spaceKey)
-            )
+            return new Set(this.flyable.map(spaceKey))
         }
         const piece =
             this.selectedPiece === undefined ? undefined : board.pyramid(this.selectedPiece)
@@ -257,22 +288,36 @@ export class ZarkCityGameSession extends CardTableSession<
 
     selectedSpace: string | undefined = $derived(this.flyFromKey)
 
-    // Another colour's pyramids in reach, on or beside a card the player occupies, that the
-    // cards picked pay for: an ace alone pays for a small.
-    private attackTargets: ReadonlySet<number> = $derived.by(() => {
+    // Another colour's pyramids in reach of an attack, on or beside a card the player occupies.
+    private inReach: readonly Pyramid[] = $derived.by(() => {
         const faction = this.myFaction
         const board = this.gameState.board
+        if (!faction || !this.canOption) return []
+        return board.pyramids
+            .filter((piece) => STOCK.factionOf(piece.id) !== faction.id)
+            .filter((piece) =>
+                [spaceOf(piece), ...neighbours(piece)].some(
+                    (space) => board.territoryAt(space) && board.occupies(faction.id, space)
+                )
+            )
+    })
+
+    // What the cards picked can attack, and what they want for it.
+    attackOffer: AttackOffer = $derived(
+        attackOffer(
+            this.picks,
+            this.myFaction?.knownHand() ?? [],
+            this.inReach.map(({ id }) => STOCK.sizeOf(id))
+        )
+    )
+
+    // Those in reach that the cards picked pay for: an ace alone pays for a small.
+    private attackTargets: ReadonlySet<number> = $derived.by(() => {
         const attacking =
             this.pickedFor === 'attack' || (this.pickedFor === 'fly' && !this.flyFromKey)
-        if (!faction || !this.canOption || !attacking) return new Set()
+        if (!attacking) return new Set()
         return new Set(
-            board.pyramids
-                .filter((piece) => STOCK.factionOf(piece.id) !== faction.id)
-                .filter((piece) =>
-                    [spaceOf(piece), ...neighbours(piece)].some(
-                        (space) => board.territoryAt(space) && board.occupies(faction.id, space)
-                    )
-                )
+            this.inReach
                 .filter((piece) => paysFor(this.picks, STOCK.sizeOf(piece.id)))
                 .map((piece) => piece.id)
         )
@@ -455,9 +500,15 @@ export class ZarkCityGameSession extends CardTableSession<
         }
     }
 
-    discard() {
+    readyToDiscard: boolean = $derived(
+        this.canDiscard && this.choosing && this.picks.length === this.excess
+    )
+    override get discardLabel(): string | undefined {
+        return this.readyToDiscard ? 'Discard them' : undefined
+    }
+    override discardChosen() {
         const faction = this.myFaction
-        if (faction && this.picks.length === this.excess) {
+        if (faction && this.readyToDiscard) {
             this.act(
                 this.createPlayerAction(Discard, { factionId: faction.id, cardIds: this.picks })
             )
@@ -489,6 +540,9 @@ export class ZarkCityGameSession extends CardTableSession<
         const won = wonIn(this.gameState, this.layout, this.view)
         return won && marqueeAtRest(won, this.view)
     })
+
+    // The city and the crane go up behind a card (board/flavours).
+    override readonly headroom = 68
 
     override get wonFrame(): readonly StillInk[] | undefined {
         return this.winningFrame

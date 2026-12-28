@@ -16,9 +16,9 @@ type Building = { x: number; w: number; h: number; roof: 'flat' | 'spire' | 'gab
 // card's width, those of the back row first.
 const BACK: readonly Building[] = [
     { x: -0.4, w: 0.15, h: 37.72, roof: 'step' },
-    { x: -0.19, w: 0.14, h: 54.12, roof: 'spire' },
-    { x: 0.07, w: 0.17, h: 47.56, roof: 'flat' },
-    { x: 0.32, w: 0.14, h: 59.04, roof: 'step' }
+    { x: -0.19, w: 0.14, h: 47, roof: 'spire' },
+    { x: 0.07, w: 0.17, h: 45, roof: 'flat' },
+    { x: 0.32, w: 0.14, h: 53, roof: 'step' }
 ]
 const FRONT: readonly Building[] = [
     { x: -0.3, w: 0.16, h: 27.88, roof: 'gable' },
@@ -139,7 +139,7 @@ function scattered({ at, side, cardId }: Laid): DrawnEffect {
                 const out = (34 + 14 * (index % 3)) * easeOut(Math.min(1, u * 1.35))
                 const place = {
                     x: from.x + (away.x / far) * out,
-                    y: from.y + (away.y / far) * out - 22 * swell(u)
+                    y: from.y + (away.y / far) * out * view.tilt - 15 * swell(u)
                 }
                 const size =
                     (22 + 5 * (index % 3)) *

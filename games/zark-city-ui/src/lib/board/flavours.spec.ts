@@ -10,7 +10,10 @@ import {
 } from '@tabletop/card-territory-ui'
 import { Color } from '@tabletop/common'
 import * as flavours from './flavours.js'
+import type { Body } from './flavours/body.js'
 import { built } from './flavours/building.js'
+import { wrecked } from './flavours/crane.js'
+import { flagged } from './flavours/flag.js'
 import { lifted } from './flavours/lift.js'
 import { marquee, marqueeAtRest } from './flavours/marquee.js'
 import { around, type Won } from './flavours/won.js'
@@ -62,7 +65,33 @@ const lift = (size: PyramidSize) =>
         rise: TILTED.rise
     })
 
+const bodyOf = (pieceId: number, size: PyramidSize): Body => ({
+    pieceId,
+    at,
+    size,
+    color: Color.Yellow,
+    yaw: 0.4,
+    scale: 1,
+    reach: 25,
+    card: at,
+    side: 120
+})
+
 const DRAWN: Record<string, DrawnEffect> = {
+    'demolished from the left': wrecked(bodyOf(1, PyramidSize.Large), { x: -90, y: 0 }, TILTED)
+        .effect,
+    'demolished from the right': wrecked(bodyOf(1, PyramidSize.Small), { x: 90, y: 0 }, TILTED)
+        .effect,
+    'converted to a small': flagged(
+        bodyOf(1, PyramidSize.Large),
+        bodyOf(2, PyramidSize.Small),
+        TILTED
+    ).effect,
+    'converted to its own size': flagged(
+        bodyOf(1, PyramidSize.Medium),
+        bodyOf(2, PyramidSize.Medium),
+        TILTED
+    ).effect,
     built: built({ at, side: 120, cardId: 21 }),
     'lifted to a medium': lift(PyramidSize.Medium).effect,
     'lifted to a large': lift(PyramidSize.Large).effect,
@@ -151,26 +180,43 @@ describe('the marquee', () => {
     })
 })
 
-describe("an attack's blades", () => {
-    const shooter = (x: number, size: number, near = false) => ({ at: { x, y: 0 }, near, size })
-    const target = { x: 100, y: 0 }
+describe('a pyramid demolished', () => {
+    it('stands until the ball reaches it, then is gone', () => {
+        const { length, pose } = wrecked(bodyOf(1, PyramidSize.Large), at, TILTED).leaves
+        expect(pose(length * 0.9).opacity).toBe(1)
+        expect(pose(length).opacity).toBe(0)
+    })
+})
 
-    it('fly first from the clearest shot, then the same card, then the largest pyramid', () => {
-        const behind = shooter(-100, 3)
-        const small = shooter(200, 1)
-        const large = shooter(210, 3)
-        const near = shooter(130, 1, true)
-        const all = [behind, small, large, near]
-        const ranked = flavours.shooters(all, [{ x: 0, y: 0 }], target)
-        expect(ranked).toEqual([near, large, small, behind])
+describe('a pyramid converted', () => {
+    const convert = (was: PyramidSize, now: PyramidSize) =>
+        flagged(bodyOf(1, was), { ...bodyOf(2, now), color: Color.Red }, TILTED).exchange
+
+    it('starts as the old one and ends as the new one, standing on the card', () => {
+        for (const [was, now] of [
+            [PyramidSize.Large, PyramidSize.Large],
+            [PyramidSize.Large, PyramidSize.Medium],
+            [PyramidSize.Large, PyramidSize.Small],
+            [PyramidSize.Medium, PyramidSize.Small]
+        ] as const) {
+            const { length, pose } = convert(was, now)
+            expect(pose(0).gone).toMatchObject({ opacity: 1, up: -0 })
+            expect(pose(0).placed.clip).toBe('')
+            const end = pose(length)
+            expect(end.gone.opacity).toBe(0)
+            expect(end.placed.up).toBeCloseTo(0)
+            expect(end.placed.shadow).toBeCloseTo(1)
+            expect(end.along).toBeCloseTo(1)
+        }
     })
 
-    it('are dealt round the pyramids in turn, side by side from the same one', () => {
-        const from = [
-            { x: 0, y: 0 },
-            { x: 200, y: 0 }
-        ]
-        expect(flavours.volley(from, target, 3)).toEqual([from[0], from[1], { x: 0, y: 9 }])
-        expect(flavours.volley([], target, 3)).toEqual([])
+    it('comes down only once it is all taken, a storey at a time', () => {
+        const { length, pose } = convert(PyramidSize.Large, PyramidSize.Small)
+        const heights = Array.from({ length: 200 }, (_, step) => {
+            return pose((step / 199) * length).placed.up
+        })
+        expect(heights.every((up, index) => up <= (heights[index - 1] ?? up) + 1e-9)).toBe(true)
+        const taller = PYRAMID_HEIGHT[PyramidSize.Large] - PYRAMID_HEIGHT[PyramidSize.Small]
+        expect(heights[0]).toBeCloseTo(taller * TILTED.rise)
     })
 })

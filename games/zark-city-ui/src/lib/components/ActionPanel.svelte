@@ -21,6 +21,36 @@
     const overpowering = $derived(
         session.victim === undefined ? 0 : attackTotal(session.picks) - STOCK.sizeOf(session.victim)
     )
+    const offer = $derived(session.attackOffer)
+    // What the cards picked can attack: any pyramid in reach, or the sizes that need them all.
+    const attackable = $derived(
+        offer.all ? 'a pyramid' : `a ${offer.sizes.map((size) => sizeName(size)).join(' or ')}`
+    )
+    const attackLine = $derived.by(() => {
+        const { strength, sizes, more, needs } = offer
+        if (sizes.length === 0)
+            return `Add ${more ?? 'face cards'} to attack (strength ${strength} of ${needs})`
+        return `Attack ${attackable} (strength ${strength})${more ? `, or add ${more}` : ''}`
+    })
+    // What there is to do besides drawing, with nothing picked.
+    const idleLine = $derived.by(() => {
+        const playable = session.tappableHand.size > 0
+        if (session.canHatch) return playable ? 'Build anywhere to hatch a small, or' : ''
+        return playable ? 'Play a card, use a pyramid, or' : 'Use a pyramid, or'
+    })
+    // What an ace can do.
+    const aceUses = $derived([
+        ...(session.canFly ? ['fly a card you occupy'] : []),
+        ...(offer.sizes.length > 0 ? [`attack ${attackable}`] : []),
+        ...(offer.more
+            ? [`add ${offer.more} ${offer.sizes.length > 0 ? 'for strength' : 'to attack'}`]
+            : [])
+    ])
+    const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
+    const either = (words: readonly string[]) =>
+        words.length > 2
+            ? `${words.slice(0, -1).join(', ')}, or ${words.at(-1)}`
+            : words.join(', or ')
     const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 </script>
 
@@ -54,9 +84,9 @@
         <span
             >{@render button(
                 'Discard',
-                () => session.discard(),
+                () => session.discardChosen(),
                 false,
-                session.picks.length !== session.excess
+                !session.readyToDiscard
             )}
             {plural(session.excess, 'card')} down to six.</span
         >
@@ -80,11 +110,11 @@
     {:else if session.pickedFor === 'fly'}
         <span
             >{session.selectedSpace === undefined
-                ? 'Fly a card you occupy, attack a small, or add face cards for strength'
+                ? capital(either(aceUses))
                 : 'Fly it beside another card'}</span
         >
     {:else if session.pickedFor === 'attack'}
-        <span>Attack a pyramid (strength {attackTotal(session.picks)}), or add face cards</span>
+        <span>{attackLine}</span>
     {:else if session.selectedPiece !== undefined}
         {@const grow = session.canGrowSelected}
         {@const spawn = session.canSpawnSelected}
@@ -100,9 +130,7 @@
         >
     {:else}
         <span
-            >{session.canHatch
-                ? 'Build anywhere to hatch a small, or'
-                : 'Play a card, use a pyramid, or'}
+            >{idleLine}
             <button
                 type="button"
                 class="inline"

@@ -220,6 +220,15 @@ export abstract class CardTableSession<
     flatBoard: boolean = $derived(this.viewPreferences().values.flatBoard)
     squareCards: boolean = $derived(this.viewPreferences().values.squareCards)
     turnedBoard: boolean = $derived(this.viewPreferences().values.turnedBoard)
+    // What a tap on the discard pile does while the cards chosen are ready to go there; without it,
+    // the tap looks through the pile.
+    get discardLabel(): string | undefined {
+        return undefined
+    }
+    discardChosen() {}
+    // How far over the top row of cards a title's flavours reach, in the board's units, for the board
+    // to keep in view where it can be no smaller for it.
+    readonly headroom: number = 0
     // A title with faces of its own (cardRules.face) has no minimal ones, only their light and dark.
     plainFaces: boolean = $derived(
         cardRules.face === undefined && this.viewPreferences().values.plainFaces

@@ -87,16 +87,19 @@ export function slotOffsetsNear(
     card: Footprint,
     pieces: readonly Footprint[],
     keepOff: KeepOff,
-    previous: readonly (Point | undefined)[]
+    previous: readonly (Point | undefined)[],
+    moving: Moving = SHUFFLED
 ): Point[] {
     const fresh = slotOffsets(card, pieces, keepOff)
-    if (pieces.length < 2 || previous.every((at) => at === undefined)) return fresh
+    const settled = pieces.length < 2 && moving === SHUFFLED
+    if (settled || previous.every((at) => at === undefined)) return fresh
     const key = JSON.stringify([
         card.across,
         card.deep,
         pieces.map((piece) => [piece.across, piece.deep]),
         keepOff,
-        previous
+        previous,
+        moving
     ])
     const known = workedNear.get(key)
     if (known) return known
@@ -106,14 +109,14 @@ export function slotOffsetsNear(
     const seen = pieces.map((piece, index) => seenOf(piece, rises[index] ?? 0, tips[index]))
     const cost = (offsets: readonly Point[]) => costOf(whole, seen, offsets, clear, spare)
     const start = pieces.map((_, index) => previous[index] ?? fresh[index] ?? ORIGIN)
-    const moving = (offsets: readonly Point[]) =>
+    const moved = (offsets: readonly Point[]) =>
         pieces.reduce((sum, piece, index) => {
             const at = offsets[index] ?? ORIGIN
             const from = start[index] ?? ORIGIN
-            const far = Math.max(0, Math.hypot(at.x - from.x, at.y - from.y) - FREE)
+            const far = Math.max(0, Math.hypot(at.x - from.x, at.y - from.y) - moving.free)
             return sum + far * Math.max(piece.across, piece.deep)
         }, 0)
-    const weighed = (offsets: readonly Point[]) => cost(offsets) + STAY * moving(offsets)
+    const weighed = (offsets: readonly Point[]) => cost(offsets) + moving.stay * moved(offsets)
     const stayed = refine(whole, { offsets: start, cost: weighed(start) }, weighed)
     const relaid = refine(whole, { offsets: [...fresh], cost: weighed(fresh) }, weighed)
     const offsets = (stayed.cost <= relaid.cost ? stayed : relaid).offsets
@@ -121,11 +124,51 @@ export function slotOffsetsNear(
     return offsets
 }
 const workedNear = new Map<string, Point[]>()
-// What moving a pyramid costs against crowding: its size times how far it goes past FREE, so a
-// pyramid may still be nudged to make room, but moving one across its card takes a layout that
-// much better.
-const STAY = 0.02
-const FREE = 20
+
+// How much of the most hidden pyramid the ones standing before it cover, as a share of it as seen.
+export function hiddenMost(
+    pieces: readonly Footprint[],
+    { rises = [], tips = [] }: KeepOff,
+    offsets: readonly Point[]
+): number {
+    const seen = pieces.map((piece, index) => {
+        const at = offsets[index] ?? ORIGIN
+        const { across, deep, rise, taper } = seenOf(piece, rises[index] ?? 0, tips[index])
+        const near = at.y - deep / 2
+        const far = at.y + deep / 2 + rise * Math.max(across, deep)
+        return { at, near, far, taper, reach: across / 2 + taper * near }
+    })
+    const over = (a: (typeof seen)[number], b: (typeof seen)[number]) =>
+        spanOverlap(
+            a.at.x,
+            a.reach,
+            a.taper,
+            a.near,
+            a.far,
+            b.at.x,
+            b.reach,
+            b.taper,
+            b.near,
+            b.far
+        )
+    return Math.max(
+        0,
+        ...seen.map((piece) =>
+            seen
+                .filter((other) => other !== piece && other.at.y < piece.at.y)
+                .reduce((sum, other) => sum + over(piece, other) / (over(piece, piece) || 1), 0)
+        )
+    )
+}
+// What moving a pyramid costs against crowding: its size times `stay` for how far it goes past
+// `free`.
+export type Moving = { free: number; stay: number }
+// As pyramids come and go, one may be nudged to make room, but moving one across its card takes a
+// layout that much better.
+const SHUFFLED: Moving = { free: 20, stay: 0.02 }
+// As one grows where it stands, none moves but as far as it must to stay on the card and clear of
+// the others and the coins: standing a little closer or rising past the card is not reason enough.
+export const GROWN: Moving = { free: 0, stay: 0.25 }
 
 // A pyramid's footprint and how far it is seen to rise past it, as a share of its size; `taper`,
 // how much its half-breadth as seen shrinks for each unit it rises: standing up it is drawn as a
