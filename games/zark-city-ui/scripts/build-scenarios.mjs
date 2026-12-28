@@ -126,3 +126,33 @@ write('crowded-card', 'Crowded card', {
         [cardOf(Stars, 4)]
     ]
 })
+
+write('court-cards', 'Court cards', {
+    territories: [
+        [0, 0, cardOf(Hearts, KING)],
+        [1, 0, cardOf(Clubs, QUEEN)],
+        [2, 0, cardOf(Spades, JACK)],
+        [0, 1, cardOf(Stars, QUEEN)],
+        [1, 1, cardOf(Diamonds, KING)],
+        [2, 1, cardOf(Hearts, JACK)],
+        [-1, 0, cardOf(Hearts, 10)],
+        [3, 0, cardOf(Clubs, 9)]
+    ],
+    pyramids: [
+        [piece(0, 1), 0, 0],
+        [piece(0, 3), 1, 0],
+        [piece(1, 2), 1, 0],
+        [piece(1, 1), 2, 0],
+        [piece(1, 3), 1, 1]
+    ],
+    hands: [
+        [
+            cardOf(Stars, KING),
+            cardOf(Spades, QUEEN),
+            cardOf(Clubs, JACK),
+            cardOf(Diamonds, 10),
+            cardOf(Hearts, QUEEN)
+        ],
+        [cardOf(Clubs, 2)]
+    ]
+})

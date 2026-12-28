@@ -1,4 +1,4 @@
-import { type DodgeCircle, setCardRules, type PileGroup } from '@tabletop/card-territory-ui'
+import { type PileGroup, setCardRules } from '@tabletop/card-territory-ui'
 import { cardName, suitName, suitOf, ZARK_SUITS } from '@tabletop/zark-city'
 import ZarkFace from '$lib/components/ZarkFace.svelte'
 
@@ -12,21 +12,17 @@ function zarkPileGroups(cardIds: readonly number[]): PileGroup[] {
     })).filter((group) => group.cards.length > 0)
 }
 
-// What a lone pyramid stands aside from on a minimal face (ZarkFace): the suit in its middle.
-// The full faces' pips and figures fill the card, so it stands in the middle of them.
-const MINIMAL_DODGE: readonly DodgeCircle[] = [[50, 50, 21, 3]]
-
 // Tells the shared card drawing about the Zark City deck: its own faces, drawn in place of the
-// tarot's; its names; no powers' coins, nor a name along the foot for the pyramids to keep
-// clear of; on the minimal faces, the suit for them to dodge; its piles by suit; and, laid
-// tall rather than square, a playing card's length.
+// tarot's; its names; no powers' coins, nor a name along the foot or anything in the middle for
+// the pyramids to keep clear of, its corners telling the card; its piles by suit; and, laid tall
+// rather than square, a playing card's length.
 export function useZarkCityCards() {
     setCardRules({
         face: ZarkFace,
         cardName,
         coinFaces: () => [],
         artUrl: () => undefined,
-        dodge: (_cardId, plain) => (plain ? MINIMAL_DODGE : []),
+        dodge: () => [],
         named: () => false,
         pileGroups: zarkPileGroups,
         tallLong: 196

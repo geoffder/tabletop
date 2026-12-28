@@ -38,7 +38,8 @@ A title fills in what the library asks of it and draws nothing of the table itse
   (`animators/handMotion.svelte.ts`).
 - **The cards**: `CardDrawing.svelte` draws a card from the title's `setCardRules`: the 1909
   Rider-Waite-Smith tarot (public domain) with its crops, coins (by where the card is: in a hand,
-  or on the board), minimal faces and corner numbers by default; or, for another deck (Zark City's), the title's own face component, its dodge
+  or on the board), minimal faces and corner numbers by default; or, for another deck (Zark City's), the title's own
+  face component, light and dark (the view menu's Dark cards, in place of Minimal faces), its dodge
   circles, its pile groups and its tall card's length.
 - **Words**: what the panels say for the same deed in every title (`words/`): the history's
   verbs and how it names pyramids (`describer.ts`, with the session's `describer`), the power

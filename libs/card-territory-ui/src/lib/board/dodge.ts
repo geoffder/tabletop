@@ -25,7 +25,7 @@ export type FaceCircle = { x: number; y: number; r: number; weight: number }
 // Which circles a card's face dodges: the tarot art's its own; a minimal face's its major's, or
 // its suit's pips' or royalty's, shared by every pip or every royal card of the suit.
 export function dodgeSet(cardId: number, plain: boolean): readonly DodgeCircle[] {
-    if (cardRules.dodge) return cardRules.dodge(cardId, plain)
+    if (cardRules.dodge) return cardRules.dodge(cardId)
     const extra = cardRules.extraCard(cardId)?.dodge
     if (extra) return plain ? extra.minimal : extra.art
     if (!plain) return TAROT_DODGE[cardId] ?? []

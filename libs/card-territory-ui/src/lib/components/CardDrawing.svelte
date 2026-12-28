@@ -339,7 +339,7 @@
         look={plain && cardRules.backEmblem ? (look.negative ? 'dark' : 'light') : 'tarot'}
     />
 {:else if cardRules.face}
-    <cardRules.face {cardId} {width} {height} {plain} dark={look.negative} />
+    <cardRules.face {cardId} {width} {height} dark={look.negative} />
 {:else}
     <defs>
         <pattern

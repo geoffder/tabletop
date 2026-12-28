@@ -120,6 +120,7 @@ type TableMembers =
     | 'toggleColourWash'
     | 'toggleCornerIndices'
     | 'toggleFlatBoard'
+    | 'toggleDarkFaces'
     | 'toggleMinimalFaces'
     | 'togglePipNames'
     | 'toggleRecentTurnMarks'

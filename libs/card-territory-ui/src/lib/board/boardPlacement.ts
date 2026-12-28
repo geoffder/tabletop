@@ -41,7 +41,7 @@ export function placeBoard(
                         coinEdge(view.tilt, coinLook.placedSize)
                     ),
                     // A minimal face names only the majors.
-                    ...((cardRules.named?.(territory.cardId, layout.plain ?? false) ??
+                    ...((cardRules.named?.(territory.cardId) ??
                     (!layout.plain || drawnAsMajor(territory.cardId)))
                         ? { spare: nameZone(card) }
                         : {}),
