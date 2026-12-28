@@ -28,11 +28,11 @@ def noise(height, width, cells_y, cells_x, seed):
     ) * fy
 
 
-def layered(height, width, size, octaves, seed):
-    """Noise of several sizes, the largest `size` CSS pixels across."""
+def layered(height, width, size, octaves, seed, px=PX):
+    """Noise of several sizes, the largest `size` CSS pixels across, on `px` pixels to each."""
     total, weight = np.zeros((height, width)), 0
     for octave in range(octaves):
-        cells = lambda length: max(2, round(length / PX / size * 2**octave))
+        cells = lambda length: max(2, round(length / px / size * 2**octave))
         total += noise(height, width, cells(height), cells(width), seed + octave) / 2**octave
         weight += 1 / 2**octave
     return total / weight
@@ -43,6 +43,6 @@ def mix(a, b, t):
     return np.asarray(a, float) * (1 - t[..., None]) + np.asarray(b, float) * t[..., None]
 
 
-def save(picture, path):
-    Image.fromarray(np.clip(picture, 0, 255).astype(np.uint8)).save(path, quality=72, method=6)
+def save(picture, path, quality=72):
+    Image.fromarray(np.clip(picture, 0, 255).astype(np.uint8)).save(path, quality=quality, method=6)
     print(path.name, picture.shape[1], 'x', picture.shape[0], path.stat().st_size // 1024, 'KB')
