@@ -6,6 +6,7 @@
     import { flip } from 'svelte/animate'
     import { backOut, cubicOut } from 'svelte/easing'
     import { prefersReducedMotion } from 'svelte/motion'
+    import CardRing from './CardRing.svelte'
     import HandCard from './HandCard.svelte'
     import { cardRules } from '../board/cardRules.js'
     import { PILE_SHOWN } from '../animators/handMotion.svelte.js'
@@ -558,7 +559,7 @@
             return {
                 duration: 140,
                 easing: cubicOut,
-                css: (up: number) => `transform: ${liftPose(from, up)}; outline-color: transparent`
+                css: (up: number) => `transform: ${liftPose(from, up)}; --ring-color: transparent`
             }
         }
         return {
@@ -567,6 +568,8 @@
             css: (up: number) => `transform: ${liftPose(from, up)}`
         }
     }
+    // A back's frame laps it only enough to leave nothing showing between them (CardRing).
+    const BACK_COVER = 0.002
     const deckLabel = $derived.by(() => {
         switch (session.deckAction) {
             case 'draw':
@@ -844,7 +847,11 @@
                     aria-label={deckLabel ?? `Deck, ${game.deck.remaining} cards`}
                     onclick={() => session.tapDeck()}
                     {@attach session.cardFlights.drawPile}
-                    >{#if backs !== 'tarot'}<BackPicture look={backs} />{/if}</button
+                    >{#if backs !== 'tarot'}<BackPicture
+                            look={backs}
+                        />{/if}{#if deckLabel !== undefined}<CardRing
+                            cover={BACK_COVER}
+                        />{/if}</button
                 >
                 <!-- The cards about to be drawn, lifted off the pile until they fly from there. -->
                 {#each liftFan as from, index (index)}
@@ -858,6 +865,7 @@
                         {@attach session.cardFlights.lifted(index)}
                     >
                         {#if backs !== 'tarot'}<BackPicture look={backs} />{/if}
+                        <CardRing cover={BACK_COVER} />
                     </div>
                 {/each}
                 <span class="count" aria-hidden="true">{game.deck.remaining}</span>
@@ -885,7 +893,8 @@
                     aria-label={offering || takeBacks.length > 0
                         ? 'Choose a card from the discard pile'
                         : `Look through the discard pile, ${discard.length} cards`}
-                ></button>
+                    >{#if offering || takeBacks.length > 0}<CardRing />{/if}</button
+                >
                 <span class="count">{discard.length}</span>
             </div>
             {#if takeOpen}{@render takeBack()}{/if}
@@ -1228,6 +1237,8 @@
 
     .pile {
         --ct-card-width: var(--ct-pile-width);
+        /* The card within its place, as HandCard draws the discards: 2 in from each side of 144. */
+        --ct-pile-inset: calc(var(--ct-card-width) * 2 / 144);
         position: relative;
         display: flex;
         flex-direction: column;
@@ -1273,11 +1284,26 @@
     }
 
     .back,
-    .empty-pile {
-        width: var(--ct-card-width);
-        aspect-ratio: 144 / var(--ct-place-long, 244);
+    .empty-pile,
+    .lifted-back,
+    .open-pile {
+        box-sizing: border-box;
+        width: calc(var(--ct-card-width) * 140 / 144);
+        aspect-ratio: 140 / calc(var(--ct-place-long, 244) - 4);
         /* The card's own corners (CardDrawing: 6% of its width). */
-        border-radius: 6% / calc(864% / var(--ct-place-long, 244));
+        border-radius: 6% / calc(840% / (var(--ct-place-long, 244) - 4));
+    }
+
+    .back,
+    .empty-pile {
+        margin: var(--ct-pile-inset);
+    }
+
+    .lifted-back,
+    .open-pile {
+        position: absolute;
+        top: var(--ct-pile-inset);
+        left: var(--ct-pile-inset);
     }
 
     /* The deck's roses-and-lilies back; the count sits on its corner. */
@@ -1292,22 +1318,13 @@
     }
 
     .lifted-back {
-        position: absolute;
         z-index: 8;
-        top: 0;
-        left: 0;
-        width: var(--ct-card-width);
-        aspect-ratio: 144 / var(--ct-place-long, 244);
-        /* The card's own corners (CardDrawing: 6% of its width). */
-        border-radius: 6% / calc(864% / var(--ct-place-long, 244));
-        overflow: hidden;
         background-position: center;
         background-size: cover;
         transform-origin: 50% 100%;
         pointer-events: none;
-        /* Reaching just over the card's edge, or the table shows through between them. */
-        outline: 3.5px solid var(--ct-target);
-        outline-offset: -0.5px;
+        --ring-color: var(--ct-target);
+        --ring-width: 3px;
         /* Straight down the screen, however the card is turned. */
         box-shadow: calc(sin(var(--turn)) * 9px) calc(cos(var(--turn)) * 9px) 14px -1px
             rgb(0 0 0 / 0.55);
@@ -1334,15 +1351,9 @@
     }
 
     .open-pile {
-        position: absolute;
-        top: 0;
-        left: 0;
         z-index: 7;
-        width: var(--ct-card-width);
-        aspect-ratio: 144 / var(--ct-place-long, 244);
         padding: 0;
         border: none;
-        border-radius: 6px;
         background: none;
         cursor: pointer;
     }
@@ -1363,8 +1374,6 @@
 
     /* Holding cards a power may take: marked as an offered card is. */
     .offering .open-pile {
-        outline: 2px solid var(--ct-mark);
-        outline-offset: 2px;
         box-shadow: 0 0 14px 2px rgb(94 240 255 / 0.4);
     }
 
@@ -1510,8 +1519,6 @@
        discards. */
     .back.live {
         cursor: pointer;
-        outline: 2px solid var(--ct-mark);
-        outline-offset: 2px;
         box-shadow:
             0 3px 6px rgb(0 0 0 / 0.45),
             0 0 14px 2px rgb(94 240 255 / 0.45);

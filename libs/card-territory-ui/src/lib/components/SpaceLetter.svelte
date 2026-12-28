@@ -37,10 +37,17 @@
             }
         }
         // The card's cyan outline and the tab as one shape, so nothing shows between them: the
-        // ring HandCard.svelte's outline would draw (3px, 1px inside the card's edge, at the
-        // fan's usual card width) with the tab standing up from it, filleted into it.
-        const [L, R, T, B, R0] = [-76.5, 76.5, -126.5, 126.5, 18]
-        const [l, rr, t, b, r0] = [-69.75, 69.75, -119.75, 119.75, 11]
+        // frame CardRing.svelte would draw round an offered card (3px at a phone's card width,
+        // over the card's dark edge line) with the tab standing up from it, filleted into
+        // it.
+        const [L, R, T, B, R0] = [-width / 2 - 6.5, width / 2 + 6.5, top - 6.5, -top + 6.5, 18]
+        const [l, rr, t, b, r0] = [
+            -width / 2 + 0.77,
+            width / 2 - 0.77,
+            top + 0.77,
+            -top - 0.77,
+            7.6
+        ]
         const half = r * 0.9
         const peak = T - r * 0.85
         const k = r * 0.33

@@ -112,7 +112,7 @@ export class CardFlights {
     lookAtLift() {
         this.lift = [...this.liftedNodes]
             .toSorted(([a], [b]) => b - a)
-            .map(([, node]) => liftedSpot(node))
+            .map(([, node]) => spotOf(node))
     }
 
     // The next lifted card's spot, each given once.
@@ -334,24 +334,9 @@ function register<K>(nodes: Map<K, HTMLElement>, key: K, node: HTMLElement) {
     }
 }
 
-// The spot a place in the hand or the piles shows a card at: its centre, as it is turned, and the
-// card's own size inside the margin round it (HandCard: 140 by 240 in 144 by 244, a tarot card;
-// as long as the title's tall card, cardRules.tallLong).
-function spotOf(node: HTMLElement, turn = 0): Spot {
-    const box = node.getBoundingClientRect()
-    return {
-        x: box.left + box.width / 2,
-        y: box.top + box.height / 2,
-        width: (node.offsetWidth * 140) / 144,
-        height: (node.offsetHeight * cardRules.tallLong) / (cardRules.tallLong + 4),
-        turn,
-        squash: 1
-    }
-}
-
-// The spot a card lifted off the deck hangs at, turned as it is fanned, its back filling
-// its box.
-function liftedSpot(node: HTMLElement): Spot {
+// The spot of a card filling its box: a pile's, or one lifted off the deck, turned as it is
+// fanned.
+function spotOf(node: HTMLElement): Spot {
     const box = node.getBoundingClientRect()
     const { a, b } = new DOMMatrixReadOnly(getComputedStyle(node).transform)
     return {
