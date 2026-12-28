@@ -256,7 +256,16 @@ function anchor(p: Point): number {
     return union(ring, shank, stock, arms, fluke(1), fluke(-1))
 }
 
+// How much larger each suit is drawn than its outline, so each comes as near its ring as the
+// crown's pearls do.
+const SCALE: Record<Suit, number> = { sun: 1.15, moon: 1.15, crown: 1, fleur: 1.15, anchor: 1 }
+
 export function suitDistance(suit: Suit, p: Point): number {
+    const scale = SCALE[suit]
+    return outlineDistance(suit, { x: p.x / scale, y: p.y / scale }) * scale
+}
+
+function outlineDistance(suit: Suit, p: Point): number {
     switch (suit) {
         case 'sun':
             return sun(p)
