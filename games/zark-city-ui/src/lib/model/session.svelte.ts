@@ -25,6 +25,7 @@ import {
     type InPlay,
     type PowerScene,
     type PowerShow,
+    type StillInk,
     type TableBoard,
     type BidsShown
 } from '@tabletop/card-territory-ui'
@@ -60,6 +61,8 @@ import {
     type ZarkCityProjectedState
 } from '@tabletop/zark-city'
 import { powerShowOf } from '$lib/board/powerShow.js'
+import { marqueeAtRest } from '$lib/board/flavours/marquee.js'
+import { wonIn } from '$lib/board/flavours/won.js'
 import { describeAction, describeMove } from '$lib/history/describe.js'
 import { zarkCityHistory } from '$lib/history/historyEntries.js'
 
@@ -481,13 +484,14 @@ export class ZarkCityGameSession extends CardTableSession<
         }
     }
 
-    // The power block that won, marked on the board.
-    private winningBlock: ReadonlyMap<string, undefined> = $derived(
-        new Map((this.gameState.win?.block ?? []).map((space) => [spaceKey(space), undefined]))
-    )
+    // The marquee left round the power block that won.
+    private winningFrame: readonly StillInk[] | undefined = $derived.by(() => {
+        const won = wonIn(this.gameState, this.layout, this.view)
+        return won && marqueeAtRest(won, this.view)
+    })
 
-    override get wonSpaces(): ReadonlyMap<string, undefined> {
-        return this.winningBlock
+    override get wonFrame(): readonly StillInk[] | undefined {
+        return this.winningFrame
     }
 
     // ---- What the shared hand and piles read ----

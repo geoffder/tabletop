@@ -4,7 +4,7 @@ import { spaceKey } from '../../board/placement.js'
 import { plasticColor, type PyramidColor } from '../../board/pyramid.js'
 import type { PowerScene } from '../powerScene.js'
 import { TEMPO } from '../tempo.js'
-import type { DrawnEffect, Ink, Pen } from './drawnEffect.js'
+import { together, type DrawnEffect, type Ink } from './drawnEffect.js'
 import { numberPath } from './figures.js'
 import {
     dot,
@@ -15,6 +15,7 @@ import {
     loop,
     type Outline,
     sparkle,
+    spring,
     swell,
     through
 } from './shapes.js'
@@ -92,24 +93,6 @@ export function victory<U>(
     return together([darkened(rest.flatMap(lying), length), ...shown])
 }
 
-// Several flavours played at once, as one.
-function together(effects: readonly DrawnEffect[]): DrawnEffect {
-    return {
-        kind: 'drawn',
-        length: Math.max(0, ...effects.map(({ length }) => length)),
-        inks: effects.flatMap(({ inks }) => inks),
-        draw(t, pen, view, lay) {
-            let before = 0
-            for (const effect of effects) {
-                const first = before
-                const own: Pen = (ink, ...drawn) => pen(first + ink, ...drawn)
-                effect.draw(t, own, view, lay)
-                before += effect.inks.length
-            }
-        }
-    }
-}
-
 // A beat for the eye to come back to the board from the panel.
 const START = 0.25 * TEMPO
 const STEP = 0.3 * TEMPO
@@ -138,12 +121,6 @@ function lightInks(color: PyramidColor) {
         edge: { stroke: plasticColor(color, 'body'), width: 6, under: true },
         shine: { stroke: plasticColor(color, 'pale'), width: 2, under: true }
     } as const satisfies Record<string, Ink>
-}
-
-function spring(u: number): number {
-    if (u <= 0) return 0
-    if (u >= 1) return 1
-    return 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2
 }
 
 function lightCards(

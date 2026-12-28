@@ -1,14 +1,12 @@
 <script lang="ts">
     import type { BackProps } from '@tabletop/card-territory-ui'
+    import { DAWN, NIGHT, SAND } from '$lib/model/badgeInks.js'
 
     // The cards' back, light and dark alike: the sunrise of Looney Labs' Zark City badge, a crown
     // over a pyramid in a ring, its rays run out to the card's edges. Drawn about the ring's
     // middle in a card's units, 140 across.
     let { width, height }: BackProps = $props()
 
-    const NIGHT = { sky: '#21305d', deep: '#1b234a' }
-    const DAWN = { ring: '#f5791b', light: '#f9cb0c', glow: '#f4ac10' }
-    const SAND = { pale: '#efe8d5', ring: '#e1d3b6', shade: '#d6c39d' }
     const RING = { outer: 58, inner: 47 }
     const CROWN_FOOT = 'L18,-10L11.1,-27.4L0,0L-11.1,-27.4L-18,-10Z'
 

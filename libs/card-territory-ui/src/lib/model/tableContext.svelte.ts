@@ -137,6 +137,7 @@ type TableMembers =
     | 'updatingVisibleState'
     | 'view'
     | 'watching'
+    | 'wonFrame'
     | 'wonSpaces'
 
 export type CardTable = Pick<

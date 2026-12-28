@@ -233,6 +233,13 @@ export function swell(u: number): number {
     return Math.sin(Math.PI * Math.max(0, Math.min(1, u)))
 }
 
+// Out to its place and a little past it, then back.
+export function spring(u: number): number {
+    if (u <= 0) return 0
+    if (u >= 1) return 1
+    return 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2
+}
+
 // Slow, fast, slow.
 export function eased(v: number): number {
     return v < 0.5 ? 2 * v * v : 1 - (-2 * v + 2) ** 2 / 2

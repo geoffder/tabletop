@@ -4,7 +4,7 @@ import { boardView } from '../../board/view.js'
 import type { DrawnEffect } from './drawnEffect.js'
 import { beam, call, compel, echo, lanternLit, swap } from './majorEffects.js'
 import type { Outline } from './shapes.js'
-import { charged, glint, pentacle, seal, splash, strike, trail } from './suitEffects.js'
+import { charged, pentacle, seal, splash, strike, trail } from './suitEffects.js'
 import { tally } from './victoryEffects.js'
 
 const at = { x: 20, y: 30 }
@@ -40,8 +40,6 @@ const DRAWN: Record<string, DrawnEffect> = {
     'a trail to where it began': trail({ kind: 'trail', from: at, to: at, ...legs }),
     'a pyramid splashed': splash({ at, outline: foot, height: 60, when: 0.2 }),
     'a card splashed': splash({ at, outline: card, height: 20, when: 0.5 }),
-    glint: glint({ at, outline: foot, height: 60, when: 0 }),
-    'a card glinting': glint({ at, outline: card, height: 40, when: 0.5 }),
     'a pyramid sealed': seal({ at, outline: foot, height: 60, when: 0 }),
     'a disc tossed on a card': pentacle({
         at: to,

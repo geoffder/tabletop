@@ -298,7 +298,7 @@ export type PipWalls = { lit: string; shadow: string; floor: string }
 export type Pip = {
     x: number
     y: number
-    axes: string
+    axes: Linear
     lightward: Point
     walls: PipWalls
     steepness: number
@@ -405,7 +405,22 @@ const TANGENT_Y = 1 / TEARDROP_TIP
 const TEARDROP_PATH = `M0 ${TEARDROP_TIP}L${round(TANGENT_X)} ${round(TANGENT_Y)}A1 1 0 1 0 ${round(-TANGENT_X)} ${round(TANGENT_Y)}Z`
 
 // SVG's matrix(a b c d 0 0): local x to (a, b), local y to (c, d).
-type Linear = { a: number; b: number; c: number; d: number }
+export type Linear = { a: number; b: number; c: number; d: number }
+
+function matrixOf({ a, b, c, d }: Linear): string {
+    return `matrix(${round(a)} ${round(b)} ${round(c)} ${round(d)} 0 0)`
+}
+
+// A pip's teardrop on the screen as points, its round end about `at`.
+export function teardropOn(at: Point, { a, b, c, d }: Linear): Point[] {
+    const low = Math.asin(1 / TEARDROP_TIP)
+    const roundEnd = Array.from({ length: 13 }, (_, step): [number, number] => {
+        const angle = low - ((Math.PI + 2 * low) * step) / 12
+        return [Math.cos(angle), Math.sin(angle)]
+    })
+    const outline: [number, number][] = [[0, TEARDROP_TIP], ...roundEnd]
+    return outline.map(([x, y]) => ({ x: at.x + a * x + c * y, y: at.y + b * x + d * y }))
+}
 
 // Towards the light on screen, which falls from the upper left.
 const TOWARD_LIGHT: Point = { x: -0.6, y: -0.8 }
@@ -483,7 +498,7 @@ function pipsOn(
     }
     const pip = {
         // Not a matrix offset: Firefox leaves one out of the CSS zoom the board is drawn under.
-        axes: `matrix(${round(axes.a)} ${round(axes.b)} ${round(axes.c)} ${round(axes.d)} 0 0)`,
+        axes,
         lightward: litFromPoint(lightwardOf(axes), style.glint * (1 - steepness)),
         walls: wallsAt(steepness),
         steepness
@@ -609,6 +624,8 @@ export function drawPyramid(
 export type PyramidSlot = {
     tag: 'polygon' | 'path'
     attrs: Readonly<Record<string, string | number>>
+    // Part of a pip.
+    pip?: true
 }
 
 const OUTLINE_WIDTH = 1.5
@@ -670,9 +687,10 @@ export function pyramidSlots(
     const pip = (pip: Pip | undefined): PyramidSlot[] => {
         const teardrop = (inner: string, fill: string, opacity: number): PyramidSlot => ({
             tag: 'path',
+            pip: true,
             attrs: {
                 d: pip ? TEARDROP_PATH : '',
-                transform: pip ? `translate(${pip.x} ${pip.y}) ${pip.axes} ${inner}` : '',
+                transform: pip ? `translate(${pip.x} ${pip.y}) ${matrixOf(pip.axes)} ${inner}` : '',
                 fill,
                 'fill-opacity': opacity
             }

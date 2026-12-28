@@ -35,6 +35,7 @@ import {
     LAND_TIME,
     MOVE_TIME,
     type Appearance,
+    type Exchange,
     type PowerScene,
     type PowerShow,
     TURN_TIME
@@ -327,6 +328,10 @@ export class BoardAnimator {
         const power =
             quick || !action ? undefined : this.powerOf(action, from, to, before, after, stop?.at)
         if (power) this.effects.show(power, this.session.view)
+        const swapped = power?.exchange && exchanged.get(power.exchange.pieceId)
+        if (power?.exchange && swapped) {
+            this.exchanging = new Set([power.exchange.pieceId, swapped.pyramid.id])
+        }
         const hops = this.planHops(before, after, stop?.pyramid.id)
         for (const pieceId of hops.keys()) this.airborne.add(pieceId)
         if (power?.rocket) {
@@ -427,6 +432,10 @@ export class BoardAnimator {
                 const goneNode = this.leavingPieceNodes.get(gone.pyramid.id)
                 const turn = this.turning.get(pieceId)
                 if (turn) this.turn(timeline, placed, turn, TURN)
+                if (power?.exchange?.pieceId === pieceId) {
+                    this.exchangeAs(timeline, node, goneNode, gone, placed, power.exchange)
+                    continue
+                }
                 this.exchange(timeline, node, goneNode, gone, placed, quick, move)
             } else dropping.push({ node, placed })
         }
@@ -1537,6 +1546,42 @@ export class BoardAnimator {
         timeline.to(goneNode, { opacity: 0, duration: time * 0.45, ease: 'none' }, time * 0.15)
     }
 
+    // The pyramids a flavour exchanges, drawn as vectors for it to hide their pips.
+    exchanging: ReadonlySet<number> = $state.raw(new Set())
+
+    // A pyramid exchanged for another as a flavour has it.
+    private exchangeAs(
+        timeline: gsap.core.Timeline,
+        node: SVGGElement,
+        goneNode: SVGGElement | undefined,
+        gone: PlacedPiece,
+        placed: PlacedPiece,
+        { length, pose }: Exchange
+    ) {
+        this.touched.push(node)
+        if (goneNode) this.touched.push(goneNode)
+        const dx = gone.at.x - placed.at.x
+        const dy = gone.at.y - placed.at.y
+        const draw = (t: number) => {
+            const { along, gone: old, placed: now } = pose(t)
+            const left = 1 - along
+            setPose(node, { x: dx * left, y: dy * left - now.up, scale: now.scale })
+            node.style.opacity = String(now.opacity)
+            node.style.setProperty('--pips', String(now.pips ?? 1))
+            if (!goneNode) return
+            setPose(goneNode, { x: -dx * along, y: -dy * along - old.up, scale: old.scale })
+            goneNode.style.opacity = String(old.opacity)
+            goneNode.style.setProperty('--pips', String(old.pips ?? 1))
+        }
+        draw(0)
+        const clock = { t: 0 }
+        timeline.to(
+            clock,
+            { t: length, duration: length, ease: 'none', onUpdate: () => draw(clock.t) },
+            0
+        )
+    }
+
     private liftOut(timeline: gsap.core.Timeline, node: SVGGElement, time: number) {
         this.touched.push(node)
         timeline.to(poseOf(node), { y: -LIFT, duration: time, ease: 'power1.in' }, 0)
@@ -1596,6 +1641,7 @@ export class BoardAnimator {
         for (const node of this.touched) {
             gsap.killTweensOf(poseOf(node))
             setPose(node, { x: 0, y: 0, scale: 1, turn: 0 })
+            node.style.removeProperty('--pips')
             gsap.set(node, { clearProps: 'opacity' })
             const shadow = shadowOf(node)
             shadow?.removeAttribute('transform')
@@ -1604,6 +1650,7 @@ export class BoardAnimator {
         this.touched = []
         this.turning.clear()
         this.airborne.clear()
+        this.exchanging = new Set()
         this.running = undefined
         this.session.cardFlights.flying = []
         this.session.handMotion.settle()

@@ -26,7 +26,7 @@ What every title on the shared table (Gnostica, Zarcana, Zark City) shows and do
 - **Phone's columns**: pages, the players' column 90vw wide with none of it showing beside the game; one swipe turns one page.
 - **Facing picker**: arrows round the pyramid to be turned, an upright pyramid in the middle, and a tick where turning is optional. Its buttons never draw smaller than 28 px.
 - **Recent turns**: each colour's changes since the viewer's own turn, in that colour: a solid ring or card edge where something came or changed, a dashed one where it left. A preference turns them off.
-- **Won spaces**: outlined in the winner's colour once the tally has played.
+- **Won spaces**: outlined in the winner's colour once the tally has played. A title may draw one frame of its own round them all instead (`wonFrame`), as Zark City's marquee is left lit round its power block: under the pyramids, still, and clear of every card's numbers.
 - **Stack mark**: a count on a space's far corner where cards lie under its top one, or an eye on the viewer's own face-down card. A tap opens the cards beside it; a tap elsewhere or Escape closes them.
 - **Dragging a hand card**: along the hand it takes a new place, the others parting; let go above the hand it counts as a tap. Press and drag never count as both.
 
@@ -62,7 +62,7 @@ History View offers no choices. Stepping, and Undo, move everything directly wit
 
 - **Board fit**: the board is fitted to its cards, the wasteland around them only peeking in, and lies at the top of its view. Height left over lies below it, where the hand's cards rise, but for what brings a card out from under the view menu's button in the top right.
 - **The board** (`Board.svelte`) is one SVG, from the back: wasteland, covered cards, cards, recent turns, choices on spaces, flavours on the table, coins and pyramids together from far to near, leaving pyramids, flavours over them, stack marks, letters, the facing picker. Coins stand among the pyramids at rest and go with their cards while a change disturbs them (`animators/coinsStirred.ts`).
-- **One writer for each moving node.** World placement is on an outer group that Svelte writes; the group inside it belongs to the animator. A flavour's shapes are written only by the flavour.
+- **One writer for each moving node.** World placement is on an outer group that Svelte writes; the group inside it belongs to the animator. A flavour's shapes are written only by the flavour. One that exchanges a pyramid for another (`Exchange`) places both and may hide their pips to draw them itself; the two are drawn as vectors until it ends.
 - **Cards between the board, hand and piles** are drawn over the whole table by `CardFlights.svelte`; the card at either end is hidden while its flight shows it.
 - **A flying card's shape** is reactive and changes in coarse steps, since its crop, banner and coins are laid out afresh for each: the one drawing a frame callback may ask for.
 - **Effects are piece-sized**: a pyramid's mask covers its mark alone, and pyramids at rest are bitmaps.

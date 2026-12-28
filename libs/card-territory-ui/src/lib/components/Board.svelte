@@ -850,11 +850,12 @@
             {@const box = cardBox(layout, space)}
             {@const target = isTargetSpace(space)}
             {@const chosen = marking && session.selectedSpace === spaceKey(space)}
-            {@const won =
-                marking && !animator.celebrating && session.wonSpaces.has(spaceKey(space))}
-            {@const winner = won ? session.wonSpaces.get(spaceKey(space)) : undefined}
+            {@const winner =
+                marking && !animator.celebrating
+                    ? session.wonSpaces.get(spaceKey(space))
+                    : undefined}
             <g transform="translate({centre.x} {centre.y}) scale(1 {view.tilt}) rotate({box.turn})">
-                {#if target || chosen || won}
+                {#if target || chosen || winner}
                     <rect
                         class="space-mark-band"
                         x={-box.width / 2 - 3}
@@ -866,8 +867,7 @@
                     <rect
                         class="space-mark"
                         class:chosen
-                        class:won
-                        class:coloured={winner !== undefined}
+                        class:won={winner !== undefined}
                         style:--won={winner && plasticColor(winner, 'lit')}
                         x={-box.width / 2 - 3}
                         y={-box.height / 2 - 3}
@@ -893,6 +893,24 @@
                 ></rect>
             </g>
         {/each}
+
+        <!-- What a title leaves round what won, as its last flavour left it. -->
+        {#if marking && !animator.celebrating && session.wonFrame}
+            <g class="fx">
+                {#each session.wonFrame as { ink, d, opacity, width }, index (index)}
+                    <path
+                        class="fx-ink"
+                        {d}
+                        {opacity}
+                        fill={typeof ink.fill === 'string' ? ink.fill : 'none'}
+                        stroke={ink.stroke ?? 'none'}
+                        stroke-width={width ?? ink.width ?? 1}
+                        stroke-linejoin="round"
+                        stroke-linecap="round"
+                    ></path>
+                {/each}
+            </g>
+        {/if}
 
         <!-- A power's flavour on the table, under the pyramids: its rings, ripples and wash. -->
         {#if animator.effects.drawn}
@@ -994,7 +1012,7 @@
                                 size={pieceSize(piece.pyramid.id)}
                                 pose={animator.turning.get(piece.pyramid.id) ?? piece.pose}
                                 {view}
-                                bitmap
+                                bitmap={!animator.exchanging.has(piece.pyramid.id)}
                             />
                         </g>
                     </g>
@@ -1028,7 +1046,7 @@
                             size={pieceSize(leaving.pyramid.id)}
                             pose={leaving.pose}
                             {view}
-                            bitmap
+                            bitmap={!animator.exchanging.has(leaving.pyramid.id)}
                         />
                     </g>
                 </g>
@@ -1197,11 +1215,6 @@
 
     /* The spaces that won the game, in the winner's colour, or gold. */
     .space-mark.won {
-        stroke: var(--ct-gold);
-        fill: rgb(214 181 104 / 0.14);
-    }
-
-    .space-mark.won.coloured {
         stroke: var(--won);
         stroke-width: 4.4;
         fill: none;

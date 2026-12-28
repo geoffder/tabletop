@@ -14,8 +14,8 @@ import {
     TEMPO
 } from '@tabletop/card-territory-ui'
 
-// The flavours only Zark City has: an egg hatching, an ace's wings under a card, and the light
-// that runs along a power block.
+// The flavours of pieces and cards on the move that only Zark City has: an egg hatching, an ace's wings
+// under a card, and a rocket's fire. Its others are in flavours/.
 
 const {
     eased,
@@ -26,7 +26,7 @@ const {
     polygon,
     ribbon,
     round,
-    sparkle,
+    spring,
     starPath,
     through
 } = fx
@@ -88,13 +88,6 @@ type Egg = { wide: number; tall: number; rises: number }
 function eggOf(height: number, outline: Outline): Egg {
     const tall = height * 0.62 + 16
     return { wide: outlineReach(outline) * 1.35 + 9, tall, rises: tall * 0.52 }
-}
-
-// Out to its place and a little past it, then back.
-function spring(u: number): number {
-    if (u <= 0) return 0
-    if (u >= 1) return 1
-    return 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2
 }
 
 export function hatchling(pieceId: number, height: number, outline: Outline): Appearance {
@@ -614,73 +607,6 @@ export function exhaust(flight: RocketFlight, foot: Outline): DrawnEffect {
             }
             pen(ENGINE.at('smoke'), puffs)
             pen(ENGINE.at('smokeLit'), lit)
-        }
-    }
-}
-
-const LAURELS = fx.kit({
-    glow: { fill: 'rgba(255, 226, 122, 0.45)' },
-    shade: { stroke: '#8a5608', width: 9 },
-    gold: { stroke: '#f3bd33', width: 6.4 },
-    shine: { stroke: '#fff3b8', width: 2 },
-    glints: { fill: '#fffbe8', stroke: '#a87608', width: 1.1 },
-    stars: { fill: '#e79a12', stroke: '#7a4806', width: 1.5 },
-    starsLit: { fill: '#ffe877', stroke: '#7a4806', width: 0.7 }
-})
-
-// The three cards of a power block light one after another, a star over each.
-export function powerBlock(
-    cards: readonly { at: Point; outline: Outline }[],
-    start: number
-): DrawnEffect {
-    const STEP = 0.24 * TEMPO
-    const HOLD = 0.75 * TEMPO
-    const end = start + STEP * (cards.length - 1)
-    return {
-        kind: 'drawn',
-        length: end + HOLD,
-        inks: LAURELS.inks,
-        draw(t, pen, view) {
-            let rings = ''
-            let glow = ''
-            let light = ''
-            const stars = { lit: '', shaded: '' }
-            const gone = through(t, end + HOLD * 0.55, HOLD * 0.45)
-            cards.forEach(({ at, outline }, index) => {
-                const lit = through(t, start + index * STEP, 0.3 * TEMPO)
-                if (lit <= 0) return
-                rings += loop(at, outline, view, 3 + 16 * (1 - easeOut(lit)))
-                if (lit < 1) glow += loop(at, outline, view, 0)
-                // A star pops up over each card as it lights.
-                const up = spring(through(t, start + index * STEP + 0.06 * TEMPO, 0.34 * TEMPO))
-                const cut = fx.cutStar(
-                    { x: at.x, y: at.y - (16 + 34 * up) },
-                    27 * up * (1 - 0.7 * easeIn(gone)),
-                    11 * up,
-                    5,
-                    -Math.PI / 2 + 0.12 * Math.sin(t * 7 + index)
-                )
-                stars.lit += cut.lit
-                stars.shaded += cut.shaded
-                for (let glint = 0; glint < 6; glint++) {
-                    const v = through(t, start + index * STEP + glint * 0.03 * TEMPO, 0.55 * TEMPO)
-                    if (v <= 0 || v >= 1) continue
-                    const angle = glint * 2.4 + index
-                    const r = outlineReach(outline) * (0.7 + 0.5 * v)
-                    light += sparkle(
-                        at.x + Math.cos(angle) * r,
-                        at.y + Math.sin(angle) * r * view.tilt - 34 * v * view.rise,
-                        (10 + 4 * (glint % 3)) * Math.sin(Math.PI * v)
-                    )
-                }
-            })
-            pen(LAURELS.at('shade'), rings, 1 - gone)
-            pen(LAURELS.at('gold'), rings, 1 - gone)
-            pen(LAURELS.at('shine'), rings, 1 - gone)
-            pen(LAURELS.at('glow'), glow)
-            pen(LAURELS.at('glints'), light)
-            pen(LAURELS.at('stars'), stars.shaded, 1 - gone)
-            pen(LAURELS.at('starsLit'), stars.lit, 1 - gone)
         }
     }
 }
