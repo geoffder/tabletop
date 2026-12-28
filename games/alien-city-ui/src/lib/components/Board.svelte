@@ -32,7 +32,7 @@
     import { layTable } from './tableView.js'
     import { lotsPath, plotsPath, polygonPath, ringsPath, walkPath } from '$lib/board/marks.js'
     import { ROAD_LAYERS, streetPlan, type StreetPlan } from '$lib/board/streets.js'
-    import { towerOutline, towerTop } from '$lib/board/silhouettes.js'
+    import { capOutline, towerOutline, towerTop } from '$lib/board/silhouettes.js'
     import { explain } from '$lib/board/explain.js'
     import { LOOK_URLS } from '$lib/board/lookUrls.js'
     import { LOOK_SHEET } from '$lib/board/pieceLooks.js'
@@ -157,14 +157,24 @@
         )
     )
 
-    const choicePlots = $derived(plotsPath(view, session.legalLots, 0.1, 0.12))
+    // The lots the chosen structure may take: a tower's square plot, a dome's ring over the
+    // tile's own. A tower that may be capped stands in a tower's plot, its tip outlined.
+    const domeChoice = $derived(session.chosen?.kind === StructureKind.Dome)
+    const choiceMarks = (lots: Iterable<Lot>, picked: boolean) =>
+        domeChoice
+            ? ringsPath(view, lots, picked ? 0.36 : 0.34)
+            : plotsPath(view, lots, picked ? 0.06 : 0.1, picked ? 0.14 : 0.12)
+    const choicePlots = $derived(choiceMarks(session.legalLots, false))
     const pickedLot = $derived(session.previewLot)
-    const towerRings = $derived(
-        ringsPath(
-            view,
-            [...session.cappable].map((id) => board.lotOf(id)),
-            0.44
-        )
+    const cappableLots = $derived([...session.cappable].map((id) => board.lotOf(id)))
+    const towerPlots = $derived(plotsPath(view, cappableLots, 0.05, 0.12))
+    const pickedTower = $derived(
+        session.focusTower !== undefined && session.cappable.has(session.focusTower)
+            ? session.focusTower
+            : undefined
+    )
+    const tips = $derived(
+        cappableLots.map((lot) => polygonPath(capOutline(view), view.centre(lot))).join(' ')
     )
 
     // Where each tower's badge sits: by its top on the tilted table, by its lot's far right corner
@@ -412,14 +422,20 @@
                     <path d={choicePlots} class="choice band"></path>
                     <path d={choicePlots} class="choice plot"></path>
                     {#if pickedLot !== undefined}
-                        <path d={plotsPath(view, [pickedLot], 0.06, 0.14)} class="picked"></path>
+                        <path d={choiceMarks([pickedLot], true)} class="picked"></path>
                     {/if}
                 </g>
             {/if}
             {#if session.cappable.size > 0}
-                <g class="mark" {@attach animator.mark}>
-                    <path d={towerRings} class="choice band"></path>
-                    <path d={towerRings} class="choice"></path>
+                <g class="mark" class:weighing={pickedTower !== undefined} {@attach animator.mark}>
+                    <path d={towerPlots} class="choice band"></path>
+                    <path d={towerPlots} class="choice plot"></path>
+                    {#if pickedTower !== undefined}
+                        <path
+                            d={plotsPath(view, [board.lotOf(pickedTower)], 0.05, 0.12)}
+                            class="picked"
+                        ></path>
+                    {/if}
                 </g>
             {/if}
 
@@ -449,6 +465,18 @@
                     {@render structureLooks(item.building, item.ghost)}
                 </g>
             {/each}
+            {#if session.cappable.size > 0}
+                <g class="mark" class:weighing={pickedTower !== undefined} {@attach animator.mark}>
+                    <path d={tips} class="tip band"></path>
+                    <path d={tips} class="tip"></path>
+                    {#if pickedTower !== undefined}
+                        <path
+                            d={polygonPath(capOutline(view), view.centre(board.lotOf(pickedTower)))}
+                            class="tip picked"
+                        ></path>
+                    {/if}
+                </g>
+            {/if}
 
             {#if session.showValues || session.preview || explained}
                 {#each [...values] as [towerId, value] (towerId)}
@@ -669,6 +697,25 @@
         fill-opacity: 0.1;
     }
 
+    .tip {
+        fill: var(--ac-mark);
+        fill-opacity: 0.12;
+        stroke: var(--ac-mark);
+        stroke-width: 1.2;
+        stroke-linejoin: round;
+    }
+
+    .tip.band {
+        fill: none;
+        stroke: #000;
+        stroke-opacity: 0.75;
+        stroke-width: 3;
+    }
+
+    .tip.picked {
+        stroke-width: 1.8;
+    }
+
     .choice.band,
     .customer.band {
         stroke: #000;
@@ -677,7 +724,8 @@
     }
 
     /* The lots left to choose from step back while one is weighed. */
-    .weighing .choice {
+    .weighing .choice,
+    .weighing .tip:not(.picked) {
         opacity: 0.35;
     }
 

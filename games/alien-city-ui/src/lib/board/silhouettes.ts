@@ -16,6 +16,12 @@ export function towerOutline(view: BoardView, capped: boolean): Point[] {
     return hull(points.map((point) => view.local(point)))
 }
 
+// Where a cap would sit over a tower's tip.
+export function capOutline(view: BoardView): Point[] {
+    const cap = pyramidSolid(PyramidSize.Small, CAP_SEAT)
+    return hull([...cap.base, cap.apex].map((point) => view.local(point)))
+}
+
 // How high a structure's top stands, in lots.
 export function towerTop(capped: boolean): number {
     const solid = capped
