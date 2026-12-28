@@ -83,6 +83,11 @@ function uncovered(covered: [number, number][]): [number, number][] {
     return shown
 }
 
+// Where the top right corner of the place at this turn is, for the count that sits on it.
+export function fanCorner(card: FanCard, turn: number): Point {
+    return corners(card, turn)[1]
+}
+
 const round = (value: number) => Math.round(value * 100) / 100
 
 // The outline of the places at these turns, in the order they are laid, each over the last.

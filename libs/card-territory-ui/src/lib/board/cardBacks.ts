@@ -3,7 +3,7 @@ import { cardRules } from './cardRules.js'
 
 // How a card's back is drawn: the tarot's, or, with the minimal faces and a title's emblem
 // (cardRules.backEmblem), white or black with the emblem in the middle, as the faces are light
-// or dark.
+// or dark, or a title's own (cardRules.back), the same on both.
 export type BackLook = 'tarot' | 'light' | 'dark'
 
 // The minimal faces' card and ink, which the minimal backs are.
@@ -19,7 +19,7 @@ export const EMBLEM_SHARE = 0.66
 // The back's look for the faces shown: 'tarot' for the art, 'light' or 'dark' for the minimal
 // faces.
 export function backLook(faces: 'tarot' | 'light' | 'dark'): BackLook {
-    return faces !== 'tarot' && cardRules.backEmblem ? faces : 'tarot'
+    return faces !== 'tarot' && (cardRules.back || cardRules.backEmblem) ? faces : 'tarot'
 }
 
 // A minimal back, light or dark, drawn in a title's colours round its emblem: one colour all

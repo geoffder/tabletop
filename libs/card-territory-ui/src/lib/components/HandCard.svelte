@@ -155,7 +155,12 @@
         overflow: visible;
         /* The card's own corners (CardDrawing: 6% of its width). */
         border-radius: 6% / calc(840% / (var(--ct-place-long) - 4));
-        box-shadow: var(--ct-card-shadow, 0 3px 4px -1px rgb(0 0 0 / 0.45));
+        /* Falling straight down the screen however the card is tilted: how far, and how soft and
+           dark, --ct-shadow-fall and --ct-shadow-shade. */
+        --shadow-turn: var(--tilt, 0deg);
+        box-shadow: calc(sin(var(--shadow-turn)) * var(--ct-shadow-fall, 3px))
+            calc(cos(var(--shadow-turn)) * var(--ct-shadow-fall, 3px))
+            var(--ct-shadow-shade, 4px -1px rgb(0 0 0 / 0.45));
     }
 
     .down {
@@ -243,6 +248,11 @@
         outline-color: rgb(94 240 255 / 0.35);
     }
 
+    /* A lifted face stands upright. */
+    .liftable.lifted .face :is(svg, .down) {
+        --shadow-turn: 0deg;
+    }
+
     /* How far a lifted face rises and grows: --ct-lift-rise and --ct-lift-scale. */
     .liftable.lifted .face {
         z-index: 5;
@@ -250,6 +260,10 @@
     }
 
     @media (hover: hover) {
+        .liftable:has(.hit:hover) .face svg {
+            --shadow-turn: 0deg;
+        }
+
         .liftable:has(.hit:hover) .face {
             z-index: 5;
             transform: translateY(var(--ct-lift-rise, -30%)) scale(var(--ct-lift-scale, 1.12));

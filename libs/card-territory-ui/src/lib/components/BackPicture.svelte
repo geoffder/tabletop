@@ -9,8 +9,12 @@
     // the picture, the browser turns the line as an image, and steps its slant.
     let { look }: { look: BackLook } = $props()
     const long = cardRules.tallLong
-    const edge = $derived(look === 'tarot' ? 0 : (cardRules.backDesign?.edgeLine ?? 0))
-    const edgeColor = $derived(cardRules.backDesign?.edgeColor ?? '#2a1f14')
+    const edge = $derived(
+        look === 'tarot' ? 0 : (cardRules.back?.edge.width ?? cardRules.backDesign?.edgeLine ?? 0)
+    )
+    const edgeColor = $derived(
+        cardRules.back?.edge.color ?? cardRules.backDesign?.edgeColor ?? '#2a1f14'
+    )
 </script>
 
 <span class="back-picture" style:--edge-share={edge / 140} style:--edge-color={edgeColor}>
