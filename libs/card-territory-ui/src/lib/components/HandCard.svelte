@@ -79,7 +79,11 @@
 >
     <div class="face" aria-hidden="true">
         {#if hidden}
-            <div class="down" style:background={backs === 'tarot' ? tarotBackground() : undefined}>
+            <div
+                class="down"
+                class:pale={backs === 'tarot'}
+                style:background={backs === 'tarot' ? tarotBackground() : undefined}
+            >
                 {#if backs !== 'tarot'}<BackPicture look={backs} />{/if}
             </div>
         {:else}<svg viewBox="-70 {-long / 2} 140 {long}">
@@ -154,12 +158,15 @@
         box-shadow: var(--ct-card-shadow, 0 3px 4px -1px rgb(0 0 0 / 0.45));
     }
 
-    /* A pale edge parts it from the back it lies over. */
     .down {
         position: relative;
         overflow: hidden;
-        border: 1.5px solid #f3ead6;
+    }
+
+    /* The tarot's back has no edge of its own to part it from the one it lies over. */
+    .down.pale {
         box-sizing: border-box;
+        border: 1.5px solid #f3ead6;
     }
 
     /* A lettered card's outline is drawn with its tab, as one shape (SpaceLetter.svelte). */
