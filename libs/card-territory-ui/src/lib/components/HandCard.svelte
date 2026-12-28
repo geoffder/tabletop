@@ -8,6 +8,7 @@
     import { isHiddenCard } from '../model/hiddenHand.js'
     import BackPicture from './BackPicture.svelte'
     import CardDrawing from './CardDrawing.svelte'
+    import CardRing from './CardRing.svelte'
     import SpaceLetter from './SpaceLetter.svelte'
 
     // A card held or shown in a strip: a tarot card upright, raised when chosen. Its coins run
@@ -74,7 +75,6 @@
     class:dimmed
     class:liftable
     class:lifted
-    class:lettered={letter !== undefined}
     style:--ct-place-long={long + 4}
 >
     <div class="face" aria-hidden="true">
@@ -99,7 +99,8 @@
                     drawCoins={!coinless}
                 />
             </svg>{/if}
-        <!-- Over the card's outline, which would otherwise draw over the part of it on the card. -->
+        <!-- A lettered card's frame is drawn with its tab, as one shape (SpaceLetter.svelte). -->
+        {#if choosable && !letter}<CardRing />{/if}
         {#if letter}
             <svg class="over letter" viewBox="-70 {-long / 2} 140 {long}">
                 <SpaceLetter {letter} width={140} height={long} edge="left" r={24} />
@@ -131,10 +132,11 @@
     }
 
     /* The card (140 by 240) centred in its place (144 by 244), the svg its own size so its shadow,
-       rounding, outline and shade follow the card's edge rather than a box round it, which left a
+       rounding and shade follow the card's edge rather than a box round it, which left a
        strip unshaded beside the card, seen as a second edge over a pale card behind. */
     .face {
         --ct-card-inset: calc(100% * 2 / var(--ct-place-long)) calc(100% * 2 / 144);
+        --ring-inset: var(--ct-card-inset);
         position: relative;
         display: grid;
         place-items: center;
@@ -174,15 +176,12 @@
         border: 1.5px solid #f3ead6;
     }
 
-    /* A lettered card's outline is drawn with its tab, as one shape (SpaceLetter.svelte). */
-    .hand-card.lettered .face svg {
-        outline: none;
-    }
-
     .hand-card .face svg.over {
         position: absolute;
         inset: var(--ct-card-inset);
-        outline: none;
+        /* WebKit cuts an SVG off at its rounded corners even with its overflow visible, and the
+           frame and its tab lie outside them. */
+        border-radius: 0;
         box-shadow: none;
         pointer-events: none;
     }
@@ -213,10 +212,6 @@
         cursor: pointer;
     }
 
-    .choosable .face svg {
-        outline: 2px solid var(--ct-mark);
-    }
-
     .chosen .face,
     .offered .face {
         transform: translateY(calc(var(--drop, 0px) - 12%)) rotate(var(--tilt, 0deg));
@@ -224,14 +219,13 @@
 
     /* Offered, a card is marked in the cyan of every choice, thicker and raised; once picked, in
        the amber of what is chosen. */
-    .offered .face svg {
-        outline-color: var(--ct-mark);
-        outline-width: 3px;
+    .offered .face {
+        --ring-width: 3px;
     }
 
-    .chosen .face svg {
-        outline-color: var(--ct-target);
-        outline-width: 3px;
+    .chosen .face {
+        --ring-color: var(--ct-target);
+        --ring-width: 3px;
     }
 
     /* Shaded rather than faded, so the cards it overlaps do not show through it. */
@@ -244,8 +238,8 @@
         pointer-events: none;
     }
 
-    .dimmed .face svg {
-        outline-color: rgb(94 240 255 / 0.35);
+    .dimmed .face {
+        --ring-color: rgb(94 240 255 / 0.35);
     }
 
     /* A lifted face stands upright. */
