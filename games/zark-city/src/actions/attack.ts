@@ -13,6 +13,8 @@ import { isTurnFaction } from './acting.js'
 export type AttackMetadata = Type.Static<typeof AttackMetadata>
 export const AttackMetadata = Type.Object({
     removed: Pyramid,
+    // The card it stood on.
+    cardId: CardId,
     added: Type.Optional(PieceId),
     // The change drawn for points left over.
     drawn: Visibility.protect(Type.Array(CardId), { policy: Visibility.Policy.Actor }),
@@ -127,6 +129,7 @@ export class HydratedAttack extends HydratableAction<typeof Attack> implements A
         faction.addToHand(drawn)
         this.metadata = {
             removed: victim,
+            cardId: state.board.requireTerritory(victim).cardId,
             ...(added === undefined ? {} : { added }),
             drawn,
             drawnCount: drawn.length

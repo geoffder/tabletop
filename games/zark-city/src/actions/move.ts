@@ -6,10 +6,16 @@ import type { HydratedZarkCityGameState } from '../model/gameState.js'
 import { FactionId } from '../model/board.js'
 import { areNeighbours, Coordinate } from '@tabletop/card-territory'
 import { PieceId, STOCK } from '../model/board.js'
+import { CardId } from '../model/cards.js'
 import { isTurnFaction } from './acting.js'
 
 export type MoveMetadata = Type.Static<typeof MoveMetadata>
-export const MoveMetadata = Type.Object({ from: Type.Object({ x: Coordinate, y: Coordinate }) })
+export const MoveMetadata = Type.Object({
+    from: Type.Object({ x: Coordinate, y: Coordinate }),
+    // The cards it left and came to.
+    fromCardId: CardId,
+    toCardId: CardId
+})
 
 // The turn's option to slide one of the player's pyramids onto a card beside its own.
 export type Move = Type.Static<typeof Move>
@@ -58,7 +64,11 @@ export class HydratedMove extends HydratableAction<typeof Move> implements Move 
     apply(state: HydratedZarkCityGameState) {
         if (!this.isValid(state)) throw Error('Invalid Move action')
         const piece = state.board.requirePyramid(this.pieceId)
-        this.metadata = { from: { x: piece.x, y: piece.y } }
+        this.metadata = {
+            from: { x: piece.x, y: piece.y },
+            fromCardId: state.board.requireTerritory(piece).cardId,
+            toCardId: state.board.requireTerritory(this).cardId
+        }
         piece.x = this.x
         piece.y = this.y
     }

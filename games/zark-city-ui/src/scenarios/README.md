@@ -1,7 +1,7 @@
 # Zark City harness scenarios
 
 Written by `scripts/build-scenarios.mjs` (build `@tabletop/zark-city` first). Each opens on the
-first player's option, the turn's card already drawn.
+first player's option, the turn's card already drawn, but for the opening bids.
 
 ## Near a win
 
@@ -22,3 +22,30 @@ Six pyramids of three colours on the Eight of Spades, to check they are laid out
 
 Kings, Queens and Jacks on the board, with and without pyramids, and in Alice's hand, to check that
 each still tells its rank and suit under them, light and dark.
+
+## Opening bids
+
+A game of three just started: each player bids the number card they start on, then they lay them in
+turn order.
+
+## Attack every size
+
+A small, a medium and a large of Bob's in reach, and a King, a Queen, two Jacks and an Ace in Alice's
+hand: pick them in any order to see what each hand of cards may attack, then demolish or convert.
+
+## Hatch
+
+Alice has no pyramid on the board: build a number card anywhere to hatch a small on it, or draw.
+
+## Fly
+
+Alice holds two Aces. Fly the Five of Hearts beside the Six and the Seven, or see that a card whose
+going would cut others off is not offered.
+
+## Down to six
+
+Draw three with six in hand, then choose three to discard, by the button or the discard pile.
+
+## Five players
+
+A full table in the middle of a game, two or three pyramids to some cards.

@@ -1,7 +1,8 @@
 <script lang="ts">
     import type { FaceProps } from '@tabletop/card-territory-ui'
     import { ACE, JACK, rankOf, suitOf } from '@tabletop/zark-city'
-    import { COURT_BOX, courtShapes } from '$lib/model/courts.js'
+    import { ACE_CARD, aceShapes } from '$lib/model/aces.js'
+    import { COURT_BOX, type CourtShape, courtShapes } from '$lib/model/courts.js'
     import { INDEX_FIGURES } from '$lib/model/indexFigures.js'
     import {
         CARD_STOCK,
@@ -14,7 +15,7 @@
 
     // A Zark City card's face upright and centred on 0,0, as the shared card drawing asks for it
     // (cardRules.face), on pale stock or dark: its index in every corner, and between them its
-    // pips, an ace's one large pip or a court card's emblem.
+    // pips, an ace's one on its wings or a court card's emblem.
     let { cardId, width, height, dark }: FaceProps = $props()
 
     const uid = $props.id()
@@ -40,6 +41,20 @@
     )
 </script>
 
+{#snippet drawing(shapes: readonly CourtShape[], transform: string)}
+    <g {transform} stroke-linecap="round" stroke-linejoin="round">
+        {#each shapes as shape, index (index)}
+            <path
+                d={shape.d}
+                transform={shape.transform}
+                fill={shape.fill ? inks[shape.fill] : 'none'}
+                stroke={shape.stroke && inks[shape.stroke]}
+                stroke-width={shape.strokeWidth}
+            ></path>
+        {/each}
+    </g>
+{/snippet}
+
 <defs>
     <clipPath id="card-{uid}">
         <rect x={-width / 2} y={-height / 2} {width} {height} rx={corner}></rect>
@@ -48,23 +63,12 @@
 <g clip-path="url(#card-{uid})">
     <rect x={-width / 2} y={-height / 2} {width} {height} fill={inks.card}></rect>
     {#if rank === ACE}
-        <path d={pip} fill={inks.main} transform="scale({unit * 0.5})"></path>
+        {@render drawing(aceShapes(suit), `scale(${unit / ACE_CARD})`)}
     {:else if rank >= JACK}
-        <g
-            transform="scale({courtScale}) translate({-COURT_BOX.middle.x} {-COURT_BOX.middle.y})"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-        >
-            {#each courtShapes(suit, rank) as shape, index (index)}
-                <path
-                    d={shape.d}
-                    transform={shape.transform}
-                    fill={shape.fill ? inks[shape.fill] : 'none'}
-                    stroke={shape.stroke && inks[shape.stroke]}
-                    stroke-width={shape.strokeWidth}
-                ></path>
-            {/each}
-        </g>
+        {@render drawing(
+            courtShapes(suit, rank),
+            `scale(${courtScale}) translate(${-COURT_BOX.middle.x} ${-COURT_BOX.middle.y})`
+        )}
     {:else}
         {#each PIP_LAYOUTS[rank] ?? [] as [x, y], index (index)}
             <path

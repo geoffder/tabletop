@@ -5,12 +5,15 @@ import {
     fx,
     PYRAMID_BASE,
     PYRAMID_HEIGHT,
+    type PlacedPiece,
     type PowerScene,
     type PowerShow,
-    type RocketFlight
+    type RocketFlight,
+    type TablePyramid
 } from '@tabletop/card-territory-ui'
 import { SUIT_INKS } from '$lib/model/suits.js'
 import type { Body } from './flavours/body.js'
+import { folded } from './flavours/blueprint.js'
 import { built } from './flavours/building.js'
 import { wrecked } from './flavours/crane.js'
 import { flagged } from './flavours/flag.js'
@@ -33,9 +36,10 @@ import {
 } from '@tabletop/zark-city'
 
 type Scene = PowerScene<HydratedZarkCityGameState>
+type Placed = PlacedPiece<TablePyramid>
 
 // The flavour each turn option plays on the board: a pyramid moves as a rocket, a grow lifts it on a
-// new storey, a spawn splashes, a card laid has the city go up behind it, a crane's
+// new storey, a spawn folds up off a blueprint, a card laid has the city go up behind it, a crane's
 // ball demolishes, a flag is planted on one converted, a card hatched on bears an egg, and one flown is carried on wings. The
 // move that wins raises the marquee as well.
 export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
@@ -56,6 +60,17 @@ function optionShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
         const effect = built({ at: centreOf(territory), side: layout.shape.short, cardId })
         return { effect, charges: [], landing: cardId }
     }
+    const bodyOf = (placed: Placed): Body => ({
+        pieceId: placed.pyramid.id,
+        at: placed.at,
+        size: STOCK.sizeOf(placed.pyramid.id),
+        color: placed.color,
+        yaw: placed.pose.kind === 'star' ? placed.pose.yaw : 0,
+        scale: layout.pieceScale,
+        reach: fx.outlineReach(round(placed)),
+        card: centreOf(placed.pyramid),
+        side: layout.shape.short
+    })
     if (isMove(action)) {
         const start = before.get(action.pieceId)
         const end = after.get(action.pieceId)
@@ -104,16 +119,7 @@ function optionShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
         const added = action.metadata?.pieceId
         const placed = added === undefined ? undefined : after.get(added)
         if (!placed) return undefined
-        return {
-            effect: {
-                kind: 'splash',
-                at: placed.at,
-                outline: round(placed),
-                height: height(placed),
-                when: 0
-            },
-            charges: []
-        }
+        return { ...folded(bodyOf(placed), view), charges: [] }
     }
     if (isHatch(action)) {
         const pieceId = action.metadata?.pieceId
@@ -131,17 +137,6 @@ function optionShowOf(action: GameAction, scene: Scene): PowerShow | undefined {
     if (isAttack(action)) {
         const target = before.get(action.pieceId)
         if (!target) return undefined
-        const bodyOf = (placed: typeof target): Body => ({
-            pieceId: placed.pyramid.id,
-            at: placed.at,
-            size: STOCK.sizeOf(placed.pyramid.id),
-            color: placed.color,
-            yaw: placed.pose.kind === 'star' ? placed.pose.yaw : 0,
-            scale: layout.pieceScale,
-            reach: fx.outlineReach(round(placed)),
-            card: centreOf(placed.pyramid),
-            side: layout.shape.short
-        })
         if (action.convertTo !== undefined) {
             const added = action.metadata?.added
             const now = added === undefined ? undefined : after.get(added)

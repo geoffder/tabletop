@@ -6,10 +6,11 @@ import type { HydratedZarkCityGameState } from '../model/gameState.js'
 import { FactionId } from '../model/board.js'
 import { resized } from '@tabletop/card-territory'
 import { PieceId, STOCK } from '../model/board.js'
+import { CardId } from '../model/cards.js'
 import { isTurnFaction } from './acting.js'
 
 export type GrowMetadata = Type.Static<typeof GrowMetadata>
-export const GrowMetadata = Type.Object({ to: PieceId })
+export const GrowMetadata = Type.Object({ to: PieceId, cardId: CardId })
 
 // The turn's option to swap one of the player's pyramids for the next size up.
 export type Grow = Type.Static<typeof Grow>
@@ -61,6 +62,6 @@ export class HydratedGrow extends HydratableAction<typeof Grow> implements Grow 
         const to = this.larger(state)
         if (to === undefined) throw Error('A larger pyramid is in the stash')
         state.board.swapPyramid(this.pieceId, { ...piece, id: to })
-        this.metadata = { to }
+        this.metadata = { to, cardId: state.board.requireTerritory(piece).cardId }
     }
 }

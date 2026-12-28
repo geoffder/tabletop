@@ -38,13 +38,8 @@ export type PowerShow = Flavour & {
     after?: DrawnEffect
 }
 
-// How a pyramid new to the board comes up: `t` seconds in, whether it shows, how far up the screen
-// from its place, and how large.
-export type Appearance = {
-    pieceId: number
-    length: number
-    pose(t: number): { up: number; scale: number; shown: boolean }
-}
+// How a pyramid new to the board comes up on its place, `t` seconds in.
+export type Appearance = { pieceId: number; length: number; pose(t: number): Stance }
 
 // How a pyramid takes the place of another on its space, `t` seconds in: how far the two have slid
 // from where the old one stood to where the new one stands, and each one's height up the screen from
