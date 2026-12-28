@@ -21,6 +21,7 @@
     import { coinRadius, coinSlots, coinSpots } from '../board/coins.js'
     import { COIN_DOWN, FULL_COIN } from '../animators/wildCoin.js'
     import { backLook, tarotBackground } from '../board/cardBacks.js'
+    import { heldCards, isHiddenCard } from '../model/hiddenHand.js'
     import BackPicture from './BackPicture.svelte'
 
     // The hand's tray, parting it from the board cut off behind it; beside the board it takes more
@@ -43,7 +44,8 @@
     const game = $derived(showing.state)
     const shownInPlay = $derived(session.inPlayOf(showing.state, showing.actions))
     const faction = $derived(session.shownHandFaction)
-    const hand = $derived(faction ? (game.faction(faction.id).hand ?? []) : [])
+    // A spectator's is of cards they may not see (model/hiddenHand).
+    const hand = $derived(faction ? heldCards(game.faction(faction.id)) : [])
     // Nothing by the hand eases by a transition of its own while a change is shown or put on
     // screen: the change's own motion has moved it, or nothing should.
     const instant = $derived(session.handMotion.presenting || session.publishing)
@@ -112,7 +114,9 @@
     })
     // The hand as the viewer has laid it out, and as it shows while a card is dragged along it,
     // the others parting where it would go.
-    const laidOut = $derived(faction ? session.arrangedHand(faction.id, hand) : hand)
+    const laidOut = $derived(
+        faction && !session.watching ? session.arrangedHand(faction.id, hand) : hand
+    )
     type Dragged = { cardId: number; from: number; to: number; x: number; y: number; up: boolean }
     let dragged: Dragged | undefined = $state()
     const order = $derived(
@@ -615,7 +619,17 @@
     {@render tray?.()}
     <div class="strip">
         {#if faction}
-            <div class="hand" aria-label="Your hand">
+            <div
+                class="hand"
+                aria-label={session.watching
+                    ? `${session.factionLabel(faction.id)}, ${hand.length} cards in hand`
+                    : 'Your hand'}
+            >
+                {#if session.watching}
+                    <span class="owner watched" style:--swatch={session.swatchOf(faction.color)}
+                        >{session.factionLabel(faction.id)}</span
+                    >
+                {/if}
                 {#if session.myFactions.length > 1}
                     <!-- A tab for each of the viewer's colours, all theirs, so named by colour alone:
                          the other's hand only to look at, marked with an eye. -->
@@ -683,7 +697,9 @@
                                         ? 0
                                         : 220
                             }}
-                            {@attach out || away ? undefined : dragAlong(cardId)}
+                            {@attach out || away || session.watching
+                                ? undefined
+                                : dragAlong(cardId)}
                         >
                             {#if !away}
                                 <div
@@ -722,6 +738,7 @@
                                                 session.offeredHand.size > 0 &&
                                                 !session.offeredHand.has(cardId))}
                                         liftable={!dragged &&
+                                            !isHiddenCard(cardId) &&
                                             (session.cardsInPlay.length === 0 ||
                                                 session.offeredHand.has(cardId))}
                                         letter={out || !acting
@@ -783,9 +800,6 @@
                             {/if}
                         </div>
                     {/each}
-                    {#if hand.length === 0}
-                        <span class="empty">No cards</span>
-                    {/if}
                 </div>
             </div>
         {/if}
@@ -1199,12 +1213,6 @@
         border-radius: 2px;
         background: var(--swatch, transparent);
         vertical-align: 0;
-    }
-
-    .empty {
-        align-self: center;
-        font-size: 13px;
-        color: var(--ct-table-ink-quiet);
     }
 
     /* The rule sits nearer the deck than the piles are to each other, leaving the hand

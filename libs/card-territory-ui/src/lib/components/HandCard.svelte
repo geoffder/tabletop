@@ -3,6 +3,10 @@
     import { coinSlots, coinSpots } from '../board/coins.js'
     import type { CoinPlace } from '../board/cardRules.js'
     import type { CornerNumbers } from '../board/indexFigures.js'
+    import { backLook, tarotBackground } from '../board/cardBacks.js'
+    import { getTableSession } from '../model/tableContext.svelte.js'
+    import { isHiddenCard } from '../model/hiddenHand.js'
+    import BackPicture from './BackPicture.svelte'
     import CardDrawing from './CardDrawing.svelte'
     import SpaceLetter from './SpaceLetter.svelte'
 
@@ -49,6 +53,10 @@
         onclick?: () => void
     } = $props()
 
+    const session = getTableSession()
+    const hidden = $derived(isHiddenCard(cardId))
+    const backs = $derived(backLook(session.faces))
+
     // A tarot card, 140 by 240, or the title's own tall card, as long as it is.
     const long = cardRules.tallLong
     // Where and as large as on the table.
@@ -70,19 +78,23 @@
     style:--ct-place-long={long + 4}
 >
     <div class="face" aria-hidden="true">
-        <svg viewBox="-70 {-long / 2} 140 {long}">
-            <CardDrawing
-                {cardId}
-                width={140}
-                height={long}
-                {plain}
-                {pipNames}
-                {indices}
-                {coins}
-                {place}
-                drawCoins={!coinless}
-            />
-        </svg>
+        {#if hidden}
+            <div class="down" style:background={backs === 'tarot' ? tarotBackground() : undefined}>
+                {#if backs !== 'tarot'}<BackPicture look={backs} />{/if}
+            </div>
+        {:else}<svg viewBox="-70 {-long / 2} 140 {long}">
+                <CardDrawing
+                    {cardId}
+                    width={140}
+                    height={long}
+                    {plain}
+                    {pipNames}
+                    {indices}
+                    {coins}
+                    {place}
+                    drawCoins={!coinless}
+                />
+            </svg>{/if}
         <!-- Over the card's outline, which would otherwise draw over the part of it on the card. -->
         {#if letter}
             <svg class="over letter" viewBox="-70 {-long / 2} 140 {long}">
@@ -90,15 +102,15 @@
             </svg>
         {/if}
     </div>
-    <button
-        type="button"
-        class="hit"
-        aria-disabled={!choosable}
-        aria-label={cardRules.cardName(cardId)}
-        onclick={() => {
-            if (choosable) onclick?.()
-        }}
-    ></button>
+    {#if !hidden}<button
+            type="button"
+            class="hit"
+            aria-disabled={!choosable}
+            aria-label={cardRules.cardName(cardId)}
+            onclick={() => {
+                if (choosable) onclick?.()
+            }}
+        ></button>{/if}
 </div>
 
 <style>
@@ -131,7 +143,8 @@
        (the svg's own overflow: hidden with the border radius), which the art inside rounds
        itself: Firefox draws a tilted card with a filter or a rounded clip flat, then turns the
        picture, blurring it, where otherwise it draws the card where it sits. */
-    .face svg {
+    .face svg,
+    .down {
         display: block;
         width: calc(100% * 140 / 144);
         height: calc(100% * (var(--ct-place-long) - 4) / var(--ct-place-long));
@@ -139,6 +152,11 @@
         /* The card's own corners (CardDrawing: 6% of its width). */
         border-radius: 6% / calc(840% / (var(--ct-place-long) - 4));
         box-shadow: var(--ct-card-shadow, 0 3px 4px -1px rgb(0 0 0 / 0.45));
+    }
+
+    .down {
+        position: relative;
+        overflow: hidden;
     }
 
     /* A lettered card's outline is drawn with its tab, as one shape (SpaceLetter.svelte). */
