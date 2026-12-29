@@ -7,6 +7,8 @@
     import { backOut, cubicOut } from 'svelte/easing'
     import { prefersReducedMotion } from 'svelte/motion'
     import CardRing from './CardRing.svelte'
+    import CardCloseUp from './CardCloseUp.svelte'
+    import { CloseLook } from './closeLook.svelte.js'
     import HandCard from './HandCard.svelte'
     import { cardRules } from '../board/cardRules.js'
     import { PILE_SHOWN } from '../animators/handMotion.svelte.js'
@@ -85,11 +87,12 @@
     // Each group's cards overlap as the hand's do, in rows no wider than the view.
     const narrow = new MediaQuery('max-width: 639px')
     const perRow = $derived(narrow.current ? 10 : 13)
-    // Where there is no hover, a tap lifts a card in the view to see it whole.
-    let frontCard: number | undefined = $state()
-    function tapViewCard(event: MouseEvent, cardId: number) {
-        if (event instanceof PointerEvent && event.pointerType === 'mouse') return
-        frontCard = frontCard === cardId ? undefined : cardId
+    const choosableInView = (cardId: number) =>
+        recalling || (offering && session.offeredDiscards.has(cardId))
+    const closeLook = new CloseLook(choosableInView)
+    function orderPile(inOrder: boolean) {
+        closeLook.close()
+        session.showDiscardsInOrder(inOrder)
     }
     const uid = $props.id()
     const discardOpener = `ct-discard-${uid}`
@@ -926,24 +929,24 @@
     {/if}
 </div>
 
+{#if closeLook.shown}<CardCloseUp at={closeLook.shown} onclose={closeLook.close} />{/if}
+
 {#snippet pileOrder()}
     <span class="pile-order" role="group" aria-label="Order of the discards">
         <button
             type="button"
             aria-pressed={!session.discardsInOrder}
-            onclick={() => session.showDiscardsInOrder(false)}>By suit</button
+            onclick={() => orderPile(false)}>By suit</button
         >
-        <button
-            type="button"
-            aria-pressed={session.discardsInOrder}
-            onclick={() => session.showDiscardsInOrder(true)}>Newest first</button
+        <button type="button" aria-pressed={session.discardsInOrder} onclick={() => orderPile(true)}
+            >Newest first</button
         >
     </span>
 {/snippet}
 
 <!-- The discard pile, to look through or to choose from. -->
 {#snippet pileCards()}
-    <div class="view-groups">
+    <div class="view-groups" role="presentation" {...closeLook.handlers} {@attach closeLook.panel}>
         {#if session.discardsInOrder}
             <section class="view-group" aria-label="Discarded, newest first">
                 {@render pileRows(laidOutPile.toReversed())}
@@ -967,18 +970,14 @@
     {#each evenRows(cardIds, perRow) as row, index (index)}
         <div class="view-row">
             {#each row as cardId (cardId)}
-                <div
-                    class="view-card"
-                    role="presentation"
-                    onclick={(event) => tapViewCard(event, cardId)}
-                >
+                <div class="view-card" data-card={cardId}>
                     <HandCard
                         {cardId}
                         plain={session.plainFaces}
                         pipNames={session.pipNames}
                         indices={session.cornerNumbers}
-                        lifted={frontCard === cardId}
-                        choosable={recalling || (offering && session.offeredDiscards.has(cardId))}
+                        lifted={closeLook.shown?.cardId === cardId}
+                        choosable={choosableInView(cardId)}
                         chosen={recalling && session.picks.includes(cardId)}
                         offered={offering && session.offeredDiscards.has(cardId)}
                         letter={offering ? session.cardLetter(cardId, true) : undefined}
@@ -1612,6 +1611,9 @@
         padding-top: 4px;
     }
 
+    .view-card {
+        -webkit-touch-callout: none;
+    }
     .view-card + .view-card {
         margin-left: calc(var(--ct-card-width) * -0.48);
     }

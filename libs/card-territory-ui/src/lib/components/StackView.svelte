@@ -30,6 +30,12 @@
         }
     })
     let panel: HTMLElement | undefined = $state()
+    // By what pressed last: WebKit says the click after a touch is a mouse's.
+    let touching = false
+    function pressed(event: PointerEvent) {
+        touching = event.pointerType !== 'mouse'
+        tapAway(event)
+    }
     function tapAway(event: PointerEvent) {
         const target = event.target
         if (!opened || !(target instanceof Element)) return
@@ -38,14 +44,14 @@
     }
     // Where there is no hover, a tap lifts a card to see it whole.
     let lifted: number | undefined = $state()
-    function tapCard(event: MouseEvent, cardId: number) {
-        if (event instanceof PointerEvent && event.pointerType === 'mouse') return
+    function tapCard(cardId: number) {
+        if (!touching) return
         lifted = lifted === cardId ? undefined : cardId
     }
 </script>
 
 <svelte:window
-    onpointerdowncapture={tapAway}
+    onpointerdowncapture={pressed}
     onkeydown={(event) => {
         if (event.key === 'Escape') session.closeStack()
     }}
@@ -95,7 +101,7 @@
         <div class="cards">
             {#each cards as { cardId, face } (cardId)}
                 <div class="card">
-                    <div role="presentation" onclick={(event) => tapCard(event, cardId)}>
+                    <div role="presentation" onclick={() => tapCard(cardId)}>
                         <HandCard
                             cardId={face ?? cardId}
                             plain={session.plainFaces}
