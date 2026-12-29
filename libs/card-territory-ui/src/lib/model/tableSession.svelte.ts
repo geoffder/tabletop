@@ -255,6 +255,7 @@ export abstract class CardTableSession<
     )
     coinSize: number = $derived(this.tarotView.coinSize)
     recentTurnMarks: boolean = $derived(this.viewPreferences().values.recentTurns)
+    discardsInOrder: boolean = $derived(this.viewPreferences().values.discardsInOrder)
 
     view: BoardView = $derived(boardView(this.flatBoard))
     layout: CardLayout = $derived({
@@ -291,6 +292,10 @@ export abstract class CardTableSession<
     pickMinimalFaces(faces: 'light' | 'dark') {
         if (this.faces === faces) this.viewPreferences().set({ plainFaces: false })
         else this.viewPreferences().set({ plainFaces: true, darkFaces: faces === 'dark' })
+    }
+
+    showDiscardsInOrder(inOrder: boolean) {
+        this.viewPreferences().set({ discardsInOrder: inOrder })
     }
 
     toggleDarkFaces() {

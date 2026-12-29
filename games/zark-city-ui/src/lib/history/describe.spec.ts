@@ -55,7 +55,7 @@ const MOVES: [string, GameAction][] = [
             metadata: { ...struck, added: 0, drawnCount: 1 }
         })
     ],
-    ['discarded 1 card', taken(ActionType.Discard, { cardIds: [3] })]
+    ['discarded Four of Stars and Ace of Spades', taken(ActionType.Discard, { cardIds: [3, 13] })]
 ]
 
 describe('the words for a move', () => {

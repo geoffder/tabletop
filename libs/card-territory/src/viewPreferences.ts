@@ -29,7 +29,9 @@ export const TABLE_VIEW_PREFERENCES = {
     // line round their edge.
     darkFaces: Type.Boolean(),
     // The turns since the viewer's own marked on the board in each colour.
-    recentTurns: Type.Boolean()
+    recentTurns: Type.Boolean(),
+    // The discard pile looked through in its own order, the newest first, rather than by suit.
+    discardsInOrder: Type.Boolean()
 }
 
 export const TableViewPreferences = Type.Object(TABLE_VIEW_PREFERENCES)
@@ -41,7 +43,8 @@ export const TABLE_VIEW_DEFAULTS: TableViewValues = {
     turnedBoard: false,
     plainFaces: false,
     darkFaces: false,
-    recentTurns: true
+    recentTurns: true,
+    discardsInOrder: false
 }
 
 // How a player likes the tarot cards drawn, for the titles played with them (Gnostica, Zarcana),
