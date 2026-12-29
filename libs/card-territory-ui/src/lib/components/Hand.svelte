@@ -16,8 +16,10 @@
     import { moved } from '../model/handOrder.js'
     import JoinedCoins from './JoinedCoins.svelte'
     import PowerCoin from './PowerCoin.svelte'
+    import RunRail from './RunRail.svelte'
     import WildCoin from './WildCoin.svelte'
     import { evenRows, pileGroups } from '../model/pileGroups.js'
+    import { TAKE_BACK } from '../words/powerPrompts.js'
     import { MediaQuery } from 'svelte/reactivity'
     import { visualClientRect } from '@tabletop/frontend-components'
     import { coinLook } from '../board/coinLook.svelte.js'
@@ -87,9 +89,16 @@
     // Each group's cards overlap as the hand's do, in rows no wider than the view.
     const narrow = new MediaQuery('max-width: 639px')
     const perRow = $derived(narrow.current ? 10 : 13)
+    // In the pile's own order, one fewer to a row, for the line down beside the rows.
+    const orderedRows = $derived(
+        session.discardsInOrder ? evenRows(laidOutPile.toReversed(), perRow - 1) : []
+    )
     const choosableInView = (cardId: number) =>
         recalling || (offering && session.offeredDiscards.has(cardId))
-    const closeLook = new CloseLook(choosableInView)
+    const closeLook = new CloseLook(
+        (cardId) =>
+            choosableInView(cardId) || takeBacks.some((takeBack) => takeBack.cardId === cardId)
+    )
     function orderPile(inOrder: boolean) {
         closeLook.close()
         session.showDiscardsInOrder(inOrder)
@@ -931,8 +940,12 @@
 
 {#if closeLook.shown}<CardCloseUp at={closeLook.shown} onclose={closeLook.close} />{/if}
 
+{#snippet newest()}<span class="newest">Newest</span>{/snippet}
+{#snippet top()}<span class="newest">Top of the pile</span>{/snippet}
+{#snippet oldest()}<span class="oldest">Oldest</span>{/snippet}
+
 {#snippet pileOrder()}
-    <span class="pile-order" role="group" aria-label="Order of the discards">
+    <span class="pile-order" role="group" aria-label="Order of the discard pile">
         <button
             type="button"
             aria-pressed={!session.discardsInOrder}
@@ -944,14 +957,44 @@
     </span>
 {/snippet}
 
-<!-- The discard pile, to look through or to choose from. -->
+<!-- The discard pile, to look through or to choose from. In its own order, a line along the top says
+     which way each row goes, and one beside the rows that they go down from there to the oldest,
+     however far they are scrolled: a card covers half of the one before, coins showing, so the
+     newest lies under the rest. -->
 {#snippet pileCards()}
-    <div class="view-groups" role="presentation" {...closeLook.handlers} {@attach closeLook.panel}>
-        {#if session.discardsInOrder}
-            <section class="view-group" aria-label="Discarded, newest first">
-                {@render pileRows(laidOutPile.toReversed())}
-            </section>
+    <div
+        class="pile-cards"
+        class:in-order={orderedRows.length > 0}
+        role="presentation"
+        {...closeLook.handlers}
+        {@attach closeLook.panel}
+    >
+        {#if orderedRows.length > 1}
+            <div class="run-across"><RunRail start={newest} /></div>
+            {@render orderedCards()}
+            <div class="run-beside"><RunRail down /></div>
+            <div class="run-end">{@render oldest()}</div>
+        {:else if orderedRows.length === 1}
+            {#if orderedRows[0].length > 1}
+                <div class="run-across"><RunRail start={newest} end={oldest} /></div>
+            {/if}
+            {@render orderedCards()}
+        {:else}
+            {@render suitCards()}
         {/if}
+    </div>
+{/snippet}
+
+{#snippet orderedCards()}
+    <div class="view-groups" onscroll={closeLook.close}>
+        <section class="view-group" aria-label="Discarded, newest first">
+            {@render pileRows(orderedRows)}
+        </section>
+    </div>
+{/snippet}
+
+{#snippet suitCards()}
+    <div class="view-groups" onscroll={closeLook.close}>
         {#each discardGroups as group (group.key)}
             <section class="view-group" aria-label="{group.label} discarded">
                 <h3 class="group-label">
@@ -960,14 +1003,14 @@
                     </svg>
                     {group.label}<span class="group-count">{group.cards.length}</span>
                 </h3>
-                {@render pileRows(group.cards)}
+                {@render pileRows(evenRows(group.cards, perRow))}
             </section>
         {/each}
     </div>
 {/snippet}
 
-{#snippet pileRows(cardIds: readonly number[])}
-    {#each evenRows(cardIds, perRow) as row, index (index)}
+{#snippet pileRows(rows: readonly (readonly number[])[])}
+    {#each rows as row, index (index)}
         <div class="view-row">
             {#each row as cardId (cardId)}
                 <div class="view-card" data-card={cardId}>
@@ -994,7 +1037,7 @@
 {#snippet recall()}
     <div class="take-back" role="group" aria-label="Cards to take back">
         <div class="view-title">
-            Discards · take up to {session.recallLimit}{@render pileOrder()}
+            {TAKE_BACK.title(session.recallLimit)}{@render pileOrder()}
         </div>
         {@render pileCards()}
         <button
@@ -1008,23 +1051,30 @@
 {/snippet}
 
 <!-- The top cards of the discard pile, the top one on the left: a tap on one chooses it and those
-     over it, and the button takes them. -->
+     over it, and the button takes them. None can be passed over, so one frame runs from the top card
+     round all those chosen. -->
 {#snippet takeBack()}
     <div class="take-back" role="group" aria-label="Cards to take back">
-        <div class="view-title">Top of the discards</div>
-        <div class="take-row">
-            {#each takeBacks as { cardId }, index (cardId)}
-                <HandCard
-                    {cardId}
-                    plain={session.plainFaces}
-                    pipNames={session.pipNames}
-                    indices={session.cornerNumbers}
-                    choosable
-                    chosen={index < takeCount}
-                    dimmed={index >= takeCount}
-                    onclick={() => (takeCount = index + 1)}
-                />
-            {/each}
+        <div class="view-title">{TAKE_BACK.title(takeBacks.length)}</div>
+        <div class="take-run" role="presentation" {...closeLook.handlers} {@attach closeLook.panel}>
+            {#if takeBacks.length > 1}<RunRail start={top} />{/if}
+            <div class="take-row" style:--taken={takeCount}>
+                <span class="taken" aria-hidden="true"></span>
+                {#each takeBacks as { cardId }, index (cardId)}
+                    <div class="take-card" class:in={index < takeCount} data-card={cardId}>
+                        <HandCard
+                            {cardId}
+                            plain={session.plainFaces}
+                            pipNames={session.pipNames}
+                            indices={session.cornerNumbers}
+                            liftable={false}
+                            choosable
+                            dimmed={index >= takeCount}
+                            onclick={() => (takeCount = index + 1)}
+                        />
+                    </div>
+                {/each}
+            </div>
         </div>
         <button type="button" class="take" onclick={() => takeBacks[takeCount - 1]?.take()}
             >Take {takeCount} {takeCount === 1 ? 'card' : 'cards'}</button
@@ -1448,6 +1498,7 @@
 
     .view-title {
         display: flex;
+        text-wrap: balance;
         align-items: baseline;
         gap: 8px;
         padding: 9px 12px 0;
@@ -1459,6 +1510,7 @@
 
     .pile-order {
         display: inline-flex;
+        flex: none;
         margin-left: auto;
         padding: 2px;
         border-radius: 7px;
@@ -1478,18 +1530,24 @@
     }
 
     /* A group to each suit, side by side while they fit, a long one in rows of thirteen at
-       most (ten on a phone); the groups scroll when the pile is deep. A card lifts only a
-       little, to stay inside the view. */
+       most (ten on a phone); the groups scroll when the pile is deep. A card under the pointer
+       comes to the front where it lies: rising, it would be cut off by the view's edge. */
     .view-groups {
         --ct-card-width: 66px;
-        --ct-lift-rise: -8%;
-        --ct-lift-scale: 1.08;
+        --ct-lift-rise: 0%;
+        --ct-lift-scale: 1.04;
         display: flex;
         flex-wrap: wrap;
         align-items: flex-start;
         gap: 10px 18px;
-        max-width: min(calc(100vw - 32px), calc(var(--ct-card-width) * (1 + 12 * 0.52) + 24px));
-        max-height: min(56dvh, 480px);
+        /* What stands beside the cards, and over and under them, in the pile's own order. */
+        --view-beside: 0px;
+        --view-ends: 0px;
+        max-width: min(
+            calc(100vw - 32px - var(--view-beside)),
+            calc(var(--ct-card-width) * (1 + 12 * 0.52) + 24px)
+        );
+        max-height: calc(min(56dvh, 480px) - var(--view-ends));
         overflow-y: auto;
         padding: 8px 12px 12px;
         box-sizing: border-box;
@@ -1511,14 +1569,40 @@
     }
     /* Its title and button stand over and under the cards, between the hand and the table's top. */
     .take-back .view-groups {
-        max-height: min(calc(100dvh - 370px), 480px);
+        max-height: calc(min(calc(100dvh - 370px), 480px) - var(--view-ends));
+    }
+    .take-run {
+        width: fit-content;
+        margin: 0 auto;
+        padding: 9px 14px 14px;
     }
     .take-row {
         --ct-card-width: 96px;
+        --take-gap: 10px;
+        position: relative;
         display: flex;
-        justify-content: center;
-        gap: 10px;
-        padding: 8px 14px 12px;
+        gap: var(--take-gap);
+        margin-top: 10px;
+    }
+    /* Round the cards to be taken, as one: from the top card to the last tapped. */
+    .taken {
+        position: absolute;
+        inset: -5px auto -5px -5px;
+        width: calc(
+            var(--taken) * var(--ct-card-width) + (var(--taken) - 1) * var(--take-gap) + 10px
+        );
+        border-radius: 9px;
+        background: rgb(255 179 71 / 0.22);
+        box-shadow: inset 0 0 0 2.5px var(--ct-target);
+        transition: width 0.18s ease;
+    }
+    .take-card.in :global(.face) {
+        --ring-width: 0px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .taken {
+            transition: none;
+        }
     }
     /* Level with those left: its edge alone marks a card chosen. */
     .take-back :global(.chosen .face) {
@@ -1535,11 +1619,19 @@
         color: var(--ct-ink);
     }
     @media (max-width: 639px) {
+        /* Inside the screen from the piles' edge, its title over two lines if it must be. */
+        .take-back {
+            max-width: calc(100vw - 32px);
+        }
+        /* Nine to a row, with the line down beside them. */
+        .in-order .view-groups {
+            --ct-card-width: min(56px, calc((100vw - 91px) / 5.16));
+        }
         .take-row {
             --ct-card-width: min(84px, calc((100vw - 72px) / 3));
         }
         .take-back .view-groups {
-            max-height: 40dvh;
+            max-height: calc(40dvh - var(--view-ends));
         }
     }
     /* Beside the board there is little height over the piles: the button stands by the cards. */
@@ -1567,16 +1659,25 @@
         .take-back .view-card + .view-card {
             margin-left: calc(var(--ct-card-width) * -0.3);
         }
+        .take-run {
+            padding: 2px 6px 6px;
+        }
         .take-row {
             --ct-card-width: 54px;
-            gap: 6px;
-            padding: 0;
+            --take-gap: 8px;
+            margin-top: 7px;
         }
         .take {
             width: min-content;
             margin: 0;
             padding: 4px 10px;
             line-height: 1.2;
+        }
+    }
+    /* On the narrowest, clear of the view menu's button in the board's corner. */
+    @media (max-width: 700px) and (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+        .take-row {
+            --ct-card-width: 48px;
         }
     }
     .take:disabled {
@@ -1603,6 +1704,48 @@
     .group-count {
         font-weight: 400;
         color: var(--ct-ink-quiet);
+    }
+
+    /* The line along the top is as long as the rows; the one down beside them starts where they
+       end, and comes to the oldest, centred under it: there is room right of it for half the
+       word. */
+    .in-order {
+        --beside: 41px;
+        display: grid;
+        grid-template-columns: minmax(0, max-content) var(--beside);
+    }
+    .run-across {
+        padding: 9px 6px 0 12px;
+    }
+    .in-order .view-groups {
+        --view-beside: var(--beside);
+        --view-ends: 40px;
+        grid-column: 1;
+        padding: 2px 6px 4px 12px;
+    }
+    .run-beside {
+        width: 12px;
+        padding: 5px 0 3px 4px;
+    }
+    .run-end {
+        grid-column: 2;
+        display: flex;
+        justify-content: center;
+        width: 0;
+        margin-left: 8px;
+        padding-bottom: 9px;
+        font-size: 11px;
+        line-height: 1.3;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ct-ink-quiet);
+    }
+    /* Spaced after its last letter too, which would leave it off centre. */
+    .run-end .oldest {
+        margin-right: -0.1em;
+    }
+    .newest {
+        color: var(--ct-ink);
     }
 
     /* Each card covers the right half of the one before, its coins still showing. */
@@ -1638,7 +1781,10 @@
     @media (max-width: 639px) {
         .view-groups {
             --ct-card-width: 56px;
-            max-width: min(calc(100vw - 32px), calc(var(--ct-card-width) * (1 + 9 * 0.52) + 24px));
+            max-width: min(
+                calc(100vw - 32px - var(--view-beside)),
+                calc(var(--ct-card-width) * (1 + 9 * 0.52) + 24px)
+            );
         }
 
         .strip {

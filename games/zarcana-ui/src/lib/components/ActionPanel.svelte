@@ -12,7 +12,10 @@
         NoUndo,
         PowerCoin,
         PromptPanel,
-        SuitCoins
+        PromptWords,
+        SuitCoins,
+        TAKE_BACK,
+        uncapitalized
     } from '@tabletop/card-territory-ui'
     import RestrictionIcon from './RestrictionIcon.svelte'
     import { restrictionsOn } from '$lib/model/names.js'
@@ -73,13 +76,13 @@
     }
 
     // What is said once before several pyramids, only their sizes on the buttons:
-    // Add a [Small] [Medium] [Large].
+    // add a [Small] [Medium] [Large].
     const lead = $derived.by(() => {
         const kinds = session.listedChoices.map((choice) => choice.use.kind)
         if (kinds.length < 2) return undefined
-        if (kinds.every((kind) => kind === UseKind.Convert)) return 'Replace it with your'
+        if (kinds.every((kind) => kind === UseKind.Convert)) return 'replace it with your'
         return kinds.every((kind) => kind === UseKind.Clone || kind === UseKind.PlaceInWasteland)
-            ? 'Add a'
+            ? 'add a'
             : undefined
     })
 
@@ -114,19 +117,20 @@
             {#snippet detail()}Final scores: {scores}{/snippet}
         </GameEnd>
     {:else if !session.acting}
-        <span>{session.waitingLine}</span>
+        <PromptWords text={session.waitingLine} />
     {:else if session.canBid}
         <!-- Choosing the card is the bid. -->
         <span
-            >{session.bidPrompt}{#if !state.mandatoryBids}, or {@render button(
-                    'Hold back',
-                    () => session.bid(),
-                    true
-                )}{/if}</span
+            ><PromptWords
+                text={state.mandatoryBids ? session.bidPrompt : `${session.bidPrompt},`}
+            />
+            {#if !state.mandatoryBids}<span class="piece"
+                    >or {@render button('Hold back', () => session.bid(), true)}</span
+                >{/if}</span
         >
     {:else if session.canPayTribute}
         <span
-            >The Emperor demands {session.pickCount} of your cards.
+            ><PromptWords text={`The Emperor demands ${session.pickCount} of your cards.`} />
             {@render button(
                 'Hand them over',
                 () => session.payTribute(),
@@ -136,32 +140,41 @@
         >
     {:else if session.pickMode === 'wild'}
         <span
-            >Discard 2 cards of one suit for a wild power
+            ><PromptWords text="Discard 2 cards of one suit for a wild power" />
             {@render button('Cancel', () => session.cancelMode(), true)}</span
         >
     {:else if session.reorienting}
         {@const count = session.newFacings.length}
         <span
-            >{session.facingFor
-                ? 'Which way should it point?'
-                : count > 0
-                  ? 'Turn more pyramids, or'
-                  : 'Choose a pyramid to turn'}
-            {#if count > 0}{@render button('End turn', () => session.sendReorient())}{/if}
+            ><PromptWords
+                text={session.facingFor
+                    ? 'Which way should it point?'
+                    : count > 0
+                      ? 'Turn more pyramids,'
+                      : 'Choose a pyramid to turn'}
+            />
+            {#if count > 0}<span class="piece"
+                    >{session.facingFor ? '' : 'or '}{@render button('End turn', () =>
+                        session.sendReorient()
+                    )}</span
+                >{/if}
             {@render button('Cancel', () => session.cancelMode(), true)}</span
         >
     {:else if session.canStart}
         <span>Place a small pyramid on any territory</span>
     {:else if session.isChoosingOption}
         <span
-            >Play or activate a card, or
-            {#if session.canDraw}<button
-                    type="button"
-                    class="inline"
-                    class:armed={session.liftedCards > 0}
-                    aria-pressed={session.liftedCards > 0}
-                    onclick={() => session.draw()}>Draw</button
-                >{/if}
+            ><PromptWords text="Play or activate a card," />
+            <span class="piece"
+                >or{#if session.canDraw}
+                    <button
+                        type="button"
+                        class="inline"
+                        class:armed={session.liftedCards > 0}
+                        aria-pressed={session.liftedCards > 0}
+                        onclick={() => session.draw()}>Draw</button
+                    >{/if}</span
+            >
             {#if session.canReorient}{@render button('Turn pyramids', () =>
                     session.startReorient()
                 )}{/if}
@@ -190,18 +203,20 @@
         {@const limits = restrictionsOn(power)}
         {@const asks = promptsFor(power, !session.targetFirst)}
         <span class="step">
-            <strong class="name"
-                >{session.usingWildPair ? 'Wild power' : cardName(frame.cardId)}</strong
+            <span class="use"
+                ><strong class="name"
+                    >{session.usingWildPair ? 'Wild power' : cardName(frame.cardId)}</strong
+                >
+                {#if session.usableSuits.size > 0}
+                    {#if frame.copied !== undefined}as {cardName(frame.copied)}{/if}
+                    <SuitCoins suits={session.suitOptions} />
+                {:else if coin}<svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
+                        ><PowerCoin kind={coin} /></svg
+                    >{/if}</span
             >
-            {#if session.usableSuits.size > 0}
-                {#if frame.copied !== undefined}as {cardName(frame.copied)}{/if}
-                <SuitCoins suits={session.suitOptions} />
-            {:else if coin}<svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
-                    ><PowerCoin kind={coin} /></svg
+            {#if frame.copied !== undefined && session.usableSuits.size === 0}<span class="piece"
+                    >as {cardName(frame.copied)}:</span
                 >{/if}
-            {#if frame.copied !== undefined && session.usableSuits.size === 0}as {cardName(
-                    frame.copied
-                )}:{/if}
             <!-- What the power asks of the minion using it; on a phone, where they would wrap the
                  prompt, only as the reason it can do nothing. -->
             {#if limits.length > 0}<span
@@ -217,40 +232,46 @@
                 <!-- Nothing to ask. -->
             {:else if session.canTurnOver}
                 <!-- As in Gnostica: a tap on the deck turns the card over. -->
-                {ASK.turnOver}
+                <PromptWords text={ASK.turnOver} />
                 <NoUndo />
             {:else if session.choosingSuit}
-                use it as which suit?
+                <PromptWords text="use it as which suit?" />
             {:else if session.choices.length === 0}
-                {ASK.nothing}
+                <PromptWords text={ASK.nothing} />
             {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
-                {asks.minion}
+                <PromptWords text={asks.minion} />
             {:else if session.actorChoices.size > 0}
-                which minion acts, and stands up?
+                <PromptWords text="which minion acts, and stands up?" />
             {:else if session.chosenBlow}
-                {session.chosenBlow.label}; {asks.how}
+                <PromptWords text={`${uncapitalized(session.chosenBlow.label)}; ${asks.how}`} />
             {:else if session.facingFor}
-                {ASK.facing}
+                <PromptWords text={ASK.facing} />
             {:else if session.devilTurning}
-                {session.newFacings.length > 0 ? 'turn more, or' : asks.target}
+                <PromptWords text={session.newFacings.length > 0 ? 'turn more, or' : asks.target} />
             {:else if session.takeBacks.length > 0}
-                {session.takeBacks.length === 1
-                    ? 'take back the top discard'
-                    : `take back up to ${session.takeBacks.length} discards`}
+                <PromptWords text={TAKE_BACK.fromTop(session.takeBacks.length)} />
             {:else if session.selectedTarget === undefined}
-                {session.listedChoices.length > 0 && !marked.pyramids && !marked.territories
-                    ? asks.target
-                    : boardPrompt(asks, marked)}
+                <PromptWords
+                    text={session.listedChoices.length > 0 &&
+                    !marked.pyramids &&
+                    !marked.territories
+                        ? asks.target
+                        : boardPrompt(asks, marked)}
+                />
             {:else if session.sentTerritory}
-                send {session.sentTerritory} where?
+                <PromptWords text={`send ${session.sentTerritory} where?`} />
             {:else if session.layPrompt}
-                lay a card from hand{#if session.layPrompt.fromPile}, or from the deck <NoUndo
-                    />{/if}
+                {#if session.layPrompt.fromPile}<PromptWords
+                        text="lay a card from hand, or from the deck"
+                    />
+                    <NoUndo />{:else}<PromptWords text="lay a card from hand" />{/if}
             {:else if session.listedChoices.length !== 1}
-                {howPrompt(
-                    asks,
-                    session.listedChoices.map((choice) => choice.use)
-                )}
+                <PromptWords
+                    text={howPrompt(
+                        asks,
+                        session.listedChoices.map((choice) => choice.use)
+                    )}
+                />
             {/if}
         </span>
         <!-- The choices and the button to pass on share a line, after the prompt and beside it

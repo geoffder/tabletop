@@ -760,6 +760,12 @@
         background: var(--ct-cloth);
     }
 
+    /* A press held on a card would select the nearest words that may be, wherever they are. */
+    .ct-table :global(.game-column) {
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
     .board-area {
         min-height: 34dvh;
     }

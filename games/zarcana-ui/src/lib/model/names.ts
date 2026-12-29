@@ -51,7 +51,7 @@ const POWER_NAMES: Record<Power, string> = {
     [Power.Star]: 'The Star: draw four',
     [Power.Moon]: 'The Moon: move this territory',
     [Power.Sun]: 'The Sun: build from the hand',
-    [Power.Judgement]: 'Judgement: take back discards',
+    [Power.Judgement]: 'Judgement: take from the discard pile',
     [Power.World]: 'The World: copy a major on the board',
     [Power.Gateway]: 'The Gateway: teleport',
     [Power.Doppelganger]: 'The Doppelganger: no card to copy'

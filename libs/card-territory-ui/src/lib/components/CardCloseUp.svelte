@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Attachment } from 'svelte/attachments'
     import { innerHeight, innerWidth } from 'svelte/reactivity/window'
-    import { cardRules } from '../board/cardRules.js'
+    import { cardRules, type CoinPlace } from '../board/cardRules.js'
     import { coinSlots, coinSpots } from '../board/coins.js'
     import { getTableSession } from '../model/tableContext.svelte.js'
     import CardDrawing from './CardDrawing.svelte'
@@ -9,14 +9,18 @@
     import { closeLookPlace } from './closeLookPlace.js'
 
     // A card of a panel drawn large, to read. It lets a mouse through; a tap puts it away.
-    let { at, onclose }: { at: CloseLookAt; onclose: () => void } = $props()
+    let {
+        at,
+        place = 'hand',
+        onclose
+    }: { at: CloseLookAt; place?: CoinPlace; onclose: () => void } = $props()
 
     const session = getTableSession()
     const long = cardRules.tallLong
     const screen = $derived({ width: innerWidth.current ?? 0, height: innerHeight.current ?? 0 })
-    const place = $derived(closeLookPlace(at.card, at.panel, screen, long / 140))
+    const spot = $derived(closeLookPlace(at.card, at.panel, screen, long / 140))
     const coins = $derived(
-        coinSpots({ width: 140, height: long }, coinSlots(at.cardId, 'hand').length)
+        coinSpots({ width: 140, height: long }, coinSlots(at.cardId, place).length)
     )
 
     // Over the view of the pile, which is in the page's top layer.
@@ -29,10 +33,10 @@
     popover="manual"
     role="presentation"
     aria-hidden="true"
-    style:left="{place.x}px"
-    style:top="{place.y}px"
-    style:width="{place.width}px"
-    style:height="{place.height}px"
+    style:left="{spot.x}px"
+    style:top="{spot.y}px"
+    style:width="{spot.width}px"
+    style:height="{spot.height}px"
     onclick={(event) => {
         event.stopPropagation()
         onclose()
@@ -48,7 +52,7 @@
             pipNames={session.pipNames}
             indices={session.cornerNumbers}
             {coins}
-            place="hand"
+            {place}
         />
     </svg>
 </div>
@@ -63,6 +67,8 @@
         overflow: visible;
         background: none;
         pointer-events: none;
+        user-select: none;
+        -webkit-user-select: none;
     }
     .close-look.touched {
         pointer-events: auto;

@@ -1,7 +1,11 @@
 <script lang="ts">
     import { cardRules } from '../board/cardRules.js'
     import { getTableSession } from '../model/tableContext.svelte.js'
+    import CardCloseUp from './CardCloseUp.svelte'
+    import { CloseLook } from './closeLook.svelte.js'
     import HandCard from './HandCard.svelte'
+    import { noTextSelection } from './handDrag.js'
+    import RunRail from './RunRail.svelte'
 
     // The cards of one space laid out to look through, the top one first, over the table beside the
     // mark that opened them; a tap anywhere else puts them away.
@@ -30,28 +34,17 @@
         }
     })
     let panel: HTMLElement | undefined = $state()
-    // By what pressed last: WebKit says the click after a touch is a mouse's.
-    let touching = false
-    function pressed(event: PointerEvent) {
-        touching = event.pointerType !== 'mouse'
-        tapAway(event)
-    }
     function tapAway(event: PointerEvent) {
         const target = event.target
         if (!opened || !(target instanceof Element)) return
-        if (panel?.contains(target) || target.closest('.stack-mark')) return
+        if (panel?.contains(target) || target.closest('.stack-mark, .close-look')) return
         session.closeStack()
     }
-    // Where there is no hover, a tap lifts a card to see it whole.
-    let lifted: number | undefined = $state()
-    function tapCard(cardId: number) {
-        if (!touching) return
-        lifted = lifted === cardId ? undefined : cardId
-    }
+    const closeLook = new CloseLook(() => false)
 </script>
 
 <svelte:window
-    onpointerdowncapture={pressed}
+    onpointerdowncapture={tapAway}
     onkeydown={(event) => {
         if (event.key === 'Escape') session.closeStack()
     }}
@@ -80,35 +73,31 @@
         style:left="{place.left}px"
         style:top="{place.top}px"
         style:visibility={width > 0 ? undefined : 'hidden'}
+        {...closeLook.handlers}
+        {@attach closeLook.panel}
+        {@attach noTextSelection}
     >
         {#if cards.length > 1}
             <!-- Which way the pile runs, whatever room there is and however far it is scrolled. -->
-            <div class="order">
-                {@render pile('top')}
-                <span>Top</span>
-                <svg class="run" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-                    <path d="M0 0.8L100 3.4V4.6L0 7.2Z"></path>
-                </svg>
-                <svg class="head" viewBox="0 0 7 8" aria-hidden="true">
-                    <path d="M0 0.4L7 4L0 7.6Z"></path>
-                </svg>
-                <span>Bottom</span>
-                {@render pile('bottom')}
-            </div>
+            <RunRail>
+                {#snippet start()}{@render pile('top')}<span>Top</span>{/snippet}
+                {#snippet end()}<span>Bottom</span>{@render pile('bottom')}{/snippet}
+            </RunRail>
         {:else}
             <div class="title">Your face-down card</div>
         {/if}
-        <div class="cards">
+        <div class="cards" onscroll={closeLook.close}>
             {#each cards as { cardId, face } (cardId)}
                 <div class="card">
-                    <div role="presentation" onclick={() => tapCard(cardId)}>
+                    <!-- One face down to the viewer has nothing to read. -->
+                    <div data-card={face ?? (cardRules.faceDown(cardId) ? undefined : cardId)}>
                         <HandCard
                             cardId={face ?? cardId}
                             plain={session.plainFaces}
                             pipNames={session.pipNames}
                             indices={session.cornerNumbers}
                             place="board"
-                            lifted={lifted === cardId}
+                            liftable={false}
                         />
                     </div>
                     {#if face !== undefined}
@@ -122,11 +111,13 @@
     </div>
 {/if}
 
+{#if closeLook.shown}
+    <CardCloseUp at={closeLook.shown} place="board" onclose={closeLook.close} />
+{/if}
+
 <style>
     .stack-view {
         --ct-card-width: 92px;
-        --ct-lift-rise: -4%;
-        --ct-lift-scale: 1.06;
         position: fixed;
         z-index: 55;
         max-width: calc(100vw - 16px);
@@ -138,6 +129,9 @@
             inset 0 0 0 1px var(--ct-panel-edge),
             0 8px 22px rgb(0 0 0 / 0.5);
         color: var(--ct-ink);
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
     }
 
     .title {
@@ -161,36 +155,6 @@
         display: flex;
         flex-direction: column;
         gap: 5px;
-    }
-
-    .order {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 11px;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-        color: var(--ct-ink-quiet);
-    }
-
-    /* The line between the two takes whatever room is left, thinning towards the bottom. */
-    .run {
-        flex: 1 1 12px;
-        min-width: 12px;
-        height: 8px;
-        margin-right: -7px;
-    }
-
-    .head {
-        flex: none;
-        width: 7px;
-        height: 8px;
-    }
-
-    .run path,
-    .head path {
-        fill: var(--ct-ink-quiet);
-        opacity: 0.7;
     }
 
     .pile {

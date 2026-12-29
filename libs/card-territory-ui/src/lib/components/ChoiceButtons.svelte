@@ -28,7 +28,7 @@
     // The choices a power offers on its target, as buttons in the action panel. On a phone, the
     // pyramid each leaves, so the choices and the buttons to pass on keep to one line; kept
     // together, as one row of what could be. After a `lead`, said once for them all, the
-    // buttons name only what tells them apart: Add a [Small red] [Small blue].
+    // buttons name only what tells them apart: add a [Small red] [Small blue].
     let {
         choices,
         lead,
@@ -46,8 +46,8 @@
 </script>
 
 {#if pictured.length > 0}
+    {#if lead}<span class="piece">{lead}</span>{/if}
     <span class="pictured">
-        {#if lead}<span class="lead">{lead}</span>{/if}
         {#each pictured as choice (choice.key)}
             {@const picture = choice.picture}
             {#if picture}

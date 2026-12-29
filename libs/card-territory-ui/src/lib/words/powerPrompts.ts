@@ -35,8 +35,18 @@ export const ASK = {
     facing: 'which way should it point?',
     nothing: 'nothing it can do here',
     turnOver: 'turn over and play from the deck',
-    drawFromDiscards: 'draw from the discards',
     which: 'choose a minion'
+}
+
+const upTo = (most: number) => (most === 1 ? '1' : `up to ${most}`)
+
+// Judgement's taking cards back: over the cards themselves, which cover the prompt on a phone, so
+// naming it; and in the prompt, which has named it, and is short to keep to two lines on a phone on
+// its side.
+export const TAKE_BACK = {
+    title: (most: number) => `Judgement: take ${upTo(most)}`,
+    fromPile: (most: number) => `take ${upTo(most)} from the discard pile`,
+    fromTop: (most: number) => `take ${upTo(most)} off the discard pile`
 }
 
 // The minion using a power is chosen in the same words for every power: the card's name and coin
@@ -89,7 +99,7 @@ export const SHARED_PROMPTS = {
     // over the pile.
     recall: { ...GENERIC_PROMPTS, target: '' },
     // Another major's powers taken on: the World.
-    copy: { ...GENERIC_PROMPTS, target: "copy another major's powers" }
+    copy: { ...GENERIC_PROMPTS, target: 'copy another major' }
 } satisfies Record<string, PowerPrompts>
 
 // The prompts for a power, for its targets offered at once or after the minion is chosen.

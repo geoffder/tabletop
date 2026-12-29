@@ -78,10 +78,8 @@ export const POWER_PROMPTS: Record<Power, PowerPrompts> = {
         target: 'lay a card face down where a minion targets',
         minionFirst: { target: 'lay a card face down where your minion targets' }
     },
-    [Power.Justice]: {
-        ...GENERIC_PROMPTS,
-        target: 'trade hands with another player'
-    },
+    // The buttons say it: [Trade hands with Bob].
+    [Power.Justice]: { ...GENERIC_PROMPTS, target: '' },
     [Power.HangedMan]: {
         ...GENERIC_PROMPTS,
         target: 'destroy the territory a minion stands on',
