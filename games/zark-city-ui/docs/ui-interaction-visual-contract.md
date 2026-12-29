@@ -28,13 +28,13 @@ The shared table's behaviour is in [the card-territory contract](../../../libs/c
 
 ## Verification scenarios
 
-| Scenario          | Do                                         | Expect                                                                  |
-| ----------------- | ------------------------------------------ | ----------------------------------------------------------------------- |
-| Near a win        | choose the Ace of Hearts                   | cards to fly and the small pyramid in reach marked together             |
-| Attack every size | choose a Jack, then the King               | the Jack goes back, and every pyramid in reach is marked                |
-| Attack every size | choose the King, then the large, then Undo | the target let go, the King still picked                                |
-| Hemmed in         | look at the hand                           | neither number card choosable                                           |
-| Last card         | draw, then pass from player to player      | Draw 1, then Pass and no first draw                                     |
-| Reshuffle         | draw three                                 | three cards drawn, the discard pile empty and the deck holding the rest |
+| Scenario          | Do                                         | Expect                                                                    |
+| ----------------- | ------------------------------------------ | ------------------------------------------------------------------------- |
+| Near a win        | choose the Ace of Hearts                   | cards to fly and the small pyramid in reach marked together               |
+| Attack every size | choose a Jack, then the King               | the Jack goes back, and every pyramid in reach is marked                  |
+| Attack every size | choose the King, then the large, then Undo | the target let go, the King still picked                                  |
+| Hemmed in         | look at the hand                           | neither number card choosable                                             |
+| Last card         | draw, then pass from player to player      | Draw 1, then Pass and no first draw                                       |
+| Reshuffle         | draw three                                 | one card off the old deck, the discards riffled, two off the new; 54 left |
 
-`tests/table.spec.ts` automates the attack cards, the discard, near wins, the last card and the hemmed-in hand. The others are checked by hand.
+`tests/table.spec.ts` automates the attack cards, the discard, near wins, the last card, the hemmed-in hand and the reshuffle. The others are checked by hand.

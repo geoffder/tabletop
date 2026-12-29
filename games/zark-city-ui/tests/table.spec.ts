@@ -192,6 +192,50 @@ test.describe('with motion', () => {
         await expect(page.locator('.flyer')).toHaveCount(0)
     })
 
+    test('the discards are shuffled into a new deck, and the rest of the draw dealt from it', async ({
+        page
+    }) => {
+        await openScenario(page, 'Reshuffle')
+        const draw = page.locator('.panel').getByRole('button', { name: 'Draw 3' })
+        const counts = page.locator('.piles .count')
+        const pack = page.locator('.flyer.packed')
+        await expect(counts).toHaveText(['1', '56'])
+        await draw.click()
+        // The deck has only one to lift.
+        await expect(page.locator('.lifted-back')).toHaveCount(1)
+        await draw.click()
+        await expect(pack).toHaveCount(10)
+        await expect(counts).toHaveText(['0', '0'])
+        await expect(page.locator('.under.bare')).toBeVisible()
+        await expect(counts).toHaveText(['54', '0'])
+        await expect(pack).toHaveCount(0)
+        await expect(page.locator('.under.bare')).toHaveCount(0)
+        await expect(page.locator('.panel')).toContainText('Draw a card to begin your turn')
+    })
+
+    test('History takes a reshuffle back at once, and plays it again if asked', async ({
+        page
+    }) => {
+        await openScenario(page, 'Reshuffle')
+        const draw = page.locator('.panel').getByRole('button', { name: 'Draw 3' })
+        await draw.click()
+        await draw.click()
+        const counts = page.locator('.piles .count')
+        await expect(counts).toHaveText(['54', '0'])
+        const back = page.getByRole('button', { name: 'step backwards' })
+        await back.click()
+        await expect(counts).toHaveText(['1', '56'])
+        await expect(page.locator('.flyer')).toHaveCount(0)
+        await page.getByRole('button', { name: 'step forwards' }).click({ modifiers: ['Shift'] })
+        await expect(page.locator('.flyer.packed')).toHaveCount(10)
+        await expect(counts).toHaveText(['54', '0'])
+        await expect(page.locator('.flyer')).toHaveCount(0)
+        await back.click()
+        await expect(counts).toHaveText(['1', '56'])
+        await expect(page.locator('.flyer')).toHaveCount(0)
+        await expect(page.locator('.discard-pile .top').last()).toBeVisible()
+    })
+
     test('Undo pressed as a move plays ends it there and takes it back, and it alone', async ({
         page
     }) => {

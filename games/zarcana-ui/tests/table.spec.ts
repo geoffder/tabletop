@@ -297,6 +297,40 @@ test('a card may be laid from the deck itself, which stays level with the discar
     await expect(panel).not.toContainText('Lay the top card')
 })
 
+test.describe('with motion', () => {
+    test.use({ reducedMotion: 'no-preference' })
+
+    test('a card laid from an empty deck waits for the discards to be shuffled', async ({
+        page
+    }) => {
+        await openScenario(page, 'Suit discs')
+        const file = new URL('../src/scenarios/suit-discs.json', import.meta.url)
+        const position = JSON.parse(readFileSync(file, 'utf8'))
+        const { deck, discard } = position.state
+        discard.push(...deck.items.splice(0))
+        deck.remaining = 0
+        await page.getByLabel('Scenario file').setInputFiles({
+            name: 'position.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(position))
+        })
+        const counts = page.locator('.piles .count')
+        const cards = discard.length
+        await expect(counts).toHaveText(['0', String(cards)])
+        await expect(page.locator('.under.bare')).toBeVisible()
+        const panel = page.locator('.panel')
+        await page.locator('[role="button"][aria-label="Space 0, 0"]').dispatchEvent('click')
+        await expect(panel).toContainText('choose a minion')
+        await page.locator('[aria-label="Pyramid 5"]').dispatchEvent('click')
+        await expect(panel).toContainText('Lay the top card')
+        await page.locator('.pile .back').click()
+        await expect(page.locator('.flyer.packed')).toHaveCount(10)
+        await expect(counts).toHaveText(['0', '0'])
+        await expect(counts).toHaveText([String(cards - 1), '0'])
+        await expect(page.locator('.flyer')).toHaveCount(0)
+    })
+})
+
 test('the Sun lays a card tapped in the hand, or the top card from its pile', async ({ page }) => {
     await openScenario(page, 'Major 19 sun')
     const panel = page.locator('.panel')

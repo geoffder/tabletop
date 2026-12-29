@@ -34,6 +34,22 @@ export type Flight = {
     turnsOver?: boolean
     // Shows its back all the way: a card the viewer may not see.
     faceDown?: boolean
+    // One of a pack being shuffled, its shadow close under it; `unfaced` has no face drawn, and
+    // shows only once it is turned over.
+    packed?: boolean
+    unfaced?: boolean
+}
+
+// Where and how a card of a shuffled pack is drawn: its centre and size on screen, its turn, how
+// far it is turned over (1 its face, -1 its back) and what it lies over.
+export type CardPose = {
+    x: number
+    y: number
+    width: number
+    height: number
+    turn: number
+    over: number
+    z: number
 }
 
 // A tall card's shape (a tarot card's, unless the title's deck is another, cardRules.tallLong).
@@ -162,13 +178,19 @@ export class CardFlights {
     // Flies a card from one spot to another over `time` from `at`, rising a little on the way,
     // and changing shape between theirs, a tarot card's and a square tile's, its art never
     // stretched (CardDrawing). It shows from the start, or fades in from nothing as it leaves a
-    // place too small to show it. A card that turns over hangs where it leaves from until then.
+    // place too small to show it. A card that turns over hangs where it leaves from until then,
+    // unless it lies unseen in the deck (`unseen`).
     fly(
         timeline: gsap.core.Timeline,
         key: string,
         from: SpotOf,
         to: SpotOf,
-        { at, time, fadeIn = false }: { at: number; time: number; fadeIn?: boolean }
+        {
+            at,
+            time,
+            fadeIn = false,
+            unseen = false
+        }: { at: number; time: number; fadeIn?: boolean; unseen?: boolean }
     ): HTMLElement | undefined {
         const node = this.flyers.get(key)
         const flight = this.flying.find((flying) => flying.key === key)
@@ -183,7 +205,7 @@ export class CardFlights {
         }
         write()
         // Not shown before it leaves: until then the card is still where it leaves from.
-        gsap.set(node, { opacity: flight.turnsOver ? 1 : 0 })
+        gsap.set(node, { opacity: flight.turnsOver && !unseen ? 1 : 0 })
         if (!fadeIn) timeline.set(node, { opacity: 1 }, at)
         timeline.to(
             progress,
@@ -192,6 +214,21 @@ export class CardFlights {
         )
         if (fadeIn) timeline.to(node, { opacity: 1, duration: time * 0.2, ease: 'none' }, at)
         return node
+    }
+
+    // Draws a card of a shuffled pack.
+    put(key: string, pose: CardPose) {
+        const node = this.flyers.get(key)
+        const flight = this.flying.find((flying) => flying.key === key)
+        if (!node || !flight) return
+        node.style.opacity = '1'
+        node.style.zIndex = String(pose.z)
+        draw(node, flight, { ...pose, square: squareness(pose.width, pose.height), squash: 1 })
+    }
+
+    hide(key: string) {
+        const node = this.flyers.get(key)
+        if (node) node.style.opacity = '0'
     }
 
     // Moves a card that has flown, or is about to fly, along the table with the board's drawing

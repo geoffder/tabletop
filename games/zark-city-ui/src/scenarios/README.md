@@ -59,7 +59,8 @@ draw one. Then nobody has a card to draw, so each turn starts at its option, wit
 
 ## Reshuffle
 
-One card in the deck and the others discarded: draw three, and the discards are shuffled in.
+One card in the deck and the others discarded: draw three, and the discards are riffled into a new
+deck between the first card and the other two.
 
 ## Hemmed in
 
