@@ -6,8 +6,8 @@ import {
 } from '@tabletop/card-territory-ui'
 import { Power, type PowerUse, UseKind } from '@tabletop/zarcana'
 
-// What the action panel asks at each stage of Zarcana's powers, in Gnostica's words for the same
-// deeds (SHARED_PROMPTS), and in its voice for Zarcana's own.
+// What the action panel asks at each stage of Zarcana's powers, in the family's words for
+// the deeds its titles share (SHARED_PROMPTS), and in the same voice for Zarcana's own.
 
 // Cups: a pyramid grown, or one added beside it (Strength twice, the Empress without limits);
 // no verb to name a territory with, as a territory is added to, not grown.

@@ -1,6 +1,6 @@
 # Card territory UI
 
-The table shared by the card-territory titles (Gnostica, Zarcana, Zark City): everything a player
+The table shared by the card-territory titles (Zarcana, Zark City, Gnostica): everything a player
 sees except a title's prompts, its rules guide, its words for the history and its powers' flavours.
 A title fills in what the library asks of it and draws nothing of the table itself.
 

@@ -1,11 +1,6 @@
 import backEmblem from '$lib/images/back-emblem.webp'
 import { cardPowers, isMajor, PowerKind, type PowerStep, rankOf } from '@tabletop/gnostica'
-import {
-    type CoinFace,
-    faceTint,
-    setCardRules,
-    SLASHED_GOLD_BACK
-} from '@tabletop/card-territory-ui'
+import { type BackDesign, type CoinFace, faceTint, setCardRules } from '@tabletop/card-territory-ui'
 import { TAROT_ART } from '@tabletop/card-territory-ui/tarot'
 
 const POWER_FACES: Record<PowerKind, CoinFace> = {
@@ -48,6 +43,16 @@ export function gnosticaCoinFaces(cardId: number): (CoinFace | undefined)[] {
     const faces = cardPowers(cardId).map(coinFace)
     if (isMajor(cardId)) return [0, 1, 2].map((index) => faces[index])
     return (rankOf(cardId) ?? 0) > 10 ? [faces[0], undefined] : [faces[0]]
+}
+
+// The cards' minimal backs, in the colours of Gnostica's badge: its gold and the darker gold of its
+// blades slashed across the card, the ring in the two the other way round, inked round the ring
+// and, more heavily, the card.
+const SLASHED_GOLD_BACK: BackDesign = {
+    fill: ['#f8c808', '#f8a000'],
+    ring: { colors: ['#f8a000', '#f8c808'], inner: 0.73 },
+    ringLine: true,
+    edgeLine: 5
 }
 
 // Tells the shared card drawing about Gnostica's cards: the tarot's art, and the coins they show.

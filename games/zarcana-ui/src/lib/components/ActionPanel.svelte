@@ -37,7 +37,7 @@
             .join(', ')
     )
 
-    // The pyramid a choice leaves, pictured on a phone in place of its words, as in Gnostica:
+    // The pyramid a choice leaves, pictured on a phone in place of its words:
     // what a sword leaves of the pyramid it attacks, the one a cup or the Lovers add,
     // or the player's own the Hierophant leaves in its place.
     // One on its own has room for its words.
@@ -231,7 +231,7 @@
             {#if !session.choosing}
                 <!-- Nothing to ask. -->
             {:else if session.canTurnOver}
-                <!-- As in Gnostica: a tap on the deck turns the card over. -->
+                <!-- A tap on the deck turns the card over too. -->
                 <PromptWords text={ASK.turnOver} />
                 <NoUndo />
             {:else if session.choosingSuit}

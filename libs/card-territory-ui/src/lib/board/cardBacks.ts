@@ -118,16 +118,6 @@ export function aboveBolt(bolt: Bolt): string {
     return [...bolt.points, [-20, 260], [-20, -20]].map(([x, y]) => `${x},${y}`).join(' ')
 }
 
-// The backs of the titles whose emblems are Looney Labs' gold-ringed badges (Gnostica's,
-// Zarcana's): the badge's gold and the darker gold of Gnostica's blades slashed across the card,
-// the ring in the two the other way round, inked round the ring and, more heavily, the card.
-export const SLASHED_GOLD_BACK: BackDesign = {
-    fill: ['#f8c808', '#f8a000'],
-    ring: { colors: ['#f8a000', '#f8c808'], inner: 0.73 },
-    ringLine: true,
-    edgeLine: 5
-}
-
 // The tarot's back as a CSS background, for the piles and hands drawn in HTML; the minimal backs
 // are drawn by CardBack.
 export function tarotBackground(): string {
