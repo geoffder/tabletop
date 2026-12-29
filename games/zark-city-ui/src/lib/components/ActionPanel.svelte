@@ -5,6 +5,7 @@
         GameEnd,
         NoUndo,
         PromptPanel,
+        PromptWords,
         PyramidGlyph
     } from '@tabletop/card-territory-ui'
     import { attackTotal, cardName, STOCK } from '@tabletop/zark-city'
@@ -34,10 +35,10 @@
     // What there is to do besides drawing, with nothing picked.
     const idleLine = $derived.by(() => {
         const playable = session.tappableHand.size > 0
-        if (session.canHatch) return playable ? 'Build anywhere to hatch a small, or' : ''
+        if (session.canHatch) return playable ? 'Build anywhere to hatch a small,' : ''
         const usable = session.pieceTargets.size > 0
-        if (playable) return usable ? 'Play a card, use a pyramid, or' : 'Play a card, or'
-        return usable ? 'Use a pyramid, or' : ''
+        if (playable) return usable ? 'Play a card, use a pyramid,' : 'Play a card,'
+        return usable ? 'Use a pyramid,' : ''
     })
     // What the pyramid picked can do.
     const uses = $derived(
@@ -86,14 +87,17 @@
             {#snippet detail()}By holding all three cards of a power block{/snippet}
         </GameEnd>
     {:else if !session.acting}
-        <span>{session.waitingLine}</span>
+        <PromptWords text={session.waitingLine} />
     {:else if session.canBid}
         <!-- Choosing the card is the bid. -->
-        <span>{session.bidPrompt}</span>
+        <PromptWords text={session.bidPrompt} />
     {:else if session.canPlaceStarter}
         <span>Lay your starting card</span>
     {:else if session.canDrawCard}
-        <span>{@render button('Draw', () => session.drawCard())} a card to begin your turn</span>
+        <span
+            >{@render button('Draw', () => session.drawCard())}
+            <PromptWords text="a card to begin your turn" /></span
+        >
     {:else if session.canDiscard}
         <span
             >{@render button(
@@ -102,33 +106,39 @@
                 false,
                 !session.readyToDiscard
             )}
-            {plural(session.excess, 'card')} down to six</span
+            <PromptWords text={`${plural(session.excess, 'card')} down to six`} /></span
         >
     {:else if session.victim !== undefined}
         <span
             >{@render button('Demolish', () => session.attack())}
-            {#if session.convertSizes.length > 0}or convert to your
-                {#each session.convertSizes as size (size)}{@render pyramidButton(
-                        size,
-                        `Convert to your ${sizeName(size)}`,
-                        () => session.attack(size)
-                    )}{/each}{/if}
-            {#if overpowering > 0}+{plural(overpowering, 'card')} for overpowering <NoUndo
-                />{/if}</span
+            {#if session.convertSizes.length > 0}<span class="piece"
+                    >or convert to your
+                    {#each session.convertSizes as size (size)}{@render pyramidButton(
+                            size,
+                            `Convert to your ${sizeName(size)}`,
+                            () => session.attack(size)
+                        )}{/each}</span
+                >{/if}
+            {#if overpowering > 0}<span class="piece"
+                    >+{plural(overpowering, 'card')} for overpowering</span
+                >
+                <NoUndo />{/if}</span
         >
     {:else if session.pickedFor === 'build'}
         <span
             >Build <strong class="name">{cardName(picked ?? 0)}</strong>
-            {session.canHatch ? 'anywhere to hatch a small' : 'beside a card you occupy'}</span
+            <PromptWords
+                text={session.canHatch ? 'anywhere to hatch a small' : 'beside a card you occupy'}
+            /></span
         >
     {:else if session.pickedFor === 'fly'}
-        <span
-            >{session.selectedSpace === undefined
+        <PromptWords
+            text={session.selectedSpace === undefined
                 ? capital(either(aceUses))
-                : 'Fly it beside another card'}</span
-        >
+                : 'Fly it beside another card'}
+        />
     {:else if session.pickedFor === 'attack'}
-        <span>{attackLine}</span>
+        <PromptWords text={attackLine} />
     {:else if session.selectedPiece !== undefined}
         <span
             >{#each uses as use, index (use)}{joinedTo(
@@ -145,14 +155,16 @@
         >
     {:else}
         <span
-            >{idleLine}
-            <button
-                type="button"
-                class="inline"
-                class:armed={session.liftedCards > 0}
-                aria-pressed={session.liftedCards > 0}
-                onclick={() => session.drawMore()}
-                >{session.drawRoom > 0 ? `Draw ${session.drawRoom}` : 'Pass'}</button
+            ><PromptWords text={idleLine} />
+            <span class="piece"
+                >{idleLine ? 'or ' : ''}<button
+                    type="button"
+                    class="inline"
+                    class:armed={session.liftedCards > 0}
+                    aria-pressed={session.liftedCards > 0}
+                    onclick={() => session.drawMore()}
+                    >{session.drawRoom > 0 ? `Draw ${session.drawRoom}` : 'Pass'}</button
+                ></span
             ></span
         >
     {/if}

@@ -5,7 +5,9 @@
     // turn panel's heading, the buttons following its last words on their line where there is room.
     // Inside it a title uses the shared classes: `inline` for a button (`quiet` for one that
     // passes), `name` for a card's name, `coin` for a power's coin, `note` for an aside, `step` for
-    // a power's name and question and `choices` for the buttons that answer it.
+    // a power's name and question, `use` for the name with its coin and `choices` for the buttons
+    // that answer it. Its words go in a PromptWords, which says where they may break over lines, or
+    // in a `piece` kept on one, such as "or" with the button after it.
     let { children }: { children: Snippet } = $props()
 </script>
 
@@ -24,6 +26,16 @@
         font-size: 17px;
         letter-spacing: 0.02em;
         color: var(--ct-table-ink);
+    }
+
+    .panel :global(.piece) {
+        display: inline-block;
+    }
+
+    /* A card's name and its coin are not parted. */
+    .panel :global(.name),
+    .panel :global(.use) {
+        white-space: nowrap;
     }
 
     .panel :global(.name) {
@@ -58,7 +70,10 @@
         margin-right: 8px;
         vertical-align: middle;
     }
-    .panel :global(.step:has(.wheel) > .name) {
+    .panel :global(.step:has(.wheel) > .use) {
+        display: contents;
+    }
+    .panel :global(.step:has(.wheel) .name) {
         grid-area: 1 / 1;
         align-self: end;
     }
@@ -128,7 +143,7 @@
         .panel :global(.choices > *) {
             margin-block: 0;
         }
-        .panel :global(.choices > span) {
+        .panel :global(.choices > span:not(.piece)) {
             display: inline;
             vertical-align: baseline;
         }
@@ -144,13 +159,6 @@
             vertical-align: baseline;
         }
 
-        /* Pyramids to choose from, and the button to pass: on the prompt's line, or together
-           under it. */
-        .panel :global(.choices:has(.pictured)) {
-            display: inline-block;
-            white-space: nowrap;
-            vertical-align: top;
-        }
         .panel :global(.inline .glyph) {
             width: auto;
             height: 20px;

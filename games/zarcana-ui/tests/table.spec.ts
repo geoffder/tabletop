@@ -427,14 +427,18 @@ test('a stack says how many cards it holds, and opens to look through', async ({
     await expect(cards).toHaveCount(2)
     await expect(cards.first()).toHaveAttribute('aria-label', 'The Sun')
     await expect(cards.last()).toHaveAttribute('aria-label', 'Eight of Rods')
-    // A tap lifts a card, though WebKit says its click is a mouse's.
+    // A tap draws a card large, though WebKit says its click is a mouse's.
     await cards.first().evaluate((card) => {
         const press = (type: string, pointerType: string) =>
             card.dispatchEvent(new PointerEvent(type, { pointerType, bubbles: true }))
         press('pointerdown', 'touch')
         press('click', 'mouse')
     })
-    await expect(view.locator('.hand-card.lifted')).toHaveCount(1)
+    const large = page.locator('.close-look')
+    await expect(large).toBeVisible()
+    await large.click()
+    await expect(large).toHaveCount(0)
+    await expect(view).toBeVisible()
     await page.locator('.panel').click()
     await expect(view).toBeHidden()
 })
@@ -555,13 +559,18 @@ test('Judgement shows the top discards over their pile, and takes as many as are
     const undo = page.getByRole('button', { name: 'Undo', exact: true })
     await page.locator('.fan .hit[aria-label="Judgement"]').click()
     // Whichever minion uses it, it does the same, so none is asked for.
-    await expect(page.locator('.panel')).toContainText('take back up to 2 discards')
+    await expect(page.locator('.panel')).toContainText('take up to 2 off the discard pile')
     await expect(cards.getByRole('button', { name: 'Take 2 cards' })).toBeVisible()
+    await expect(cards).toContainText('Top of the pile')
+    // One frame round all those to be taken, from the top card.
+    const framed = async () => (await cards.locator('.taken').boundingBox())?.width ?? 0
+    const both = await framed()
 
     await pile.click()
     await expect(cards).toHaveCount(0)
     await pile.click()
     await cards.getByRole('button', { name: 'Seven of Cups' }).click()
+    await expect.poll(framed).toBeLessThan(both * 0.6)
     await cards.getByRole('button', { name: 'Take 1 card' }).click()
     await expect(cards).toHaveCount(0)
     await expect(page.locator('.discard-pile .count')).toHaveText('3')

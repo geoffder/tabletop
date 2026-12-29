@@ -106,7 +106,7 @@ export const DID = {
         to === undefined ? say`sent ${thing} across the board` : say`sent ${thing} to ${to}`,
     traded: (withName?: string) =>
         withName === undefined ? 'traded hands' : `traded hands with ${withName}`,
-    took: (cards: readonly string[]) => `took ${andList(cards)} from the discards`,
+    took: (cards: readonly string[]) => `took ${andList(cards)} from the discard pile`,
     copied: (card?: string) =>
         card === undefined ? "copied another major arcana's powers" : `copied ${card}`,
     // Pyramids taken off besides the one named: "; Bob's small pyramid was lost to the void".
