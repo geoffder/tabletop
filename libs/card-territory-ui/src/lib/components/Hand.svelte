@@ -67,8 +67,11 @@
         ...discard,
         ...[...session.offeredDiscards.keys()].filter((cardId) => !discard.includes(cardId))
     ])
+    // Whether a power takes back as many as may be from anywhere in the pile, each picked by a tap.
+    const recalling = $derived(session.recallLimit > 0)
     // The whole discard pile laid out to look through, by suit and rank or newest first.
-    const discardGroups = $derived(session.discardsInOrder ? [] : pileGroups(viewed))
+    const laidOutPile = $derived(recalling ? game.discard : viewed)
+    const discardGroups = $derived(session.discardsInOrder ? [] : pileGroups(laidOutPile))
     // The card in play may be one of them, and a tap on it there uses it, as one in the view.
     const offeredInPlay = (cardId: number) => offering && session.offeredDiscards.has(cardId)
     // Cards a power takes back off the top of the pile: shown above it from when they are offered,
@@ -76,7 +79,8 @@
     // says fewer.
     const takeBacks = $derived(session.takeBacks)
     let takeCount = $derived(takeBacks.length)
-    let takeOpen = $derived(takeBacks.length > 0)
+    const taking = $derived(takeBacks.length > 0 || recalling)
+    let takeOpen = $derived(taking)
     let viewOpen = $state(false)
     function chooseFromView(cardId: number) {
         viewOpen = false
@@ -87,9 +91,10 @@
     const perRow = $derived(narrow.current ? 10 : 13)
     // In the pile's own order, one fewer to a row, for the line down beside the rows.
     const orderedRows = $derived(
-        session.discardsInOrder ? evenRows(viewed.toReversed(), perRow - 1) : []
+        session.discardsInOrder ? evenRows(laidOutPile.toReversed(), perRow - 1) : []
     )
-    const choosableInView = (cardId: number) => offering && session.offeredDiscards.has(cardId)
+    const choosableInView = (cardId: number) =>
+        recalling || (offering && session.offeredDiscards.has(cardId))
     const closeLook = new CloseLook(
         (cardId) =>
             choosableInView(cardId) || takeBacks.some((takeBack) => takeBack.cardId === cardId)
@@ -589,9 +594,7 @@
         }
     }
     // Whether a tap on the discard pile does something in the turn, rather than look through it.
-    const pileOffers = $derived(
-        offering || takeBacks.length > 0 || session.discardLabel !== undefined
-    )
+    const pileOffers = $derived(offering || taking || session.discardLabel !== undefined)
     const pileLabel = $derived(
         session.discardLabel ??
             (pileOffers
@@ -599,7 +602,7 @@
                 : `Look through the discard pile, ${discard.length} cards`)
     )
     function tapPile() {
-        if (session.discardLabel === undefined) takeOpen = !takeOpen && takeBacks.length > 0
+        if (session.discardLabel === undefined) takeOpen = !takeOpen && taking
         else session.discardChosen()
     }
     // A back's frame laps it only enough to leave nothing showing between them (CardRing).
@@ -833,24 +836,6 @@
                 </div>
             </div>
         {/if}
-        {#if session.recallLimit > 0}
-            <div class="pool" aria-label="Discard pile">
-                <span class="owner">Discards: take up to {session.recallLimit}</span>
-                <div class="cards discards">
-                    {#each game.discard as cardId (cardId)}
-                        <HandCard
-                            {cardId}
-                            plain={session.plainFaces}
-                            pipNames={session.pipNames}
-                            indices={session.cornerNumbers}
-                            choosable
-                            chosen={session.picks.includes(cardId)}
-                            onclick={() => session.tapDiscard(cardId)}
-                        />
-                    {/each}
-                </div>
-            </div>
-        {/if}
         {#if pool && pool.cards.length > 0}
             <div class="pool" aria-label={pool.label}>
                 <span class="owner">{pool.label}</span>
@@ -925,17 +910,17 @@
                     id={discardOpener}
                     class="open-pile"
                     disabled={viewed.length === 0 && session.discardLabel === undefined}
-                    aria-expanded={takeBacks.length > 0 ? takeOpen : undefined}
+                    aria-expanded={taking ? takeOpen : undefined}
                     onclick={tapPile}
                     aria-label={pileLabel}
                     >{#if pileOffers}<CardRing />{/if}</button
                 >
                 <span class="count"><PileCount count={piles.discard} /></span>
             </div>
-            {#if takeOpen}{@render takeBack()}{/if}
+            {#if takeOpen && recalling}{@render recall()}{:else if takeOpen}{@render takeBack()}{/if}
         </div>
     </div>
-    {#if viewed.length > 0 && takeBacks.length === 0 && session.discardLabel === undefined}
+    {#if viewed.length > 0 && !taking && session.discardLabel === undefined}
         <Popover
             bind:isOpen={viewOpen}
             triggeredBy="#{discardOpener}"
@@ -1036,14 +1021,33 @@
                         indices={session.cornerNumbers}
                         lifted={closeLook.shown?.cardId === cardId}
                         choosable={choosableInView(cardId)}
+                        chosen={recalling && session.picks.includes(cardId)}
                         offered={offering && session.offeredDiscards.has(cardId)}
                         letter={offering ? session.cardLetter(cardId, true) : undefined}
-                        onclick={() => chooseFromView(cardId)}
+                        onclick={() =>
+                            recalling ? session.tapDiscard(cardId) : chooseFromView(cardId)}
                     />
                 </div>
             {/each}
         </div>
     {/each}
+{/snippet}
+
+<!-- The discards to choose from, wherever in the pile they lie, any as many as may be taken. -->
+{#snippet recall()}
+    <div class="take-back" role="group" aria-label="Cards to take back">
+        <div class="view-title">
+            {TAKE_BACK.title(session.recallLimit)}{@render pileOrder()}
+        </div>
+        {@render pileCards()}
+        <button
+            type="button"
+            class="take"
+            disabled={session.picks.length === 0}
+            onclick={() => session.recall()}
+            >Take {session.picks.length} {session.picks.length === 1 ? 'card' : 'cards'}</button
+        >
+    </div>
 {/snippet}
 
 <!-- The top cards of the discard pile, the top one on the left: a tap on one chooses it and those
@@ -1230,12 +1234,6 @@
     .slot.away {
         width: var(--ct-card-width);
         pointer-events: none;
-    }
-
-    .discards {
-        max-width: 60cqi;
-        overflow-x: auto;
-        padding-top: 12px;
     }
 
     /* A card in play, blown up over the hand; taps pass to the board under it. */
@@ -1571,7 +1569,7 @@
     }
     /* Its title and button stand over and under the cards, between the hand and the table's top. */
     .take-back .view-groups {
-        max-height: min(calc(100dvh - 370px), 480px);
+        max-height: calc(min(calc(100dvh - 370px), 480px) - var(--view-ends));
     }
     .take-run {
         width: fit-content;
@@ -1606,6 +1604,10 @@
             transition: none;
         }
     }
+    /* Level with those left: its edge alone marks a card chosen. */
+    .take-back :global(.chosen .face) {
+        transform: none;
+    }
     .take {
         display: block;
         margin: 0 auto 12px;
@@ -1629,7 +1631,7 @@
             --ct-card-width: min(84px, calc((100vw - 72px) / 3));
         }
         .take-back .view-groups {
-            max-height: 40dvh;
+            max-height: calc(40dvh - var(--view-ends));
         }
     }
     /* Beside the board there is little height over the piles: the button stands by the cards. */
@@ -1642,6 +1644,20 @@
         }
         .take-back .view-title {
             display: none;
+        }
+        /* The suits in one row, run along with a finger. */
+        .take-back .view-groups {
+            --ct-card-width: 44px;
+            flex-wrap: nowrap;
+            max-width: 62vw;
+            max-height: 108px;
+            padding: 0;
+        }
+        .take-back .view-group {
+            flex-shrink: 0;
+        }
+        .take-back .view-card + .view-card {
+            margin-left: calc(var(--ct-card-width) * -0.3);
         }
         .take-run {
             padding: 2px 6px 6px;
@@ -1664,8 +1680,11 @@
             --ct-card-width: 48px;
         }
     }
+    .take:disabled {
+        opacity: 0.45;
+    }
     @media (hover: hover) {
-        .take:hover {
+        .take:hover:not(:disabled) {
             background: rgb(239 230 208 / 0.1);
         }
     }

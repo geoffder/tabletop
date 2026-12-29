@@ -97,6 +97,7 @@ type TableMembers =
     | 'publishing'
     | 'turnNow'
     | 'putDownPlay'
+    | 'recall'
     | 'recallLimit'
     | 'recentTurnMarks'
     | 'redo'

@@ -678,6 +678,8 @@ export abstract class CardTableSession<
     }
     abstract readonly picks: readonly number[]
     abstract readonly pickedCard: number | undefined
+    // How many cards may be taken back from anywhere in the discard pile, by picking them there
+    // (picks, tapDiscard) and then `recall`.
     abstract readonly recallLimit: number
     abstract readonly cardsInPlay: readonly number[]
     abstract readonly canTakePool: boolean
@@ -691,6 +693,7 @@ export abstract class CardTableSession<
     }
     abstract tapHandCard(cardId: number): void
     abstract tapDiscard(cardId: number): void
+    recall(): void {}
     abstract tapPoolCard(cardId: number): void
     abstract tapDeck(): void
     abstract letGo(): void

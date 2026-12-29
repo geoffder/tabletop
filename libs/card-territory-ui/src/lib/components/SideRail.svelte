@@ -71,6 +71,11 @@
         height: 40px;
     }
 
+    /* Room for the mark of what it is alert to. */
+    .rail :global(.small-card.alert) {
+        height: 58px;
+    }
+
     .rail :global(.stash) {
         display: none;
     }

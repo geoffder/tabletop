@@ -6,6 +6,10 @@
     // there are several.
     const session = getTableSession()
     const waitedOn = $derived(session.gameState.activePlayerIds)
+    // The viewer's colour to act, said where they play two.
+    const colour = $derived(
+        session.myFactions.length > 1 ? session.actingFaction?.color : undefined
+    )
 </script>
 
 <span class="turn-words">
@@ -14,7 +18,7 @@
     {:else if session.gameState.result}
         End of game
     {:else if session.isMyTurn}
-        {session.bidding ? 'Your bid' : 'Your turn'}
+        {session.bidding ? 'Your bid' : 'Your turn'}{#if colour}&nbsp;({colour}){/if}
     {:else if session.bidding && waitedOn.length > 1}
         Waiting for {waitedOn.length} bids
     {:else if waitedOn.length > 0}
