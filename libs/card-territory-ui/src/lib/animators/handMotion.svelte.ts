@@ -360,8 +360,15 @@ export class HandMotion<U extends TableState = TableState> {
         // The cards the old deck still gives, before the discards are shuffled.
         let old = shuffled ? from.deck.remaining : Infinity
         const spending = shuffled && action ? this.session.spentCards(action) : []
+        // One spent and dealt back at once goes to the pile and comes again off the new deck.
+        const again = (cardId: number) =>
+            spending.includes(cardId) &&
+            (heldAfter.has(cardId) || this.session.boardCardIds(to).includes(cardId))
         for (const [cardId, place] of will) {
-            const seen = shuffled && was.get(cardId) === 'pile' ? undefined : before.get(cardId)
+            const seen =
+                shuffled && (was.get(cardId) === 'pile' || again(cardId))
+                    ? undefined
+                    : before.get(cardId)
             if (seen && was.get(cardId) === place && seen.place === place) {
                 const rises = heldBefore.has(cardId) !== heldAfter.has(cardId)
                 moves.push({ kind: 'ease', cardId, was: seen, rises })
@@ -369,11 +376,12 @@ export class HandMotion<U extends TableState = TableState> {
                 moves.push({ kind: 'fly', cardId, key: `hand-${cardId}`, was: seen })
             } else {
                 // One played by a player whose hand is not shown is not off the deck.
-                const origin: Away = spending.includes(cardId)
-                    ? { kind: 'fade' }
-                    : shuffled
-                      ? this.dealtFrom(cardId, from, () => old-- > 0)
-                      : originOf(this.session, cardId, from, to, partner)
+                const origin: Away =
+                    spending.includes(cardId) && !again(cardId)
+                        ? { kind: 'fade' }
+                        : shuffled
+                          ? this.dealtFrom(cardId, from, () => old-- > 0)
+                          : originOf(this.session, cardId, from, to, partner)
                 moves.push({
                     kind: 'arrive',
                     cardId,
@@ -383,16 +391,17 @@ export class HandMotion<U extends TableState = TableState> {
             }
         }
         for (const [cardId, seen] of before) {
-            if (will.has(cardId) || boardFlown.has(cardId)) continue
+            const returns = again(cardId)
+            if ((will.has(cardId) && !returns) || boardFlown.has(cardId)) continue
             // Those on the pile go with the shuffle.
             if (shuffled && was.get(cardId) === 'pile') continue
             moves.push({
                 kind: 'leave',
                 cardId,
-                key: `hand-${cardId}`,
+                key: returns ? `spent-${cardId}` : `hand-${cardId}`,
                 was: seen,
                 to: shuffled
-                    ? this.discardedTo(cardId, to)
+                    ? this.discardedTo(cardId, to, returns)
                     : destinationOf(this.session, cardId, from, to, partner)
             })
         }
@@ -483,9 +492,10 @@ export class HandMotion<U extends TableState = TableState> {
 
     // Where a card leaving goes as the discards are shuffled: onto them, as one spent for a draw
     // is, before they are taken up.
-    private discardedTo(cardId: number, to: U): Away {
+    private discardedTo(cardId: number, to: U, returns: boolean): Away {
         const pile = this.session.cardFlights.discardPileSpot()
-        if (!pile || this.session.boardCardIds(to).includes(cardId)) return { kind: 'fade' }
+        const laid = !returns && this.session.boardCardIds(to).includes(cardId)
+        if (!pile || laid) return { kind: 'fade' }
         return { kind: 'spot', spot: pile }
     }
 

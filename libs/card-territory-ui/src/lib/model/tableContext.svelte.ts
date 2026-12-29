@@ -119,6 +119,7 @@ type TableMembers =
     | 'suitOptions'
     | 'swatchOf'
     | 'takeBacks'
+    | 'spentCards'
     | 'tapDeck'
     | 'tapDiscard'
     | 'tapHandCard'

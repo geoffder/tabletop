@@ -279,7 +279,10 @@ export class BoardAnimator {
             })
             .map((territory) => ({ territory, at: cardAt(territory) }))
         const turnedOver = quick ? new Map<number, number>() : this.turnedOver(from, to)
-        const flights = quick ? [] : this.planFlights(from, to, fromCards, toCards, turnedOver)
+        const spent = action ? this.session.spentCards(action) : []
+        const flights = quick
+            ? []
+            : this.planFlights(from, to, fromCards, toCards, turnedOver, spent)
         const fromActions = hand.shown?.actions ?? this.session.actions
         const reached = actionsReaching(from, to, fromActions, action)
         // A change that leaves a card staged (an Undo of its first use, a reconciliation of its
@@ -799,7 +802,8 @@ export class BoardAnimator {
         to: U,
         fromCards: Map<number, Territory>,
         toCards: Map<number, Territory>,
-        turnedOver: ReadonlyMap<number, number>
+        turnedOver: ReadonlyMap<number, number>,
+        spent: readonly number[]
     ): CardFlight[] {
         const places = this.session.cardFlights
         const flights: CardFlight[] = []
@@ -823,7 +827,9 @@ export class BoardAnimator {
             if (fromCards.has(cardId) || uncovered.has(cardId) || turnedOver.has(cardId)) continue
             const seen = this.session.handMotion.spotBefore(cardId)
             const wasDiscarded = from.discard.includes(cardId)
-            const reshuffled = (!seen || wasDiscarded) && reshuffles(from, to)
+            // One spent and drawn again at once comes off the deck too.
+            const offDeck = !seen || wasDiscarded || spent.includes(cardId)
+            const reshuffled = offDeck && reshuffles(from, to)
             const hand: SpotOf | undefined = seen && !reshuffled ? () => seen : undefined
             const discarded = wasDiscarded && !reshuffled ? places.discardPileSpot() : undefined
             const drawn =
