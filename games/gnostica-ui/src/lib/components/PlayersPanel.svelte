@@ -47,9 +47,7 @@
         {#if challenge}
             <div class="challenge" class:last={challenge.lastTurn}>
                 <Swords size={18} />
-                <span class="call"
-                    >{challenge.lastTurn ? 'Challenge: last turn' : 'Challenge!'}</span
-                >
+                <span class="call">{challenge.lastTurn ? 'Last turn' : 'Challenge!'}</span>
                 <span class="terms"
                     >{challenge.lastTurn
                         ? `${state.target} to win now, or out`

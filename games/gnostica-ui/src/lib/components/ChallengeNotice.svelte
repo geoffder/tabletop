@@ -6,8 +6,8 @@
 
     // A challenge called is a big deal, so a banner on the board carries it for as long as it
     // stands, in the bottom left corner where the board's fit leaves the same strip of wasteland
-    // as under the zoom buttons, raised a little so it clears the top of the hand: whose it is,
-    // whether this is its last turn, and the challenger's score against the target. The full
+    // as under the zoom buttons, raised a little so it clears the top of the hand, a card played from there rising over it:
+    // whose it is, or that this is its last turn, and the challenger's score against the target. The full
     // terms are its tooltip.
     const session = getGameSession()
     const game = $derived(session.gameState)
@@ -40,7 +40,7 @@
         out:fade={{ duration: ms(150) }}
     >
         <Swords size={17} />
-        <span class="what">{whose} {challenge.lastTurn ? 'last turn' : 'challenge'}</span>
+        <span class="what">{challenge.lastTurn ? 'Last turn' : `${whose} challenge`}</span>
         <span class="score">{score}/{game.target}</span>
     </div>
 {/if}
@@ -51,7 +51,8 @@
         position: absolute;
         left: 8px;
         bottom: 20px;
-        z-index: 20;
+        /* Under the hand, which comes after it. */
+        z-index: 0;
         display: inline-flex;
         align-items: center;
         gap: 8px;
@@ -98,7 +99,8 @@
         background: linear-gradient(100deg, #5e080d, #b3141b 60%, #d6302a);
     }
 
-    @media (max-width: 639px) {
+    @media (max-width: 639px),
+        (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
         .challenge {
             left: 6px;
             bottom: 16px;
