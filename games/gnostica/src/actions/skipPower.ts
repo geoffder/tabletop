@@ -4,6 +4,7 @@ import { GameAction, HydratableAction } from '@tabletop/common'
 import { ActionType } from '../definition/actions.js'
 import type { HydratedGnosticaGameState } from '../model/gameState.js'
 import { FactionId } from '../model/pyramids.js'
+import { PowerKind } from '../model/powers.js'
 import { isTurnFaction } from './acting.js'
 import { CarriedPlay, playCarried } from './playCard.js'
 
@@ -45,6 +46,8 @@ export class HydratedSkipPower extends HydratableAction<typeof SkipPower> implem
     apply(state: HydratedGnosticaGameState) {
         playCarried(state, this)
         if (!this.isValid(state)) throw Error('Invalid SkipPower action')
-        if (state.currentFrame() !== undefined) state.advance(1)
+        if (state.currentFrame() === undefined) return
+        // The Fool with no card left to turn over is done with altogether.
+        state.advance(state.currentStep()?.step.kind === PowerKind.Reveal ? 2 : 1)
     }
 }

@@ -168,7 +168,7 @@ function drawAction(state: HydratedGnosticaGameState, base: Base, random: () => 
     const hand = faction.knownHand()
     const discards = sample(hand, Math.floor(random() * (hand.length + 1)), random)
     const room = 6 - (hand.length - discards.length)
-    const drawCount = Math.min(room, state.drawableCount() + discards.length)
+    const drawCount = Math.min(room, state.drawableCount(discards))
     return userAction({
         ...base,
         type: ActionType.DrawCards,
@@ -267,7 +267,7 @@ function powerAction(state: HydratedGnosticaGameState, base: Base, random: () =>
         type: ActionType.SkipPower,
         factionId: faction.id
     })
-    if (kind === PowerKind.Reveal) {
+    if (state.turnsOver()) {
         return userAction({
             ...base,
             type: ActionType.TurnOverCard,
@@ -275,6 +275,7 @@ function powerAction(state: HydratedGnosticaGameState, base: Base, random: () =>
             revealsInfo: true
         })
     }
+    if (kind === PowerKind.Reveal) return skip
     if (kind === PowerKind.Refresh) return random() < 0.3 ? skip : drawAction(state, base, random)
     const uses = [...candidateUses(state)].filter((use) => isLegalUse(state, use))
     if (uses.length === 0 || (random() < 0.1 && state.currentTurn().moonSpace === undefined)) {

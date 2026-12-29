@@ -22,7 +22,7 @@ import {
 import { Compile } from 'typebox/compile'
 import { MachineState } from '../definition/states.js'
 import { Board, HydratedBoard, type Pyramid, type Space } from './board.js'
-import { CardId, HAND_LIMIT } from './cards.js'
+import { CardId, HAND_LIMIT, Major } from './cards.js'
 import { Faction, HydratedFaction } from './faction.js'
 import { cardPowers, hasShortcut, PowerKind, type PowerStep, type SuitPower } from './powers.js'
 import {
@@ -183,12 +183,36 @@ export class HydratedGnosticaGameState
 
     // Draws from the top of the pile, shuffling the discards into a new one when it runs out.
     drawCards(count: number): number[] {
-        return drawWithReshuffle(this.deck, this.discard, count, this.getProtectedPrng().random)
-            .drawn
+        return drawWithReshuffle(
+            this.deck,
+            this.discard,
+            count,
+            this.getProtectedPrng().random,
+            this.foolsInUse()
+        ).drawn
     }
 
-    drawableCount(): number {
-        return this.deck.count() + this.discard.length
+    // How many cards may be drawn, once those of `discarding` are discarded for it.
+    drawableCount(discarding: readonly number[] = []): number {
+        const kept = this.foolsInUse()
+        const discards = [...this.discard, ...discarding]
+        return this.deck.count() + discards.filter((cardId) => !kept.includes(cardId)).length
+    }
+
+    // The cards in use as the Fool, itself or the World copying it, until those it turned over are
+    // done with. They are not shuffled into a new draw pile, where they could turn themselves over
+    // without end.
+    private foolsInUse(): number[] {
+        const cards = (this.turn?.frames ?? []).filter(isCardFrame).map(({ cardId }) => cardId)
+        return cards.filter(
+            (cardId, index) =>
+                cardId === Major.Fool || (cardId === Major.World && cards[index + 1] === Major.Fool)
+        )
+    }
+
+    // Whether a card is to be turned over now. With none left to, the Fool may only be skipped.
+    turnsOver(): boolean {
+        return this.currentStep()?.step.kind === PowerKind.Reveal && this.drawableCount() > 0
     }
 
     takeFromDiscard(cardIds: readonly number[]) {
@@ -292,6 +316,15 @@ export class HydratedGnosticaGameState
             if (frame.step < cardPowers(frame.cardId).length) return
             turn.frames.pop()
         }
+    }
+
+    // Moves past the current power to use those of a card it turned over or copied, on top of its
+    // own card, which stays under it, spent or not, until they are used.
+    advanceTo(cardId: number, allMinions: boolean) {
+        const frame = this.currentFrame()
+        assertExists(frame, 'A power is being used')
+        if (isCardFrame(frame)) frame.step += 1
+        this.pushCard(cardId, allMinions)
     }
 
     pushCard(cardId: number, allMinions: boolean) {

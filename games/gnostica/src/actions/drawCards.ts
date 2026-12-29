@@ -59,9 +59,7 @@ export class HydratedDrawCards extends HydratableAction<typeof DrawCards> implem
         if (new Set(this.discards).size !== this.discards.length) return false
         if (!this.discards.every((cardId) => faction.holds(cardId))) return false
         const room = HAND_LIMIT - (faction.handCount - this.discards.length)
-        return (
-            this.drawCount <= room && this.drawCount <= state.drawableCount() + this.discards.length
-        )
+        return this.drawCount <= Math.min(room, state.drawableCount(this.discards))
     }
 
     apply(state: HydratedGnosticaGameState) {

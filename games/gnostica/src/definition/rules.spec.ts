@@ -499,6 +499,48 @@ describe('major arcana', () => {
         expect(table.state.machineState).toBe(MachineState.FinishingTurn)
     })
 
+    it('the Fool is not shuffled back in to turn itself over, and is skipped with nothing left', () => {
+        const table = Table.at({
+            territories: grid(),
+            pyramids: [pyramid(10, 0, 0, Facing.East)],
+            hands: [[Major.Fool]],
+            deck: [],
+            discard: []
+        }).play(Major.Fool)
+        expect(() => table.turnOver()).toThrow()
+        table.skip()
+        expect(table.state.machineState).toBe(MachineState.FinishingTurn)
+        expect(table.state.discard).toEqual([Major.Fool])
+    })
+
+    it('what the Fool turned over is shuffled back in, but not the Fool', () => {
+        const table = Table.at({
+            territories: grid(),
+            pyramids: [pyramid(10, 0, 0, Facing.East)],
+            hands: [[Major.Fool]],
+            deck: [],
+            discard: [CUPS(7)]
+        }).play(Major.Fool)
+        table.turnOver().skip().turnOver()
+        expect(table.state.discard).toEqual([Major.Fool, CUPS(7)])
+        table.skip()
+        expect(table.state.machineState).toBe(MachineState.FinishingTurn)
+    })
+
+    it('the World copying the Fool is not shuffled back in either', () => {
+        const table = Table.at({
+            territories: grid(Major.Fool),
+            pyramids: [pyramid(10, 0, 0)],
+            hands: [[Major.World]],
+            deck: [],
+            discard: []
+        }).play(Major.World)
+        table.use({ kind: UseKind.Copy, x: 0, y: 0 })
+        expect(() => table.turnOver()).toThrow()
+        table.skip()
+        expect(table.state.machineState).toBe(MachineState.FinishingTurn)
+    })
+
     it('the Wheel of Fortune creates territory from the draw pile', () => {
         const table = Table.at({
             territories: grid(Major.WheelOfFortune),

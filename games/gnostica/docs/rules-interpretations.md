@@ -31,7 +31,7 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 ## Major arcana
 
 - **Shortcuts.** The Chariot's two rods, Strength's two discs, Death's two swords and the Sun's cup then disc may act on one target as a single use, skipping the intermediate step. A pyramid the Chariot moves may turn where its first rod leaves it, as after any move, even where it could not stop (the void or a full space); when it moves itself with the second rod, it goes on the way it then points (the user's choice, 2026-12-19).
-- **Fool.** Each card turned over is played as if from the hand: every pyramid of the player's colour is a minion, even when the Fool was activated on the board (the user's choice, 2026-12-14). Turned-over cards go to the discard pile. Each turn-over is the player's own action (TurnOverCard), as a draw is, and the only one open to them until they take it; the power of the card it finds may still be skipped.
+- **Fool.** Each card turned over is played as if from the hand: every pyramid of the player's colour is a minion, even when the Fool was activated on the board (the user's choice, 2026-12-14). Turned-over cards go to the discard pile. Each turn-over is the player's own action (TurnOverCard), as a draw is, and the only one open to them until they take it; the power of the card it finds may still be skipped. With no card left to turn over, the rest of the Fool is skipped.
 - **Wheel of Fortune.** Its cup may create a territory from the top card of the draw pile, of any value, instead of a spot card from the hand.
 - **Justice and the Hanged Man.** The hands are swapped only when the minion targets a pyramid of another colour. Otherwise the swap is skipped and the sword or rod can still be used.
 - **Tower and Star.** The replacement territory may come from anywhere in the discard pile instead of the hand.
@@ -41,7 +41,7 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 
 ## Draw pile
 
-- Cards are drawn from the top of the draw pile. When it is empty, the discard pile is shuffled to make a new one. When both are empty, nothing is drawn.
+- Cards are drawn from the top of the draw pile. When it is empty, the discard pile is shuffled to make a new one, a card just played among it. Only a card in use as the Fool (itself, or the World copying it) stays out, until the cards it turned over are done with, or it could turn itself over without end (the user's choice, 2026-12-28). When both are empty, nothing is drawn.
 - A draw of one card or more, a hand traded for and a card the Wheel of Fortune turns over show a player cards they did not know. Their actions must say they reveal information, so Undo cannot take them back; an action that leaves this out is refused.
 
 ## Winning

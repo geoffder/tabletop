@@ -749,10 +749,8 @@ export function applyUse(state: HydratedGnosticaGameState, use: PowerUse): UseRe
     assertExists(frame, 'A power is being used')
     const result = applyChecked(state, use)
     const removed = [...result.removed, ...state.clearVoid()]
-    state.advance(result.steps)
-    if (result.copied !== undefined) {
-        state.pushCard(result.copied, 'cardId' in frame ? frame.allMinions : false)
-    }
+    if (result.copied === undefined) state.advance(result.steps)
+    else state.advanceTo(result.copied, 'cardId' in frame ? frame.allMinions : false)
     return { ...result, removed }
 }
 

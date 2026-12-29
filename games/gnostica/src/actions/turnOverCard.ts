@@ -1,16 +1,15 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
-import { GameAction, HydratableAction } from '@tabletop/common'
+import { assertExists, GameAction, HydratableAction } from '@tabletop/common'
 import { ActionType } from '../definition/actions.js'
 import { CardId } from '../model/cards.js'
 import { FactionId } from '../model/pyramids.js'
 import type { HydratedGnosticaGameState } from '../model/gameState.js'
-import { PowerKind } from '../model/powers.js'
 import { isTurnFaction } from './acting.js'
 import { CarriedPlay, playCarried } from './playCard.js'
 
 export type TurnOverCardMetadata = Type.Static<typeof TurnOverCardMetadata>
-export const TurnOverCardMetadata = Type.Object({ cardId: Type.Optional(CardId) })
+export const TurnOverCardMetadata = Type.Object({ cardId: CardId })
 
 // The Fool turns over the top card of the draw pile, which is then played. The player turns it
 // over, as they would draw, so the card it finds is never a surprise mid-tap.
@@ -51,23 +50,16 @@ export class HydratedTurnOverCard
     }
 
     isValid(state: HydratedGnosticaGameState): boolean {
-        return (
-            isTurnFaction(state, this.playerId, this.factionId) &&
-            state.currentStep()?.step.kind === PowerKind.Reveal
-        )
+        return isTurnFaction(state, this.playerId, this.factionId) && state.turnsOver()
     }
 
     apply(state: HydratedGnosticaGameState) {
         playCarried(state, this)
         if (!this.isValid(state)) throw Error('Invalid TurnOverCard action')
         const [cardId] = state.drawCards(1)
-        state.advance(1)
-        if (cardId === undefined) {
-            this.metadata = {}
-            return
-        }
+        assertExists(cardId, 'A card to turn over')
         state.discard.push(cardId)
-        state.pushCard(cardId, true)
+        state.advanceTo(cardId, true)
         this.metadata = { cardId }
     }
 }

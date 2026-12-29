@@ -1359,7 +1359,7 @@ export class GnosticaGameSession extends CardTableSession<
         const faction = this.actingFaction
         if (!faction) return 0
         const room = HAND_LIMIT - (faction.handCount - this.picks.length)
-        return Math.min(room, this.turnState.drawableCount() + this.picks.length)
+        return Math.min(room, this.turnState.drawableCount(this.picks))
     })
 
     draw(drawCount: number) {
