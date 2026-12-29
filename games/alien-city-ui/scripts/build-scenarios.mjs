@@ -4,11 +4,14 @@
 import { readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ActionSource, defaultGameConfig, GameEngine, PlayerStatus } from '@tabletop/common'
+import { ActionSource, Color, defaultGameConfig, GameEngine, PlayerStatus } from '@tabletop/common'
 import { startingPositionFile } from '@tabletop/common/testing'
 import {
     ActionType,
     AlienCityInfo,
+    capSide,
+    Guild,
+    structure,
     AlienCityRuntime,
     Definition,
     HydratedAlienCityGameState,
@@ -241,6 +244,88 @@ const notes = []
     })
     write('off-colour-dome', 'Dome off its colour', { game, state })
     notes.push(`off-colour-dome: ${found} dome, ${nameOf(state.activePlayerIds[0])} to build`)
+}
+
+// Two red or blue towers tied nearest an uncapped green one: White capped one of them and the
+// other stands uncapped, so the tie pays nothing until White caps that one too. Bob builds first,
+// somewhere that leaves the tie as it is.
+function tiedBonus(state) {
+    const board = new HydratedAlienCityGameState(state).board
+    for (const greenId of board.uncappedTowers()) {
+        if (structure(greenId).guild !== Guild.Green) continue
+        const distances = board.distancesFrom(greenId)
+        for (const guild of [Guild.Red, Guild.Blue]) {
+            const towers = [...distances].filter(
+                ([id]) =>
+                    structure(id).kind === StructureKind.Tower && structure(id).guild === guild
+            )
+            if (towers.length < 2) continue
+            const least = Math.min(...towers.map(([, distance]) => distance))
+            if (least > 4) continue
+            const tied = towers.filter(([, distance]) => distance === least).map(([id]) => id)
+            if (tied.length !== 2) continue
+            const caps = tied.map((id) => board.capOn(id))
+            const capped = caps.findIndex(
+                (cap) => cap !== undefined && capSide(cap.id) === Color.White
+            )
+            const open = caps.findIndex((cap) => cap === undefined)
+            if (capped === -1 || open === -1) continue
+            return { greenId, capped: tied[capped], open: tied[open], least, guild }
+        }
+    }
+    return undefined
+}
+
+{
+    const { game, state, found } = find('a tied green bonus', (state, game) => {
+        if (!building(state) || state.activePlayerIds[0] !== BOB) return undefined
+        const tie = tiedBonus(state)
+        if (!tie) return undefined
+        for (const action of builds(state)) {
+            const after = play(game, state, action)
+            if (after.machineState !== MachineState.Capping) continue
+            const still = tiedBonus(after)
+            if (still && still.greenId === tie.greenId && still.open === tie.open) {
+                return { ...tie, build: action }
+            }
+        }
+        return undefined
+    })
+    write('tied-green-bonus', 'Tied green bonus', { game, state })
+    const board = new HydratedAlienCityGameState(state).board
+    const lot = (id) => lotName(board.lotOf(id))
+    notes.push(
+        `tied-green-bonus: green on ${lot(found.greenId)}, ${found.guild} towers on ${lot(found.capped)} (White's cap) and ${lot(found.open)} (uncapped) both ${found.least} away; Bob to build, e.g. ${found.build.guild} ${found.build.kind} on ${lotName(found.build.lot)}`
+    )
+}
+
+// A capped tower with no other tower of its guild in the city, its distance counted to the
+// farthest structure, and Alice holding a tower of that guild to build.
+{
+    const { game, state, found } = find('a tower without a rival', (state) => {
+        if (!aliceBuilds(state)) return undefined
+        const hydrated = new HydratedAlienCityGameState(state)
+        const board = hydrated.board
+        const towers = board.towers()
+        for (const cap of board.caps) {
+            const { guild } = structure(cap.towerId)
+            if (guild === Guild.Black) continue
+            if (towers.some((id) => id !== cap.towerId && structure(id).guild === guild)) continue
+            const lots = builds(state).filter(
+                (action) => action.kind === StructureKind.Tower && action.guild === guild
+            )
+            if (lots.length === 0) continue
+            const score = board.towerScore(cap.towerId)
+            if (score.customerIds.length === 0) continue
+            return { towerId: cap.towerId, guild, distance: score.distance }
+        }
+        return undefined
+    })
+    write('no-rival', 'No rival', { game, state })
+    const board = new HydratedAlienCityGameState(state).board
+    notes.push(
+        `no-rival: ${found.guild} tower on ${lotName(board.lotOf(found.towerId))} has no rival, distance ${found.distance} to the farthest structure; Alice holds a ${found.guild} tower`
+    )
 }
 
 console.log(notes.join('\n'))
