@@ -1,6 +1,6 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
-import { GameAction, HydratableAction } from '@tabletop/common'
+import { assertExists, GameAction, HydratableAction } from '@tabletop/common'
 import { ActionType } from '../definition/actions.js'
 import type { HydratedZarcanaGameState } from '../model/gameState.js'
 import { FactionId } from '../model/board.js'
@@ -10,7 +10,7 @@ import { isTurnFaction } from './acting.js'
 import { CarriedPlay, playCarried } from './carriedPlay.js'
 
 export type TurnOverCardMetadata = Type.Static<typeof TurnOverCardMetadata>
-export const TurnOverCardMetadata = Type.Object({ cardId: Type.Optional(CardId) })
+export const TurnOverCardMetadata = Type.Object({ cardId: CardId })
 
 // The Fool turns over the top card of the draw pile, which is then played as from the hand,
 // royalty keeping its own suit.
@@ -53,20 +53,15 @@ export class HydratedTurnOverCard
 
     isValid(state: HydratedZarcanaGameState): boolean {
         if (!isTurnFaction(state, this.playerId, this.factionId)) return false
-        return state.currentFrame()?.power === Power.Fool
+        return state.currentFrame()?.power === Power.Fool && state.drawableCount() > 0
     }
 
     apply(state: HydratedZarcanaGameState) {
         playCarried(state, this)
         if (!this.isValid(state)) throw Error('Invalid TurnOverCard action')
         const [cardId] = state.drawCards(1)
-        state.finishUse(undefined)
-        if (cardId === undefined) {
-            this.metadata = {}
-            return
-        }
-        state.discard.push(cardId)
-        state.pushCard(cardId, { wildRoyalty: false, forced: true })
+        assertExists(cardId, 'A card to turn over')
+        state.turnOver(cardId)
         this.metadata = { cardId }
     }
 }

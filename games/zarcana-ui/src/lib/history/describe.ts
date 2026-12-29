@@ -234,8 +234,10 @@ function describeUse(
         }
         case UseKind.Trade:
             return DID.traded(names.factionName(result?.tradedWith ?? use.factionId))
-        case UseKind.Draw:
-            return DID.drew(result?.drawnCount ?? use.count)
+        case UseKind.Draw: {
+            const drawn = result?.drawnCount ?? use.count
+            return drawn === 0 ? 'took another turn' : DID.drew(drawn)
+        }
         case UseKind.Recall:
             return DID.took((result?.recalled ?? []).map(cardName))
         case UseKind.Transport:

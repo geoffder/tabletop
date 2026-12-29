@@ -19,19 +19,25 @@ export class HydratedDeck extends HydratedDrawBag<number, typeof AnyDrawBag> {
 }
 
 // Draws from the top of the pile, shuffling the discards into a new pile whenever it runs out.
-// Reports how many times the discards were shuffled in.
+// Reports how many times the discards were shuffled in. Cards of `keep` stay on the discard pile,
+// for a title whose cards may still be in use there.
 export function drawWithReshuffle(
     deck: HydratedDeck,
     discard: number[],
     count: number,
-    random: RandomFunction
+    random: RandomFunction,
+    keep: readonly number[] = []
 ): { drawn: number[]; reshuffles: number } {
     const drawn: number[] = []
     let reshuffles = 0
     for (let index = 0; index < count; index++) {
-        if (deck.isEmpty() && discard.length > 0) {
-            deck.refill(discard.splice(0), random)
-            reshuffles += 1
+        if (deck.isEmpty()) {
+            const shuffled = discard.filter((cardId) => !keep.includes(cardId))
+            if (shuffled.length > 0) {
+                takeCards(discard, shuffled)
+                deck.refill(shuffled, random)
+                reshuffles += 1
+            }
         }
         if (deck.isEmpty()) break
         drawn.push(deck.draw())

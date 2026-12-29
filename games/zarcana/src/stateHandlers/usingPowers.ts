@@ -11,6 +11,11 @@ import { afterOption, turnHolder } from './flow.js'
 
 type PowerAction = HydratedUsePower | HydratedSkipPower | HydratedTurnOverCard
 
+// Whether the Fool is to turn a card over. With none left to, it may only be skipped.
+function turnsOver(state: HydratedZarcanaGameState): boolean {
+    return state.currentFrame()?.power === Power.Fool && state.drawableCount() > 0
+}
+
 // The card's power, used once or, for some majors, twice; the Fool's turn-overs one by one.
 export class UsingPowersStateHandler implements MachineStateHandler<
     PowerAction,
@@ -29,8 +34,7 @@ export class UsingPowersStateHandler implements MachineStateHandler<
         action: HydratedAction,
         context: MachineContext<HydratedZarcanaGameState>
     ): action is PowerAction {
-        const fool = context.gameState.currentFrame()?.power === Power.Fool
-        if (fool) return isTurnOverCard(action)
+        if (turnsOver(context.gameState)) return isTurnOverCard(action)
         return isUsePower(action) || isSkipPower(action)
     }
 
@@ -40,7 +44,8 @@ export class UsingPowersStateHandler implements MachineStateHandler<
     ): ActionType[] {
         const { gameState: state } = context
         if (turnHolder(state) !== playerId) return []
-        if (state.currentFrame()?.power === Power.Fool) return [ActionType.TurnOverCard]
+        if (turnsOver(state)) return [ActionType.TurnOverCard]
+        if (state.currentFrame()?.power === Power.Fool) return [ActionType.SkipPower]
         return maySkip(state) ? [ActionType.UsePower, ActionType.SkipPower] : [ActionType.UsePower]
     }
 

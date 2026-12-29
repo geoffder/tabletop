@@ -10,7 +10,7 @@ import { isTurnFaction } from './acting.js'
 import { CarriedPlay, playCarried } from './carriedPlay.js'
 
 // The power of the card being used left unused, or its second use. A card the Fool turned over
-// must be used if it can be, and the Fool's own turn-overs cannot be skipped.
+// must be used if it can be, as must the Fool while there is a card to turn over.
 export type SkipPower = Type.Static<typeof SkipPower>
 export const SkipPower = Type.Evaluate(
     Type.Intersect([
@@ -33,7 +33,8 @@ export function isSkipPower(action?: GameAction): action is SkipPower {
 // Whether the rules let the power being used be left unused.
 export function maySkip(state: HydratedZarcanaGameState): boolean {
     const frame = state.currentFrame()
-    if (frame === undefined || frame.power === Power.Fool) return false
+    if (frame === undefined) return false
+    if (frame.power === Power.Fool) return state.drawableCount() === 0
     return frame.forced !== true || frame.used > 0 || !hasLegalUse(state)
 }
 

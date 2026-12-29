@@ -7,7 +7,6 @@ import {
     FACINGS,
     isMajor,
     isSpace,
-    Major,
     neighbours,
     type OrientedPyramid,
     PyramidSize,
@@ -353,8 +352,9 @@ export function revealsCards(state: HydratedZarcanaGameState, use: PowerUse): bo
         case UseKind.Build:
             return use.cardId === undefined
         case UseKind.Trade:
-        case UseKind.Draw:
             return true
+        case UseKind.Draw:
+            return use.count > 0
         case UseKind.AttackCard:
         case UseKind.DestroySpace: {
             const space =
@@ -557,6 +557,8 @@ export function drawAtOnce(state: HydratedZarcanaGameState, drawing: Power): num
 
 function checkDraw(state: HydratedZarcanaGameState, use: UseOf<UseKind.Draw>): Check {
     if (use.count > drawAtOnce(state, power(state))) return 'You cannot draw that many'
+    // The High Priestess's extra turn is worth taking without a card.
+    if (use.count === 0 && power(state) !== Power.HighPriestess) return 'Draw at least one card'
     return undefined
 }
 
@@ -587,16 +589,15 @@ function checkTransport(state: HydratedZarcanaGameState, use: UseOf<UseKind.Tran
     return undefined
 }
 
-// The majors the World may take on: face up on top of a space, the World aside.
+// The majors the World may take on: face up on top of a space, the World aside, and the
+// Doppelganger while it stands for the World or for nothing.
 export function copyable(state: HydratedZarcanaGameState): Space[] {
     return state.board.territories
         .filter((territory) => {
             const cardId = state.board.faceUpCard(territory)
-            return (
-                cardId !== undefined &&
-                cardId !== Major.World &&
-                (isMajor(cardId) || isExtraCard(cardId))
-            )
+            if (cardId === undefined || !(isMajor(cardId) || isExtraCard(cardId))) return false
+            const copied = state.resolvePower(cardId, false).power
+            return copied !== Power.World && copied !== Power.Doppelganger
         })
         .map(spaceOf)
 }

@@ -16,15 +16,11 @@ type Piles = { readonly discard: readonly number[]; readonly deck: { readonly re
 
 // Whether a move shuffles the discards into a new deck, which is all that ever adds to it; or, all
 // drawn again at once, leaves none in either. One that only takes the discards back leaves the
-// deck as it was.
+// deck as it was. A title may keep cards still in use out of it.
 export function reshuffles(from: Piles, to: Piles): boolean {
     const more = to.deck.remaining - from.deck.remaining
     if (more > 0) return true
-    return (
-        more < 0 &&
-        from.discard.length > 0 &&
-        from.discard.every((cardId) => !to.discard.includes(cardId))
-    )
+    return more < 0 && from.discard.some((cardId) => !to.discard.includes(cardId))
 }
 
 // The cards drawn for the pack, of those shuffled, the top one first.
