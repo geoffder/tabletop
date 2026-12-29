@@ -1,4 +1,4 @@
-<script lang="ts" generics="Step = string">
+<script lang="ts">
     import type { Snippet } from 'svelte'
     import { fade } from 'svelte/transition'
     import type { GameAction } from '@tabletop/common'
@@ -13,12 +13,14 @@
     } from '../history/historyEntries.js'
     import { ms } from '../animators/tempo.js'
     import type { CoinFace } from '../board/icons.js'
+    import type { Phrase } from '../words/phrase.js'
+    import PhraseLine from './PhraseLine.svelte'
     import PowerCoin from './PowerCoin.svelte'
 
     // The game's history, newest first, by round: each colour's turn with a line for each of its
     // steps and the coins of the powers it used, a turn that changed the board replaying on it;
     // and what happened outside any turn. The title words each action and says what makes a turn, and
-    // may draw a step itself (`line`), with its own cards and pieces among the words.
+    // may draw a step itself (`line`), with its own cards among the words.
     let {
         rules,
         describeAction,
@@ -29,9 +31,9 @@
         rules: HistoryRules
         describeAction: (action: GameAction) => string | undefined
         // A step's line, with the turn's actions about it, so a title may tell several as one.
-        describeStep: (action: GameAction, turn: readonly GameAction[]) => Step | undefined
+        describeStep: (action: GameAction, turn: readonly GameAction[]) => Phrase | undefined
         actionCoins: (action: GameAction) => CoinFace[]
-        line?: Snippet<[Step]>
+        line?: Snippet<[Phrase]>
     } = $props()
 
     const session = getTableSession()
@@ -40,14 +42,18 @@
     // through the turn and forward again.
     let replaying = $state.raw<{ entryId: string; entries: HistoryEntry[] } | undefined>()
     const liveEntries = $derived(historyEntries(session.actions, rules))
-    // Notes that say nothing are left out, and a section left with nothing with them.
+    // Notes and finished turns that say nothing are left out, and a section left with nothing with
+    // them.
     const sections = $derived(
-        historySections(
-            (replaying?.entries ?? liveEntries).filter(
-                (entry) => entry.kind !== 'note' || describeAction(entry.action) !== undefined
-            )
-        ).filter((section) => section.entries.length > 0)
+        historySections((replaying?.entries ?? liveEntries).filter(saysSomething)).filter(
+            (section) => section.entries.length > 0
+        )
     )
+
+    function saysSomething(entry: HistoryEntry): boolean {
+        if (entry.kind === 'note') return describeAction(entry.action) !== undefined
+        return entry.kind === 'round' || !entry.ended || steps(entry).length > 0
+    }
 
     async function replay(entry: TurnEntry) {
         if (replaying) return
@@ -60,7 +66,7 @@
     }
 
     // Each line of a turn, with the coins of the powers it took.
-    function steps(entry: TurnEntry): { step: Step; coins: CoinFace[] }[] {
+    function steps(entry: TurnEntry): { step: Phrase; coins: CoinFace[] }[] {
         return entry.actions.flatMap((action) => {
             const step = describeStep(action, entry.actions)
             return step === undefined ? [] : [{ step, coins: actionCoins(action) }]
@@ -78,7 +84,9 @@
     {/each}
 {/snippet}
 
-{#snippet words(step: Step)}{#if line}{@render line(step)}{:else}{step}{/if}{/snippet}
+{#snippet words(step: Phrase)}{#if line}{@render line(step)}{:else}<PhraseLine
+            {step}
+        />{/if}{/snippet}
 
 {#snippet turn(entry: TurnEntry)}
     {@const [first, ...rest] = steps(entry)}
