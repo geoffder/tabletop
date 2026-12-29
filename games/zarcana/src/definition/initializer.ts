@@ -12,7 +12,7 @@ import {
 } from '@tabletop/common'
 import type { Space } from '@tabletop/card-territory'
 import { deckCards } from '../model/cards.js'
-import type { Faction } from '../model/faction.js'
+import { type Faction, factionColor } from '../model/faction.js'
 import {
     HydratedZarcanaGameState,
     type ZarcanaGameState,
@@ -20,15 +20,6 @@ import {
 } from '../model/gameState.js'
 import { extraCardsFromConfig, setAsideCount } from './config.js'
 import { MachineState } from './states.js'
-
-export const FACTION_COLORS = [
-    Color.Red,
-    Color.Blue,
-    Color.Yellow,
-    Color.Green,
-    Color.Purple,
-    Color.Black
-] as const
 
 export const STARTING_HAND = 3
 
@@ -78,16 +69,14 @@ export class ZarcanaGameInitializer
             return { ...space, layers: [cardId] }
         })
         const factions: Faction[] = playerIds.map((playerId, id) => {
-            const color = FACTION_COLORS[id]
-            assertExists(color, 'Every seat has a colour')
             const hand = cards.splice(0, STARTING_HAND)
-            return { id, playerId, color, hand, handCount: hand.length }
+            return { id, playerId, hand, handCount: hand.length }
         })
 
         const gameState: ZarcanaGameState = Object.assign(state, {
             players: factions.map((faction) => ({
                 playerId: faction.playerId,
-                color: faction.color
+                color: factionColor(faction.id)
             })),
             turnManager,
             machineState: MachineState.Bidding,

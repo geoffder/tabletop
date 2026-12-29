@@ -14,7 +14,8 @@ its turn and its Actions.
 - `tarot.ts`: the 78-card tarot, its majors, suits and ranks, and their names.
 - `piles.ts`: a deck that shuffles the discards in when it runs out, and taking cards from a
   pile or hand.
-- `factions.ts`: the fields every colour at the table has, its hand seen only by its player.
+- `factions.ts`: the fields every colour at the table has, its hand seen only by its player. Which
+  colour it is comes from its id, in the title's code, and is not stored.
 - `bids.ts`: the strongest of sealed bids, for each title's own tie rule.
 
 The drawing that goes with it is in `libs/card-territory-ui`.

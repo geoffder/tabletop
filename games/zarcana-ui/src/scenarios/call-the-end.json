@@ -95,21 +95,18 @@
             {
                 "id": 0,
                 "playerId": "player-1",
-                "color": "red",
                 "hand": [62, 26],
                 "handCount": 2
             },
             {
                 "id": 1,
                 "playerId": "player-2",
-                "color": "blue",
                 "hand": [64, 38],
                 "handCount": 2
             },
             {
                 "id": 2,
                 "playerId": "player-3",
-                "color": "yellow",
                 "hand": [16],
                 "handCount": 1
             }

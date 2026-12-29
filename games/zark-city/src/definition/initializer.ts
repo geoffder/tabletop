@@ -12,21 +12,13 @@ import {
     type UninitializedGameState
 } from '@tabletop/common'
 import { ALL_CARDS, isNumberCard } from '../model/cards.js'
-import type { Faction } from '../model/faction.js'
+import { type Faction, factionColor } from '../model/faction.js'
 import {
     HydratedZarkCityGameState,
     type ZarkCityGameState,
     type ZarkCityProjectedState
 } from '../model/gameState.js'
 import { MachineState } from './states.js'
-
-export const FACTION_COLORS = [
-    Color.Red,
-    Color.Yellow,
-    Color.Green,
-    Color.Blue,
-    Color.Purple
-] as const
 
 export const STARTING_HAND = 3
 
@@ -77,17 +69,15 @@ export class ZarkCityGameInitializer
         assertExists(state.protectedPrng, 'Shuffling the deck needs protected randomness')
         const { hands, deck } = deal(ordinary.length, new Prng(state.protectedPrng).random)
         const factions: Faction[] = ordinary.map((playerId, id) => {
-            const color = FACTION_COLORS[id]
             const hand = hands[id]
-            assertExists(color, 'Every seat has a colour')
             assertExists(hand, 'Every seat is dealt a hand')
-            return { id, playerId, color, hand, handCount: hand.length }
+            return { id, playerId, hand, handCount: hand.length }
         })
 
         const gameState: ZarkCityGameState = Object.assign(state, {
             players: factions.map((faction) => ({
                 playerId: faction.playerId,
-                color: faction.color
+                color: factionColor(faction.id)
             })),
             turnManager,
             machineState: MachineState.Bidding,
