@@ -199,7 +199,10 @@ export const UseResult = Type.Object({
     drawnCount: Type.Optional(Type.Integer({ minimum: 0 })),
     recalled: Type.Optional(Type.Array(CardId)),
     copied: Type.Optional(CardId),
-    demanded: Type.Optional(Type.Integer({ minimum: 1, maximum: 3 }))
+    demanded: Type.Optional(Type.Integer({ minimum: 1, maximum: 3 })),
+    // For the history: the territory card a use moved, or the one face up under the space where a
+    // pyramid was added, moved to, grown or attacked (none on wasteland or in the void).
+    card: Type.Optional(CardId)
 })
 
 type Check = string | undefined
@@ -629,6 +632,12 @@ export function applyUse(state: HydratedZarcanaGameState, use: PowerUse): UseRes
     return result
 }
 
+// Records the card face up at a space, for the history.
+function nameCard(state: HydratedZarcanaGameState, space: Space, result: UseResult) {
+    const card = state.board.faceUpCard(space)
+    if (card !== undefined) result.card = card
+}
+
 function applyEffect(
     state: HydratedZarcanaGameState,
     use: Exclude<PowerUse, UseOf<UseKind.Copy>>,
@@ -645,6 +654,7 @@ function applyEffect(
             assertExists(to, 'A larger pyramid is in the stash')
             state.board.swapPyramid(use.pieceId, { ...piece, id: to })
             result.swapped = { from: use.pieceId, to }
+            nameCard(state, piece, result)
             return result
         }
         case UseKind.Clone: {
@@ -653,6 +663,7 @@ function applyEffect(
             assertExists(added, 'A pyramid of the size is in the stash')
             state.board.addPyramid({ id: added, ...space, facing: Facing.Up })
             result.added = added
+            nameCard(state, space, result)
             return result
         }
         case UseKind.Move: {
@@ -662,6 +673,7 @@ function applyEffect(
             piece.x = use.x
             piece.y = use.y
             piece.facing = Facing.Up
+            nameCard(state, piece, result)
             return result
         }
         case UseKind.Build:
@@ -679,6 +691,7 @@ function applyEffect(
             result.removed.push({ ...victim })
             state.board.swapPyramid(use.pieceId, { ...victim, id: added, facing: Facing.Up })
             result.swapped = { from: use.pieceId, to: added }
+            nameCard(state, victim, result)
             return result
         }
         case UseKind.DestroySpace: {
@@ -761,6 +774,7 @@ function applyAttack(
     result: UseResult
 ): UseResult {
     const victim = state.board.requirePyramid(use.pieceId)
+    nameCard(state, victim, result)
     const outcome = use.combined ? undefined : attackOutcome(state, use.minionId, use.pieceId)
     if (outcome === undefined || outcome.destroyed) {
         result.removed.push(state.board.removePyramid(use.pieceId))
@@ -787,6 +801,7 @@ function applyTransport(
     const from = spaceOf(minion(state, use.minionId))
     const to = { x: use.x, y: use.y }
     const riders = state.board.pyramidsAt(from)
+    nameCard(state, from, result)
     state.board.layCard(to, state.board.liftCard(from))
     for (const rider of riders) {
         rider.x = to.x

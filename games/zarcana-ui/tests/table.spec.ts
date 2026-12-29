@@ -268,7 +268,7 @@ test('a wild power is used as the suit chosen for it, and only that suit', async
     await pyramid(10).dispatchEvent('click')
     await pyramid(5).dispatchEvent('click')
     await page.getByText('History', { exact: true }).click()
-    await expect(page.locator('.history')).toContainText('grew their medium pyramid to large')
+    await expect(page.locator('.history')).toContainText(/grew .*on The Moon/)
 })
 
 test('a card may be laid from the deck itself, which stays level with the discards', async ({
@@ -381,7 +381,7 @@ test('the Moon asks which territory a minion stands on, then where to send it', 
     await expect(panel).not.toContainText('where?')
     await expect(page.locator('[aria-label="Pyramid 10"]')).toBeAttached()
     await page.getByText('History', { exact: true }).click()
-    await expect(page.locator('.history')).toContainText('sent a territory across the board')
+    await expect(page.locator('.history')).toContainText('sent Nine of Discs across the board')
 })
 
 test('a stack says how many cards it holds, and opens to look through', async ({ page }) => {

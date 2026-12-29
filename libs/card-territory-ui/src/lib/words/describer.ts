@@ -1,4 +1,5 @@
 import { type Facing, type PyramidSize, sizeName } from '@tabletop/card-territory'
+import { listed, type Phrase, type PieceMention, say, wordsOf } from './phrase.js'
 
 // How the history and the waiting panel name colours and the way pyramids point, the same in
 // every card-territory title (CardTableSession's describer).
@@ -37,17 +38,29 @@ export function facingWords(facing: Facing, names: Describer): string {
 
 // A pyramid as the colour acting would speak of it: "their small pyramid", "their red small
 // pyramid" (the player's other colour), or "Bob's small pyramid".
-export function pieceWords(
+export function mentionPiece(
     pieceId: number,
     actor: number,
     names: Describer,
     pieces: PieceWords
-): string {
+): PieceMention {
     const owner = pieces.factionOf(pieceId)
     const size = sizeName(pieces.sizeOf(pieceId))
-    if (owner === actor) return `their ${size} pyramid`
-    if (names.samePlayer(owner, actor)) return `their ${names.colorOf(owner)} ${size} pyramid`
-    return `${names.possessive(owner)} ${size} pyramid`
+    if (owner === actor) return { pieceId, words: `their ${size} pyramid` }
+    if (names.samePlayer(owner, actor)) {
+        return { pieceId, words: `their ${names.colorOf(owner)} ${size} pyramid` }
+    }
+    return { pieceId, words: `${size} pyramid`, whose: names.possessive(owner) }
+}
+
+// A pyramid that came onto the board: "a small pyramid".
+export function mentionNew(pieceId: number, pieces: PieceWords): PieceMention {
+    return { pieceId, words: `a ${sizeName(pieces.sizeOf(pieceId))} pyramid` }
+}
+
+// What a pyramid became, by its size alone: "medium".
+export function mentionSize(pieceId: number, pieces: PieceWords): PieceMention {
+    return { pieceId, words: sizeName(pieces.sizeOf(pieceId)) }
 }
 
 export function spacesWord(count: number): string {
@@ -56,12 +69,14 @@ export function spacesWord(count: number): string {
 
 // "A", "A and B", or "A, B, and C".
 export function andList(items: readonly string[]): string {
-    if (items.length <= 2) return items.join(' and ')
-    return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`
+    return wordsOf(listed(items))
 }
 
+const onCard = (on?: string) => (on === undefined ? '' : ` on ${on}`)
+
 // What a turn's steps did, in the history and the waiting panel, the same words for the same
-// deed in every title, after the name of who did it.
+// deed in every title, after the name of who did it. `on` is the card it happened on, by name, where
+// the action recorded one.
 export const DID = {
     activated: (card?: string) => `activated ${card ?? 'a card'}`,
     played: (card: string) => `played ${card}`,
@@ -71,27 +86,29 @@ export const DID = {
         card === undefined
             ? 'turned over nothing: the deck was empty'
             : `turned over ${card} and played it`,
-    added: (size: string, on?: string) => `added a ${size} pyramid${on ? ` on ${on}` : ''}`,
+    added: (piece: Phrase, on?: string) => say`added ${piece}${onCard(on)}`,
     laid: (card: string, fromDrawPile = false) =>
         fromDrawPile ? `laid ${card} from the deck` : `laid ${card}`,
-    moved: (piece: string, spaces?: number, onto?: string) =>
-        `moved ${piece}${spaces === undefined ? '' : ` ${spacesWord(spaces)}`}${onto ? ` onto ${onto}` : ''}`,
-    grew: (piece: string, size?: string) =>
-        size === undefined ? `grew ${piece}` : `grew ${piece} to ${size}`,
-    shrank: (thing: string, to: string) => `shrank ${thing} to ${to}`,
-    destroyed: (thing: string) => `destroyed ${thing}`,
-    turned: (piece: string, facing: string) => `turned ${piece} ${facing}`.trim(),
-    replaced: (piece: string) => `replaced ${piece} with one of their own`,
-    sent: (thing: string, to?: string) =>
-        to === undefined ? `sent ${thing} across the board` : `sent ${thing} to ${to}`,
+    moved: (piece: Phrase, spaces?: number, onto?: string) =>
+        say`moved ${piece}${spaces === undefined ? '' : ` ${spacesWord(spaces)}`}${onto ? ` onto ${onto}` : ''}`,
+    grew: (piece: Phrase, to?: Phrase, on?: string) =>
+        say`grew ${piece}${to === undefined ? '' : say` to ${to}`}${onCard(on)}`,
+    shrank: (piece: Phrase, to: Phrase, on?: string) => say`shrank ${piece} to ${to}${onCard(on)}`,
+    destroyed: (thing: Phrase, on?: string) => say`destroyed ${thing}${onCard(on)}`,
+    turned: (piece: Phrase, facing: string) =>
+        say`turned ${piece}${facing === '' ? '' : ` ${facing}`}`,
+    replaced: (piece: Phrase, on?: string) =>
+        say`replaced ${piece}${onCard(on)} with one of their own`,
+    sent: (thing: Phrase, to?: string) =>
+        to === undefined ? say`sent ${thing} across the board` : say`sent ${thing} to ${to}`,
     traded: (withName?: string) =>
         withName === undefined ? 'traded hands' : `traded hands with ${withName}`,
     took: (cards: readonly string[]) => `took ${andList(cards)} from the discards`,
     copied: (card?: string) =>
         card === undefined ? "copied another major arcana's powers" : `copied ${card}`,
     // Pyramids taken off besides the one named: "; Bob's small pyramid was lost to the void".
-    lost: (pieces: readonly string[], where: string) =>
+    lost: (pieces: readonly Phrase[], where: string): Phrase =>
         pieces.length === 0
             ? ''
-            : `; ${andList(pieces)} ${pieces.length === 1 ? 'was' : 'were'} ${where}`
+            : say`; ${listed(pieces)} ${pieces.length === 1 ? 'was' : 'were'} ${where}`
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ActionSource, type GameAction } from '@tabletop/common'
 import { Facing } from '@tabletop/card-territory'
-import type { Describer } from '@tabletop/card-territory-ui'
+import { type Describer, wordsOf } from '@tabletop/card-territory-ui'
 import { ActionType, UseKind } from '@tabletop/zarcana'
 import { describeAction, describeMove, describeStep } from './describe.js'
 
@@ -43,7 +43,44 @@ const MOVES: [string, GameAction][] = [
     ],
     ['handed over The Fool', taken(ActionType.PayTribute, { cardIds: [0] })],
     ['moved their medium pyramid', used({ kind: UseKind.Move, minionId: 5 })],
-    ["destroyed Bob's medium pyramid", used({ kind: UseKind.Attack, pieceId: 20 })]
+    ["destroyed Bob's medium pyramid", used({ kind: UseKind.Attack, pieceId: 20 })],
+    [
+        'added a small pyramid on The Fool',
+        used({ kind: UseKind.Clone, minionId: 5, size: 1 }, { removed: [], added: 0, card: 0 })
+    ],
+    [
+        'moved their medium pyramid onto The Fool',
+        used({ kind: UseKind.Move, minionId: 5 }, { removed: [], card: 0 })
+    ],
+    [
+        'grew their small pyramid to medium on The Fool',
+        used(
+            { kind: UseKind.Grow, pieceId: 0 },
+            { removed: [], swapped: { from: 0, to: 5 }, card: 0 }
+        )
+    ],
+    [
+        "destroyed Bob's medium pyramid on The Fool",
+        used({ kind: UseKind.Attack, pieceId: 20 }, { removed: [{ id: 20 }], card: 0 })
+    ],
+    [
+        "shrank Bob's medium pyramid to small on The Fool and demanded 2 cards",
+        used(
+            { kind: UseKind.Attack, pieceId: 20 },
+            { removed: [], swapped: { from: 20, to: 15 }, demanded: 2, card: 0 }
+        )
+    ],
+    [
+        "replaced Bob's medium pyramid on The Fool with one of their own",
+        used(
+            { kind: UseKind.Convert, pieceId: 20 },
+            { removed: [{ id: 20 }], swapped: { from: 20, to: 5 }, card: 0 }
+        )
+    ],
+    [
+        "sent The Fool across the board; Bob's medium pyramid was lost to the void",
+        used({ kind: UseKind.Transport, minionId: 5 }, { removed: [{ id: 20 }], card: 0 })
+    ]
 ]
 
 describe('the words for a move', () => {
@@ -55,7 +92,7 @@ describe('the words for a move', () => {
         for (const [, action] of MOVES) {
             const step = describeStep(action, names)
             if (step === undefined) continue
-            expect(describeAction(action, names)).toBe(`Alice ${step}`)
+            expect(describeAction(action, names)).toBe(`Alice ${wordsOf(step)}`)
         }
     })
 })
