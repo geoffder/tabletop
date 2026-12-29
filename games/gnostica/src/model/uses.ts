@@ -223,8 +223,8 @@ export const UseResult = Type.Object({
     tradedWith: Type.Optional(Type.Integer({ minimum: 0 })),
     // The major arcana whose powers the World took on.
     copied: Type.Optional(CardId),
-    // For the history: the territory card a push or a send moved, or the one under the space a
-    // pyramid was added to, moved onto or sent to (none on wasteland or in the void).
+    // For the history: the territory card a push or a send moved, or the one under the space where
+    // a pyramid was added, moved to, resized or replaced (none on wasteland or in the void).
     card: Type.Optional(CardId),
     // For the history: the power or powers of the card that made the use, as the card gives
     // them (the Devil's turn of a target, though its minion turned itself).
@@ -898,7 +898,7 @@ function applyResize(
     const steps = minionIds.length === 2 ? 2 : 1
     if (size === undefined) {
         const removed = state.board.removePyramid(pieceId)
-        return { removed: [removed], steps }
+        return { removed: [removed], steps, ...cardUnder(state, piece) }
     }
     const replacement = state.freePiece(pieceFaction(pieceId), size)
     assertExists(replacement, 'A pyramid of the new size')
@@ -910,7 +910,12 @@ function applyResize(
     })
     state.renamePiece(pieceId, replacement)
     state.affect(replacement)
-    return { removed: [], swapped: { from: pieceId, to: replacement }, steps }
+    return {
+        removed: [],
+        swapped: { from: pieceId, to: replacement },
+        steps,
+        ...cardUnder(state, piece)
+    }
 }
 
 function replaceTerritoryCard(
@@ -971,7 +976,12 @@ function applyReplace(state: HydratedGnosticaGameState, use: UseOf<UseKind.Repla
         facing: use.facing
     })
     state.affect(replacement)
-    return { removed: [{ ...target }], swapped: { from: use.pieceId, to: replacement }, steps: 1 }
+    return {
+        removed: [{ ...target }],
+        swapped: { from: use.pieceId, to: replacement },
+        steps: 1,
+        ...cardUnder(state, target)
+    }
 }
 
 function applyRelocatePyramid(

@@ -36,17 +36,23 @@ import {
     DID,
     type Describer,
     facingWords,
-    pieceWords,
-    tiedBidsWords
+    mentionNew,
+    mentionPiece,
+    mentionSize,
+    type Phrase,
+    type PieceMention,
+    say,
+    tiedBidsWords,
+    wordsOf
 } from '@tabletop/card-territory-ui'
 
 export type { Describer }
 
 const PIECES = { factionOf: pieceFaction, sizeOf: pieceSize }
 
-// A pyramid as the colour acting would speak of it (pieceWords).
-function pieceOf(pieceId: number, actor: number, names: Describer): string {
-    return pieceWords(pieceId, actor, names, PIECES)
+// A pyramid as the colour acting would speak of it (mentionPiece).
+function pieceOf(pieceId: number, actor: number, names: Describer): PieceMention {
+    return mentionPiece(pieceId, actor, names, PIECES)
 }
 
 function describeUse(
@@ -54,17 +60,22 @@ function describeUse(
     result: UseResult | undefined,
     actor: number,
     names: Describer
-): string {
+): Phrase {
     const piece = (pieceId: number) => pieceOf(pieceId, actor, names)
     // The card the use recorded: one moved, or the one under where a pyramid went, which is
     // none on wasteland.
     const card = result?.card === undefined ? undefined : cardName(result.card)
     const territory = result?.card === undefined ? 'a territory' : cardName(result.card)
     switch (use.kind) {
-        case UseKind.CreatePyramid:
+        case UseKind.CreatePyramid: {
+            const added =
+                result?.added === undefined
+                    ? `a ${use.grown ? 'medium' : 'small'} pyramid`
+                    : mentionNew(result.added, PIECES)
             return use.copyOf === undefined
-                ? DID.added(use.grown ? 'medium' : 'small', card)
-                : `gave ${piece(use.copyOf)} a ${use.grown ? 'medium' : 'small'} twin`
+                ? DID.added(added, card)
+                : say`${DID.added(added, card)}, a twin for ${piece(use.copyOf)}`
+        }
         case UseKind.CreateTerritory: {
             const card = use.cardId ?? result?.turnedOver
             const named = card === undefined ? 'a card' : cardName(card)
@@ -82,17 +93,25 @@ function describeUse(
             const grown = result?.swapped?.to
             return DID.grew(
                 piece(use.pieceId),
-                grown === undefined ? undefined : sizeName(pieceSize(grown))
+                grown === undefined ? undefined : mentionSize(grown, PIECES),
+                card
             )
         }
         case UseKind.GrowTerritory:
             return result?.discarded === undefined
                 ? `grew a territory into ${cardName(use.cardId)}`
                 : `grew ${cardName(result.discarded)} into ${cardName(use.cardId)}`
-        case UseKind.AttackPyramid:
-            return use.damage >= pieceSize(use.pieceId)
-                ? DID.destroyed(piece(use.pieceId))
-                : DID.shrank(piece(use.pieceId), sizeName(pieceSize(use.pieceId) - use.damage))
+        case UseKind.AttackPyramid: {
+            if (use.damage >= pieceSize(use.pieceId)) return DID.destroyed(piece(use.pieceId), card)
+            const shrunk = result?.swapped?.to
+            return DID.shrank(
+                piece(use.pieceId),
+                shrunk === undefined
+                    ? sizeName(pieceSize(use.pieceId) - use.damage)
+                    : mentionSize(shrunk, PIECES),
+                card
+            )
+        }
         case UseKind.AttackTerritory: {
             const was = result?.discarded === undefined ? 'a territory' : cardName(result.discarded)
             return use.cardId === undefined
@@ -102,7 +121,7 @@ function describeUse(
         case UseKind.Orient:
             return DID.turned(piece(use.pieceId), facingWords(use.facing, names))
         case UseKind.Replace:
-            return DID.replaced(piece(use.pieceId))
+            return DID.replaced(piece(use.pieceId), card)
         case UseKind.RelocatePyramid:
             return DID.sent(piece(use.pieceId), card)
         case UseKind.RelocateTerritory:
@@ -131,7 +150,7 @@ function lostToVoid(
     result: UseResult | undefined,
     actor: number,
     names: Describer
-): string {
+): Phrase {
     const lost = (result?.removed ?? []).filter(
         (pyramid: Pyramid) => pyramid.id !== namedTarget(use)
     )
@@ -143,25 +162,23 @@ function lostToVoid(
 }
 
 // What a power did, without who did it: "grew their small pyramid to medium".
-export function describePowerUse(action: GameAction, names: Describer): string | undefined {
+function describePowerUse(action: GameAction, names: Describer): Phrase | undefined {
     if (!isUsePower(action)) return undefined
     const result = action.metadata
-    return (
-        describeUse(action.use, result, action.factionId, names) +
-        lostToVoid(action.use, result, action.factionId, names)
-    )
+    const used = describeUse(action.use, result, action.factionId, names)
+    return say`${used}${lostToVoid(action.use, result, action.factionId, names)}`
 }
 
 // What an action within a turn did, without who did it; undefined for one history skips. An
 // action that carries the card it was played with names the play first.
-export function describeStep(action: GameAction, names: Describer): string | undefined {
+export function describeStep(action: GameAction, names: Describer): Phrase | undefined {
     const step = describeOwnStep(action, names)
     if (!carriesPlay(action)) return step
     const played = `played ${cardName(action.play)}`
-    return step === undefined ? played : `${played} and ${step}`
+    return step === undefined ? played : say`${played} and ${step}`
 }
 
-function describeOwnStep(action: GameAction, names: Describer): string | undefined {
+function describeOwnStep(action: GameAction, names: Describer): Phrase | undefined {
     if (isUsePower(action)) return describePowerUse(action, names)
     if (isMoveZodiac(action)) return `moved to ${signName(action.segment)}`
     if (isActivateCard(action)) {
@@ -243,7 +260,7 @@ export function describeAction(action: GameAction, names: Describer): string | u
     const factionId = actionFaction(action)
     const step = describeStep(action, names)
     if (step === undefined || factionId === undefined) return undefined
-    return `${who(factionId)} ${step}`
+    return `${who(factionId)} ${wordsOf(step)}`
 }
 
 // What a player's action did, for the Undo and Redo lists, which name every kind: those the
@@ -254,9 +271,9 @@ export function describeMove(action: GameAction, names: Describer): string {
     if (isPlacePyramid(action)) return 'placed a small pyramid'
     if (isSkipPower(action)) {
         const played = describeStep(action, names)
-        return played === undefined ? 'skipped a power' : `${played} and skipped its power`
+        return played === undefined ? 'skipped a power' : `${wordsOf(played)} and skipped its power`
     }
     const step = describeStep(action, names)
-    if (step !== undefined) return step
+    if (step !== undefined) return wordsOf(step)
     return isEndTurn(action) ? 'ended their turn' : 'took an action'
 }

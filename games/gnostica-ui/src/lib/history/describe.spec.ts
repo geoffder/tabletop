@@ -17,6 +17,7 @@ function taken(type: ActionType, more: object = {}): GameAction {
     const own = { factionId: 0, ...more }
     return { id: 'a', gameId: 'game', source: ActionSource.User, playerId: 'p1', type, ...own }
 }
+const used = (use: object, metadata: object) => taken(ActionType.UsePower, { use, metadata })
 
 const MOVES: [string, GameAction][] = [
     ['bid The Fool', taken(ActionType.Bid, { cardId: 0 })],
@@ -32,6 +33,35 @@ const MOVES: [string, GameAction][] = [
     [
         "replaced Bob's medium pyramid with one of their own",
         taken(ActionType.UsePower, { use: { kind: UseKind.Replace, pieceId: 20 } })
+    ],
+    [
+        "replaced Bob's medium pyramid on The Fool with one of their own",
+        used(
+            { kind: UseKind.Replace, pieceId: 20 },
+            { removed: [{ id: 20 }], swapped: { from: 20, to: 5 }, card: 0 }
+        )
+    ],
+    [
+        'grew their small pyramid to medium on The Fool',
+        used({ kind: UseKind.GrowPyramid, pieceId: 0 }, { swapped: { from: 0, to: 5 }, card: 0 })
+    ],
+    [
+        "shrank Bob's medium pyramid to small on The Fool",
+        used(
+            { kind: UseKind.AttackPyramid, pieceId: 20, damage: 1 },
+            { swapped: { from: 20, to: 15 }, card: 0 }
+        )
+    ],
+    [
+        "destroyed Bob's medium pyramid on The Fool; their small pyramid was lost to the void",
+        used(
+            { kind: UseKind.AttackPyramid, pieceId: 20, damage: 2 },
+            { removed: [{ id: 20 }, { id: 0 }], card: 0 }
+        )
+    ],
+    [
+        "added a small pyramid on The Fool, a twin for Bob's medium pyramid",
+        used({ kind: UseKind.CreatePyramid, copyOf: 20 }, { added: 15, card: 0 })
     ],
     ['skipped a power', taken(ActionType.SkipPower)],
     ['played The Fool and skipped its power', taken(ActionType.SkipPower, { play: 0 })],
