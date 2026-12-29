@@ -2,7 +2,7 @@
 // them at once. Sizes and places are in the sheet's pixels, perSquare to a square.
 import sheetUrl from '../images/looks/pieces.webp'
 
-export const LOOK_SHEET = { url: sheetUrl, width: 1997, height: 798, perSquare: 160 }
+export const LOOK_SHEET = { url: sheetUrl, width: 2011, height: 798, perSquare: 160 }
 
 export type LookSheet = { url: string; width: number; height: number; perSquare: number }
 
@@ -116,10 +116,10 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
     },
     'emblem-suits-red': {
         x: -47,
-        y: -35.269960629311,
+        y: -34.769960629311,
         width: 94,
         height: 70,
-        sheetX: 1153,
+        sheetX: 1381,
         sheetY: 618
     },
     'cover-suits-red': {
@@ -127,15 +127,15 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -24.258300524425838,
         width: 65,
         height: 49,
-        sheetX: 634,
+        sheetX: 845,
         sheetY: 727
     },
     'emblem-suits-blue': {
         x: -43,
-        y: -35.269960629311,
+        y: -34.769960629311,
         width: 86,
-        height: 67,
-        sheetX: 1424,
+        height: 66,
+        sheetX: 1765,
         sheetY: 618
     },
     'cover-suits-blue': {
@@ -143,15 +143,15 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -24.258300524425838,
         width: 65,
         height: 49,
-        sheetX: 711,
+        sheetX: 922,
         sheetY: 727
     },
     'emblem-suits-green': {
         x: -40,
-        y: -30.269960629311,
+        y: -29.769960629311,
         width: 80,
-        height: 54,
-        sheetX: 377,
+        height: 53,
+        sheetX: 663,
         sheetY: 727
     },
     'cover-suits-green': {
@@ -159,63 +159,63 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -24.258300524425838,
         width: 65,
         height: 49,
-        sheetX: 788,
+        sheetX: 999,
         sheetY: 727
     },
     'emblem-suits-black': {
         x: -46,
-        y: -31.269960629311,
+        y: -30.769960629311,
         width: 84,
-        height: 65,
-        sheetX: 1522,
-        sheetY: 618
+        height: 64,
+        sheetX: 468,
+        sheetY: 727
     },
     'cover-suits-black': {
         x: -32.6,
         y: -24.258300524425838,
         width: 65,
         height: 49,
-        sheetX: 865,
+        sheetX: 1076,
         sheetY: 727
     },
     'emblem-looney-red': {
-        x: -23.160000000000004,
-        y: -28.389960629311005,
-        width: 47,
-        height: 57,
-        sheetX: 318,
-        sheetY: 727
+        x: -36.68000000000001,
+        y: -34.529960629311006,
+        width: 73,
+        height: 69,
+        sheetX: 1577,
+        sheetY: 618
     },
     'cover-looney-red': {
         x: -32.6,
         y: -24.258300524425838,
         width: 65,
         height: 49,
-        sheetX: 942,
+        sheetX: 1153,
         sheetY: 727
     },
     'emblem-looney-blue': {
-        x: -34.160000000000004,
-        y: -26.389960629311005,
-        width: 69,
-        height: 52,
-        sheetX: 469,
-        sheetY: 727
+        x: -45.68000000000001,
+        y: -34.529960629311006,
+        width: 91,
+        height: 69,
+        sheetX: 1662,
+        sheetY: 618
     },
     'cover-looney-blue': {
         x: -32.6,
         y: -24.258300524425838,
         width: 65,
         height: 49,
-        sheetX: 1019,
+        sheetX: 1230,
         sheetY: 727
     },
     'emblem-looney-green': {
-        x: -36.160000000000004,
-        y: -27.389960629311005,
-        width: 72,
-        height: 52,
-        sheetX: 550,
+        x: -43.68000000000001,
+        y: -32.529960629311006,
+        width: 87,
+        height: 63,
+        sheetX: 564,
         sheetY: 727
     },
     'cover-looney-green': {
@@ -223,15 +223,15 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -24.258300524425838,
         width: 65,
         height: 49,
-        sheetX: 1096,
+        sheetX: 1307,
         sheetY: 727
     },
     'emblem-looney-black': {
-        x: -34.160000000000004,
-        y: -27.389960629311005,
-        width: 69,
-        height: 46,
-        sheetX: 1250,
+        x: -38.68000000000001,
+        y: -31.529960629311006,
+        width: 78,
+        height: 53,
+        sheetX: 755,
         sheetY: 727
     },
     'cover-looney-black': {
@@ -239,7 +239,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -24.258300524425838,
         width: 65,
         height: 49,
-        sheetX: 1173,
+        sheetX: 1384,
         sheetY: 727
     },
     'tower-red-flat': {
@@ -271,7 +271,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -36.66666666666667,
         width: 74,
         height: 74,
-        sheetX: 889,
+        sheetX: 1117,
         sheetY: 618
     },
     'cap-black-flat': {
@@ -279,7 +279,7 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -36.66666666666667,
         width: 74,
         height: 74,
-        sheetX: 975,
+        sheetX: 1203,
         sheetY: 618
     },
     'shadow-tower-flat': {
@@ -304,70 +304,22 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         y: -32.6,
         width: 65,
         height: 65,
-        sheetX: 1618,
+        sheetX: 1863,
         sheetY: 618
     },
-    'emblem-suits-blue-flat': { x: -43, y: -47, width: 86, height: 89, sheetX: 636, sheetY: 618 },
+    'emblem-suits-blue-flat': { x: -43, y: -47, width: 86, height: 89, sheetX: 824, sheetY: 618 },
     'cover-suits-blue-flat': {
         x: -32.6,
         y: -32.6,
         width: 65,
         height: 65,
-        sheetX: 1695,
+        sheetX: 1940,
         sheetY: 618
     },
-    'emblem-suits-green-flat': { x: -40, y: -40, width: 80, height: 71, sheetX: 1061, sheetY: 618 },
-    'cover-suits-green-flat': {
-        x: -32.6,
-        y: -32.6,
-        width: 65,
-        height: 65,
-        sheetX: 1772,
-        sheetY: 618
-    },
-    'emblem-suits-black-flat': { x: -46, y: -41, width: 84, height: 86, sheetX: 734, sheetY: 618 },
+    'emblem-suits-green-flat': { x: -40, y: -40, width: 80, height: 71, sheetX: 1289, sheetY: 618 },
+    'cover-suits-green-flat': { x: -32.6, y: -32.6, width: 65, height: 65, sheetX: 6, sheetY: 727 },
+    'emblem-suits-black-flat': { x: -46, y: -41, width: 84, height: 86, sheetX: 922, sheetY: 618 },
     'cover-suits-black-flat': {
-        x: -32.6,
-        y: -32.6,
-        width: 65,
-        height: 65,
-        sheetX: 1849,
-        sheetY: 618
-    },
-    'emblem-looney-red-flat': {
-        x: -23.160000000000004,
-        y: -37.160000000000004,
-        width: 47,
-        height: 75,
-        sheetX: 830,
-        sheetY: 618
-    },
-    'cover-looney-red-flat': {
-        x: -32.6,
-        y: -32.6,
-        width: 65,
-        height: 65,
-        sheetX: 1926,
-        sheetY: 618
-    },
-    'emblem-looney-blue-flat': {
-        x: -34.160000000000004,
-        y: -34.160000000000004,
-        width: 69,
-        height: 69,
-        sheetX: 1259,
-        sheetY: 618
-    },
-    'cover-looney-blue-flat': { x: -32.6, y: -32.6, width: 65, height: 65, sheetX: 6, sheetY: 727 },
-    'emblem-looney-green-flat': {
-        x: -36.160000000000004,
-        y: -36.160000000000004,
-        width: 72,
-        height: 69,
-        sheetX: 1340,
-        sheetY: 618
-    },
-    'cover-looney-green-flat': {
         x: -32.6,
         y: -32.6,
         width: 65,
@@ -375,20 +327,68 @@ export const PIECE_LOOKS: Record<string, PieceLook> = {
         sheetX: 83,
         sheetY: 727
     },
-    'emblem-looney-black-flat': {
-        x: -34.160000000000004,
-        y: -37.160000000000004,
-        width: 69,
-        height: 62,
+    'emblem-looney-red-flat': {
+        x: -36.68000000000001,
+        y: -45.68000000000001,
+        width: 73,
+        height: 91,
+        sheetX: 636,
+        sheetY: 618
+    },
+    'cover-looney-red-flat': {
+        x: -32.6,
+        y: -32.6,
+        width: 65,
+        height: 65,
+        sheetX: 160,
+        sheetY: 727
+    },
+    'emblem-looney-blue-flat': {
+        x: -45.68000000000001,
+        y: -45.68000000000001,
+        width: 91,
+        height: 91,
+        sheetX: 721,
+        sheetY: 618
+    },
+    'cover-looney-blue-flat': {
+        x: -32.6,
+        y: -32.6,
+        width: 65,
+        height: 65,
         sheetX: 237,
         sheetY: 727
+    },
+    'emblem-looney-green-flat': {
+        x: -43.68000000000001,
+        y: -43.68000000000001,
+        width: 87,
+        height: 84,
+        sheetX: 1018,
+        sheetY: 618
+    },
+    'cover-looney-green-flat': {
+        x: -32.6,
+        y: -32.6,
+        width: 65,
+        height: 65,
+        sheetX: 314,
+        sheetY: 727
+    },
+    'emblem-looney-black-flat': {
+        x: -38.68000000000001,
+        y: -41.68000000000001,
+        width: 78,
+        height: 70,
+        sheetX: 1487,
+        sheetY: 618
     },
     'cover-looney-black-flat': {
         x: -32.6,
         y: -32.6,
         width: 65,
         height: 65,
-        sheetX: 160,
+        sheetX: 391,
         sheetY: 727
     },
     'dome-red-on-red': {

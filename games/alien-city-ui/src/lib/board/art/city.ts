@@ -197,7 +197,23 @@ const SUITS: Record<Guild, Suit> = {
     [Guild.Black]: 'moon'
 }
 
+// How much larger each Looney Labs emblem is drawn than its outline, how much wider and how much
+// bolder, so each comes about as near its ring as the suits do and the slender bolt and star carry
+// as much weight; the ring stops short, so as not to read as a second ring.
+const LOONEY_SCALE: Record<Guild, { scale: number; wide: number; bold: number }> = {
+    [Guild.Red]: { scale: 1.17, wide: 1.25, bold: 0.04 },
+    [Guild.Blue]: { scale: 1.33, wide: 1, bold: 0 },
+    [Guild.Green]: { scale: 1.15, wide: 1, bold: 0.05 },
+    [Guild.Black]: { scale: 1.13, wide: 1, bold: 0 }
+}
+
 function looneyDistance(guild: Guild, p: Point): number {
+    const { scale, wide, bold } = LOONEY_SCALE[guild]
+    const outline = looneyOutline(guild, { x: p.x / scale / wide, y: p.y / scale })
+    return (outline - bold) * scale
+}
+
+function looneyOutline(guild: Guild, p: Point): number {
     switch (guild) {
         case Guild.Red:
             return polygonDistance(p, BOLT)
@@ -334,7 +350,7 @@ export function emblemRaster(
     guild: Guild,
     pixels: number
 ): Raster {
-    const reach = 1.2 * EMBLEM_REACH[emblems]
+    const reach = 1.35 * EMBLEM_REACH[emblems]
     const a = view.local([-reach, reach, 0])
     const b = view.local([reach, -reach, 0])
     const box: Box = {
