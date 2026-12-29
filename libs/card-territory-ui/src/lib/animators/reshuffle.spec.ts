@@ -53,6 +53,8 @@ describe('the pack shuffled', () => {
         expect(faces(10)).toEqual([0, 5])
         expect(faces(7)).toEqual([0, 4])
         expect(faces(1)).toEqual([0])
+        // The top discard shows until two spent cards land on it.
+        expect(showsFace(2, 10, 2)).toBe(true)
     })
 
     it('shows the top discard over the others as it starts', () => {

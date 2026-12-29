@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
 
 test.use({ reducedMotion: 'reduce' })
@@ -234,6 +235,49 @@ test.describe('with motion', () => {
         await expect(counts).toHaveText(['1', '56'])
         await expect(page.locator('.flyer')).toHaveCount(0)
         await expect(page.locator('.discard-pile .top').last()).toBeVisible()
+    })
+
+    test('a spectator sees the card spent land on the discards before they are shuffled', async ({
+        page
+    }) => {
+        await openScenario(page, 'Attack every size')
+        await expect(page.locator('.panel')).toContainText('Play a card')
+        const file = new URL('../src/scenarios/attack-every-size.json', import.meta.url)
+        const position = JSON.parse(readFileSync(file, 'utf8'))
+        const { deck, discard } = position.state
+        discard.push(...deck.items.splice(0))
+        deck.remaining = 0
+        await page.getByLabel('Scenario file').setInputFiles({
+            name: 'position.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(position))
+        })
+        const counts = page.locator('.piles .count')
+        const flyers = page.locator('.flyer')
+        await expect(counts).toHaveText(['0', String(discard.length)])
+        // Worth three, against a small pyramid: two cards come back.
+        await page.locator('.fan button.hit[aria-label="King of Stars"]').dispatchEvent('click')
+        await page.locator('[aria-label="Pyramid 9"]').dispatchEvent('click')
+        await page.getByRole('button', { name: 'Demolish' }).click()
+        const after = [String(discard.length - 1), '0']
+        await expect(counts).toHaveText(after)
+        await expect(flyers).toHaveCount(0)
+
+        await page.locator('#harness-options').click()
+        await page.locator('label', { hasText: 'Protected mode' }).first().click()
+        await page.getByLabel('Protected view').selectOption('spectator')
+        // Backs, which cannot be tapped.
+        await expect(page.locator('.fan .slot')).not.toHaveCount(0)
+        await expect(page.locator('.fan button.hit')).toHaveCount(0)
+        await page.getByRole('button', { name: 'step backwards' }).click()
+        await expect(counts).toHaveText(['0', String(discard.length)])
+        await expect(flyers).toHaveCount(0)
+        await page.getByRole('button', { name: 'step forwards' }).click({ modifiers: ['Shift'] })
+        // The one card seen by its face, out of a hand of backs.
+        await expect(page.locator('.flyer:not(.packed) > svg')).toHaveCount(1)
+        await expect(page.locator('.flyer.packed')).toHaveCount(10)
+        await expect(counts).toHaveText(after)
+        await expect(flyers).toHaveCount(0)
     })
 
     test('Undo pressed as a move plays ends it there and takes it back, and it alone', async ({

@@ -33,9 +33,10 @@ export function packOf(shuffled: readonly number[]): number[] {
 }
 
 // Whether a card of the pack shows its face before it is turned over: the top one of each half,
-// which hides those under it. The rest draw only their backs, faces being slow to draw.
-export function showsFace(index: number, count: number): boolean {
-    return index === 0 || index === topHalf(count)
+// which hides those under it, and the one on top of the pile until the `coming` land there. The
+// rest draw only their backs, faces being slow to draw.
+export function showsFace(index: number, count: number, coming = 0): boolean {
+    return index === 0 || index === topHalf(count) || index === coming
 }
 const topHalf = (count: number) => Math.ceil(count / 2)
 

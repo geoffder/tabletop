@@ -46,6 +46,7 @@ import {
     type HydratedFaction,
     type HydratedZarkCityGameState,
     isAce,
+    isAttack,
     isBid,
     isNumberCard,
     isRevealBids,
@@ -577,6 +578,10 @@ export class ZarkCityGameSession extends CardTableSession<
 
     boardCardIds(state: HydratedZarkCityGameState): number[] {
         return state.board.territories.map((territory) => territory.cardId)
+    }
+
+    override spentCards(action: GameAction): readonly number[] {
+        return isAttack(action) ? action.cardIds : super.spentCards(action)
     }
 
     tradeIn(_action: GameAction): undefined {

@@ -739,6 +739,11 @@ export abstract class CardTableSession<
     protected carriedCards(action: GameAction): readonly number[] | undefined {
         return carriesPlay(action) ? [action.play] : undefined
     }
+    // The cards an action takes out of its player's hand for all to see, which the hand's motion
+    // needs where a shuffle hides them again at once.
+    spentCards(action: GameAction): readonly number[] {
+        return this.carriedCards(action) ?? []
+    }
     // The action types that may carry the play of the card staged (@tabletop/card-territory's
     // carriedPlayFields): what may be done first with a card played from the hand.
     protected readonly carrierTypes: ReadonlySet<string> = new Set()
