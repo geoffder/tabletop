@@ -98,7 +98,6 @@
    {
     "id": 0,
     "playerId": "player-1",
-    "color": "red",
     "hand": [
      1,
      32,
@@ -109,7 +108,6 @@
    {
     "id": 1,
     "playerId": "player-2",
-    "color": "yellow",
     "hand": [
      16,
      58,
@@ -120,7 +118,6 @@
    {
     "id": 2,
     "playerId": "player-3",
-    "color": "green",
     "hand": [
      9,
      29,

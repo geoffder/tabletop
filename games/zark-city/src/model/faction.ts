@@ -1,9 +1,24 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
 import { factionFields, HydratedCardFaction } from '@tabletop/card-territory'
-import { Visibility } from '@tabletop/common'
+import { assertExists, Color, Visibility } from '@tabletop/common'
 import { STOCK } from './board.js'
 import { CardId } from './cards.js'
+
+// The colours in the order they are dealt, which is the order of their ids.
+export const FACTION_COLORS = [
+    Color.Red,
+    Color.Yellow,
+    Color.Green,
+    Color.Blue,
+    Color.Purple
+] as const
+
+export function factionColor(factionId: number): Color {
+    const color = FACTION_COLORS[factionId]
+    assertExists(color, `Colour ${factionId} is one of the title's`)
+    return color
+}
 
 // One player's colour: their pyramids and their hand.
 export type Faction = Type.Static<typeof Faction>
@@ -25,5 +40,9 @@ export class HydratedFaction
 
     constructor(data: ProjectedFaction) {
         super(data, ProjectedFactionValidator)
+    }
+
+    get color(): Color {
+        return factionColor(this.id)
     }
 }

@@ -84,14 +84,12 @@
             {
                 "id": 0,
                 "playerId": "player-1",
-                "color": "red",
                 "hand": [79, 2, 73],
                 "handCount": 3
             },
             {
                 "id": 1,
                 "playerId": "player-2",
-                "color": "blue",
                 "hand": [30, 51],
                 "handCount": 2
             }

@@ -1,17 +1,17 @@
 import * as Type from 'typebox'
-import { Color, Hydratable, Visibility } from '@tabletop/common'
+import { type Color, Hydratable, Visibility } from '@tabletop/common'
 import type { PyramidStock } from './pyramids.js'
 import { takeCards } from './piles.js'
 
-// The fields every colour at the table has: its player, its colour, and its hand and sealed bid,
-// which only its player sees; a hand holds at most `handLimit` cards where the title never lets it
-// grow past that. Titles spread these into their own colour schema.
+// The fields every colour at the table has: its player, and its hand and sealed bid, which only its
+// player sees; a hand holds at most `handLimit` cards where the title never lets it grow past that.
+// Its id says which colour it is (`HydratedCardFaction.color`). Titles spread these into their own
+// colour schema.
 export function factionFields(stock: PyramidStock, cardId: Type.TInteger, handLimit?: number) {
     const most = handLimit === undefined ? {} : { maxItems: handLimit }
     return {
         id: stock.factionId,
         playerId: Type.String(),
-        color: Type.Enum(Color),
         hand: Visibility.protect(Type.Array(cardId, most), { policy: Visibility.Policy.Owner }),
         handCount: Type.Integer({
             minimum: 0,
@@ -27,12 +27,14 @@ export function factionFields(stock: PyramidStock, cardId: Type.TInteger, handLi
 export abstract class HydratedCardFaction<S extends Type.TSchema> extends Hydratable<S> {
     declare id: number
     declare playerId: string
-    declare color: Color
     // Missing where another player's view leaves it out.
     declare hand?: number[]
     declare handCount: number
     declare bid?: number
     declare hasBid?: boolean
+
+    // Read from its id, so it is never stored: the title's colours, in the order it deals them.
+    abstract get color(): Color
 
     knownHand(): number[] {
         const hand = this.hand
