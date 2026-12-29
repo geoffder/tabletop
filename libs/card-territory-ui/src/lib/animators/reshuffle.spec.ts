@@ -15,6 +15,8 @@ describe('reshuffles', () => {
 
     it('is a draw that takes the last of both piles', () => {
         expect(reshuffles(piles(1, [1, 2]), piles(0, []))).toBe(true)
+        // The Fool stays on the discard pile while it is in use.
+        expect(reshuffles(piles(1, [0, 2]), piles(0, [0]))).toBe(true)
     })
 
     it('is no plain draw, nor discards taken back', () => {

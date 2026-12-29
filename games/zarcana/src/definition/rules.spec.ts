@@ -10,6 +10,7 @@ import { MachineState } from './states.js'
 import { STOCK } from '../model/board.js'
 import { DOPPELGANGER, GATEWAY } from '../model/cards.js'
 import { ZarcanaGameStateValidator, type ZarcanaProjectedState } from '../model/gameState.js'
+import { legalUses } from '../model/candidates.js'
 import { Power } from '../model/powers.js'
 import { type PowerUse, UseKind } from '../model/uses.js'
 import {
@@ -640,6 +641,92 @@ describe('major arcana', () => {
         const second = act(game, moved, { type: ActionType.TurnOverCard, revealsInfo: true })
         expect(hydrate(second).currentFrame()?.power).toBe(Power.Cup)
         expect(second.machineState).toBe(MachineState.UsingPowers)
+    })
+
+    // Each game's only cards left: those played, on the board, or still to draw.
+    const playOut = (hand: number, up: number[], left: number[]) => {
+        const { game, state } = position({
+            territories: square([CUP, ...up]),
+            pyramids: [pyramid(small(0), 0, 0)],
+            hands: [[hand], []],
+            deck: [],
+            discard: left,
+            config: { extraCards: true }
+        })
+        const turnedOver: number[] = []
+        let now = act(game, state, { type: ActionType.PlayCard, cardId: hand })
+        for (let step = 0; step < 60; step++) {
+            if (now.machineState !== MachineState.UsingPowers) return { turnedOver, now }
+            const hydrated = hydrate(now)
+            const [use] = legalUses(hydrated)
+            if (maySkip(hydrated) && use?.kind !== UseKind.Copy) {
+                now = act(game, now, { type: ActionType.SkipPower })
+            } else if (use) {
+                now = act(game, now, { type: ActionType.UsePower, use, revealsInfo: true })
+            } else {
+                now = act(game, now, { type: ActionType.TurnOverCard, revealsInfo: true })
+                turnedOver.push(now.discard.at(-1) ?? -1)
+            }
+        }
+        throw Error(`Still turning cards over: ${turnedOver.join(', ')}`)
+    }
+
+    it('never turns the Fool over by itself, with nothing else left to draw', () => {
+        expect(playOut(Major.Fool, [], []).turnedOver).toEqual([])
+    })
+
+    it('shuffles what the Fool turned over back in, but not the Fool', () => {
+        const { turnedOver, now } = playOut(Major.Fool, [], [SWORD])
+        expect(turnedOver).toEqual([SWORD, SWORD])
+        expect(now.discard.toSorted()).toEqual([Major.Fool, SWORD].toSorted())
+        expect(now.reshuffled).toBe(true)
+    })
+
+    it.each([
+        ['the Fool and the Doppelganger', Major.Fool, [], [DOPPELGANGER]],
+        ['the Doppelganger as the Fool', DOPPELGANGER, [], [Major.Fool]],
+        ['the World as the Fool', Major.World, [Major.Fool], [DOPPELGANGER]],
+        ['the Doppelganger as the World', DOPPELGANGER, [Major.Fool], [Major.World]]
+    ])('comes to an end with only %s to draw', (_name, hand, up, left) => {
+        const { turnedOver } = playOut(hand, up, left)
+        expect(turnedOver.length).toBeLessThan(10)
+    })
+
+    it('keeps the World off a Doppelganger that stands for the World', () => {
+        const { game, state } = position({
+            territories: square([CUP, DOPPELGANGER]),
+            pyramids: [pyramid(small(0), 0, 0)],
+            hands: [[Major.Fool], []],
+            deck: [ROD, Major.World],
+            config: { extraCards: true }
+        })
+        const played = act(game, state, { type: ActionType.PlayCard, cardId: Major.Fool })
+        const turned = act(game, played, { type: ActionType.TurnOverCard, revealsInfo: true })
+        expect(hydrate(turned).currentFrame()?.power).toBe(Power.World)
+        fails(() => use(game, turned, { kind: UseKind.Copy, x: 1, y: 0 }))
+        const skipped = act(game, turned, { type: ActionType.SkipPower })
+        expect(hydrate(skipped).currentFrame()?.power).toBe(Power.Fool)
+    })
+
+    it('draws no cards only for the High Priestess, whose turn follows, and hides nothing', () => {
+        const none = { kind: UseKind.Draw, minionId: small(0), count: 0 } as const
+        const played = (cardId: Major) => {
+            const { game, state } = position({
+                territories: square([cardId]),
+                pyramids: [pyramid(small(0), 0, 0)],
+                deck: [],
+                discard: []
+            })
+            const activate = { type: ActionType.ActivateTerritory, x: 0, y: 0 }
+            return { game, state: act(game, state, activate) }
+        }
+        const priestess = played(Major.HighPriestess)
+        const again = use(priestess.game, priestess.state, none)
+        expect(again.machineState).toBe(MachineState.ChoosingOption)
+        expect(hydrate(again).turnFactionId).toBe(0)
+        const star = played(Major.Star)
+        fails(() => use(star.game, star.state, none))
+        expect(maySkip(hydrate(star.state))).toBe(true)
     })
 
     it('lays the Wheel of Fortune face down, seen only by its builder', () => {

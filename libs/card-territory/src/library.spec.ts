@@ -146,6 +146,18 @@ describe('piles', () => {
         expect(deck.count()).toBe(1)
     })
 
+    it('leaves the cards kept on the discard pile', () => {
+        const deck = new HydratedDeck({ items: [], remaining: 0 })
+        const discard = [5, 6, 7]
+        const { drawn } = drawWithReshuffle(deck, discard, 3, getPrng(3), [6])
+        expect(drawn.toSorted()).toEqual([5, 7])
+        expect(discard).toEqual([6])
+        expect(drawWithReshuffle(deck, [6], 1, getPrng(3), [6])).toEqual({
+            drawn: [],
+            reshuffles: 0
+        })
+    })
+
     it('draws what there is when both piles run out', () => {
         const deck = new HydratedDeck({ items: [1], remaining: 1 })
         const random = getPrng(3)

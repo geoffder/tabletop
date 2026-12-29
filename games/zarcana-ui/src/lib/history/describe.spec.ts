@@ -33,6 +33,10 @@ const MOVES: [string, GameAction][] = [
     ],
     ['drew 1', taken(ActionType.DrawCards)],
     ['stopped drawing', taken(ActionType.EndTurn)],
+    [
+        'took another turn',
+        used({ kind: UseKind.Draw, minionId: 5, count: 0 }, { removed: [], drawnCount: 0 })
+    ],
     ['passed', taken(ActionType.Pass)],
     ['called the end: one last turn each', taken(ActionType.CallEnd)],
     ['skipped a power', taken(ActionType.SkipPower)],

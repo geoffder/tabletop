@@ -296,7 +296,7 @@
                             if (choice) session.chooseUse(choice)
                         }}
                     />
-                    {#if frame.power === Power.HighPriestess && session.listedChoices.some((choice) => choice.use.kind === UseKind.Draw)}up
+                    {#if frame.power === Power.HighPriestess && session.listedChoices.some((choice) => choice.use.kind === UseKind.Draw && choice.use.count > 0)}up
                         to {drawLimit(state, Power.HighPriestess)}{/if}
                 {/if}
                 {#if session.devilTurning && session.newFacings.length > 0}

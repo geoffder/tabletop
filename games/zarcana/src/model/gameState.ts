@@ -189,14 +189,24 @@ export class HydratedZarcanaGameState
             this.deck,
             this.discard,
             count,
-            this.getProtectedPrng().random
+            this.getProtectedPrng().random,
+            this.foolsInUse()
         )
         if (reshuffles > 0) this.reshuffled = true
         return drawn
     }
 
     drawableCount(): number {
-        return this.deck.count() + this.discard.length
+        const kept = this.foolsInUse()
+        return this.deck.count() + this.discard.filter((cardId) => !kept.includes(cardId)).length
+    }
+
+    // The cards in use as the Fool, itself or one with its power, until those it turned over are
+    // done with. They are not shuffled into a new draw pile, where they could turn themselves over
+    // without end.
+    private foolsInUse(): number[] {
+        const frames = this.turn?.frames ?? []
+        return frames.filter((frame) => frame.power === Power.Fool).map((frame) => frame.cardId)
     }
 
     // The end may be called once the draw pile has been made again, or when no card is left to
@@ -323,17 +333,28 @@ export class HydratedZarcanaGameState
     // One use of the current power done by this minion. A power used up is put away, standing
     // its minion up where the card says to, as is one whose minion left the board using it, such
     // as Death's stranded by its first attack: only the same minion may use it again.
-    finishUse(minionId: number | undefined) {
+    finishUse(minionId: number) {
         const frame = this.requireFrame()
         frame.used += 1
-        if (minionId !== undefined) frame.minionId = minionId
-        const lost = minionId !== undefined && this.board.pyramid(minionId) === undefined
+        frame.minionId = minionId
+        const lost = this.board.pyramid(minionId) === undefined
         if (lost || frame.used >= useCount(frame.power)) this.putAwayFrame()
     }
 
+    // The Fool's top card, turned over and discarded, its power to be used before the Fool goes on.
+    turnOver(cardId: number) {
+        this.requireFrame().used += 1
+        this.discard.push(cardId)
+        this.pushCard(cardId, { wildRoyalty: false, forced: true })
+    }
+
+    // Puts away the power in use, and under it each Fool whose last card this was.
     putAwayFrame() {
-        const frame = this.currentTurn().frames.pop()
+        const { frames } = this.currentTurn()
+        const frame = frames.pop()
         assertExists(frame, 'A power was being used')
+        const under = frames.at(-1)
+        if (under?.power === Power.Fool && under.used >= useCount(Power.Fool)) this.putAwayFrame()
         if (frame.minionId === undefined || !restrictionsOf(frame.power).standUp) return
         const minion = this.board.pyramid(frame.minionId)
         if (minion) minion.facing = Facing.Up

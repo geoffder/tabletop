@@ -46,7 +46,7 @@ The rulebook's icons, per card: upright only, lying only, on a card only, the li
 
 ## Major arcana
 
-- **Fool:** the top card of the draw pile is turned over and played as from the hand (royalty not wild), then discarded; twice.
+- **Fool:** the top card of the draw pile is turned over and played as from the hand (royalty not wild), then discarded; twice. With no card left to turn over, the rest is skipped.
 - **Magician:** wild.
 - **High Priestess** (hand limit): draw up to two, then take another whole turn. The card that gave it cannot be used again in that turn (Zarf): not activated, nor played again should it be shuffled back in and drawn. It may still be one of a pair discarded for a wild power, which does not use it (the user's choice).
 - **Empress** (upright): a cup ignoring the limit of three, usable from the wasteland.
@@ -67,13 +67,13 @@ The rulebook's icons, per card: upright only, lying only, on a card only, the li
 - **Moon** (on a card, stands up): the top card of the minion's space and every pyramid on it move to any empty territory (stacking on it) or empty wasteland beside another card; the pyramids stand up.
 - **Sun** (on a card): a disc whose card may come from the hand.
 - **Judgement** (hand limit): take up to three cards from the top of the discard pile, not counting the Judgement itself.
-- **World:** the power of any other major face up on top of a space.
+- **World:** the power of any other major face up on top of a space; not the Doppelganger while the World is the last discard, which would only be the World again (our reading).
 - **Gateway** (on a card, limit three, stands up): the minion teleports to any other territory, upright (the 5th edition; Zarf's summary limits it to the same suit).
 - **Doppelganger:** the power and value of the last card discarded before it, royalty as its suit; none with an empty discard pile.
 
 ## Draw pile
 
-Cards are drawn from the top; when the pile is empty the discards are shuffled into a new one. When both are empty, nothing is drawn.
+Cards are drawn from the top; when the pile is empty the discards are shuffled into a new one, a card just played among them. Only a card in use as the Fool (itself, or the Doppelganger or the World with its power) stays out, until the cards it turned over are done with, or it could turn itself over without end (the user's choice). When both are empty, nothing is drawn.
 
 ## Ending
 

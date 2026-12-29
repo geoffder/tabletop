@@ -108,7 +108,7 @@ export function chooseAction(
             return userAction({ ...base, type: ActionType.PayTribute, cardIds, revealsInfo: true })
         }
         case MachineState.UsingPowers: {
-            if (state.currentFrame()?.power === Power.Fool) {
+            if (state.currentFrame()?.power === Power.Fool && state.drawableCount() > 0) {
                 return userAction({ ...base, type: ActionType.TurnOverCard, revealsInfo: true })
             }
             const uses = [...take(legalUses(state), 40)]
