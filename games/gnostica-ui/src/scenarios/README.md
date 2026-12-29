@@ -45,13 +45,13 @@ The middle game with Bob's challenge standing, Alice to play before his last tur
 
 - A banner in the board's bottom left corner reads **Bob's challenge | 9/9**; its tooltip gives the terms.
 - Bob's player card burns orange at its edge and carries a **Challenge!** band with "9 to win next turn, or out".
-- Tap **Draw**, **Pass**, then **End turn**: Bob's turn begins, and the banner (now **Your last turn**, Bob being the viewer) and Bob's card band turn deep red.
+- Tap **Draw**, **Pass**, then **End turn**: Bob's turn begins, and the banner (now **Last turn**) and Bob's card band turn deep red.
 
 ## Challenge last turn
 
 The middle game on Alice's own challenge's last turn, Alice to play it.
 
-- The banner in the board's bottom left corner reads **Your last turn | 5/9**, in a deeper red.
+- The banner in the board's bottom left corner reads **Last turn | 5/9**, in a deeper red.
 - End the turn short of 9 points (Draw, Pass, **End turn**): Alice is out, and the banner and card band go. Bob is the last standing, so the game ends: the header reads **End of game**, and the action area reads **[blue pyramid] Bob won**, over "The last standing after Alice failed the challenge" (in a hosted game Bob reads **You won**, and Alice "after you failed"). The history's last line is "Alice failed the challenge and is out, leaving Bob the last standing".
 
 ## Challenge won
@@ -90,7 +90,7 @@ Alice holds the Fool, the Hermit, the Sun, the Chariot, the World and Justice; t
 
 Alice holds the Hierophant, the Devil, the Empress, Judgement and the Hanged Man, with three pyramids on a 3×3 board: her large and medium both point at Bob's medium, her small at Bob's small. Twelve cards lie in the discard pile; Bob holds three.
 
-- Play the Hierophant: Alice's pyramids are marked, asking which minion replaces; turn on **Auto-pick minions** in the view menu and Bob's medium and small are marked at once instead, with no minion to choose ("replace an enemy pyramid a minion targets"). Tap the medium and pick a facing: his staff comes down behind it, light falls from its cross and Alice's medium takes its place in it, the large minion flashing (the largest of the two reaching it).
+- Play the Hierophant: Alice's pyramids are marked, asking for one to be chosen; turn on **Auto-pick minions** in the view menu and Bob's medium and small are marked at once instead, with no minion to choose ("replace an enemy pyramid a minion targets"). Tap the medium and pick a facing: his staff comes down behind it, light falls from its cross and Alice's medium takes its place in it, the large minion flashing (the largest of the two reaching it).
 - Play the Devil with **Auto-pick minions** on: Alice's three pyramids and Bob's two are marked ("turn a minion, or a pyramid a minion targets"). Turn Bob's small: a chain runs from Alice's small to a shackle round it and fire circles its foot the way it turns. Turn one of Alice's own: the fire without the chain.
 - Play the Empress: its first power turns a minion itself, which fire circles, without the chain.
 - Play the Hanged Man, skip its rod and trade: a hand of cards edged in each colour crosses between the minion and Bob's pyramid, and the hands swap.

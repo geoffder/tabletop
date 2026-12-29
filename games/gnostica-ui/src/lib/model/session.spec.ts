@@ -1040,11 +1040,11 @@ describe('shortcuts with Auto-pick minions', () => {
     it('asks which minion pushed the Chariot on where the Star Wheel follows it', async () => {
         const prepared = chariot()
         const state = structuredClone(prepared.state)
-        state.starWheel = true
+        for (const faction of state.factions) faction.zodiac = {}
         const mover = state.factions.find((faction) => faction.id === state.turn?.factionId)
         if (!mover) throw Error('A colour to move')
         // Aries, a rod segment.
-        mover.zodiac = 1
+        mover.zodiac = { segment: 1 }
         const session = await autoPicking({ ...prepared, state })
         await staged(session, Major.Chariot)
         session.tapPiece(0)
@@ -1117,10 +1117,10 @@ describe('suit powers, targets first', () => {
     const onWheel = (segment: number): Prepared => {
         const prepared = minions()
         const state = structuredClone(prepared.state)
-        state.starWheel = true
+        for (const faction of state.factions) faction.zodiac = {}
         const mover = state.factions.find((faction) => faction.id === state.turn?.factionId)
         if (!mover) throw Error('A colour to move')
-        mover.zodiac = segment
+        mover.zodiac = { segment }
         return { ...prepared, state }
     }
     const sent = (session: GnosticaGameSession) => {
@@ -1161,7 +1161,7 @@ describe('suit powers, targets first', () => {
         expect(sent(session)).toMatchObject({ pieceId: 0, legs: [{ minionId: 0 }] })
     })
 
-    it('asks which minion did the deed only where the Star Wheel follows it', async () => {
+    it('asks which minion earns the bonus only where the Star Wheel follows it', async () => {
         // Aries, a rod segment: the bonus would follow the minion credited.
         const session = await autoPicking(onWheel(1))
         await staged(session, rod)

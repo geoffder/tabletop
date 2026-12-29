@@ -64,8 +64,6 @@ export const GnosticaGameState = Type.Object({
     positions: Type.Array(Type.String()),
     // The colour that may discard and draw before its turn, after a repeated position.
     refreshFor: Type.Optional(FactionId),
-    target: Type.Integer({ minimum: 8, maximum: 10 }),
-    starWheel: Type.Boolean(),
     endReason: Type.Optional(Type.Enum(EndReason))
 })
 
@@ -108,8 +106,6 @@ export class HydratedGnosticaGameState
     declare challenge?: Challenge
     declare positions: string[]
     declare refreshFor?: number
-    declare target: number
-    declare starWheel: boolean
     declare endReason?: EndReason
 
     constructor(data: GnosticaProjectedState) {
@@ -151,6 +147,11 @@ export class HydratedGnosticaGameState
         return this.faction(this.currentTurn().factionId)
     }
 
+    // Whether the Star Wheel is played with, every colour having set a pyramid aside for it.
+    get starWheel(): boolean {
+        return this.factions.some((faction) => faction.zodiac !== undefined)
+    }
+
     // ---- Pyramids and stashes ----
 
     isOnBoard(pieceId: number): boolean {
@@ -159,7 +160,8 @@ export class HydratedGnosticaGameState
 
     isInStash(pieceId: number): boolean {
         if (this.isOnBoard(pieceId)) return false
-        return !(this.starWheel && pieceId === zodiacPiece(pieceFaction(pieceId)))
+        const faction = this.faction(pieceFaction(pieceId))
+        return faction.zodiac === undefined || pieceId !== zodiacPiece(faction.id)
     }
 
     stash(factionId: number, size: PyramidSize): number[] {
@@ -480,8 +482,6 @@ const TRIAL_FIELDS = [
     'challenge',
     'positions',
     'refreshFor',
-    'target',
-    'starWheel',
     'endReason'
 ] as const satisfies readonly (keyof HydratedGnosticaGameState)[]
 type TrialField = (typeof TRIAL_FIELDS)[number]

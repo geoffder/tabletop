@@ -169,8 +169,9 @@
             .map(({ factionId, segment }) => ({ factionId, segment }))
         const present = new Map<number, number>()
         for (const faction of state.factions) {
-            if (faction.zodiac !== undefined && faction.isActive()) {
-                present.set(faction.id, faction.zodiac)
+            const sign = faction.zodiac?.segment
+            if (sign !== undefined && faction.isActive()) {
+                present.set(faction.id, sign)
             }
         }
         return wheelSpots(arrivals, present)
@@ -601,9 +602,10 @@
             const quick = action === undefined
             const rolling = isRollZodiac(action) && action.metadata !== undefined
             const journeys = to.factions.flatMap((faction) => {
-                const was = from.factions.find((other) => other.id === faction.id)?.zodiac
-                if (faction.zodiac === undefined || was === faction.zodiac) return []
-                return [{ id: faction.id, was, sign: faction.zodiac }]
+                const was = from.factions.find((other) => other.id === faction.id)?.zodiac?.segment
+                const sign = faction.zodiac?.segment
+                if (sign === undefined || was === sign) return []
+                return [{ id: faction.id, was, sign }]
             })
             const actions = shownActions ?? session.actions
             const reached =
@@ -729,7 +731,7 @@
                     )
                     thrown = DOCK_OPEN
                 }
-                roll(timeline, rolled, roller?.zodiac === rolled, thrown)
+                roll(timeline, rolled, roller?.zodiac?.segment === rolled, thrown)
             }
             running = timeline
             animationContext.actionTimeline.add(timeline, 0)

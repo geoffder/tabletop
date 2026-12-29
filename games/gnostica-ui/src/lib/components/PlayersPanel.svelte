@@ -18,7 +18,7 @@
     {factions}
     {onopen}
     handLimit={HAND_LIMIT}
-    target={state.target}
+    target={session.pointsToWin}
     scoreOf={(factionId) => state.scoreOf(factionId)}
     stashCount={(factionId, size) => state.stash(factionId, size).length}
     labelOf={(factionId) => session.factionLabel(factionId)}
@@ -29,10 +29,11 @@
 >
     {#snippet asides(factionId: number)}
         {@const faction = state.faction(factionId)}
-        {#if faction.zodiac !== undefined}<span class="aside sign" title="Zodiac"
+        {@const sign = faction.zodiac?.segment}
+        {#if sign !== undefined}<span class="aside sign" title="Zodiac"
                 ><svg viewBox="-12 -12 24 24" width="11" height="11" aria-hidden="true"
-                    ><path d={zodiacGlyph(faction.zodiac)}></path></svg
-                >{signName(faction.zodiac)}</span
+                    ><path d={zodiacGlyph(sign)}></path></svg
+                >{signName(sign)}</span
             >{/if}
         {#if state.teamed}<span class="aside caps">Team {faction.team + 1}</span>{/if}
         {#if faction.eliminated}<span class="aside caps">Out</span>{/if}
@@ -50,8 +51,8 @@
                 <span class="call">{challenge.lastTurn ? 'Last turn' : 'Challenge!'}</span>
                 <span class="terms"
                     >{challenge.lastTurn
-                        ? `${state.target} to win now, or out`
-                        : `${state.target} to win next turn, or out`}</span
+                        ? `${session.pointsToWin} to win now, or out`
+                        : `${session.pointsToWin} to win next turn, or out`}</span
                 >
             </div>
         {/if}

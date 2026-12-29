@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SpaceKind } from '../model/board.js'
 import { cardPowers } from '../model/powers.js'
 import { Major, minorCard, Suit, KING, QUEEN } from '../model/cards.js'
-import { Facing } from '../model/pyramids.js'
+import { Facing, PyramidSize } from '../model/pyramids.js'
 import { UseKind } from '../model/uses.js'
 import { isLegalUse } from '../model/uses.js'
 import { legalUses } from '../model/candidates.js'
@@ -962,10 +962,21 @@ describe('repetition', () => {
 })
 
 describe('the Star Wheel', () => {
+    it.each([
+        [true, 4],
+        [false, 5]
+    ])('sets a small pyramid of each colour aside from the start (%s)', (starWheel, small) => {
+        const { hydrated } = Table.at({ config: { starWheel }, territories: grid() })
+        expect(hydrated.starWheel).toBe(starWheel)
+        for (const { id } of hydrated.factions) {
+            expect(hydrated.stash(id, PyramidSize.Small)).toHaveLength(small)
+        }
+    })
+
     it('moves the zodiac pyramid one to three segments clockwise after its first placing', () => {
         const table = Table.at({ config: { starWheel: true }, territories: grid() })
         table.act({ type: ActionType.MoveZodiac, segment: 11 })
-        expect(table.state.factions[0]?.zodiac).toBe(11)
+        expect(table.state.factions[0]?.zodiac?.segment).toBe(11)
         expect(table.state.machineState).toBe(MachineState.ChoosingOption)
         expect(table.state.factions[0]?.handCount).toBe(0)
     })

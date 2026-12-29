@@ -47,7 +47,7 @@
     const frame = $derived(game.currentFrame())
     const step = $derived(game.currentStep())
     const stepCard = $derived(frame && isCardFrame(frame) ? frame.cardId : undefined)
-    const target = $derived(game.target)
+    const target = $derived(session.pointsToWin)
     const myScore = $derived(session.actingFaction ? game.scoreOf(session.actingFaction.id) : 0)
 
     // What the board marks beside the territories `spaces`: the pyramids, and the one territory
@@ -173,7 +173,7 @@
         >
     {:else if machineState === MachineState.MovingZodiac}
         <PromptWords
-            text={session.actingFaction?.zodiac === undefined
+            text={session.actingFaction?.zodiac?.segment === undefined
                 ? 'Choose your sign: place your zodiac pyramid on the Star Wheel'
                 : 'Move your zodiac pyramid one to three signs round the Star Wheel'}
         />

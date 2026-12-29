@@ -48,7 +48,7 @@ export class HydratedRollZodiac extends HydratableAction<typeof RollZodiac> impl
     apply(state: HydratedGnosticaGameState) {
         const roll = state.getProtectedPrng().dieRoll(12)
         const faction = state.faction(this.factionId)
-        const drawn = faction.zodiac === roll ? state.drawCards(faction.room()) : []
+        const drawn = faction.zodiac?.segment === roll ? state.drawCards(faction.room()) : []
         faction.addToHand(drawn)
         this.metadata = { roll, drawn, drawnCount: drawn.length }
     }

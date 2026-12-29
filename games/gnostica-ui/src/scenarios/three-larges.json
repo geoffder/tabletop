@@ -109,7 +109,6 @@
             {
                 "id": 0,
                 "playerId": "player-2",
-                "color": "red",
                 "team": 0,
                 "playerSeat": 0,
                 "hand": [24, 68],
@@ -118,7 +117,6 @@
             {
                 "id": 1,
                 "playerId": "player-4",
-                "color": "blue",
                 "team": 1,
                 "playerSeat": 0,
                 "hand": [42],
@@ -127,7 +125,6 @@
             {
                 "id": 2,
                 "playerId": "player-1",
-                "color": "yellow",
                 "team": 2,
                 "playerSeat": 0,
                 "hand": [58],
@@ -136,7 +133,6 @@
             {
                 "id": 3,
                 "playerId": "player-3",
-                "color": "green",
                 "team": 3,
                 "playerSeat": 0,
                 "hand": [27],
@@ -321,8 +317,6 @@
         "discard": [],
         "bidPool": [],
         "positions": [],
-        "target": 9,
-        "starWheel": false,
         "turn": {
             "factionId": 0,
             "frames": [],

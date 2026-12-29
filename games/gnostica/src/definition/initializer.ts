@@ -11,7 +11,7 @@ import {
     type UninitializedGameState
 } from '@tabletop/common'
 import { ALL_CARDS, HAND_LIMIT, isMajor } from '../model/cards.js'
-import type { Faction } from '../model/faction.js'
+import { type Faction, factionColor } from '../model/faction.js'
 import {
     type GnosticaGameState,
     type GnosticaProjectedState,
@@ -21,22 +21,9 @@ import {
     effectiveSides,
     minorStartingBoardFromConfig,
     Sides,
-    starWheelFromConfig,
-    targetFromConfig
+    starWheelFromConfig
 } from './config.js'
 import { MachineState } from './states.js'
-
-// Colours by seat: in team games the teams alternate, so each team's colours share a temperature.
-// With assigned starting positions, each player keeps the colours of the seat they would have
-// had without them, so a team's colours may mix.
-export const FACTION_COLORS = [
-    Color.Red,
-    Color.Blue,
-    Color.Yellow,
-    Color.Green,
-    Color.Purple,
-    Color.Black
-] as const
 
 export const STARTING_TERRITORIES = 9
 
@@ -57,6 +44,7 @@ export class GnosticaGameInitializer
         const playerIds = this.seat(game, new Prng(structuredClone(state.prng))).turnOrder
         const turnManager = this.seat(game, new Prng(state.prng), assignment)
         turnManager.seriesKeeps = 'latest'
+        const starWheel = starWheelFromConfig(game.config)
         const factionCount = sides === Sides.TwoColours ? 4 : playerIds.length
 
         assertExists(state.protectedPrng, 'Shuffling the tarot needs protected randomness')
@@ -66,14 +54,20 @@ export class GnosticaGameInitializer
 
         const factions: Faction[] = Array.from({ length: factionCount }, (_, id) => {
             const playerId = playerIds[id % playerIds.length]
-            const color = FACTION_COLORS[id]
             assertExists(playerId, 'Every colour has a player')
-            assertExists(color, 'Every colour has a colour')
             const seat = turnManager.turnOrder.indexOf(playerId)
             const team = sides === Sides.FreeForAll ? id : seat % 2
             const playerSeat = Math.floor(id / playerIds.length)
             const hand = cards.splice(0, HAND_LIMIT)
-            return { id, playerId, color, team, playerSeat, hand, handCount: hand.length }
+            return {
+                id,
+                playerId,
+                team,
+                playerSeat,
+                hand,
+                handCount: hand.length,
+                ...(starWheel ? { zodiac: {} } : {})
+            }
         })
         const minorBoard = minorStartingBoardFromConfig(game.config)
         const territories = startingCards(cards, minorBoard).map((cardId, index) => ({
@@ -86,7 +80,7 @@ export class GnosticaGameInitializer
         const players = playerIds.map((playerId) => {
             const first = factions.find((faction) => faction.playerId === playerId)
             assertExists(first, 'Every player has a colour')
-            return { playerId, color: first.color }
+            return { playerId, color: factionColor(first.id) }
         })
 
         const gameState: GnosticaGameState = Object.assign(state, {
@@ -98,9 +92,7 @@ export class GnosticaGameInitializer
             deck: { items: cards, remaining: cards.length },
             discard: [],
             bidPool: [],
-            positions: [],
-            target: targetFromConfig(game.config),
-            starWheel: starWheelFromConfig(game.config)
+            positions: []
         })
         return new HydratedGnosticaGameState(gameState)
     }

@@ -44,6 +44,7 @@ import {
     TurnOverCard,
     UseKind,
     UsePower,
+    targetFromConfig,
     tradeWouldRepeat,
     wouldRepeat,
     zodiacChoices
@@ -901,7 +902,7 @@ export class GnosticaGameSession extends CardTableSession<
         if (!state.starWheel || !turn || turn.bonusOffered || !frame || !isCardFrame(frame)) {
             return false
         }
-        const zodiac = state.turnFaction().zodiac
+        const zodiac = state.turnFaction().zodiac?.segment
         return zodiac !== undefined && segmentPower(zodiac) === suitOf(use)
     }
 
@@ -1430,7 +1431,9 @@ export class GnosticaGameSession extends CardTableSession<
     }
 
     zodiacOptions: number[] = $derived(
-        this.canMoveZodiac && this.actingFaction ? zodiacChoices(this.actingFaction.zodiac) : []
+        this.canMoveZodiac && this.actingFaction
+            ? zodiacChoices(this.actingFaction.zodiac?.segment)
+            : []
     )
 
     moveZodiac(segment: number) {
@@ -1438,6 +1441,9 @@ export class GnosticaGameSession extends CardTableSession<
         if (this.quiet || !faction || !this.zodiacOptions.includes(segment)) return
         this.act(this.createPlayerAction(MoveZodiac, { factionId: faction.id, segment }))
     }
+
+    // The score a challenger needs, as the game was set up.
+    pointsToWin: number = $derived(targetFromConfig(this.game.config))
 
     canChallenge: boolean = $derived(this.canEndTurn && this.turnState.challenge === undefined)
 

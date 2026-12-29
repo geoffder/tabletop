@@ -44,13 +44,14 @@ export class HydratedMoveZodiac extends HydratableAction<typeof MoveZodiac> impl
 
     isValid(state: HydratedGnosticaGameState): boolean {
         if (!isTurnFaction(state, this.playerId, this.factionId)) return false
-        return canMoveZodiac(state.faction(this.factionId).zodiac, this.segment)
+        return canMoveZodiac(state.faction(this.factionId).zodiac?.segment, this.segment)
     }
 
     apply(state: HydratedGnosticaGameState) {
         if (!this.isValid(state)) throw Error('Invalid MoveZodiac action')
         const faction = state.faction(this.factionId)
-        this.metadata = faction.zodiac === undefined ? {} : { from: faction.zodiac }
-        faction.zodiac = this.segment
+        const from = faction.zodiac?.segment
+        this.metadata = from === undefined ? {} : { from }
+        faction.zodiac = { segment: this.segment }
     }
 }

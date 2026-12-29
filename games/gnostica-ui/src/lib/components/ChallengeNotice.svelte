@@ -26,7 +26,7 @@
         if (!challenge) return ''
         const who = you ? 'You' : session.factionLabel(challenge.factionId)
         const when = challenge.lastTurn ? 'the end of this turn' : 'the end of their next turn'
-        return `${who} must have ${game.target} points at ${when} to win, or ${you ? "you're" : 'is'} out.`
+        return `${who} must have ${session.pointsToWin} points at ${when} to win, or ${you ? "you're" : 'is'} out.`
     })
 </script>
 
@@ -41,7 +41,7 @@
     >
         <Swords size={17} />
         <span class="what">{challenge.lastTurn ? 'Last turn' : `${whose} challenge`}</span>
-        <span class="score">{score}/{game.target}</span>
+        <span class="score">{score}/{session.pointsToWin}</span>
     </div>
 {/if}
 

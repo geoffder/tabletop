@@ -44,7 +44,7 @@
         The bids tied with a hand left empty
     {:else if game.endReason === EndReason.Challenge && challenger && score !== undefined}
         {@render challengerName(true)} ended the challenge's last turn with {score} points,
-        {game.target} to win
+        {session.pointsToWin} to win
     {:else if game.endReason === EndReason.LastStanding && challenger}
         The last {teamed ? 'team ' : ''}standing after {@render challengerName(false)} failed the challenge
     {/if}

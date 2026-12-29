@@ -83,7 +83,7 @@ function position({
     state.turn = newTurn(turn)
     const playerId = state.factions[turn].playerId
     state.turnManager.series = [{ type: 'turn', playerId, start: 0 }]
-    state.machineState = state.starWheel ? MachineState.MovingZodiac : MachineState.ChoosingOption
+    state.machineState = config.starWheel ? MachineState.MovingZodiac : MachineState.ChoosingOption
     state.activePlayerIds = [playerId]
     return checked(startedGame, state)
 }

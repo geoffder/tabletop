@@ -1,9 +1,27 @@
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
 import { factionFields, HydratedCardFaction } from '@tabletop/card-territory'
-import { Visibility } from '@tabletop/common'
+import { assertExists, Color, Visibility } from '@tabletop/common'
 import { CardId, HAND_LIMIT } from './cards.js'
 import { MAX_FACTIONS, STOCK } from './pyramids.js'
+
+// Colours by seat: in team games the teams alternate, so each team's colours share a temperature.
+// With assigned starting positions, each player keeps the colours of the seat they would have
+// had without them, so a team's colours may mix.
+export const FACTION_COLORS = [
+    Color.Red,
+    Color.Blue,
+    Color.Yellow,
+    Color.Green,
+    Color.Purple,
+    Color.Black
+] as const
+
+export function factionColor(factionId: number): Color {
+    const color = FACTION_COLORS[factionId]
+    assertExists(color, `Colour ${factionId} is one of the title's`)
+    return color
+}
 
 export const ZodiacSegment = Type.Integer({ minimum: 1, maximum: 12 })
 
@@ -18,8 +36,9 @@ export const Faction = Type.Object({
     // second, after every player's first.
     playerSeat: Type.Integer({ minimum: 0, maximum: 1 }),
     eliminated: Type.Optional(Type.Boolean()),
-    // The Star Wheel segment the colour's zodiac pyramid stands on.
-    zodiac: Type.Optional(ZodiacSegment)
+    // The small pyramid the colour sets aside when the Star Wheel is played with, and the segment
+    // it stands on once placed.
+    zodiac: Type.Optional(Type.Object({ segment: Type.Optional(ZodiacSegment) }))
 })
 
 export const ProjectedFaction = Visibility.createProjectionSchema(Faction)
@@ -33,10 +52,14 @@ export class HydratedFaction
     declare team: number
     declare playerSeat: number
     declare eliminated?: boolean
-    declare zodiac?: number
+    declare zodiac?: { segment?: number }
 
     constructor(data: ProjectedFaction) {
         super(data, ProjectedFactionValidator)
+    }
+
+    get color(): Color {
+        return factionColor(this.id)
     }
 
     override addToHand(cardIds: readonly number[]) {

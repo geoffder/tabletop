@@ -1,7 +1,7 @@
 import { assertExists, type GameConfig, type MachineContext } from '@tabletop/common'
 import { ChallengeOutcome, type HydratedEndTurn } from '../actions/endTurn.js'
 import { RollZodiac } from '../actions/rollZodiac.js'
-import { Repetition, repetitionFromConfig } from '../definition/config.js'
+import { Repetition, repetitionFromConfig, targetFromConfig } from '../definition/config.js'
 import { MachineState } from '../definition/states.js'
 import { legalUses } from '../model/candidates.js'
 import { EndReason, HydratedGnosticaGameState } from '../model/gameState.js'
@@ -38,7 +38,7 @@ export function afterPowers(state: HydratedGnosticaGameState): MachineState {
     if (turn.frames.length > 0) return MachineState.UsingPowers
     if (state.starWheel && turn.optionTaken && turn.bonusOffered !== true) {
         turn.bonusOffered = true
-        const segment = state.turnFaction().zodiac
+        const segment = state.turnFaction().zodiac?.segment
         if (segment !== undefined) {
             const power = segmentPower(segment)
             const onBoard = turn.used[power].filter((pieceId) => state.isOnBoard(pieceId))
@@ -83,7 +83,7 @@ export function closeTurn(
     state.turnManager.endTurn(state.actionCount)
     if (state.challenge?.factionId === factionId && state.challenge.lastTurn) {
         state.challenge = undefined
-        if (state.scoreOf(factionId) >= state.target) {
+        if (state.scoreOf(factionId) >= targetFromConfig(config)) {
             if (action?.metadata) action.metadata.challengeOutcome = ChallengeOutcome.Won
             state.declareTeamWinner(state.teamOf(factionId), EndReason.Challenge)
             return ended(state, action)

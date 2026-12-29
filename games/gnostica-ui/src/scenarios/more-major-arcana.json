@@ -87,7 +87,6 @@
             {
                 "id": 0,
                 "playerId": "player-1",
-                "color": "red",
                 "team": 0,
                 "playerSeat": 0,
                 "hand": [5, 15, 3, 20, 12],
@@ -96,7 +95,6 @@
             {
                 "id": 1,
                 "playerId": "player-2",
-                "color": "blue",
                 "team": 1,
                 "playerSeat": 0,
                 "hand": [33, 63, 36],
@@ -201,8 +199,6 @@
         "discard": [22, 73, 51, 38, 26, 74, 53, 45, 30, 64, 61, 49],
         "bidPool": [],
         "positions": [],
-        "target": 9,
-        "starWheel": false,
         "turn": {
             "factionId": 0,
             "frames": [],

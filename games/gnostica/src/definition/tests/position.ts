@@ -1,5 +1,6 @@
 import type { GameAction, GameConfig } from '@tabletop/common'
 import { ActionType } from '../actions.js'
+import { starWheelFromConfig } from '../config.js'
 import { MachineState } from '../states.js'
 import type { Pyramid, Territory } from '../../model/board.js'
 import type { GnosticaProjectedState } from '../../model/gameState.js'
@@ -80,7 +81,9 @@ export function position(setup: PositionSetup = {}): {
     const playerId = state.factions[factionId]?.playerId ?? ''
     state.turn = newTurn(factionId)
     state.turnManager.series = [{ type: 'turn', playerId, start: 0 }]
-    state.machineState = state.starWheel ? MachineState.MovingZodiac : MachineState.ChoosingOption
+    state.machineState = starWheelFromConfig(game.config)
+        ? MachineState.MovingZodiac
+        : MachineState.ChoosingOption
     state.activePlayerIds = [playerId]
     state.positions = []
     const hydrated = hydrate(state)

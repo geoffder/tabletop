@@ -10,6 +10,7 @@ import {
 import { Definition } from '../definition.js'
 import { GnosticaRuntime } from '../runtime.js'
 import { GnosticaInfo } from '../info.js'
+import { targetFromConfig } from '../config.js'
 import { MachineState } from '../states.js'
 import { ActionType } from '../actions.js'
 import { type GnosticaProjectedState, HydratedGnosticaGameState } from '../../model/gameState.js'
@@ -127,7 +128,7 @@ export function chooseAction(
         }
         case MachineState.MovingZodiac: {
             const faction = state.turnFaction()
-            const segment = pick(zodiacChoices(faction.zodiac))
+            const segment = pick(zodiacChoices(faction.zodiac?.segment))
             return userAction({
                 ...base(),
                 type: ActionType.MoveZodiac,
@@ -143,7 +144,8 @@ export function chooseAction(
             const faction = state.turnFaction()
             const canChallenge = state.challenge === undefined
             const wants =
-                canChallenge && (state.scoreOf(faction.id) >= state.target || random() < 0.04)
+                canChallenge &&
+                (state.scoreOf(faction.id) >= targetFromConfig(game.config) || random() < 0.04)
             for (const challenge of wants ? [true, false] : [false, true]) {
                 if (challenge && !canChallenge) continue
                 if (wouldRepeat(state, challenge, game.config)) continue

@@ -13,7 +13,7 @@ export function positionDescription(state: HydratedGnosticaGameState, toMove: nu
     const discard = [...state.discard].sort((a, b) => a - b)
     const factions = state.factions.map(
         (faction) =>
-            `${faction.id}:${faction.handCount}:${faction.zodiac ?? '-'}:${faction.eliminated ? 'x' : ''}`
+            `${faction.id}:${faction.handCount}:${faction.zodiac?.segment ?? '-'}:${faction.eliminated ? 'x' : ''}`
     )
     const challenge = state.challenge
         ? `${state.challenge.factionId}${state.challenge.lastTurn ? '!' : ''}`
