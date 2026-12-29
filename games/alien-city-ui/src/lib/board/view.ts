@@ -27,7 +27,7 @@ export const SHADOW_ROOM = 1.2
 // The tallest a structure stands, a capped tower, which the far row needs room above it for.
 export const PIECE_TOP = 1.55
 
-// Coordinate labels are engraved in the rim, this tall in board units.
+// Coordinate labels are lettered on the rim, this tall in board units.
 export const LABEL_SIZE = 13
 const MARGIN = 6
 // Below the board, for the zoom controls and the view menu in its corners.
@@ -139,7 +139,7 @@ export class BoardView {
         return { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y }
     }
 
-    // Letters along the near rim and numbers up the left, engraved in the rim's top.
+    // Letters along the near rim and numbers up the left, lettered on the rim's top.
     private makeLabels(): Label[] {
         const middle = RIM_WIDTH / 2
         const labels: Label[] = []

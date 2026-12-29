@@ -1,5 +1,5 @@
 // The city's ground: glazed ceramic tiles tinted by their guild, each four raised lots with fine
-// paving joints, the guild's emblem inlaid in enamel on one lot; the dark metal frame round them,
+// paving joints, the guild's emblem inlaid in enamel on one lot; the dark glazed frame round them,
 // the plinth's face and its shadow on the table. Lit by the same sun as the pieces.
 // Only the /looks page runs this; rerun `pnpm run render-looks` after changing it.
 import { Guild, COLUMNS, ROWS } from '@tabletop/alien-city'
@@ -48,8 +48,8 @@ export const EMBLEM: Record<Guild, Rgb> = {
 
 const SUNLIGHT: Rgb = [1.0, 0.97, 0.9]
 const SKY: Rgb = [0.34, 0.37, 0.43]
-const METAL = linear('#2a2e37')
-const METAL_EDGE = linear('#8d96a6')
+const FRAME_GLAZE = linear('#1f2533')
+const FRAME_GLAZE_EDGE = linear('#56607a')
 const GROUT = linear('#2c2f36')
 
 const mottle = fractal2(noise2(5), 4)
@@ -362,52 +362,36 @@ function shiftedToOrigin(surface: Surface): Surface {
     }
 }
 
-// The frame: a band of dark brushed metal round the tiles, a step proud of them, its inner edge
-// chamfered down to the tiles.
-const CHAMFER = 0.06
+// The frame: a band of dark glazed ceramic round the tiles, standing proud of them and rounded
+// softly down to the tiles on its inner edge and to the table on its outer.
+const FRAME_CROWN = FRAME_RISE * 1.3
+const FRAME_ROUND = 0.09
 
 function frameHeight(x: number, y: number): number | undefined {
     const outside = Math.max(-x, x - COLUMNS, -y, y - ROWS)
     if (outside <= 0) return undefined
     if (outside > RIM_WIDTH) return undefined
-    const fromOuter = RIM_WIDTH - outside
-    const chamfer = smoothstep(0, CHAMFER, outside)
-    const round = smoothstep(0, 0.03, fromOuter)
-    return FRAME_RISE * chamfer * (0.6 + 0.4 * round)
+    const inner = smoothstep(0, FRAME_ROUND, outside)
+    const outer = smoothstep(0, FRAME_ROUND, RIM_WIDTH - outside)
+    return FRAME_CROWN * inner * (0.45 + 0.55 * outer)
 }
 
-const brushed = noise2(71)
+const frameMottle = fractal2(noise2(151), 3)
 
-// Dark gunmetal, brushed along each side of the frame: its flat top holds a soft reflection of a
-// sky brighter towards the sun, and only its rounded edges and the chamfer catch the light.
+// Deep blue-black, glazed and lit as the tiles are: mottled across its top, the glaze thinning
+// paler as it rounds over the edges.
 function frameSurface(view: BoardView): Surface {
     return {
-        top: FRAME_RISE + 0.002,
+        top: FRAME_CROWN + 0.002,
         height: frameHeight,
-        shade: ([x, y, z], normal) => {
-            const alongX =
-                Math.abs(y - ROWS / 2) - ROWS / 2 > Math.abs(x - COLUMNS / 2) - COLUMNS / 2
-            const grain = alongX ? brushed(x * 3, y * 220) : brushed(x * 220, y * 3)
-            const edge = smoothstep(0.7, 0.98, 1 - normal[2] + 0.6 * (1 - z / FRAME_RISE))
-            const color = mix(scale(METAL, 0.88 + grain * 0.24), METAL_EDGE, clamp(edge * 0.7))
-            const light = sunlight(normal)
-            const h = [
-                LIGHT[0] + view.toViewer[0],
-                LIGHT[1] + view.toViewer[1],
-                LIGHT[2] + view.toViewer[2]
-            ]
-            const hl = Math.hypot(h[0], h[1], h[2])
-            const nh = Math.max(0, (normal[0] * h[0] + normal[1] * h[1] + normal[2] * h[2]) / hl)
-            const sky = 0.012 + 0.03 * smoothstep(COLUMNS + ROWS, -ROWS, x - y)
-            const shine = nh ** 600 * 0.9 + sky * (0.8 + grain * 0.4)
-            return [
-                [
-                    color[0] * light[0] + shine,
-                    color[1] * light[1] + shine,
-                    color[2] * light[2] + shine
-                ],
-                1
-            ]
+        shade: ([x, y], normal) => {
+            const m = frameMottle(x * 6, y * 6)
+            const color = mix(
+                scale(FRAME_GLAZE, 0.9 + (m - 0.5) * 0.3),
+                FRAME_GLAZE_EDGE,
+                clamp((1 - normal[2]) * 2.2)
+            )
+            return [lightGlaze(view, color, normal), 1]
         }
     }
 }
@@ -425,7 +409,7 @@ export function faceRaster(view: BoardView, pixels: number): Raster {
         const v = j / height
         const lit = 0.55 - v * 0.25 + grain(i * 0.02, j * 0.6) * 0.05
         const top = 1 - smoothstep(0, 2, j)
-        const color = mix(METAL, METAL_EDGE, top * 0.8)
+        const color = mix(FRAME_GLAZE, FRAME_GLAZE_EDGE, top * 0.8)
         return [[color[0] * lit * 1.4, color[1] * lit * 1.4, color[2] * lit * 1.4], 1]
     })
 }
