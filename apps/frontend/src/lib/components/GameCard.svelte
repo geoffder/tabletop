@@ -14,18 +14,22 @@
         gameStallLevel,
         GameStallLevel,
         gamePaceOf,
+        playersWaitForEachOther,
+        isReadyToStart,
         lastMoveAt,
         ownerMayDeleteGame,
         ownerMayStartEarly,
         joinedSeats,
         playerCountsText,
-        stalledGameEndsAt
+        stalledGameEndsAt,
+        picturedChoices,
+        unsuitedChoices
     } from '@tabletop/common'
-    import { awaitedFromUserNonHotseat, type UserAwaited } from '$lib/utils/dashboardGames'
+    import { awaitedByOthers, type UserAwaited } from '$lib/utils/dashboardGames'
     import { bgStatsPlayUrl } from '$lib/utils/bgStats'
     import { browserTimeZone } from '$lib/utils/timeZones'
     import { recordedFinalScores } from '$lib/utils/gameScores'
-    import { gameCardOptions } from '$lib/utils/gameOptions'
+    import { gameCardOptions, unsuitedChoiceText } from '$lib/utils/gameOptions'
     import { gameCardAppearance } from '$lib/utils/gameCardAppearance'
     import {
         activePlayerText,
@@ -43,7 +47,7 @@
     import DeleteModal from './DeleteModal.svelte'
     import GameProgressBar from './GameProgressBar.svelte'
     import CopyGameLinkButton from './CopyGameLinkButton.svelte'
-    import { GameEditForm } from '@tabletop/frontend-components'
+    import { OptionPicture, GameEditForm } from '@tabletop/frontend-components'
     import { getAppContext } from '$lib/stores/appContext.svelte'
     import { m } from '$lib/paraglide/messages'
     import { getLocale } from '$lib/paraglide/runtime'
@@ -139,9 +143,10 @@
         metadata !== undefined && ownerMayStartEarly(game, metadata.minPlayers)
     )
     let canStart = $derived(
-        !game.tournament &&
-            isOwnedByMe &&
-            (game.status === GameStatus.WaitingToStart || startsEarly)
+        !game.tournament && isOwnedByMe && (isReadyToStart(game) || startsEarly)
+    )
+    let choicesAgainstEarlyStart = $derived(
+        unsuitedChoices(catalogEntry?.configOptions ?? [], game.config, [joinedSeats(game)])
     )
     let confirmEarlyStart = $state(false)
     let canPlay = $derived(isMine && game.status === GameStatus.Started)
@@ -172,7 +177,7 @@
             : startCountdownText(autoStartAt, secondClock.now.getTime())
     )
 
-    let awaited = $derived(awaitedFromUserNonHotseat(game, sessionUser?.id))
+    let awaited = $derived(awaitedByOthers(game, sessionUser?.id))
     const AWAITED_BADGES: Record<UserAwaited, () => string> = {
         answer: m.games_card_answer_request,
         turn: m.games_card_your_turn
@@ -187,8 +192,8 @@
     let stallColor = $derived(stallColors[stallLevel])
 
     let gamePace = $derived(paceTexts(gamePaceOf(game).pace))
-    let pacedOpen = $derived(isOpen && !game.hotseat)
-    let pacedStarted = $derived(game.status === GameStatus.Started && !game.hotseat)
+    let pacedOpen = $derived(isOpen && playersWaitForEachOther(game))
+    let pacedStarted = $derived(game.status === GameStatus.Started && playersWaitForEachOther(game))
     let hostName = $derived(pacedOpen ? ownerName(game) : undefined)
     let activePlayer = $derived(activePlayerText(game, sessionUser?.id))
     let paceWarning = $derived(pacedStarted ? lastMovePaceWarning(game, currentTime) : undefined)
@@ -291,9 +296,10 @@
         })
     }
 
-    async function onContinued(next: Game) {
+    async function onSaved(saved: Game) {
+        editing = false
         continuing = false
-        if (next.status === GameStatus.Started) await goto(`/game/${next.id}`)
+        if (saved.status === GameStatus.Started) await goto(`/game/${saved.id}`)
     }
 
     async function deleteGame(event: Event) {
@@ -377,6 +383,16 @@
 
     let finalScores = $derived(recordedFinalScores(game, metadata))
     let bgStatsUrl = $derived(bgStatsPlayUrl(game, metadata, sessionUser, browserTimeZone()))
+    // Once a Game has started, its table shows what it is played on.
+    let pictures = $derived(
+        game.status === GameStatus.WaitingForPlayers || game.status === GameStatus.WaitingToStart
+            ? picturedChoices(
+                  catalogEntry?.configOptions ?? [],
+                  game.config ?? {},
+                  catalogEntry?.choicePictures
+              )
+            : []
+    )
     let displayableConfigs = $derived(
         gameCardOptions(game.config ?? {}, catalogEntry?.configOptions ?? [])
     )
@@ -710,6 +726,9 @@
                 out:slide={{ axis: 'y', duration: 400 }}
             >
                 <div in:fade={{ duration: 400 }} out:fade={{ duration: 75 }}>
+                    {#each pictures as { name, picture } (picture.url)}
+                        <div class="mb-4"><OptionPicture {picture} {name} /></div>
+                    {/each}
                     <div class="flex flex-col text-sm">
                         <div class="flex flex-row justify-between">
                             <div class="text-xs font-semibold">
@@ -933,17 +952,26 @@
         outsideclose
         onclick={(e) => e.stopPropagation()}
     >
-        <p class="font-medium text-gray-200">
-            {m.games_card_start_early_question({ joined: joinedSeats(game), seats: totalSeats })}
-        </p>
-        <p class="mt-2 text-sm text-gray-400">{m.games_card_start_early_detail()}</p>
+        {#each choicesAgainstEarlyStart as choice (choice.optionId)}
+            <p class="font-medium text-gray-200">{unsuitedChoiceText(choice)}</p>
+        {:else}
+            <p class="font-medium text-gray-200">
+                {m.games_card_start_early_question({
+                    joined: joinedSeats(game),
+                    seats: totalSeats
+                })}
+            </p>
+            <p class="mt-2 text-sm text-gray-400">{m.games_card_start_early_detail()}</p>
+        {/each}
         <div class="mt-4 flex justify-end gap-2">
             <Button size="sm" color="light" onclick={() => (confirmEarlyStart = false)}
-                >{m.cancel()}</Button
+                >{choicesAgainstEarlyStart.length > 0 ? m.close() : m.cancel()}</Button
             >
-            <Button size="sm" color="primary" onclick={beginGame}
-                >{m.games_card_start_game()}</Button
-            >
+            {#if choicesAgainstEarlyStart.length === 0}
+                <Button size="sm" color="primary" onclick={beginGame}
+                    >{m.games_card_start_game()}</Button
+                >
+            {/if}
         </div>
     </Modal>
 {/if}
@@ -958,12 +986,7 @@
         dismissable={false}
         onclick={(e) => e.stopPropagation()}
     >
-        <GameEditForm
-            {game}
-            {title}
-            oncancel={() => (editing = false)}
-            onsave={(game) => (editing = false)}
-        />
+        <GameEditForm {game} {title} oncancel={() => (editing = false)} onsave={onSaved} />
     </Modal>
 {/if}
 
@@ -981,7 +1004,7 @@
             continueFrom={game}
             {title}
             oncancel={() => (continuing = false)}
-            onsave={onContinued}
+            onsave={onSaved}
         />
     </Modal>
 {/if}
