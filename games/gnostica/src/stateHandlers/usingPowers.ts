@@ -8,7 +8,7 @@ import { MachineState } from '../definition/states.js'
 import { HydratedGnosticaGameState } from '../model/gameState.js'
 import { PowerKind } from '../model/powers.js'
 import { carriesPlay } from '@tabletop/card-territory'
-import { afterPowers, turnHolder } from './flow.js'
+import { afterPowers, tradeWouldRepeat, turnHolder } from './flow.js'
 
 type PowerAction = HydratedUsePower | HydratedSkipPower | HydratedDrawCards | HydratedTurnOverCard
 
@@ -37,7 +37,10 @@ export class UsingPowersStateHandler implements MachineStateHandler<
         if (kind === PowerKind.Reveal) return isSkipPower(action)
         if (isTurnOverCard(action)) return false
         if (isDrawCards(action)) return kind === PowerKind.Refresh
-        return isUsePower(action) || isSkipPower(action)
+        if (isUsePower(action)) {
+            return !tradeWouldRepeat(context.gameState, action.use, context.gameConfig)
+        }
+        return isSkipPower(action)
     }
 
     validActionsForPlayer(

@@ -154,3 +154,76 @@ test('a spectator sees the hand in play by its backs', async ({ page }) => {
     await expect(hand.locator('.down')).toHaveCount(6)
     await expect(hand.locator('.hit')).toHaveCount(0)
 })
+
+test('cards discarded for a draw show to everyone before they are shuffled away', async ({
+    page
+}) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const file = new URL('../src/scenarios/middle-game.json', import.meta.url)
+    const position = JSON.parse(readFileSync(file, 'utf8'))
+    const { deck, discard } = position.state
+    discard.push(...deck.items.splice(1))
+    deck.remaining = 1
+    await page.goto('/', { waitUntil: 'networkidle' })
+    await page.getByLabel('Scenario file').setInputFiles({
+        name: 'position.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(position))
+    })
+    const counts = page.locator('.piles .count')
+    const flyers = page.locator('.flyer')
+    const panel = page.locator('.panel')
+    await expect(counts).toHaveText(['1', String(discard.length)])
+    await panel.getByRole('button', { name: 'Draw', exact: true }).click()
+    for (const name of ['The Chariot', 'Two of Cups']) {
+        await page.locator(`.fan .hit[aria-label="${name}"]`).dispatchEvent('click')
+    }
+    await panel.getByRole('button', { name: 'Draw 2' }).click()
+    const after = [String(discard.length + 1), '0']
+    await expect(counts).toHaveText(after)
+    await expect(flyers).toHaveCount(0)
+    await page.getByText('History', { exact: true }).click()
+    await expect(page.locator('.history')).toContainText(
+        'discarded The Chariot and Two of Cups, drawing 2'
+    )
+
+    await page.locator('#harness-options').click()
+    await page.locator('label', { hasText: 'Protected mode' }).first().click()
+    for (const viewer of ['player-2', 'spectator']) {
+        await page.getByLabel('Protected view').selectOption(viewer)
+        await page.getByRole('button', { name: 'step backwards' }).click()
+        await expect(counts).toHaveText(['1', String(discard.length)])
+        await expect(flyers).toHaveCount(0)
+        await page.getByRole('button', { name: 'step forwards' }).click({ modifiers: ['Shift'] })
+        await expect(page.locator('.flyer:not(.packed) > svg')).toHaveCount(2)
+        await expect(counts).toHaveText(after)
+        await expect(flyers).toHaveCount(0)
+    }
+})
+
+test('the discards show by suit or newest first, as last picked', async ({ page }) => {
+    const file = new URL('../src/scenarios/middle-game.json', import.meta.url)
+    const view = page.locator('.discard-view')
+    const cards = view.locator('.hit')
+    const named = (names: string[]) =>
+        expect
+            .poll(() => cards.evaluateAll((all) => all.map((card) => card.ariaLabel)))
+            .toEqual(names)
+    const newestFirst = view.getByRole('button', { name: 'Newest first' })
+    const open = async () => {
+        await page.goto('/', { waitUntil: 'networkidle' })
+        await page.getByLabel('Scenario file').setInputFiles({
+            name: 'position.json',
+            mimeType: 'application/json',
+            buffer: readFileSync(file)
+        })
+        await page.getByRole('button', { name: /^Look through the discard pile/ }).click()
+    }
+    await open()
+    await named(['Nine of Cups', 'Page of Rods'])
+    await newestFirst.click()
+    await named(['Page of Rods', 'Nine of Cups'])
+    await open()
+    await expect(newestFirst).toHaveAttribute('aria-pressed', 'true')
+    await named(['Page of Rods', 'Nine of Cups'])
+})

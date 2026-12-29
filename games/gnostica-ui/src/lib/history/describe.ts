@@ -190,7 +190,7 @@ function describeOwnStep(action: GameAction, names: Describer): Phrase | undefin
         const drawn = action.metadata?.drawnCount ?? action.drawCount
         if (action.discards.length === 0 && drawn === 0) return DID.passed
         if (action.discards.length === 0) return DID.drew(drawn)
-        return `discarded ${action.discards.length} and drew ${drawn}`
+        return DID.discarded(action.discards.map(cardName), drawn)
     }
     if (isOrient(action)) {
         return DID.turned(
@@ -245,9 +245,7 @@ export function describeAction(action: GameAction, names: Describer): string | u
     if (isSkipPower(action) && !carriesPlay(action)) return undefined
     if (isTurnOverCard(action) && !carriesPlay(action)) {
         const card = action.metadata?.cardId
-        return card === undefined
-            ? 'The Fool found no card'
-            : `The Fool turned over ${cardName(card)}`
+        return card === undefined ? undefined : `The Fool turned over ${cardName(card)}`
     }
     if (isRollZodiac(action)) {
         const roll = action.metadata?.roll

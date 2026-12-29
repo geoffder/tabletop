@@ -20,7 +20,7 @@ import { FACINGS, Facing } from '../../model/pyramids.js'
 import { HydratedPlacePyramid } from '../../actions/placePyramid.js'
 import { HydratedActivateCard } from '../../actions/activateCard.js'
 import { PowerKind } from '../../model/powers.js'
-import { wouldRepeat } from '../../stateHandlers/flow.js'
+import { tradeWouldRepeat, wouldRepeat } from '../../stateHandlers/flow.js'
 
 export const engine = new GameEngine(GnosticaRuntime)
 
@@ -138,7 +138,7 @@ export function chooseAction(
         case MachineState.ChoosingOption:
             return optionAction(state, base(), random)
         case MachineState.UsingPowers:
-            return powerAction(state, base(), random)
+            return powerAction(state, base(), random, game.config)
         case MachineState.FinishingTurn: {
             const faction = state.turnFaction()
             const canChallenge = state.challenge === undefined
@@ -259,7 +259,12 @@ function withFacing(
     }
 }
 
-function powerAction(state: HydratedGnosticaGameState, base: Base, random: () => number) {
+function powerAction(
+    state: HydratedGnosticaGameState,
+    base: Base,
+    random: () => number,
+    config: GameConfig
+) {
     const faction = state.turnFaction()
     const kind = state.currentStep()?.step.kind
     const skip = userAction({
@@ -277,7 +282,9 @@ function powerAction(state: HydratedGnosticaGameState, base: Base, random: () =>
     }
     if (kind === PowerKind.Reveal) return skip
     if (kind === PowerKind.Refresh) return random() < 0.3 ? skip : drawAction(state, base, random)
-    const uses = [...candidateUses(state)].filter((use) => isLegalUse(state, use))
+    const uses = [...candidateUses(state)].filter(
+        (use) => isLegalUse(state, use) && !tradeWouldRepeat(state, use, config)
+    )
     if (uses.length === 0 || (random() < 0.1 && state.currentTurn().moonSpace === undefined)) {
         return skip
     }

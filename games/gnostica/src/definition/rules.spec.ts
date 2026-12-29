@@ -875,6 +875,90 @@ describe('repetition', () => {
         table.endTurn(true)
         expect(table.state.challenge?.factionId).toBe(1)
     })
+
+    it.each([
+        { type: ActionType.SkipPower },
+        { type: ActionType.DrawCards, discards: [], drawCount: 0 }
+    ])('plays no card with a refresh taken by $type', (refresh) => {
+        const table = Table.at({
+            config: { repetition: Repetition.Refresh },
+            territories: grid(),
+            pyramids: [pyramid(0, 0, 0), pyramid(15, 1, 1)],
+            hands: [[Major.Strength, Major.Death]]
+        })
+        for (const facing of [Facing.North, Facing.Up]) {
+            table.orient(0, facing).endTurn().orient(15, facing).endTurn()
+        }
+        expect(table.state.machineState).toBe(MachineState.RefreshingFirst)
+        expect(() => table.act({ ...refresh, play: Major.Strength })).toThrow()
+        expect(table.act(refresh).state.machineState).toBe(MachineState.ChoosingOption)
+    })
+
+    describe('a trade of hands under no repeats', () => {
+        const trade = (minionId: number, pieceId: number): PowerUse => ({
+            kind: UseKind.Trade,
+            minionId,
+            pieceId
+        })
+
+        // The first colour has traded hands by the card both stand on, and the second has
+        // activated it to trade them back.
+        function tradedOnce(cardId: Major, hands: number[][]) {
+            const table = Table.at({
+                config: { repetition: Repetition.Superko },
+                territories: grid(cardId),
+                pyramids: [pyramid(5, 0, 0), pyramid(20, 0, 0)],
+                hands
+            })
+            const activate = () => {
+                table.activate(0, 0)
+                return cardId === Major.HangedMan ? table.skip() : table
+            }
+            activate().use(trade(5, 20))
+            if (cardId === Major.Justice) table.skip()
+            table.endTurn()
+            return activate()
+        }
+
+        it('is refused where it brings back an earlier position', () => {
+            const table = tradedOnce(Major.HangedMan, [[CUPS()], [RODS()]])
+            expect(() => table.use(trade(20, 5))).toThrow()
+            expect(table.state.factions[1]?.hand).toEqual([CUPS()])
+        })
+
+        it('is allowed where the hands differ in size', () => {
+            const table = Table.at({
+                config: { repetition: Repetition.Superko },
+                territories: grid(Major.HangedMan),
+                pyramids: [pyramid(5, 0, 0), pyramid(20, 0, 0)],
+                hands: [[CUPS()], [RODS(), RODS(3)]]
+            })
+            expect(() => table.activate(0, 0).skip().use(trade(5, 20)).endTurn()).not.toThrow()
+        })
+
+        it('is allowed where a power left can still change the position', () => {
+            const table = tradedOnce(Major.Justice, [[CUPS()], [RODS()]])
+            table.use(trade(20, 5))
+            table.use({
+                kind: UseKind.AttackPyramid,
+                minionIds: [20],
+                pieceId: 5,
+                damage: 2
+            })
+            expect(() => table.endTurn()).not.toThrow()
+        })
+
+        it('leaves the repeat alone under the other rules', () => {
+            const table = Table.at({
+                config: { repetition: Repetition.Standard },
+                territories: grid(Major.HangedMan),
+                pyramids: [pyramid(5, 0, 0), pyramid(20, 0, 0)],
+                hands: [[CUPS()], [RODS()]]
+            })
+            table.activate(0, 0).skip().use(trade(5, 20)).endTurn()
+            expect(() => table.activate(0, 0).skip().use(trade(20, 5)).endTurn()).not.toThrow()
+        })
+    })
 })
 
 describe('the Star Wheel', () => {

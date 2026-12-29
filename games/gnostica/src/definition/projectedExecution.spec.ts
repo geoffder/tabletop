@@ -41,6 +41,10 @@ function bothWays(table: Table, fields: { type: ActionType; [key: string]: unkno
             const seen = GnosticaRuntime.visibility.state.project(host, perspective, config)
             expect(onClient().updatedState).toEqual(seen)
         },
+        leftToHost() {
+            expect(onHost).not.toThrow()
+            expect(onClient).toThrow(/hidden|Projected execution/)
+        },
         refused() {
             expect(onHost).toThrow()
             expect(onClient).toThrow()
@@ -117,6 +121,34 @@ describe("a player's own client applying a step ahead of the host", () => {
 
         it('refuses to end a turn in an earlier position', () => {
             bothWays(shuffledBack(), { type: ActionType.EndTurn, challenge: false }).refused()
+        })
+
+        // The colours trade hands, then the second is about to trade them back.
+        function tradingBack(cardId: Major) {
+            const table = Table.at({
+                config: { repetition: Repetition.Superko },
+                territories: grid(cardId),
+                pyramids: [pyramid(5, 0, 0), pyramid(20, 0, 0)],
+                hands: [[CUPS(3)], [CUPS(4)]]
+            })
+            const use = { kind: UseKind.Trade, minionId: 5, pieceId: 20 }
+            const trade = { type: ActionType.UsePower, revealsInfo: true }
+            const activate = () => {
+                table.activate(0, 0)
+                return cardId === Major.HangedMan ? table.skip() : table
+            }
+            activate().act({ ...trade, use })
+            if (cardId === Major.Justice) table.skip()
+            table.endTurn()
+            return bothWays(activate(), { ...trade, use: { ...use, minionId: 20, pieceId: 5 } })
+        }
+
+        it('refuses a trade back to an earlier position', () => {
+            tradingBack(Major.HangedMan).refused()
+        })
+
+        it('leaves to the host a trade the sword after it can follow', () => {
+            tradingBack(Major.Justice).leftToHost()
         })
     })
 })

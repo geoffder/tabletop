@@ -17,6 +17,7 @@ import {
     HydratedActivateCard,
     HydratedPlacePyramid,
     isCardFrame,
+    isDrawCards,
     isEndTurn,
     isLegalUse,
     isUsePower,
@@ -43,6 +44,7 @@ import {
     TurnOverCard,
     UseKind,
     UsePower,
+    tradeWouldRepeat,
     wouldRepeat,
     zodiacChoices
 } from '@tabletop/gnostica'
@@ -236,6 +238,11 @@ export class GnosticaGameSession extends CardTableSession<
         return state.board.territories.map((territory) => territory.cardId)
     }
 
+    override spentCards(action: GameAction): readonly number[] {
+        const discards = isDrawCards(action) ? action.discards : []
+        return [...super.spentCards(action), ...discards]
+    }
+
     tradeIn(action: GameAction): { factionId: number; withId: number } | undefined {
         if (!isUsePower(action) || action.use.kind !== UseKind.Trade) return undefined
         const withId = action.metadata?.tradedWith
@@ -320,7 +327,16 @@ export class GnosticaGameSession extends CardTableSession<
 
     // ---- The power being used ----
 
-    private legal: PowerUse[] = $derived(this.canUsePower ? legalUses(this.turnState) : [])
+    private legalOrRepeating: PowerUse[] = $derived(
+        this.canUsePower ? legalUses(this.turnState) : []
+    )
+    private legal: PowerUse[] = $derived(
+        this.legalOrRepeating.filter(
+            (use) => !tradeWouldRepeat(this.turnState, use, this.game.config)
+        )
+    )
+    // Whether "no repeats" keeps the player from a trade the power would otherwise allow.
+    tradeRepeats: boolean = $derived(this.legal.length < this.legalOrRepeating.length)
 
     // The suits the Magician's power could be used as now, one of which is chosen before anything
     // else: from then on it is that suit's power, asked for in the same way.

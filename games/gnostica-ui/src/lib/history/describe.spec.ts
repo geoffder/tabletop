@@ -25,6 +25,10 @@ const MOVES: [string, GameAction][] = [
     ['placed a small pyramid', taken(ActionType.PlacePyramid)],
     ['activated a card', taken(ActionType.ActivateCard)],
     ['played The Fool', taken(ActionType.PlayCard, { cardId: 0 })],
+    [
+        'discarded The Fool and The Magician, drawing 2',
+        taken(ActionType.DrawCards, { discards: [0, 1], drawCount: 2 })
+    ],
     ['passed', taken(ActionType.DrawCards, { discards: [], drawCount: 0 })],
     [
         'turned their medium pyramid to point right',

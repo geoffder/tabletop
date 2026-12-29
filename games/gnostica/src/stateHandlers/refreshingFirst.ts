@@ -1,3 +1,4 @@
+import { carriesPlay } from '@tabletop/card-territory'
 import { type HydratedAction, type MachineStateHandler, MachineContext } from '@tabletop/common'
 import { HydratedDrawCards, isDrawCards } from '../actions/drawCards.js'
 import { HydratedSkipPower, isSkipPower } from '../actions/skipPower.js'
@@ -17,7 +18,8 @@ export class RefreshingFirstStateHandler implements MachineStateHandler<
         action: HydratedAction,
         _context: MachineContext<HydratedGnosticaGameState>
     ): action is RefreshAction {
-        return isDrawCards(action) || isSkipPower(action)
+        // A card is played only as the turn's option
+        return !carriesPlay(action) && (isDrawCards(action) || isSkipPower(action))
     }
 
     validActionsForPlayer(

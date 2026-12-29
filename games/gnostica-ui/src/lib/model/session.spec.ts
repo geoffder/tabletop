@@ -22,17 +22,19 @@ import {
     cardName,
     Facing,
     GnosticaRuntime,
+    HydratedGnosticaGameState,
     isCardFrame,
     KING,
     Major,
     minorCard,
     PAGE,
     pieceFaction,
+    positionKey,
+    Repetition,
     Suit,
     UseKind,
     MachineState,
-    type GnosticaProjectedState,
-    type HydratedGnosticaGameState
+    type GnosticaProjectedState
 } from '@tabletop/gnostica'
 import { PyramidColorizer } from '@tabletop/card-territory-ui'
 import { UiDefinition } from '$lib/definitions/definition.js'
@@ -734,6 +736,38 @@ describe('laying a territory from the deck', () => {
         session.tapDeck()
         await landed(session, 1)
         expect(session.turnState.board.territoryAt({ x: 1, y: 0 })).toBeDefined()
+    })
+})
+
+describe('a trade of hands under no repeats', () => {
+    // The Hanged Man activated and its rod skipped, by hands of one size; trading them leaves the
+    // position `seen` before, or not.
+    async function toTrade(seen: boolean) {
+        const prepared = scenario('major-12-hanged-man')
+        prepared.game.config = { ...prepared.game.config, repetition: Repetition.Superko }
+        const state = new HydratedGnosticaGameState(prepared.state)
+        prepared.state.positions = seen ? [positionKey(state, 1)] : []
+        const session = await sessionFor(prepared)
+        session.tapPiece(5)
+        flushSync()
+        session.activateUnderSelected()
+        await landed(session, 1)
+        session.skipPower()
+        await landed(session, 2)
+        return session
+    }
+
+    it('is kept back where it would repeat a position', async () => {
+        const session = await toTrade(true)
+        expect(session.uses).toEqual([])
+        expect(session.tradeRepeats).toBe(true)
+        expect(session.canSkip).toBe(true)
+    })
+
+    it('is offered where it would not', async () => {
+        const session = await toTrade(false)
+        expect(session.uses.map((use) => use.kind)).toEqual([UseKind.Trade])
+        expect(session.tradeRepeats).toBe(false)
     })
 })
 

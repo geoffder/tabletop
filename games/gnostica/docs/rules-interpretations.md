@@ -79,9 +79,9 @@ For tournaments, a game may be started with assigned starting positions (`docs/t
 A position is the board (territories, pyramids and their orientations), the discard pile, the size of every hand and of the draw pile, the colour to move, the challenge and the Star Wheel. Hand contents are left out: other players cannot see them either. Cards moving from a hand to the discard pile make a new position. A position is recorded each time a turn ends.
 
 - **Standard:** no repetition rule.
-- **Refresh after a repeat** (Jacob Davenport's second suggestion): when a turn ends in a position that has occurred before, the next colour may discard and draw before taking its turn.
+- **Refresh after a repeat** (Jacob Davenport's second suggestion): when a turn ends in a position that has occurred before, the next colour may discard and draw before taking its turn. No card is played with the refresh.
 - **Draw on the third repetition:** the game is drawn when a position occurs for the third time. Every player still in the game shares the draw: in a team game, every player on a team that still has a colour in play.
-- **No repeats (superko):** a turn may not end in a position that has occurred before.
+- **No repeats (superko):** a turn may not end in a position that has occurred before. Calling a challenge makes a new position. A trade of hands cannot be undone, so it is refused outright when it would bring back an earlier position and no power left in the turn could change it, whether or not the player means to call a challenge (the user's choice, 2026-12-29).
 
 ## Star Wheel
 

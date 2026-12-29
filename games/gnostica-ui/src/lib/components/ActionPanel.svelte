@@ -215,7 +215,9 @@
             {:else if session.choosingSuit}
                 use it as which suit?
             {:else if session.uses.length === 0}
-                nothing it can do here
+                {session.tradeRepeats
+                    ? 'trading hands would repeat an earlier position'
+                    : 'nothing it can do here'}
             {:else if session.selectedHalf}
                 {session.selectedHalf.label}; the next power finishes it:
                 {session.awaitingCredit
