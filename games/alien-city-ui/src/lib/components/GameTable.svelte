@@ -1,6 +1,5 @@
 <script lang="ts">
     import { untrack } from 'svelte'
-    import type { Attachment } from 'svelte/attachments'
     import { devicePixelRatio } from 'svelte/reactivity/window'
     import { MediaQuery } from 'svelte/reactivity'
     import {
@@ -71,19 +70,8 @@
         table?.querySelector('.table-scroller')?.scrollTo({ left: 0, behavior: 'smooth' })
     }
 
-    // The shared wrapper exposes full screen only as its dialog becoming modal.
     let expanded = $state(false)
-    const watchExpansion: Attachment<HTMLElement> = (node) => {
-        const dialog = node.closest('dialog')
-        if (!dialog) return
-        const read = () => {
-            expanded = dialog.matches(':modal')
-        }
-        const observer = new MutationObserver(read)
-        observer.observe(dialog, { attributes: true, attributeFilter: ['role'] })
-        read()
-        return () => observer.disconnect()
-    }
+    let fullScreenTable: HTMLElement | undefined = $state()
 </script>
 
 <!-- Upright, the turn row runs over the prompt above the board; on a phone held sideways both
@@ -97,12 +85,14 @@
 {/snippet}
 
 {#snippet beside()}
-    <div class="beside-header">
-        <Header />
-    </div>
-    <ActionCard />
-    <div class="beside-menu">
-        <ViewMenu />
+    <div class="beside" class:on-page={!expanded}>
+        <div class="beside-header">
+            <Header />
+        </div>
+        <ActionCard />
+        <div class="beside-menu">
+            <ViewMenu />
+        </div>
     </div>
 {/snippet}
 
@@ -166,6 +156,8 @@
             </div>
             <div class="board-side grow-0 overflow-hidden pt-2">
                 <ScalingWrapper
+                    bind:expanded
+                    beside={sideways.current ? beside : undefined}
                     justify={sideways.current ? 'right' : 'center'}
                     controls="bottom-left"
                     maxScale={zoom.maxScale}
@@ -173,31 +165,26 @@
                     renderAtViewScale
                     expandable
                 >
-                    <Board />
+                    <Board {fullScreenTable} />
                     {#snippet overlay()}
-                        {#if sideways.current}
-                            <!-- In the room kept clear to the right of the board; the overlay
-                                 shows in full screen too. -->
-                            <div class="beside pointer-events-auto absolute top-0 bottom-0 z-10">
-                                {@render beside()}
-                            </div>
-                        {:else}
+                        {#if !sideways.current}
                             <div class="pointer-events-auto absolute right-3 bottom-2 z-10">
                                 <ViewMenu />
                             </div>
                         {/if}
                     {/snippet}
                     {#snippet toolbar()}
-                        <!-- Full screen is a modal dialog, so the turn controls must come inside it. -->
-                        <div {@attach watchExpansion}>
-                            {#if expanded}
-                                <!-- The dialog paints its own dim backdrop, so full screen redraws the table behind the board. -->
-                                <div class="fullscreen-backdrop" aria-hidden="true"></div>
-                                <div class="fullscreen-controls">
-                                    {@render turnControls()}
-                                </div>
-                            {/if}
-                        </div>
+                        {#if expanded}
+                            <!-- The table drawn round the board, as the page draws it. -->
+                            <div
+                                class="full-screen-table"
+                                aria-hidden="true"
+                                bind:this={fullScreenTable}
+                            ></div>
+                            <div class="fullscreen-controls">
+                                {@render turnControls()}
+                            </div>
+                        {/if}
                     {/snippet}
                 </ScalingWrapper>
             </div>
@@ -212,6 +199,15 @@
         background: var(--ac-table);
         touch-action: manipulation;
         color: var(--ac-table-ink);
+        /* The zoom buttons are a panel of the glazed ceramic, in its ink. */
+        --zoom-controls-border: 0;
+        --zoom-controls-radius: 6px;
+        --zoom-controls-background: var(--ac-slab);
+        --zoom-controls-shadow:
+            inset 0 0 0 1px rgb(20 24 34 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.6),
+            0 2px 0 #59606e, 0 3px 6px rgb(0 0 0 / 0.4);
+        --zoom-controls-color: var(--ac-ink);
+        --zoom-controls-off-color: var(--ac-control-off);
     }
 
     .board-side {
@@ -219,18 +215,19 @@
         min-height: 40dvh;
     }
 
-    /* On a phone held sideways the board's surface keeps room at its right for the turn row, the
-       prompt and the view menu, drawn there from the overlay, compact, and scrolling if a very short
-       screen can't hold them. The board stands beside them, leaving the zoom controls room at the
-       bottom left. */
+    /* The turn row, the prompt and the view menu, beside the board on a phone held sideways:
+       compact, and scrolling if a very short screen can't hold them. */
     .beside {
-        --beside-width: min(250px, 36vw);
-        right: calc(-1 * (var(--beside-width) + 8px));
-        width: var(--beside-width);
         display: flex;
         flex-direction: column;
         gap: 6px;
+        width: min(250px, 36vw);
+        height: 100%;
         overflow-y: auto;
+    }
+
+    .beside.on-page {
+        margin: 0 8px;
     }
 
     /* At the column's foot, its list opening up over the prompt. */
@@ -285,41 +282,15 @@
         font-size: 16px;
     }
 
-    /* The wrapper sets the surface's padding inline, so this must override it. */
     @media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
         .board-side {
             min-height: 0;
             padding-top: 0;
         }
-
-        .alien-city-table :global(.scaling-surface) {
-            padding-right: calc(min(250px, 36vw) + 16px) !important;
-        }
     }
 
-    /* The wrapper draws its zoom buttons on a dark glass bar; here they are a panel of the
-       glazed ceramic, in its ink. */
-    .alien-city-table :global(div:has(> button[aria-label='Zoom in'])) {
-        border: 0;
-        border-radius: 6px;
-        background: var(--ac-slab);
-        box-shadow:
-            inset 0 0 0 1px rgb(20 24 34 / 0.25),
-            inset 0 1px 0 rgb(255 255 255 / 0.6),
-            0 2px 0 #59606e,
-            0 3px 6px rgb(0 0 0 / 0.4);
-    }
-
-    .alien-city-table :global(div:has(> button[aria-label='Zoom in']) svg.text-gray-300) {
-        color: var(--ac-ink);
-    }
-
-    .alien-city-table :global(div:has(> button[aria-label='Zoom in']) svg.text-gray-700) {
-        color: var(--ac-control-off);
-    }
-
-    .fullscreen-backdrop {
-        background: var(--alien-city-table-deep);
+    .full-screen-table {
+        background: var(--ac-table-deep);
         position: fixed;
         inset: 0;
         z-index: -2;

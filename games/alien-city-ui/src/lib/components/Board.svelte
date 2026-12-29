@@ -42,6 +42,8 @@
     import { lastTurn } from '$lib/history/lastTurn.js'
     import LookImage from './LookImage.svelte'
 
+    let { fullScreenTable }: { fullScreenTable: HTMLElement | undefined } = $props()
+
     const session = getGameSession()
     const animator = new BoardAnimator(session)
     const uid = $props.id()
@@ -300,7 +302,10 @@
         aria-label="Alien City board"
         {@attach animator.attach}
         {@attach loadLooks}
-        {@attach layTable(() => view)}
+        {@attach layTable(
+            () => view,
+            () => fullScreenTable
+        )}
     >
         {#if boardReady}
             <image
