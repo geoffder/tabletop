@@ -81,6 +81,9 @@ export const DID = {
     activated: (card?: string) => `activated ${card ?? 'a card'}`,
     played: (card: string) => `played ${card}`,
     drew: (count: number) => `drew ${count}`,
+    // Cards put down for all to see, and how many came back: "discarded The Sun, drawing 2".
+    discarded: (cards: readonly Phrase[], drawn = 0) =>
+        say`discarded ${listed(cards)}${drawn === 0 ? '' : `, drawing ${drawn}`}`,
     passed: 'passed',
     turnedOver: (card?: string) =>
         card === undefined

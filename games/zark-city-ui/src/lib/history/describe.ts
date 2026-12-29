@@ -2,6 +2,7 @@ import type { GameAction } from '@tabletop/common'
 import { sizeName } from '@tabletop/card-territory'
 import {
     bidsShownWords,
+    DID,
     listed,
     mentionSize,
     type Phrase,
@@ -83,7 +84,7 @@ export function describeStep(action: GameAction, nameOf: NameOf): Phrase | undef
         const change = drawnCount > 0 ? `, drawing ${counted(drawnCount, 'card')}` : ''
         return say`${done} with ${listed(action.cardIds.map(card))}${change}`
     }
-    if (isDiscard(action)) return `discarded ${counted(action.cardIds.length, 'card')}`
+    if (isDiscard(action)) return DID.discarded(action.cardIds.map(card))
     return undefined
 }
 

@@ -65,9 +65,9 @@
     ])
     // Whether a power takes back as many as may be from anywhere in the pile, each picked by a tap.
     const recalling = $derived(session.recallLimit > 0)
-    // The whole discard pile laid out to look through, by suit and rank: its order plays no
-    // part in the rules, as Judgement, the Tower and the Star take any card from it.
-    const discardGroups = $derived(pileGroups(recalling ? game.discard : viewed))
+    // The whole discard pile laid out to look through, by suit and rank or newest first.
+    const laidOutPile = $derived(recalling ? game.discard : viewed)
+    const discardGroups = $derived(session.discardsInOrder ? [] : pileGroups(laidOutPile))
     // The card in play may be one of them, and a tap on it there uses it, as one in the view.
     const offeredInPlay = (cardId: number) => offering && session.offeredDiscards.has(cardId)
     // Cards a power takes back off the top of the pile: shown above it from when they are offered,
@@ -920,15 +920,35 @@
             class="discard-view"
             classes={{ content: 'p-0' }}
         >
-            <div class="view-title">Discard pile · {viewed.length}</div>
-            {@render cardsBySuit()}
+            <div class="view-title">Discard pile · {viewed.length}{@render pileOrder()}</div>
+            {@render pileCards()}
         </Popover>
     {/if}
 </div>
 
-<!-- The discard pile by suit, to look through or to choose from. -->
-{#snippet cardsBySuit()}
+{#snippet pileOrder()}
+    <span class="pile-order" role="group" aria-label="Order of the discards">
+        <button
+            type="button"
+            aria-pressed={!session.discardsInOrder}
+            onclick={() => session.showDiscardsInOrder(false)}>By suit</button
+        >
+        <button
+            type="button"
+            aria-pressed={session.discardsInOrder}
+            onclick={() => session.showDiscardsInOrder(true)}>Newest first</button
+        >
+    </span>
+{/snippet}
+
+<!-- The discard pile, to look through or to choose from. -->
+{#snippet pileCards()}
     <div class="view-groups">
+        {#if session.discardsInOrder}
+            <section class="view-group" aria-label="Discarded, newest first">
+                {@render pileRows(laidOutPile.toReversed())}
+            </section>
+        {/if}
         {#each discardGroups as group (group.key)}
             <section class="view-group" aria-label="{group.label} discarded">
                 <h3 class="group-label">
@@ -937,44 +957,47 @@
                     </svg>
                     {group.label}<span class="group-count">{group.cards.length}</span>
                 </h3>
-                {#each evenRows(group.cards, perRow) as row, index (index)}
-                    <div class="view-row">
-                        {#each row as cardId (cardId)}
-                            <div
-                                class="view-card"
-                                role="presentation"
-                                onclick={(event) => tapViewCard(event, cardId)}
-                            >
-                                <HandCard
-                                    {cardId}
-                                    plain={session.plainFaces}
-                                    pipNames={session.pipNames}
-                                    indices={session.cornerNumbers}
-                                    lifted={frontCard === cardId}
-                                    choosable={recalling ||
-                                        (offering && session.offeredDiscards.has(cardId))}
-                                    chosen={recalling && session.picks.includes(cardId)}
-                                    offered={offering && session.offeredDiscards.has(cardId)}
-                                    letter={offering ? session.cardLetter(cardId, true) : undefined}
-                                    onclick={() =>
-                                        recalling
-                                            ? session.tapDiscard(cardId)
-                                            : chooseFromView(cardId)}
-                                />
-                            </div>
-                        {/each}
-                    </div>
-                {/each}
+                {@render pileRows(group.cards)}
             </section>
         {/each}
     </div>
 {/snippet}
 
+{#snippet pileRows(cardIds: readonly number[])}
+    {#each evenRows(cardIds, perRow) as row, index (index)}
+        <div class="view-row">
+            {#each row as cardId (cardId)}
+                <div
+                    class="view-card"
+                    role="presentation"
+                    onclick={(event) => tapViewCard(event, cardId)}
+                >
+                    <HandCard
+                        {cardId}
+                        plain={session.plainFaces}
+                        pipNames={session.pipNames}
+                        indices={session.cornerNumbers}
+                        lifted={frontCard === cardId}
+                        choosable={recalling || (offering && session.offeredDiscards.has(cardId))}
+                        chosen={recalling && session.picks.includes(cardId)}
+                        offered={offering && session.offeredDiscards.has(cardId)}
+                        letter={offering ? session.cardLetter(cardId, true) : undefined}
+                        onclick={() =>
+                            recalling ? session.tapDiscard(cardId) : chooseFromView(cardId)}
+                    />
+                </div>
+            {/each}
+        </div>
+    {/each}
+{/snippet}
+
 <!-- The discards to choose from, wherever in the pile they lie, any as many as may be taken. -->
 {#snippet recall()}
     <div class="take-back" role="group" aria-label="Cards to take back">
-        <div class="view-title">Discards · take up to {session.recallLimit}</div>
-        {@render cardsBySuit()}
+        <div class="view-title">
+            Discards · take up to {session.recallLimit}{@render pileOrder()}
+        </div>
+        {@render pileCards()}
         <button
             type="button"
             class="take"
@@ -1435,6 +1458,26 @@
         color: var(--ct-ink-quiet);
     }
 
+    .pile-order {
+        display: inline-flex;
+        margin-left: auto;
+        padding: 2px;
+        border-radius: 7px;
+        background: rgb(0 0 0 / 0.28);
+    }
+    .pile-order button {
+        padding: 4px 9px;
+        border-radius: 5px;
+        font-size: 12px;
+        letter-spacing: 0.02em;
+        text-transform: none;
+        color: var(--ct-ink-quiet);
+    }
+    .pile-order button[aria-pressed='true'] {
+        background: rgb(239 230 208 / 0.16);
+        color: var(--ct-ink);
+    }
+
     /* A group to each suit, side by side while they fit, a long one in rows of thirteen at
        most (ten on a phone); the groups scroll when the pile is deep. A card lifts only a
        little, to stay inside the view. */
@@ -1467,6 +1510,10 @@
             0 8px 22px rgb(0 0 0 / 0.45);
         color: var(--ct-ink);
     }
+    /* Its title and button stand over and under the cards, between the hand and the table's top. */
+    .take-back .view-groups {
+        max-height: min(calc(100dvh - 370px), 480px);
+    }
     .take-row {
         --ct-card-width: 96px;
         display: flex;
@@ -1491,6 +1538,9 @@
     @media (max-width: 639px) {
         .take-row {
             --ct-card-width: min(84px, calc((100vw - 72px) / 3));
+        }
+        .take-back .view-groups {
+            max-height: 40dvh;
         }
     }
     /* Beside the board there is little height over the piles: the button stands by the cards. */
