@@ -61,9 +61,9 @@
         [Major.Temperance]: 'Two cups.',
         [Major.Devil]: 'Orient a targeted pyramid of any colour, three times.',
         [Major.Tower]:
-            'Orient a minion, then a sword that may take the lesser card from the discards.',
+            'Orient a minion, then a sword that may take the lesser card from the discard pile.',
         [Major.Star]:
-            'Orient a minion, then a disc that may take the greater card from the discards.',
+            'Orient a minion, then a disc that may take the greater card from the discard pile.',
         [Major.Moon]: 'A rod, then a sword; the rod may enter a full space the sword then thins.',
         [Major.Sun]: 'A cup, then a disc; on one target they skip the step between.',
         [Major.Judgement]: 'Take a card per pip of your minion from the discard pile.',

@@ -101,7 +101,7 @@ test('Judgement shows every discard over their pile, and takes those picked', as
     const count = page.locator('.discard-pile .count')
     await page.locator('.fan .hit[aria-label="Judgement"]').click()
     await page.locator('[aria-label="Pyramid 10"]').dispatchEvent('click')
-    await expect(page.locator('.panel')).toContainText('take back up to 2 discards')
+    await expect(page.locator('.panel')).toContainText('take up to 2 from the discard pile')
     await expect(cards.getByRole('button', { name: 'Take 0 cards' })).toBeDisabled()
     const held = Number(await count.innerText())
 
@@ -289,6 +289,7 @@ test('the discards show by suit or newest first, as last picked', async ({ page 
     await named(['Nine of Cups', 'Page of Rods'])
     await newestFirst.click()
     await named(['Page of Rods', 'Nine of Cups'])
+    await expect(view.locator('.run-across')).toHaveText(/Newest\s*Oldest/)
     await open()
     await expect(newestFirst).toHaveAttribute('aria-pressed', 'true')
     await named(['Page of Rods', 'Nine of Cups'])

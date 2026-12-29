@@ -198,7 +198,7 @@ export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): st
         case UseKind.GrowPyramid:
             return CHOOSE.growTo(sizeWord(use.pieceId, use.minionIds.length))
         case UseKind.GrowTerritory:
-            return `Grow into ${cardName(use.cardId)}${use.fromDiscard ? ' (discards)' : ''}`
+            return `Grow into ${cardName(use.cardId)}${use.fromDiscard ? ' (discard pile)' : ''}`
         case UseKind.AttackPyramid: {
             // A minion may attack itself; said so, as it is easily tapped meaning to choose it.
             const self = use.minionIds.includes(use.pieceId)
@@ -212,7 +212,7 @@ export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): st
             if (value <= 0 || use.cardId === undefined) {
                 return CHOOSE.destroyTerritory(theTerritory(state, use))
             }
-            return `Shrink into ${cardName(use.cardId)}${use.fromDiscard ? ' (discards)' : ''}`
+            return `Shrink into ${cardName(use.cardId)}${use.fromDiscard ? ' (discard pile)' : ''}`
         }
         case UseKind.Orient:
             return CHOOSE.turnIt

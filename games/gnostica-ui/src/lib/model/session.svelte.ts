@@ -798,10 +798,10 @@ export class GnosticaGameSession extends CardTableSession<
         const fromDiscard = this.offeredDiscards.size > 0
         const cards =
             fromHand && fromDiscard
-                ? 'a card from hand or discards'
+                ? 'a hand card or a discard'
                 : fromHand
                   ? 'a card from hand'
-                  : 'a card from discards'
+                  : 'a discard'
         if (kinds.size > 1) return `use ${cards}`
         // Named once it is tapped; before, unnamed, to keep the prompt short.
         const named =
@@ -1506,15 +1506,6 @@ export class GnosticaGameSession extends CardTableSession<
         return undefined
     })
 
-    // Spaces the board must draw to mark beyond those in play: a first rod's stop in the void,
-    // and places a pyramid may be sent.
-    markedSpaces: Space[] = $derived([
-        ...(this.selectedHalf?.destination ? [this.selectedHalf.destination] : []),
-        ...[...this.destinationChoices.values()].flatMap((choice) =>
-            choice.destination ? [choice.destination] : []
-        )
-    ])
-
     pieceTargets: ReadonlySet<number> = $derived.by(() => {
         if (this.isChoosingOption) return this.orientable
         if (this.awaitingCredit) return new Set(this.creditChoices)
@@ -1553,6 +1544,21 @@ export class GnosticaGameSession extends CardTableSession<
             ...this.cardSpaces.keys()
         ])
     })
+
+    // Spaces the board must draw to mark beyond those in play, and bring into view: a first rod's
+    // stop in the void, places a pyramid may be sent, and wasteland to lay a card or a pyramid on.
+    markedSpaces: Space[] = $derived([
+        ...(this.selectedHalf?.destination ? [this.selectedHalf.destination] : []),
+        ...[...this.destinationChoices.values()].flatMap((choice) =>
+            choice.destination ? [choice.destination] : []
+        ),
+        ...[...this.spaceTargets, ...(this.selectedSpace ? [this.selectedSpace] : [])].map(
+            (key) => {
+                const [x = 0, y = 0] = key.split(',').map(Number)
+                return { x, y }
+            }
+        )
+    ])
 
     // A minion stays marked while its target is chosen: one the player chose, even alone, or one
     // of several.

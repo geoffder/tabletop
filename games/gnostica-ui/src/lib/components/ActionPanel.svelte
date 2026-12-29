@@ -15,12 +15,21 @@
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { coinFace } from '$lib/board/cardFaces.js'
     import { howPrompt, promptsFor } from '$lib/model/powerPrompts.js'
-    import { ASK, boardPrompt, CHOOSE, type Marked, orCard } from '@tabletop/card-territory-ui'
+    import {
+        ASK,
+        boardPrompt,
+        CHOOSE,
+        type Marked,
+        orCard,
+        TAKE_BACK,
+        uncapitalized
+    } from '@tabletop/card-territory-ui'
     import {
         ChoiceButtons,
         NoUndo,
         PowerCoin,
         PromptPanel,
+        PromptWords,
         SuitCoins
     } from '@tabletop/card-territory-ui'
     import GameEnd from './GameEnd.svelte'
@@ -86,9 +95,9 @@
         return undefined
     }
 
-    // A cup's several pyramids, offered after "Add a": Add a [Small red] [Small blue].
+    // A cup's several pyramids, or the one it adds where a card could be laid instead, offered after "add a": add a [Small red] [Small blue].
     const creating = $derived(
-        session.listedChoices.length > 1 &&
+        session.listedChoices.length > (session.cardPrompt ? 0 : 1) &&
             session.listedChoices.every((choice) => choice.use?.kind === UseKind.CreatePyramid)
     )
 
@@ -124,25 +133,33 @@
     {#if session.ended}
         <GameEnd />
     {:else if !session.acting}
-        <span>{session.waitingLine}</span>
+        <PromptWords text={session.waitingLine} />
     {:else if machineState === MachineState.Bidding}
-        <span>{session.bidPrompt}</span>
+        <PromptWords text={session.bidPrompt} />
     {:else if machineState === MachineState.TakingBidCards}
         {@const room = session.actingFaction?.room() ?? 0}
         <span
-            >Take {room} bid card{room === 1 ? '' : 's'} back ({session.picks.length} chosen)
+            ><PromptWords
+                text={`Take ${room} bid card${room === 1 ? '' : 's'} back (${session.picks.length} chosen)`}
+            />
             {#if session.picks.length === room}{@render button('Take them', () =>
                     session.takeBidCards()
                 )}{/if}</span
         >
     {:else if session.drawing}
         <span
-            >{machineState === MachineState.RefreshingFirst
-                ? 'The last turn repeated a position. '
-                : ''}{#if session.deckAction === 'draw'}Choose cards to discard, then {@render button(
-                    `Draw ${session.drawRoom}`,
-                    () => session.draw(session.drawRoom)
-                )}{:else}Choose cards to discard{/if}
+            ><PromptWords
+                text={`${
+                    machineState === MachineState.RefreshingFirst
+                        ? 'The last turn repeated a position. '
+                        : ''
+                }Choose cards to discard${session.deckAction === 'draw' ? ',' : ''}`}
+            />
+            {#if session.deckAction === 'draw'}<span class="piece"
+                    >then {@render button(`Draw ${session.drawRoom}`, () =>
+                        session.draw(session.drawRoom)
+                    )}</span
+                >{/if}
             {#if machineState === MachineState.ChoosingOption && session.picks.length === 0}{@render button(
                     'Pass',
                     () => session.draw(0),
@@ -155,18 +172,20 @@
                 )}{/if}</span
         >
     {:else if machineState === MachineState.MovingZodiac}
-        <span
-            >{session.actingFaction?.zodiac === undefined
+        <PromptWords
+            text={session.actingFaction?.zodiac === undefined
                 ? 'Choose your sign: place your zodiac pyramid on the Star Wheel'
-                : 'Move your zodiac pyramid one to three signs round the Star Wheel'}</span
-        >
+                : 'Move your zodiac pyramid one to three signs round the Star Wheel'}
+        />
     {:else if machineState === MachineState.ChoosingOption}
         {#if session.facingFor && session.selectedPieceCard !== undefined}
             <span
-                >Turn the pyramid, or {@render button(
-                    `Activate ${cardName(session.selectedPieceCard)}`,
-                    () => session.activateUnderSelected()
-                )}</span
+                ><PromptWords text="Turn the pyramid," />
+                <span class="piece"
+                    >or {@render button(`Activate ${cardName(session.selectedPieceCard)}`, () =>
+                        session.activateUnderSelected()
+                    )}</span
+                ></span
             >
         {:else if session.facingFor}
             <span>Which way should it point?</span>
@@ -174,9 +193,9 @@
             <span>Place a small pyramid on an empty space</span>
         {:else}
             <span
-                >Play or activate a card, turn a pyramid, or {@render button('Draw', () =>
-                    session.openDraw()
-                )}</span
+                ><PromptWords text="Play or activate a card, turn a pyramid," />
+                <span class="piece">or {@render button('Draw', () => session.openDraw())}</span
+                ></span
             >
         {/if}
     {:else if machineState === MachineState.UsingPowers && step}
@@ -191,50 +210,57 @@
             session.listedChoices.flatMap((choice) => choice.use ?? [])
         )}
         <span class="step">
-            {#if stepCard !== undefined}<strong class="name">{cardName(stepCard)}</strong
-                >{:else}<strong class="name">Star Wheel</strong>{/if}
-            {#if session.usableSuits.size > 0}
-                <SuitCoins suits={session.suitOptions} />
-            {:else}
-                <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
-                    ><PowerCoin kind={coinFace(step.step)} /></svg
-                >
-            {/if}
+            <span class="use"
+                >{#if stepCard !== undefined}<strong class="name">{cardName(stepCard)}</strong
+                    >{:else}<strong class="name">Star Wheel</strong>{/if}
+                {#if session.usableSuits.size > 0}
+                    <SuitCoins suits={session.suitOptions} />
+                {:else}
+                    <svg class="coin" viewBox="-13 -13 26 26" aria-hidden="true"
+                        ><PowerCoin kind={coinFace(step.step)} /></svg
+                    >
+                {/if}</span
+            >
             <!-- While a choice made is sent and plays out, and taps go unheard, only the
                      power's name: its prompt and choices would flash up and go again. -->
             {#if !session.choosing}
                 <!-- Nothing to ask. -->
             {:else if game.currentTurn().moonSpace}
-                thin the space the Moon filled
+                <PromptWords text="thin the space the Moon filled" />
             {:else if session.deckAction === 'turnOver'}
-                {ASK.turnOver} <NoUndo />
+                <PromptWords text={ASK.turnOver} /> <NoUndo />
             {:else if session.recallLimit > 0}
-                take back {session.recallLimit === 1
-                    ? 'a discard'
-                    : `up to ${session.recallLimit} discards`}
+                <PromptWords text={TAKE_BACK.fromPile(session.recallLimit)} />
             {:else if session.choosingSuit}
-                use it as which suit?
+                <PromptWords text="use it as which suit?" />
             {:else if session.uses.length === 0}
-                {session.tradeRepeats
-                    ? 'trading hands would repeat an earlier position'
-                    : 'nothing it can do here'}
+                <PromptWords
+                    text={session.tradeRepeats
+                        ? 'trading hands would repeat an earlier position'
+                        : ASK.nothing}
+                />
             {:else if session.selectedHalf}
-                {session.selectedHalf.label}; the next power finishes it:
-                {session.awaitingCredit
-                    ? 'which minion earns the bonus?'
-                    : session.selectedPartner === undefined && session.partnerChoices.length > 0
-                      ? ASK.which
-                      : session.facingFor
-                        ? 'which way should it point?'
-                        : session.destinationChoices.size > 0 && session.listedChoices.length === 0
-                          ? 'where does it end?'
-                          : session.cardPrompt && session.listedChoices.length === 0
-                            ? session.cardPrompt
-                            : 'how?'}
+                <PromptWords
+                    text={`${uncapitalized(session.selectedHalf.label)}; the next power finishes it: ${
+                        session.awaitingCredit
+                            ? 'which minion earns the bonus?'
+                            : session.selectedPartner === undefined &&
+                                session.partnerChoices.length > 0
+                              ? ASK.which
+                              : session.facingFor
+                                ? 'which way should it point?'
+                                : session.destinationChoices.size > 0 &&
+                                    session.listedChoices.length === 0
+                                  ? 'where does it end?'
+                                  : session.cardPrompt && session.listedChoices.length === 0
+                                    ? session.cardPrompt
+                                    : 'how?'
+                    }`}
+                />
             {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
-                {asks.minion}
+                <PromptWords text={asks.minion} />
             {:else if session.pickedPrompt}
-                {session.pickedPrompt}
+                <PromptWords text={session.pickedPrompt} />
             {:else if session.selectedTarget === undefined && session.cardPrompt}
                 <!-- The territory the cards act on, also marked for what else it offers, goes
                          unsaid: the card's half names it. -->
@@ -242,32 +268,37 @@
                 {@const others = [...session.spaceTargets].filter(
                     (key) => !session.cardSpaces.has(key)
                 )}
-                {pyramids || others.length > 0
-                    ? orCard(
-                          asks.targetOrCard ?? boardPrompt(asks, marked(others)),
-                          session.cardPrompt
-                      )
-                    : session.cardPrompt}
+                <PromptWords
+                    text={pyramids || others.length > 0
+                        ? orCard(
+                              asks.targetOrCard ?? boardPrompt(asks, marked(others)),
+                              session.cardPrompt
+                          )
+                        : session.cardPrompt}
+                />
             {:else if session.selectedTarget === undefined}
-                {boardPrompt(asks, marked([...session.spaceTargets]))}
+                <PromptWords text={boardPrompt(asks, marked([...session.spaceTargets]))} />
             {:else if session.awaitingCredit}
                 <!-- Asked only where the Star Wheel's bonus would follow the minion credited. -->
-                which minion earns the bonus?
+                <PromptWords text="which minion earns the bonus?" />
             {:else if session.facingFor}
-                {session.untoldChoice ? `${session.untoldChoice};` : ''}
-                {ASK.facing}
+                <PromptWords
+                    text={session.untoldChoice
+                        ? `${uncapitalized(session.untoldChoice)}; ${ASK.facing}`
+                        : ASK.facing}
+                />
             {:else if session.destinationChoices.size > 0 && session.listedChoices.length === 0}
-                {asks.where}
+                <PromptWords text={asks.where} />
             {:else if session.cardPrompt && session.listedOnCardSpace}
-                {session.cardPrompt}, or
+                <PromptWords text={`${session.cardPrompt}, or`} />
             {:else if session.cardPrompt}
-                {creating
-                    ? `${session.cardPrompt}, or`
-                    : session.listedChoices.length > 0
-                      ? `${how} Or ${session.cardPrompt}`
-                      : session.cardPrompt}
+                <PromptWords
+                    text={session.listedChoices.length > 0
+                        ? `${session.cardPrompt}, or`
+                        : session.cardPrompt}
+                />
             {:else if session.listedChoices.length !== 1 && !creating}
-                {how}
+                <PromptWords text={how} />
             {/if}
         </span>
         <!-- The choices and the buttons to pass on share a line, after the prompt and beside it
@@ -291,7 +322,7 @@
                                       final: choice.use !== undefined && revealsCards(choice.use)
                                   }
                         })}
-                        lead={creating ? 'Add a' : undefined}
+                        lead={creating ? 'add a' : undefined}
                         onchoose={(key) => session.chooseChoice(key)}
                     />
                     {#if session.deckAction === 'lay'}

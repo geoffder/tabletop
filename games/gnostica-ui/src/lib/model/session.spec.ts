@@ -615,6 +615,21 @@ describe('cards from the hand a use takes', () => {
         expect(session.turnState.board.territoryAt({ x: 1, y: 0 })?.cardId).toBe(knight)
     })
 
+    it('has the board show the wasteland a cup may lay a card on', async () => {
+        const cup = minorCard(Suit.Cups, 2)
+        const session = await sessionFor(
+            arranged(
+                [at(0, 0, 0, Facing.East)],
+                [cup, page],
+                [{ x: 0, y: 0, cardId: minorCard(Suit.Cups, 4) }]
+            )
+        )
+        await staged(session, cup)
+        session.tapPiece(0)
+        flushSync()
+        expect(session.markedSpaces).toContainEqual({ x: 1, y: 0 })
+    })
+
     it('letters the territories the cards go to, and each card as its territory', async () => {
         const session = await autoPicking(
             arranged(
