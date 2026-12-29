@@ -201,6 +201,72 @@ test('cards discarded for a draw show to everyone before they are shuffled away'
     }
 })
 
+test('a discard is drawn large under a mouse, tapped, or held where a tap would choose it', async ({
+    browser
+}) => {
+    const file = (name: string) => new URL(`../src/scenarios/${name}.json`, import.meta.url)
+    const open = async (name: string, touch: boolean) => {
+        const context = await browser.newContext({
+            hasTouch: touch,
+            viewport: touch ? { width: 390, height: 664 } : { width: 1280, height: 860 },
+            reducedMotion: 'reduce'
+        })
+        const page = await context.newPage()
+        await page.goto('/', { waitUntil: 'networkidle' })
+        await page.getByLabel('Scenario file').setInputFiles({
+            name: 'position.json',
+            mimeType: 'application/json',
+            buffer: readFileSync(file(name))
+        })
+        return page
+    }
+    const pile = { name: /^Look through the discard pile/ }
+
+    const desk = await open('middle-game', false)
+    await desk.getByRole('button', pile).click()
+    await desk
+        .locator('.discard-view .view-card')
+        .first()
+        .hover({ position: { x: 8, y: 40 } })
+    await expect(desk.locator('.close-look')).toBeVisible()
+    await desk.mouse.move(5, 5)
+    await expect(desk.locator('.close-look')).toHaveCount(0)
+    await expect(desk.locator('.discard-view')).toBeVisible()
+    await desk.context().close()
+
+    const phone = await open('middle-game', true)
+    await phone.getByRole('button', pile).tap()
+    await phone
+        .locator('.discard-view .view-card')
+        .first()
+        .tap({ position: { x: 8, y: 40 } })
+    await expect(phone.locator('.close-look')).toBeVisible()
+    await phone.locator('.close-look').tap()
+    await expect(phone.locator('.close-look')).toHaveCount(0)
+    await expect(phone.locator('.discard-view')).toBeVisible()
+    await phone.context().close()
+
+    const choosing = await open('more-major-arcana', true)
+    await choosing.locator('.fan .hit[aria-label="Judgement"]').dispatchEvent('click')
+    await choosing.locator('[aria-label="Pyramid 10"]').dispatchEvent('click')
+    const panel = choosing.getByRole('group', { name: 'Cards to take back' })
+    const card = panel.locator('.view-card').first()
+    const spot = await card.boundingBox()
+    if (!spot) throw Error('A card to hold')
+    const at = [{ x: spot.x + 8, y: spot.y + spot.height / 2 }]
+    const touches = await choosing.context().newCDPSession(choosing)
+    await touches.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at })
+    await expect(choosing.locator('.close-look')).toBeVisible()
+    await touches.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(choosing.locator('.close-look')).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Take 0 cards' })).toBeVisible()
+    await choosing.locator('.close-look').tap()
+    await card.tap({ position: { x: 8, y: 20 } })
+    await expect(choosing.locator('.close-look')).toHaveCount(0)
+    await expect(panel.getByRole('button', { name: 'Take 1 card' })).toBeVisible()
+    await choosing.context().close()
+})
+
 test('the discards show by suit or newest first, as last picked', async ({ page }) => {
     const file = new URL('../src/scenarios/middle-game.json', import.meta.url)
     const view = page.locator('.discard-view')
