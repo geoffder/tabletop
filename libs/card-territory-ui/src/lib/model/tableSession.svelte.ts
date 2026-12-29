@@ -20,6 +20,7 @@ import {
 import {
     carriesPlay,
     type Facing,
+    FACINGS,
     isRoyalty,
     type MinionValues,
     type PyramidSize,
@@ -226,6 +227,8 @@ export abstract class CardTableSession<
         return undefined
     }
     discardChosen() {}
+    // The ways the title's pyramids may face.
+    readonly facings: readonly Facing[] = FACINGS
     // How far over the top row of cards a title's flavours reach, in the board's units, for the board
     // to keep in view where it can be no smaller for it.
     readonly headroom: number = 0
@@ -738,6 +741,11 @@ export abstract class CardTableSession<
     }
     protected carriedCards(action: GameAction): readonly number[] | undefined {
         return carriesPlay(action) ? [action.play] : undefined
+    }
+    // The cards an action takes out of its player's hand for all to see, which the hand's motion
+    // needs where a shuffle hides them again at once.
+    spentCards(action: GameAction): readonly number[] {
+        return this.carriedCards(action) ?? []
     }
     // The action types that may carry the play of the card staged (@tabletop/card-territory's
     // carriedPlayFields): what may be done first with a card played from the hand.

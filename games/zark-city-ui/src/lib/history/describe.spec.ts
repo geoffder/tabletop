@@ -20,6 +20,7 @@ const MOVES: [string, GameAction][] = [
         taken(ActionType.PlaceStarter, { metadata: { cardId: 3, pieceId: 0 } })
     ],
     ['drew a card', taken(ActionType.DrawCard)],
+    ['passed', taken(ActionType.DrawMore, { metadata: { drawnCount: 0 } })],
     ['drew 3 cards', taken(ActionType.DrawMore, { metadata: { drawnCount: 3 } })],
     [
         'grew to a medium on Four of Stars',

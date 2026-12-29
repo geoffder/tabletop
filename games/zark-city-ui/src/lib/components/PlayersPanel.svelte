@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { HAND_LIMIT } from '@tabletop/zark-city'
+    import { cardName, HAND_LIMIT } from '@tabletop/zark-city'
     import { PlayersPanel, pyramidPlayerColorPalette } from '@tabletop/card-territory-ui'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import CardBadge from './CardBadge.svelte'
@@ -26,7 +26,11 @@
         {@const starter = state.faction(factionId).starter}
         {#if starter !== undefined}
             <div class="starter">
-                <CardBadge cardId={starter} dark={session.darkFaces} label="Starting card" />
+                <CardBadge
+                    cardId={starter}
+                    dark={session.darkFaces}
+                    label={`Starting card: ${cardName(starter)}`}
+                />
             </div>
         {/if}
     {/snippet}

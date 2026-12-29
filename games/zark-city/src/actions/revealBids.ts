@@ -48,12 +48,11 @@ export class HydratedRevealBids extends HydratableAction<typeof RevealBids> impl
     apply(state: HydratedZarkCityGameState) {
         const { bids } = openBids(state.seats.map((factionId) => state.faction(factionId)))
         for (const { factionId, cardId } of bids) state.faction(factionId).starter = cardId
-        const numberOf = (bid: RevealedBid) => rankOf(bid.cardId) ?? 0
+        const numberOf = (bid: RevealedBid) => rankOf(bid.cardId)
         const seats = bids.toSorted((a, b) => numberOf(b) - numberOf(a)).map((bid) => bid.factionId)
         state.reseat(seats)
-        const [first, ...others] = seats
+        const [first] = seats
         assertExists(first, 'A colour goes first')
-        state.toPlace = others
         const pieceId = state.layStarter(first, { x: 0, y: 0 })
         this.metadata = { bids, seats, pieceId }
     }

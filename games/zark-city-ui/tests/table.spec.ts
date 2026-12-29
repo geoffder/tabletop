@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
 
 test.use({ reducedMotion: 'reduce' })
@@ -79,6 +80,42 @@ test('a power block an opponent is a card short of is marked, if asked for', asy
     await expect(frame).not.toHaveCount(0)
 })
 
+test('only what can be drawn is offered, and a pass once there is nothing', async ({ page }) => {
+    await openScenario(page, 'Last card')
+    const panel = page.locator('.panel')
+    const draw = panel.getByRole('button', { name: 'Draw 1' })
+    await draw.click()
+    await expect(page.locator('.lifted-back')).toHaveCount(1)
+    await draw.click()
+    // Bob's turn has no card to start with, and his pass shows nothing, so he may take it back.
+    const pass = panel.getByRole('button', { name: 'Pass' })
+    await pass.click()
+    await expect(panel).toContainText('Pass')
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(pass).toBeVisible()
+})
+
+test('a number card is offered only where it can be built', async ({ page }) => {
+    await openScenario(page, 'Hemmed in')
+    const card = (name: string) => page.locator(`.fan button.hit[aria-label="${name}"]`)
+    await expect(card('King of Hearts')).toHaveCount(1)
+    await card('Nine of Hearts').dispatchEvent('click')
+    await expect(page.locator('.panel')).not.toContainText('Build')
+    await card('King of Hearts').dispatchEvent('click')
+    await expect(page.locator('.panel')).toContainText('Attack')
+})
+
+test('only the pyramids standing upright are fetched', async ({ page }) => {
+    const fetched: string[] = []
+    page.on('request', (request) => {
+        const look = /\/(?:flat|tilted)-[^/?]+\.webp/.exec(request.url())
+        if (look && request.resourceType() === 'image') fetched.push(look[0])
+    })
+    await openScenario(page, 'Near a win')
+    await expect.poll(() => new Set(fetched).size).toBe(12)
+    expect(fetched.filter((name) => !name.includes('-up'))).toEqual([])
+})
+
 test('the cards turn dark and light from the view menu, and stay as left', async ({ page }) => {
     await openScenario(page, 'Court cards')
     const menu = page.getByRole('button', { name: 'View options' })
@@ -154,6 +191,93 @@ test.describe('with motion', () => {
         for (const [index, x] of start.entries()) expect(Math.abs(x - hung[index])).toBeLessThan(6)
         await expect(left).toHaveText('51')
         await expect(page.locator('.flyer')).toHaveCount(0)
+    })
+
+    test('the discards are shuffled into a new deck, and the rest of the draw dealt from it', async ({
+        page
+    }) => {
+        await openScenario(page, 'Reshuffle')
+        const draw = page.locator('.panel').getByRole('button', { name: 'Draw 3' })
+        const counts = page.locator('.piles .count')
+        const pack = page.locator('.flyer.packed')
+        await expect(counts).toHaveText(['1', '56'])
+        await draw.click()
+        // The deck has only one to lift.
+        await expect(page.locator('.lifted-back')).toHaveCount(1)
+        await draw.click()
+        await expect(pack).toHaveCount(10)
+        await expect(counts).toHaveText(['0', '0'])
+        await expect(page.locator('.under.bare')).toBeVisible()
+        await expect(counts).toHaveText(['54', '0'])
+        await expect(pack).toHaveCount(0)
+        await expect(page.locator('.under.bare')).toHaveCount(0)
+        await expect(page.locator('.panel')).toContainText('Draw a card to begin your turn')
+    })
+
+    test('History takes a reshuffle back at once, and plays it again if asked', async ({
+        page
+    }) => {
+        await openScenario(page, 'Reshuffle')
+        const draw = page.locator('.panel').getByRole('button', { name: 'Draw 3' })
+        await draw.click()
+        await draw.click()
+        const counts = page.locator('.piles .count')
+        await expect(counts).toHaveText(['54', '0'])
+        const back = page.getByRole('button', { name: 'step backwards' })
+        await back.click()
+        await expect(counts).toHaveText(['1', '56'])
+        await expect(page.locator('.flyer')).toHaveCount(0)
+        await page.getByRole('button', { name: 'step forwards' }).click({ modifiers: ['Shift'] })
+        await expect(page.locator('.flyer.packed')).toHaveCount(10)
+        await expect(counts).toHaveText(['54', '0'])
+        await expect(page.locator('.flyer')).toHaveCount(0)
+        await back.click()
+        await expect(counts).toHaveText(['1', '56'])
+        await expect(page.locator('.flyer')).toHaveCount(0)
+        await expect(page.locator('.discard-pile .top').last()).toBeVisible()
+    })
+
+    test('a spectator sees the card spent land on the discards before they are shuffled', async ({
+        page
+    }) => {
+        await openScenario(page, 'Attack every size')
+        await expect(page.locator('.panel')).toContainText('Play a card')
+        const file = new URL('../src/scenarios/attack-every-size.json', import.meta.url)
+        const position = JSON.parse(readFileSync(file, 'utf8'))
+        const { deck, discard } = position.state
+        discard.push(...deck.items.splice(0))
+        deck.remaining = 0
+        await page.getByLabel('Scenario file').setInputFiles({
+            name: 'position.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(position))
+        })
+        const counts = page.locator('.piles .count')
+        const flyers = page.locator('.flyer')
+        await expect(counts).toHaveText(['0', String(discard.length)])
+        // Worth three, against a small pyramid: two cards come back.
+        await page.locator('.fan button.hit[aria-label="King of Stars"]').dispatchEvent('click')
+        await page.locator('[aria-label="Pyramid 9"]').dispatchEvent('click')
+        await page.getByRole('button', { name: 'Demolish' }).click()
+        const after = [String(discard.length - 1), '0']
+        await expect(counts).toHaveText(after)
+        await expect(flyers).toHaveCount(0)
+
+        await page.locator('#harness-options').click()
+        await page.locator('label', { hasText: 'Protected mode' }).first().click()
+        await page.getByLabel('Protected view').selectOption('spectator')
+        // Backs, which cannot be tapped.
+        await expect(page.locator('.fan .slot')).not.toHaveCount(0)
+        await expect(page.locator('.fan button.hit')).toHaveCount(0)
+        await page.getByRole('button', { name: 'step backwards' }).click()
+        await expect(counts).toHaveText(['0', String(discard.length)])
+        await expect(flyers).toHaveCount(0)
+        await page.getByRole('button', { name: 'step forwards' }).click({ modifiers: ['Shift'] })
+        // The one card seen by its face, out of a hand of backs.
+        await expect(page.locator('.flyer:not(.packed) > svg')).toHaveCount(1)
+        await expect(page.locator('.flyer.packed')).toHaveCount(10)
+        await expect(counts).toHaveText(after)
+        await expect(flyers).toHaveCount(0)
     })
 
     test('Undo pressed as a move plays ends it there and takes it back, and it alone', async ({

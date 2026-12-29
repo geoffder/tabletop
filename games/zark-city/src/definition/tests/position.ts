@@ -10,6 +10,7 @@ export type PositionSetup = {
     pyramids?: Pyramid[]
     hands?: number[][]
     deck?: number[]
+    discard?: number[]
     turn?: number
     // Whether the turn's first card is still to be drawn.
     drawn?: boolean
@@ -35,14 +36,12 @@ export function position(setup: PositionSetup = {}): {
         faction.hasBid = undefined
         faction.starter = undefined
     })
-    state.discard = []
+    state.discard = [...(setup.discard ?? [])]
     const deck = setup.deck ?? ALL_CARDS.filter((cardId) => !used.has(cardId))
     state.deck = { items: [...deck], remaining: deck.length }
-    state.toPlace = []
     const factionId = setup.turn ?? 0
     const playerId = state.factions[factionId]?.playerId ?? ''
     const drawn = setup.drawn ?? true
-    state.turn = { factionId, drawn }
     state.turnManager.series = [{ type: 'turn', playerId, start: 0 }]
     state.machineState = drawn ? MachineState.ChoosingOption : MachineState.Drawing
     state.activePlayerIds = [playerId]

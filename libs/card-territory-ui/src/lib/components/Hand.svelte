@@ -24,6 +24,7 @@
     import { backLook, tarotBackground } from '../board/cardBacks.js'
     import { heldCards, isHiddenCard } from '../model/hiddenHand.js'
     import BackPicture from './BackPicture.svelte'
+    import PileCount from './PileCount.svelte'
 
     // The hand's tray, parting it from the board cut off behind it; beside the board it takes more
     // room than the hand, and is laid out round it.
@@ -544,12 +545,21 @@
     // furthest and over the rest, `from` places from the fan's middle. They rise from the pile and
     // go back to it.
     const LIFT_FAN = { apart: 16, turn: 9, lean: -4 }
+    // No more than the deck holds: the rest of a draw comes once the discards are shuffled.
+    const liftCount = $derived(Math.min(session.liftedCards, game.deck.remaining))
     const liftFan = $derived(
-        Array.from(
-            { length: session.liftedCards },
-            (_, index) => (session.liftedCards - 1) / 2 - index
-        )
+        Array.from({ length: liftCount }, (_, index) => (liftCount - 1) / 2 - index)
     )
+    // While the discards are shuffled into a new deck, the piles show how far that has come.
+    const piles = $derived(
+        session.handMotion.piles ?? {
+            deck: game.deck.remaining,
+            discard: discard.length,
+            whole: true
+        }
+    )
+    // Whether the deck's place lies empty, its last cards drawn, lifted off it or being shuffled.
+    const bare = $derived(!piles.whole || piles.deck <= (instant ? 0 : liftCount))
     const liftTurn = (from: number) => LIFT_FAN.lean + from * LIFT_FAN.turn
     const liftPose = (from: number, up: number) =>
         `translate(${from * LIFT_FAN.apart * up}%, ` +
@@ -834,11 +844,14 @@
         {/if}
         <div class="piles">
             <div class="pile">
+                <div class="empty-pile under" class:bare></div>
                 <!-- Every draw is a tap here: a draw shows hidden cards and cannot be undone. -->
                 <button
                     type="button"
                     class="back"
                     class:live={deckLabel !== undefined}
+                    class:gone={bare}
+                    class:chosen={session.liftedCards > 0 && liftCount === 0}
                     style:background={backs === 'tarot' ? tarotBackground() : undefined}
                     aria-disabled={deckLabel === undefined}
                     aria-label={deckLabel ?? `Deck, ${game.deck.remaining} cards`}
@@ -846,7 +859,7 @@
                     {@attach session.cardFlights.drawPile}
                     >{#if backs !== 'tarot'}<BackPicture
                             look={backs}
-                        />{/if}{#if deckLabel !== undefined}<CardRing
+                        />{/if}{#if deckLabel !== undefined && !session.handMotion.piles}<CardRing
                             cover={BACK_COVER}
                         />{/if}</button
                 >
@@ -865,7 +878,7 @@
                         <CardRing cover={BACK_COVER} />
                     </div>
                 {/each}
-                <span class="count" aria-hidden="true">{game.deck.remaining}</span>
+                <span class="count"><PileCount count={piles.deck} /></span>
             </div>
             <div class="pile discard-pile" class:offering={pileOffers}>
                 <div class="empty-pile" {@attach session.cardFlights.discardPile}></div>
@@ -890,7 +903,7 @@
                     aria-label={pileLabel}
                     >{#if pileOffers}<CardRing />{/if}</button
                 >
-                <span class="count">{discard.length}</span>
+                <span class="count"><PileCount count={piles.discard} /></span>
             </div>
             {#if takeOpen && recalling}{@render recall()}{:else if takeOpen}{@render takeBack()}{/if}
         </div>
@@ -1270,22 +1283,6 @@
         /* Over the pile's tap area and its outline. */
         z-index: 8;
         pointer-events: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-sizing: border-box;
-        min-width: 20px;
-        height: 20px;
-        /* Digits sit above the middle of their line, over room left for descenders. */
-        padding: 1px 5px 0;
-        border-radius: 10px;
-        background: var(--ct-panel);
-        box-shadow: inset 0 0 0 1px var(--ct-panel-edge);
-        font-size: 12px;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
-        line-height: 1;
-        color: var(--ct-ink);
     }
 
     /* Over the cards drawn too, as they hang waiting to fly (CardFlights, z-index 60). */
@@ -1354,6 +1351,33 @@
 
     .empty-pile {
         border: 1.5px dashed rgb(214 181 104 / 0.55);
+    }
+
+    /* The deck's place, seen while no card lies there. */
+    .under {
+        position: absolute;
+        top: 0;
+        left: 0;
+        visibility: hidden;
+    }
+
+    .under.bare {
+        visibility: visible;
+    }
+
+    /* Its cards are out; a tap on it still draws. */
+    .back.gone {
+        background: none !important;
+        box-shadow: none;
+    }
+
+    /* None to lift for the draw chosen. */
+    .back.chosen {
+        --ring-color: var(--ct-target);
+    }
+
+    .back.gone > :global(.back-picture) {
+        visibility: hidden;
     }
 
     .discard-pile {

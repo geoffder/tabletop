@@ -46,15 +46,15 @@
   "activePlayerIds": [
    "player-1"
   ],
-  "createdAt": "2026-12-28T19:56:00.177Z",
+  "createdAt": "2026-12-29T02:14:16.330Z",
   "storage": "remote",
   "category": "standard",
-  "startedAt": "2026-12-28T19:56:00.177Z",
+  "startedAt": "2026-12-29T02:14:16.330Z",
   "protectedInformation": true
  },
  "state": {
   "systemVersion": 3,
-  "id": "dIERdzluuWHXJIXcuREM6",
+  "id": "AL-AH6YMPYRvGr2ORXQMJ",
   "gameId": "scenario-five-players",
   "seed": 1078774217,
   "prng": {
@@ -366,12 +366,7 @@
    ],
    "remaining": 32
   },
-  "discard": [],
-  "toPlace": [],
-  "turn": {
-   "factionId": 0,
-   "drawn": true
-  }
+  "discard": []
  },
  "actions": []
 }

@@ -5,7 +5,7 @@ import { ActionType } from '../definition/actions.js'
 import type { HydratedZarkCityGameState } from '../model/gameState.js'
 import { FactionId } from '../model/board.js'
 import { Visibility } from '@tabletop/common'
-import { holdsAll, neighbours, PyramidSize, spaceOf } from '@tabletop/card-territory'
+import { holdsAll, PyramidSize } from '@tabletop/card-territory'
 import { PieceId, Pyramid, STOCK } from '../model/board.js'
 import { attackPoints, CardId } from '../model/cards.js'
 import { isTurnFaction } from './acting.js'
@@ -82,13 +82,7 @@ export class HydratedAttack extends HydratableAction<typeof Attack> implements A
         const victim = state.board.pyramid(this.pieceId)
         if (victim === undefined) return 'That pyramid is not on the board'
         if (STOCK.factionOf(victim.id) === this.factionId) return "Attack another colour's pyramid"
-        const near = [spaceOf(victim), ...neighbours(victim)]
-        if (
-            !near.some(
-                (space) =>
-                    state.board.territoryAt(space) && state.board.occupies(this.factionId, space)
-            )
-        ) {
+        if (!state.board.reaches(this.factionId, victim)) {
             return 'Attack beside or on a card you occupy'
         }
         if (new Set(this.cardIds).size !== this.cardIds.length) return 'Spend each card once'

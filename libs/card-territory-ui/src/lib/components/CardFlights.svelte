@@ -5,6 +5,7 @@
     import { coinEdge, coinSlots, coinSpots } from '../board/coins.js'
     import BackPicture from './BackPicture.svelte'
     import CardDrawing from './CardDrawing.svelte'
+    import PileCount from './PileCount.svelte'
 
     // Cards on their way between the hand, the piles and the board, over everything on the table:
     // each drawn at the shape it has come to (animators/cardFlights), from a tarot card's to a
@@ -12,6 +13,17 @@
     const session = getTableSession()
     const flights = session.cardFlights
     const backs = $derived(backLook(session.faces))
+    // The piles' counts over the cards being shuffled, which cover their own.
+    const counts = $derived.by(() => {
+        const piles = session.handMotion.piles
+        if (!piles) return []
+        const [deck, discard] = [flights.drawPileSpot()?.(), flights.discardPileSpot()?.()]
+        // Nothing counts an empty place while its cards are in the air.
+        return [
+            ...(deck ? [{ key: 'deck', spot: deck, count: piles.deck }] : []),
+            ...(discard ? [{ key: 'discard', spot: discard, count: piles.discard }] : [])
+        ].filter(({ count }) => piles.whole || count > 0)
+    })
 </script>
 
 <div class="flights" aria-hidden="true">
@@ -22,11 +34,12 @@
         <div class="clip">
             <div
                 class="flyer"
+                class:packed={flight.packed}
                 style:width="{FLYER_WIDTH}px"
                 style:--over={flights.flying.length - index}
                 {@attach flights.flyer(flight.key)}
             >
-                {#if !flight.faceDown}<svg
+                {#if !flight.faceDown && !flight.unfaced}<svg
                         viewBox="{-width / 2} {-height / 2} {width} {height}"
                         style:border-radius="6% / {(6 * width) / height}%"
                     >
@@ -58,9 +71,25 @@
             </div>
         </div>
     {/each}
+    {#each counts as { key, spot, count } (key)}
+        <span
+            class="pile-count"
+            style:left="{spot.x + spot.width * (72 / 140)}px"
+            style:top="{spot.y - spot.height / 2 - spot.width * (2 / 140)}px"
+        >
+            <PileCount {count} />
+        </span>
+    {/each}
 </div>
 
 <style>
+    /* Where the piles' own counts stand (Hand). */
+    .pile-count {
+        position: absolute;
+        z-index: 200;
+        transform: translate(calc(6px - 100%), -6px);
+    }
+
     .flights {
         position: fixed;
         inset: 0;
@@ -91,6 +120,11 @@
         height: 100%;
         overflow: visible;
         box-shadow: 0 10px 18px -4px rgb(0 0 0 / 0.55);
+    }
+
+    /* Many lie on each other, whose shadows would add up. */
+    .flyer.packed > svg {
+        box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
     }
 
     /* Its box as the lifted card's, whose place it takes. */

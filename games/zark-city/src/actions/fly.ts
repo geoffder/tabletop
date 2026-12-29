@@ -4,7 +4,7 @@ import { GameAction, HydratableAction } from '@tabletop/common'
 import { ActionType } from '../definition/actions.js'
 import type { HydratedZarkCityGameState } from '../model/gameState.js'
 import { FactionId } from '../model/board.js'
-import { isConnected, isSpace, sameSpace, Space } from '@tabletop/card-territory'
+import { Space } from '@tabletop/card-territory'
 import { CardId, isAce } from '../model/cards.js'
 import { isTurnFaction } from './acting.js'
 
@@ -53,15 +53,9 @@ export class HydratedFly extends HydratableAction<typeof Fly> implements Fly {
         if (!isTurnFaction(state, this.playerId, this.factionId)) return false
         const faction = state.faction(this.factionId)
         if (!isAce(this.aceId) || !faction.holds(this.aceId)) return false
-        if (!isSpace(this.to) || sameSpace(this.from, this.to)) return false
         if (!state.board.territoryAt(this.from) || !state.board.occupies(this.factionId, this.from))
             return false
-        if (state.board.territoryAt(this.to) || !state.board.hasTerritoryNextTo(this.to, this.from))
-            return false
-        const after = state.board.territories.map((territory) =>
-            sameSpace(territory, this.from) ? this.to : territory
-        )
-        return isConnected(after, true)
+        return state.board.canFly(this.from, this.to)
     }
 
     apply(state: HydratedZarkCityGameState) {

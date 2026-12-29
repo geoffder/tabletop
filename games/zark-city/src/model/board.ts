@@ -3,10 +3,14 @@ import { Compile } from 'typebox/compile'
 import {
     Coordinate,
     HydratedPyramidBoard,
+    isConnected,
+    isSpace,
     neighbours,
     PlacedPyramidSchema,
     PyramidStock,
-    type Space
+    sameSpace,
+    type Space,
+    spaceOf
 } from '@tabletop/card-territory'
 import { CardId, rankOf, suitOf } from './cards.js'
 
@@ -29,7 +33,7 @@ export const Board = Type.Object({
 
 const BoardValidator = Compile(Board)
 
-// The three straight and four bent ways three cards can join, each from its first card.
+// The two straight and four bent ways three cards can join, each from its first card.
 const TRIPLES: readonly (readonly Space[])[] = [
     [
         { x: 0, y: 0 },
@@ -93,6 +97,21 @@ export class HydratedZarkCityBoard extends HydratedPyramidBoard<typeof Board, Te
         return this.wastelands().filter((space) =>
             neighbours(space).some((neighbour) => this.occupies(factionId, neighbour))
         )
+    }
+
+    // Whether a colour may attack a pyramid: it stands on a card the colour occupies, or beside one.
+    reaches(factionId: number, pyramid: Space): boolean {
+        return [spaceOf(pyramid), ...neighbours(pyramid)].some(
+            (space) => this.territoryAt(space) && this.occupies(factionId, space)
+        )
+    }
+
+    // Whether the card at `from` may fly to an empty space: beside another card, and leaving none
+    // cut off, though a corner is enough to join them.
+    canFly(from: Space, to: Space): boolean {
+        if (!isSpace(to) || this.territoryAt(to) || !this.hasTerritoryNextTo(to, from)) return false
+        const after = this.territories.map((each) => (sameSpace(each, from) ? to : each))
+        return isConnected(after, true)
     }
 
     // Every group of three joined cards that make a power set, whoever stands on them.

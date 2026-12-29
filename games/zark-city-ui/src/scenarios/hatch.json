@@ -28,15 +28,15 @@
   "activePlayerIds": [
    "player-1"
   ],
-  "createdAt": "2026-12-28T19:56:00.174Z",
+  "createdAt": "2026-12-29T02:14:16.326Z",
   "storage": "remote",
   "category": "standard",
-  "startedAt": "2026-12-28T19:56:00.174Z",
+  "startedAt": "2026-12-29T02:14:16.326Z",
   "protectedInformation": true
  },
  "state": {
   "systemVersion": 3,
-  "id": "xmnZhglqRlTd3hB4lo-N8",
+  "id": "LbOlsT9JD0MnlaKmda8Mm",
   "gameId": "scenario-hatch",
   "seed": 1078774217,
   "prng": {
@@ -200,12 +200,7 @@
    ],
    "remaining": 57
   },
-  "discard": [],
-  "toPlace": [],
-  "turn": {
-   "factionId": 0,
-   "drawn": true
-  }
+  "discard": []
  },
  "actions": []
 }

@@ -50,7 +50,7 @@ export class HydratedPlaceStarter
     }
 
     isValid(state: HydratedZarkCityGameState): boolean {
-        if (state.toPlace[0] !== this.factionId) return false
+        if (state.nextToPlace !== this.factionId) return false
         if (state.faction(this.factionId).playerId !== this.playerId) return false
         const space = { x: this.x, y: this.y }
         return isSpace(space) && state.board.isOpening(space)
@@ -62,7 +62,6 @@ export class HydratedPlaceStarter
         const cardId = faction.starter
         assertExists(cardId, 'The colour has a starting card')
         const pieceId = state.layStarter(this.factionId, { x: this.x, y: this.y })
-        state.toPlace.shift()
         this.metadata = { cardId, pieceId }
     }
 }

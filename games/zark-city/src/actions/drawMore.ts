@@ -9,7 +9,8 @@ import { isTurnFaction } from './acting.js'
 
 export const DRAW_MORE = 3
 
-// The turn's option to draw three more cards, or as many as are left.
+// The turn's option to draw three more cards, or as many as are left; with none, it passes. A draw
+// must say it reveals cards; a pass reveals none, so Undo can take it back.
 export type DrawMore = Type.Static<typeof DrawMore>
 export const DrawMore = Type.Evaluate(
     Type.Intersect([
@@ -18,7 +19,6 @@ export const DrawMore = Type.Evaluate(
             type: Type.Literal(ActionType.DrawMore),
             playerId: Type.String(),
             factionId: FactionId,
-            revealsInfo: Type.Literal(true),
             metadata: Type.Optional(DrawnMetadata)
         })
     ])
@@ -34,7 +34,6 @@ export class HydratedDrawMore extends HydratableAction<typeof DrawMore> implemen
     declare type: ActionType.DrawMore
     declare playerId: string
     declare factionId: number
-    declare revealsInfo: true
     declare metadata?: DrawnMetadata
 
     constructor(data: DrawMore) {
@@ -42,7 +41,8 @@ export class HydratedDrawMore extends HydratableAction<typeof DrawMore> implemen
     }
 
     isValid(state: HydratedZarkCityGameState): boolean {
-        return isTurnFaction(state, this.playerId, this.factionId)
+        if (!isTurnFaction(state, this.playerId, this.factionId)) return false
+        return this.revealsInfo === true || state.drawableCount() === 0
     }
 
     apply(state: HydratedZarkCityGameState) {

@@ -320,6 +320,10 @@
         "packageId": "antiquity"
     },
     {
+        "gameId": "roads-and-boats",
+        "packageId": "roads-and-boats"
+    },
+    {
         "gameId": "zarcana",
         "packageId": "zarcana"
     },

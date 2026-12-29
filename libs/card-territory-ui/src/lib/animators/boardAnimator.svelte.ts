@@ -24,6 +24,7 @@ import { type Outline, holdOf, leadOf, PowerEffects } from './effects/powerEffec
 import { turningCard } from './cardTurn.js'
 import { coinsStirred, type CardChange, type PieceSlide } from './coinsStirred.js'
 import { paintPyramid } from './paintPyramid.js'
+import { reshuffles } from './reshuffle.js'
 import { poseOf, put, setPose } from './svgPose.js'
 import { TEMPO } from './tempo.js'
 import { BoardFit } from '../board/boardFit.js'
@@ -99,6 +100,8 @@ type CardFlight = {
     fromHand: boolean
     // The hidden card of the hand shown that it is, which turns over as it flies.
     hidden?: number
+    // Off a deck just made of the discards, which are shuffled before the move.
+    reshuffled?: boolean
 }
 
 // Moves the board from one state to the next: the incoming state is drawn at once, and each
@@ -276,7 +279,10 @@ export class BoardAnimator {
             })
             .map((territory) => ({ territory, at: cardAt(territory) }))
         const turnedOver = quick ? new Map<number, number>() : this.turnedOver(from, to)
-        const flights = quick ? [] : this.planFlights(from, to, fromCards, toCards, turnedOver)
+        const spent = action ? this.session.spentCards(action) : []
+        const flights = quick
+            ? []
+            : this.planFlights(from, to, fromCards, toCards, turnedOver, spent)
         const fromActions = hand.shown?.actions ?? this.session.actions
         const reached = actionsReaching(from, to, fromActions, action)
         // A change that leaves a card staged (an Undo of its first use, a reconciliation of its
@@ -496,10 +502,16 @@ export class BoardAnimator {
             const landed = card && landings.get(card.cardId)
             this.dropIn(timeline, node, drop, landed ?? (quick ? 0 : move * 0.4), !quick)
         }
-        hand.play(timeline, toPile, (cardId) => {
-            const territory = fromCards.get(cardId)
-            return territory ? this.boardSpot(territory) : undefined
-        })
+        const shuffling = flights.some((flight) => flight.reshuffled) ? gsap.timeline() : undefined
+        hand.play(
+            timeline,
+            toPile,
+            (cardId) => {
+                const territory = fromCards.get(cardId)
+                return territory ? this.boardSpot(territory) : undefined
+            },
+            shuffling
+        )
         for (const [cardId, territory] of toCards) {
             const node = this.cardNodes.get(cardId)
             if (!node || flown.has(cardId) || uncovered.has(cardId)) continue
@@ -545,9 +557,10 @@ export class BoardAnimator {
             }
             this.effects.play(whole, power, this.session.view)
         }
-        this.running = whole
+        const all = shuffling?.add(whole, shuffling.duration()) ?? whole
+        this.running = all
         if (this.session.hurrying) finishOnceStarted(animationContext)
-        animationContext.actionTimeline.add(whole, 0)
+        animationContext.actionTimeline.add(all, 0)
         animationContext.afterAnimations(() => {
             this.settle()
             if (power?.after && !this.session.hurrying) this.playAfter(power.after)
@@ -789,7 +802,8 @@ export class BoardAnimator {
         to: U,
         fromCards: Map<number, Territory>,
         toCards: Map<number, Territory>,
-        turnedOver: ReadonlyMap<number, number>
+        turnedOver: ReadonlyMap<number, number>,
+        spent: readonly number[]
     ): CardFlight[] {
         const places = this.session.cardFlights
         const flights: CardFlight[] = []
@@ -812,10 +826,16 @@ export class BoardAnimator {
         for (const [cardId, territory] of toCards) {
             if (fromCards.has(cardId) || uncovered.has(cardId) || turnedOver.has(cardId)) continue
             const seen = this.session.handMotion.spotBefore(cardId)
-            const hand: SpotOf | undefined = seen ? () => seen : undefined
-            const discarded = from.discard.includes(cardId) ? places.discardPileSpot() : undefined
+            const wasDiscarded = from.discard.includes(cardId)
+            // One spent and drawn again at once comes off the deck too.
+            const offDeck = !seen || wasDiscarded || spent.includes(cardId)
+            const reshuffled = offDeck && reshuffles(from, to)
+            const hand: SpotOf | undefined = seen && !reshuffled ? () => seen : undefined
+            const discarded = wasDiscarded && !reshuffled ? places.discardPileSpot() : undefined
             const drawn =
-                to.deck.remaining < from.deck.remaining ? places.drawPileSpot() : undefined
+                reshuffled || to.deck.remaining < from.deck.remaining
+                    ? places.drawPileSpot()
+                    : undefined
             const unseen = hand || discarded || drawn ? undefined : hiddenCards.shift()
             const actor = from.turnFactionId
             const panel = actor === undefined ? undefined : places.factionSpot(actor)
@@ -829,7 +849,8 @@ export class BoardAnimator {
                 arriving: true,
                 fadeIn: start === panel,
                 fromHand: start === hand || unseen !== undefined,
-                hidden: unseen?.cardId
+                hidden: unseen?.cardId,
+                reshuffled
             })
         }
         return flights
