@@ -28,15 +28,15 @@
   "activePlayerIds": [
    "player-1"
   ],
-  "createdAt": "2026-12-24T18:35:57.406Z",
+  "createdAt": "2026-12-29T02:14:16.310Z",
   "storage": "remote",
   "category": "standard",
-  "startedAt": "2026-12-24T18:35:57.407Z",
+  "startedAt": "2026-12-29T02:14:16.311Z",
   "protectedInformation": true
  },
  "state": {
   "systemVersion": 3,
-  "id": "VwrwrE4bUsewwdlEtueLM",
+  "id": "h5Vd1cpRB7oJM2HKRUCxg",
   "gameId": "scenario-near-a-win",
   "seed": 1078774217,
   "prng": {
@@ -227,12 +227,7 @@
    ],
    "remaining": 54
   },
-  "discard": [],
-  "toPlace": [],
-  "turn": {
-   "factionId": 0,
-   "drawn": true
-  }
+  "discard": []
  },
  "actions": []
 }

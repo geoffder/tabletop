@@ -36,15 +36,15 @@
    "player-2",
    "player-3"
   ],
-  "createdAt": "2026-12-28T19:56:00.171Z",
+  "createdAt": "2026-12-29T02:14:16.323Z",
   "storage": "remote",
   "category": "standard",
-  "startedAt": "2026-12-28T19:56:00.171Z",
+  "startedAt": "2026-12-29T02:14:16.323Z",
   "protectedInformation": true
  },
  "state": {
   "systemVersion": 3,
-  "id": "lSus_easmYkkR44thyUFW",
+  "id": "UgRVo7RqXvfD_HfgUfoP2",
   "gameId": "scenario-opening-bids",
   "seed": 1078774217,
   "prng": {
@@ -194,8 +194,7 @@
    ],
    "remaining": 56
   },
-  "discard": [],
-  "toPlace": []
+  "discard": []
  },
  "actions": []
 }

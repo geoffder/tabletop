@@ -11,7 +11,6 @@
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
 
     const session = getGameSession()
-    const state = $derived(session.gameState)
     const [picked] = $derived(session.picks)
     // The viewer's own colour, for the pyramids a choice adds.
     const ownColor = $derived(
@@ -36,8 +35,23 @@
     const idleLine = $derived.by(() => {
         const playable = session.tappableHand.size > 0
         if (session.canHatch) return playable ? 'Build anywhere to hatch a small, or' : ''
-        return playable ? 'Play a card, use a pyramid, or' : 'Use a pyramid, or'
+        const usable = session.pieceTargets.size > 0
+        if (playable) return usable ? 'Play a card, use a pyramid, or' : 'Play a card, or'
+        return usable ? 'Use a pyramid, or' : ''
     })
+    // What the pyramid picked can do.
+    const uses = $derived(
+        [
+            session.canMoveSelected && 'move',
+            session.canGrowSelected && 'grow',
+            session.canSpawnSelected && 'spawn'
+        ].filter((use) => use !== false)
+    )
+    const joinedTo = (index: number, count: number) => {
+        if (index === 0) return ''
+        if (index < count - 1) return ', '
+        return count === 2 ? ' or ' : ', or '
+    }
     // What an ace can do.
     const aceUses = $derived([
         ...(session.canFly ? ['fly a card you occupy'] : []),
@@ -116,17 +130,18 @@
     {:else if session.pickedFor === 'attack'}
         <span>{attackLine}</span>
     {:else if session.selectedPiece !== undefined}
-        {@const grow = session.canGrowSelected}
-        {@const spawn = session.canSpawnSelected}
         <span
-            >Move{#if grow && spawn},{:else if grow || spawn}&nbsp;or{/if}
-            {#if grow}{@render button('Grow', () => session.grow())}{/if}{#if grow && spawn}, or{/if}
-            {#if spawn}{@render pyramidButton(
-                    PyramidSize.Small,
-                    'Spawn a small',
-                    () => session.spawn(),
-                    'Spawn a '
-                )}{/if}</span
+            >{#each uses as use, index (use)}{joinedTo(
+                    index,
+                    uses.length
+                )}{#if use === 'move'}Move{:else if use === 'grow'}{@render button('Grow', () =>
+                        session.grow()
+                    )}{:else}{@render pyramidButton(
+                        PyramidSize.Small,
+                        'Spawn a small',
+                        () => session.spawn(),
+                        'Spawn a '
+                    )}{/if}{/each}</span
         >
     {:else}
         <span
@@ -136,7 +151,8 @@
                 class="inline"
                 class:armed={session.liftedCards > 0}
                 aria-pressed={session.liftedCards > 0}
-                onclick={() => session.drawMore()}>Draw {session.drawRoom}</button
+                onclick={() => session.drawMore()}
+                >{session.drawRoom > 0 ? `Draw ${session.drawRoom}` : 'Pass'}</button
             ></span
         >
     {/if}

@@ -34,7 +34,7 @@ function act(
     factionId?: number
 ): ZarkCityProjectedState {
     const hydrated = hydrate(state)
-    const id = factionId ?? hydrated.currentTurn().factionId
+    const id = factionId ?? hydrated.turnFaction().id
     const action: GameAction = userAction({
         ...actionBase(game, hydrated.faction(id).playerId),
         factionId: id,
@@ -100,7 +100,7 @@ describe('bidding for turn order', () => {
         state = act(game, state, { type: ActionType.PlaceStarter, x: 1, y: 0 }, 1)
         expect(state.board.territories[1]).toEqual({ x: 1, y: 0, cardId: card(Stars, 5) })
         expect(state.machineState).toBe(MachineState.Drawing)
-        expect(hydrate(state).currentTurn().factionId).toBe(0)
+        expect(hydrate(state).turnFactionId).toBe(0)
     })
 
     it('seats everyone by number, level ones in the order they sat', () => {
@@ -112,7 +112,7 @@ describe('bidding for turn order', () => {
         })
         expect(hydrate(state).seats).toEqual([1, 3, 2, 0])
         expect(state.board.territories).toEqual([{ x: 0, y: 0, cardId: card(Hearts, 9) }])
-        expect(state.toPlace).toEqual([3, 2, 0])
+        expect(hydrate(state).nextToPlace).toBe(3)
         expect(state.factions.map((faction) => faction.starter)).toEqual([
             card(Clubs, 3),
             undefined,
@@ -137,7 +137,7 @@ describe('the turn', () => {
         expect(after.machineState).toBe(MachineState.Discarding)
         fails(() => act(game, after, { type: ActionType.Discard, cardIds: hand.slice(0, 2) }))
         after = act(game, after, { type: ActionType.Discard, cardIds: hand.slice(0, 1) })
-        expect(hydrate(after).currentTurn().factionId).toBe(1)
+        expect(hydrate(after).turnFactionId).toBe(1)
     })
 
     it('builds a number card beside a card the player occupies', () => {
@@ -196,6 +196,33 @@ describe('the turn', () => {
             y: -1
         })
         expect(hatched.board.pyramids).toContainEqual(at(small(0), 0, -1))
+    })
+})
+
+describe('running out of cards', () => {
+    const table = { territories: row([card(Hearts, 2), card(Clubs, 4)]), hands: [[], []] }
+    const pyramids = [at(small(0), 0, 0), at(small(1), 1, 0)]
+
+    it('shuffles the discards in when the deck runs out, so three can still be drawn', () => {
+        const discard = [card(Spades, 5), card(Spades, 6), card(Spades, 7)]
+        const { game, state } = position({ ...table, pyramids, deck: [card(Stars, 9)], discard })
+        const after = act(game, state, { type: ActionType.DrawMore, revealsInfo: true })
+        expect(after.factions[0]?.handCount).toBe(3)
+        expect(after.discard).toEqual([])
+        expect(after.deck.remaining).toBe(1)
+    })
+
+    it('draws what is left, then passes from turn to turn without a card to draw', () => {
+        const { game, state } = position({ ...table, pyramids, deck: [card(Stars, 9)] })
+        fails(() => act(game, state, { type: ActionType.DrawMore }))
+        let after = act(game, state, { type: ActionType.DrawMore, revealsInfo: true })
+        expect(after.factions[0]?.hand).toEqual([card(Stars, 9)])
+        // Nothing to draw: the turn starts at its option, and drawing passes, which Undo may take back.
+        expect(after.machineState).toBe(MachineState.ChoosingOption)
+        expect(hydrate(after).turnFactionId).toBe(1)
+        after = act(game, after, { type: ActionType.DrawMore })
+        expect(after.factions[1]?.handCount).toBe(0)
+        expect(hydrate(after).turnFactionId).toBe(0)
     })
 })
 

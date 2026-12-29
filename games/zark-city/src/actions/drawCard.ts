@@ -48,15 +48,13 @@ export class HydratedDrawCard extends HydratableAction<typeof DrawCard> implemen
     }
 
     isValid(state: HydratedZarkCityGameState): boolean {
-        if (!isTurnFaction(state, this.playerId, this.factionId)) return false
-        return state.currentTurn().drawn === false
+        return isTurnFaction(state, this.playerId, this.factionId)
     }
 
     apply(state: HydratedZarkCityGameState) {
         if (!this.isValid(state)) throw Error('Invalid DrawCard action')
         const drawn = state.drawCards(1)
         state.faction(this.factionId).addToHand(drawn)
-        state.currentTurn().drawn = true
         this.metadata = { drawn, drawnCount: drawn.length }
     }
 }

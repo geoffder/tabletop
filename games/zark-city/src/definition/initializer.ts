@@ -6,6 +6,7 @@ import {
     type GameInitializer,
     HydratedTurnManager,
     Prng,
+    type RandomFunction,
     shuffle,
     type StartingPositionAssignment,
     type UninitializedGameState
@@ -28,6 +29,24 @@ export const FACTION_COLORS = [
 ] as const
 
 export const STARTING_HAND = 3
+
+// Three cards each. While any hand is nothing but aces and face cards, every player draws one more.
+// Should the deck run out first, which the rules leave open, all of it is dealt again.
+export function deal(
+    players: number,
+    random: RandomFunction
+): { hands: number[][]; deck: number[] } {
+    for (;;) {
+        const deck = [...ALL_CARDS]
+        shuffle(deck, random)
+        const hands = Array.from({ length: players }, () => deck.splice(0, STARTING_HAND))
+        const ready = () => hands.every((hand) => hand.some(isNumberCard))
+        while (!ready() && deck.length >= players) {
+            for (const hand of hands) hand.push(...deck.splice(0, 1))
+        }
+        if (ready()) return { hands, deck }
+    }
+}
 
 export class ZarkCityGameInitializer
     extends BaseGameInitializer<ZarkCityProjectedState, HydratedZarkCityGameState>
@@ -56,22 +75,14 @@ export class ZarkCityGameInitializer
         turnManager.seriesKeeps = 'latest'
 
         assertExists(state.protectedPrng, 'Shuffling the deck needs protected randomness')
-        const cards = [...ALL_CARDS]
-        shuffle(cards, new Prng(state.protectedPrng).random)
+        const { hands, deck } = deal(ordinary.length, new Prng(state.protectedPrng).random)
         const factions: Faction[] = ordinary.map((playerId, id) => {
             const color = FACTION_COLORS[id]
+            const hand = hands[id]
             assertExists(color, 'Every seat has a colour')
-            const hand = cards.splice(0, STARTING_HAND)
+            assertExists(hand, 'Every seat is dealt a hand')
             return { id, playerId, color, hand, handCount: hand.length }
         })
-        // A hand of nothing but aces and face cards is shown, and every player draws again
-        // until each holds a number card.
-        while (factions.some((faction) => !faction.hand.some(isNumberCard))) {
-            for (const faction of factions) {
-                faction.hand.push(...cards.splice(0, 1))
-                faction.handCount = faction.hand.length
-            }
-        }
 
         const gameState: ZarkCityGameState = Object.assign(state, {
             players: factions.map((faction) => ({
@@ -82,9 +93,8 @@ export class ZarkCityGameInitializer
             machineState: MachineState.Bidding,
             factions,
             board: { territories: [], pyramids: [] },
-            deck: { items: cards, remaining: cards.length },
-            discard: [],
-            toPlace: []
+            deck: { items: deck, remaining: deck.length },
+            discard: []
         })
         return new HydratedZarkCityGameState(gameState)
     }

@@ -28,15 +28,15 @@
   "activePlayerIds": [
    "player-1"
   ],
-  "createdAt": "2026-12-28T19:56:00.172Z",
+  "createdAt": "2026-12-29T02:14:16.325Z",
   "storage": "remote",
   "category": "standard",
-  "startedAt": "2026-12-28T19:56:00.173Z",
+  "startedAt": "2026-12-29T02:14:16.325Z",
   "protectedInformation": true
  },
  "state": {
   "systemVersion": 3,
-  "id": "JZpBsie8XLyttgIZGsZN3",
+  "id": "hyx76xwKPSXM_EZHMvYpZ",
   "gameId": "scenario-attack-every-size",
   "seed": 1078774217,
   "prng": {
@@ -218,12 +218,7 @@
    ],
    "remaining": 52
   },
-  "discard": [],
-  "toPlace": [],
-  "turn": {
-   "factionId": 0,
-   "drawn": true
-  }
+  "discard": []
  },
  "actions": []
 }

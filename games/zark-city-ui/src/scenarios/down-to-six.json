@@ -28,15 +28,15 @@
   "activePlayerIds": [
    "player-1"
   ],
-  "createdAt": "2026-12-28T19:56:00.176Z",
+  "createdAt": "2026-12-29T02:14:16.328Z",
   "storage": "remote",
   "category": "standard",
-  "startedAt": "2026-12-28T19:56:00.176Z",
+  "startedAt": "2026-12-29T02:14:16.329Z",
   "protectedInformation": true
  },
  "state": {
   "systemVersion": 3,
-  "id": "VXJbUmCHXMyl-JcuvGdmP",
+  "id": "MC5Tx3h40porcla-qA4zC",
   "gameId": "scenario-down-to-six",
   "seed": 1078774217,
   "prng": {
@@ -196,12 +196,7 @@
    ],
    "remaining": 56
   },
-  "discard": [],
-  "toPlace": [],
-  "turn": {
-   "factionId": 0,
-   "drawn": true
-  }
+  "discard": []
  },
  "actions": []
 }

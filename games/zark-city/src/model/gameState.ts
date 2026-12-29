@@ -17,13 +17,6 @@ import { Board, FactionId, HydratedZarkCityBoard } from './board.js'
 import { CardId, HAND_LIMIT } from './cards.js'
 import { Faction, HydratedFaction } from './faction.js'
 
-export type Turn = Type.Static<typeof Turn>
-export const Turn = Type.Object({
-    factionId: FactionId,
-    // The card every turn starts with has been drawn.
-    drawn: Type.Boolean()
-})
-
 export type Win = Type.Static<typeof Win>
 export const Win = Type.Object({
     factionId: FactionId,
@@ -42,9 +35,6 @@ export const ZarkCityGameState = Type.Object({
     board: Board,
     deck: DrawBag(CardId),
     discard: Type.Array(CardId),
-    // The colours still to lay their starting card, in turn order.
-    toPlace: Type.Array(FactionId),
-    turn: Type.Optional(Turn),
     // The power block that won.
     win: Type.Optional(Win)
 })
@@ -73,8 +63,6 @@ export class HydratedZarkCityGameState
     declare board: HydratedZarkCityBoard
     declare deck: HydratedDeck
     declare discard: number[]
-    declare toPlace: number[]
-    declare turn?: Turn
     declare win?: Win
 
     constructor(data: ZarkCityProjectedState) {
@@ -113,17 +101,21 @@ export class HydratedZarkCityGameState
         return next
     }
 
-    get turnFactionId(): number | undefined {
-        return this.turn?.factionId
+    // The first colour in turn order still to lay its starting card.
+    get nextToPlace(): number | undefined {
+        return this.seats.find((factionId) => this.faction(factionId).starter !== undefined)
     }
 
-    currentTurn(): Turn {
-        assertExists(this.turn, 'A turn is under way')
-        return this.turn
+    // The colour whose turn it is, if one is under way.
+    get turnFactionId(): number | undefined {
+        const turn = this.turnManager.currentTurn()
+        return turn && this.factionOf(turn.playerId).id
     }
 
     turnFaction(): HydratedFaction {
-        return this.faction(this.currentTurn().factionId)
+        const factionId = this.turnFactionId
+        assertExists(factionId, 'A turn is under way')
+        return this.faction(factionId)
     }
 
     hasPyramids(factionId: number): boolean {
@@ -135,6 +127,7 @@ export class HydratedZarkCityGameState
             .drawn
     }
 
+    // The cards a draw could reach, the discards shuffled in once the deck runs out.
     drawableCount(): number {
         return this.deck.count() + this.discard.length
     }
@@ -177,7 +170,6 @@ export class HydratedZarkCityGameState
         this.win = win
         this.result = GameResult.Win
         this.winningPlayerIds = [this.faction(win.factionId).playerId]
-        this.turn = undefined
         this.activePlayerIds = []
     }
 }

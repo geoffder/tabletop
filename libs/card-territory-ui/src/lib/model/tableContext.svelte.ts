@@ -50,6 +50,7 @@ type TableMembers =
     | 'handHomes'
     | 'closeStack'
     | 'coveredCards'
+    | 'facings'
     | 'frames'
     | 'handMotion'
     | 'headroom'

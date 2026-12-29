@@ -51,3 +51,17 @@ Draw three with six in hand, then choose three to discard, by the button or the 
 ## Five players
 
 A full table in the middle of a game, two or three pyramids to some cards.
+
+## Last card
+
+Five players, one card in the deck and none discarded, the rest on the board or in hands: Alice may
+draw one. Then nobody has a card to draw, so each turn starts at its option, with Pass for Draw.
+
+## Reshuffle
+
+One card in the deck and the others discarded: draw three, and the discards are shuffled in.
+
+## Hemmed in
+
+The only card Alice occupies has cards on all four sides: neither of her number cards is offered, as
+there is nowhere to build beside it.

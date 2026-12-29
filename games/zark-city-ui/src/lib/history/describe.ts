@@ -10,6 +10,7 @@ import {
 } from '@tabletop/card-territory-ui'
 import {
     cardName,
+    DRAW_MORE,
     isAttack,
     isBid,
     isBuild,
@@ -41,7 +42,10 @@ export function describeStep(action: GameAction, nameOf: NameOf): Phrase | undef
     if (isPlaceStarter(action)) {
         return action.metadata && say`started on ${card(action.metadata.cardId)}`
     }
-    if (isDrawMore(action)) return `drew ${counted(action.metadata?.drawnCount ?? 3, 'card')}`
+    if (isDrawMore(action)) {
+        const count = action.metadata?.drawnCount
+        return count === 0 ? 'passed' : `drew ${counted(count ?? DRAW_MORE, 'card')}`
+    }
     if (isGrow(action)) {
         if (!action.metadata) return undefined
         const { to, cardId } = action.metadata

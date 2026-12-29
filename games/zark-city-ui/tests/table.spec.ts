@@ -79,6 +79,42 @@ test('a power block an opponent is a card short of is marked, if asked for', asy
     await expect(frame).not.toHaveCount(0)
 })
 
+test('only what can be drawn is offered, and a pass once there is nothing', async ({ page }) => {
+    await openScenario(page, 'Last card')
+    const panel = page.locator('.panel')
+    const draw = panel.getByRole('button', { name: 'Draw 1' })
+    await draw.click()
+    await expect(page.locator('.lifted-back')).toHaveCount(1)
+    await draw.click()
+    // Bob's turn has no card to start with, and his pass shows nothing, so he may take it back.
+    const pass = panel.getByRole('button', { name: 'Pass' })
+    await pass.click()
+    await expect(panel).toContainText('Pass')
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(pass).toBeVisible()
+})
+
+test('a number card is offered only where it can be built', async ({ page }) => {
+    await openScenario(page, 'Hemmed in')
+    const card = (name: string) => page.locator(`.fan button.hit[aria-label="${name}"]`)
+    await expect(card('King of Hearts')).toHaveCount(1)
+    await card('Nine of Hearts').dispatchEvent('click')
+    await expect(page.locator('.panel')).not.toContainText('Build')
+    await card('King of Hearts').dispatchEvent('click')
+    await expect(page.locator('.panel')).toContainText('Attack')
+})
+
+test('only the pyramids standing upright are fetched', async ({ page }) => {
+    const fetched: string[] = []
+    page.on('request', (request) => {
+        const look = /\/(?:flat|tilted)-[^/?]+\.webp/.exec(request.url())
+        if (look && request.resourceType() === 'image') fetched.push(look[0])
+    })
+    await openScenario(page, 'Near a win')
+    await expect.poll(() => new Set(fetched).size).toBe(12)
+    expect(fetched.filter((name) => !name.includes('-up'))).toEqual([])
+})
+
 test('the cards turn dark and light from the view menu, and stay as left', async ({ page }) => {
     await openScenario(page, 'Court cards')
     const menu = page.getByRole('button', { name: 'View options' })
