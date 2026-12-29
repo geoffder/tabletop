@@ -427,8 +427,34 @@ test('a stack says how many cards it holds, and opens to look through', async ({
     await expect(cards).toHaveCount(2)
     await expect(cards.first()).toHaveAttribute('aria-label', 'The Sun')
     await expect(cards.last()).toHaveAttribute('aria-label', 'Eight of Rods')
+    // A tap lifts a card, though WebKit says its click is a mouse's.
+    await cards.first().evaluate((card) => {
+        const press = (type: string, pointerType: string) =>
+            card.dispatchEvent(new PointerEvent(type, { pointerType, bubbles: true }))
+        press('pointerdown', 'touch')
+        press('click', 'mouse')
+    })
+    await expect(view.locator('.hand-card.lifted')).toHaveCount(1)
     await page.locator('.panel').click()
     await expect(view).toBeHidden()
+})
+
+test('a discard is drawn large under the mouse, beside the view of the pile', async ({ page }) => {
+    await openScenario(page, 'Middle game')
+    await page.getByRole('button', { name: /^Look through the discard pile/ }).click()
+    const view = page.locator('.discard-view')
+    const large = page.locator('.close-look')
+    await view
+        .locator('.view-card')
+        .first()
+        .hover({ position: { x: 8, y: 40 } })
+    await expect(large).toBeVisible()
+    const [close, pile] = [await large.boundingBox(), await view.boundingBox()]
+    if (!close || !pile) throw Error('Both are drawn')
+    expect(close.x + close.width).toBeLessThanOrEqual(pile.x)
+    await page.mouse.move(5, 5)
+    await expect(large).toHaveCount(0)
+    await expect(view).toBeVisible()
 })
 
 for (const [screen, viewport] of [
