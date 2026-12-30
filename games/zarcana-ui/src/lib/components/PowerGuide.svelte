@@ -50,7 +50,7 @@
         {
             power: Power.Empress,
             name: 'The Empress',
-            text: 'Grow or clone, ignoring the population limit or in the wasteland.'
+            text: 'Grow or clone, even in the wasteland, ignoring the three-pyramid limit.'
         },
         {
             power: Power.Emperor,
@@ -60,7 +60,7 @@
         {
             power: Power.Hierophant,
             name: 'The Hierophant',
-            text: 'Attack as with swords, but replace the target with one of yours, standing.'
+            text: 'Attack as with swords, but replace the target with one of yours, upright.'
         },
         {
             power: Power.Lovers,
@@ -80,7 +80,7 @@
         {
             power: Power.Hermit,
             name: 'The Hermit',
-            text: 'One pyramid moves one space, unlimited by facing or population.'
+            text: 'One pyramid moves one space in any direction, ignoring the three-pyramid limit.'
         },
         {
             power: Power.WheelOfFortune,
@@ -100,7 +100,7 @@
         {
             power: Power.Death,
             name: 'Death',
-            text: 'The attacking pyramid uses a sword once or twice.'
+            text: 'One pyramid attacks once or twice, as with swords.'
         },
         {
             power: Power.Temperance,
@@ -115,7 +115,7 @@
         {
             power: Power.Tower,
             name: 'The Tower',
-            text: 'Attack as a sword does, or destroy the targeted territory even if it is occupied.'
+            text: 'Attack as with swords, or destroy the targeted territory even if it is occupied.'
         },
         { power: Power.Star, name: 'The Star', text: 'Draw four cards, ignoring the hand limit.' },
         {
@@ -143,7 +143,7 @@
         {
             power: Power.Gateway,
             name: 'The Gateway',
-            text: 'Move a pyramid to any other territory, arriving standing.'
+            text: 'Move a pyramid to any other territory and stand it up.'
         },
         {
             power: Power.Doppelganger,
@@ -181,9 +181,9 @@
     <h3>Suits</h3>
     {#each SUITS as entry (entry.power)}{@render row(entry)}{/each}
     <p class="note">
-        Royalty played from the hand is wild: choose which suit to use it as, cups, rods, discs or
-        swords, on the coins beside its name. On the board it has only its suit’s power. Discarding
-        any two cards also gives a wild power.
+        Royalty played from the hand is wild: choose a suit, cups, rods, discs or swords, on the
+        coins beside its name. On the board it has only its suit’s power. Discarding any two cards
+        also gives a wild power.
     </p>
     <h3>Major arcana</h3>
     {#each MAJORS as entry (entry.power)}{@render row(entry)}{/each}

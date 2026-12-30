@@ -324,6 +324,10 @@
         "packageId": "roads-and-boats"
     },
     {
+        "gameId": "horseless-carriage",
+        "packageId": "horseless-carriage"
+    },
+    {
         "gameId": "zarcana",
         "packageId": "zarcana"
     },
