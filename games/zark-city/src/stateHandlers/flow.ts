@@ -18,9 +18,9 @@ export function afterOption(state: HydratedZarkCityGameState): MachineState {
     const factionId = state.turnFaction().id
     if (state.excess(factionId) > 0) return MachineState.Discarding
     state.turnManager.endTurn(state.actionCount)
-    const win = state.findWin(factionId)
-    if (win) {
-        state.finish(win)
+    const winner = state.findWinner(factionId)
+    if (winner !== undefined) {
+        state.finish(winner)
         return MachineState.EndOfGame
     }
     return beginTurn(state, state.nextFaction(factionId))

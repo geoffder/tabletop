@@ -13,18 +13,12 @@ import { drawWithReshuffle, HydratedDeck, type Space } from '@tabletop/card-terr
 import * as Type from 'typebox'
 import { Compile } from 'typebox/compile'
 import { MachineState } from '../definition/states.js'
-import { Board, FactionId, HydratedZarkCityBoard } from './board.js'
+import { Board, HydratedZarkCityBoard } from './board.js'
 import { CardId, HAND_LIMIT } from './cards.js'
 import { Faction, HydratedFaction } from './faction.js'
 
-export type Win = Type.Static<typeof Win>
-export const Win = Type.Object({
-    factionId: FactionId,
-    block: Type.Array(Type.Object({ x: Type.Integer(), y: Type.Integer() }), {
-        minItems: 3,
-        maxItems: 3
-    })
-})
+// A game won, by the power block a colour alone occupies.
+export type Win = { factionId: number; block: Space[] }
 
 export type ZarkCityGameState = Type.Static<typeof ZarkCityGameState>
 export const ZarkCityGameState = Type.Object({
@@ -34,9 +28,7 @@ export const ZarkCityGameState = Type.Object({
     factions: Type.Array(Faction, { minItems: 2, maxItems: 5 }),
     board: Board,
     deck: DrawBag(CardId),
-    discard: Type.Array(CardId),
-    // The power block that won.
-    win: Type.Optional(Win)
+    discard: Type.Array(CardId)
 })
 
 export const ZarkCityGameStateValidator = Compile(ZarkCityGameState)
@@ -63,7 +55,6 @@ export class HydratedZarkCityGameState
     declare board: HydratedZarkCityBoard
     declare deck: HydratedDeck
     declare discard: number[]
-    declare win?: Win
 
     constructor(data: ZarkCityProjectedState) {
         super(data, ZarkCityProjectedStateValidator)
@@ -154,22 +145,27 @@ export class HydratedZarkCityGameState
         return pieceId
     }
 
-    // The first power block found, the mover's before the rest in turn order.
-    findWin(moverId: number): Win | undefined {
+    // The colour holding a power block, the mover before the rest in turn order.
+    findWinner(moverId: number): number | undefined {
         const seats = this.seats
         const start = seats.indexOf(moverId)
         const order = [...seats.slice(start), ...seats.slice(0, start)]
-        for (const factionId of order) {
-            const [block] = this.board.powerBlocks(factionId)
-            if (block) return { factionId, block }
-        }
-        return undefined
+        return order.find((factionId) => this.board.powerBlocks(factionId).length > 0)
     }
 
-    finish(win: Win) {
-        this.win = win
+    finish(factionId: number) {
         this.result = GameResult.Win
-        this.winningPlayerIds = [this.faction(win.factionId).playerId]
+        this.winningPlayerIds = [this.faction(factionId).playerId]
         this.activePlayerIds = []
+    }
+
+    // How the game was won. A game called or conceded has a result too, but no block won it.
+    get win(): Win | undefined {
+        if (this.machineState !== MachineState.EndOfGame) return undefined
+        const [winnerId] = this.winningPlayerIds
+        if (winnerId === undefined) return undefined
+        const factionId = this.factionOf(winnerId).id
+        const [block] = this.board.powerBlocks(factionId)
+        return block && { factionId, block }
     }
 }

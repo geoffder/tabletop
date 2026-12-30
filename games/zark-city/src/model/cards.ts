@@ -31,10 +31,6 @@ export type CardId = Type.Static<typeof CardId>
 
 export const ALL_CARDS: readonly number[] = Array.from({ length: CARD_COUNT }, (_, id) => id)
 
-export function isCardId(value: number): boolean {
-    return Number.isInteger(value) && value >= 0 && value < CARD_COUNT
-}
-
 export function suitOf(cardId: number): ZarkSuit {
     const suit = ZARK_SUITS[Math.floor(cardId / RANKS_PER_SUIT)]
     if (suit === undefined) throw Error(`Card ${cardId} has no suit`)

@@ -208,7 +208,7 @@ export class ZarkCityGameSession extends CardTableSession<
         }
         const picks = this.picks.includes(cardId)
             ? this.picks.filter((pick) => pick !== cardId)
-            : this.canBid || (isNumberCard(cardId) && !this.canDiscard)
+            : isNumberCard(cardId) && !this.canDiscard
               ? [cardId]
               : this.canDiscard
                 ? [...this.picks, cardId]
@@ -679,8 +679,6 @@ export class ZarkCityGameSession extends CardTableSession<
 
     readonly markedMinion = undefined
     readonly cardSpaces: ReadonlyMap<string, string> = new Map()
-    // Zark City's pyramids always stand upright.
-    override readonly facings = [Facing.Up]
     readonly facingFor: FacingChoice | undefined = undefined
     readonly facingOptional = false
     readonly facingChoices: readonly Facing[] = []
