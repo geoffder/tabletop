@@ -24,7 +24,7 @@
     import { asPyramidColor, poseOfFacing } from '$lib/board/placement.js'
     import { lookBox, lookFor } from '@tabletop/card-territory-ui'
     import { FLAT_VIEW } from '@tabletop/card-territory-ui'
-    import { LOOK_URLS } from '@tabletop/card-territory-ui'
+    import { lookUrl } from '@tabletop/card-territory-ui'
     import { compose, drawDie, restingOn, turning } from '$lib/board/d12.js'
     import { wheelSpots, type WheelSpot } from '$lib/board/wheelStacks.js'
     import { PYRAMID_HEIGHT } from '@tabletop/card-territory-ui'
@@ -132,7 +132,7 @@
             PyramidSize.Small,
             poseOfFacing(Facing.Up)
         )
-        const href = look && LOOK_URLS[look.name]
+        const href = look && lookUrl(look)
         if (!look || !href) return undefined
         const box = lookBox(look)
         const scale = MARKER_HEIGHT / box.height

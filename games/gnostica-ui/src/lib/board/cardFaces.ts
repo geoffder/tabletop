@@ -1,6 +1,13 @@
 import backEmblem from '$lib/images/back-emblem.webp'
 import { cardPowers, isMajor, PowerKind, type PowerStep, rankOf } from '@tabletop/gnostica'
-import { type BackDesign, type CoinFace, faceTint, setCardRules } from '@tabletop/card-territory-ui'
+import {
+    addLooks,
+    type BackDesign,
+    type CoinFace,
+    faceTint,
+    setCardRules
+} from '@tabletop/card-territory-ui'
+import { LYING_LOOKS } from '@tabletop/card-territory-ui/lying'
 import { TAROT_ART } from '@tabletop/card-territory-ui/tarot'
 
 const POWER_FACES: Record<PowerKind, CoinFace> = {
@@ -55,8 +62,10 @@ const SLASHED_GOLD_BACK: BackDesign = {
     edgeLine: 5
 }
 
-// Tells the shared card drawing about Gnostica's cards: the tarot's art, and the coins they show.
+// Tells the shared drawing about Gnostica's cards: the tarot's art, and the coins they show; and
+// gives it the pictures of its pyramids lying down.
 export function useGnosticaCards() {
+    addLooks(LYING_LOOKS)
     setCardRules({
         ...TAROT_ART,
         coinFaces: gnosticaCoinFaces,
