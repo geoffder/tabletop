@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { GameAction } from '@tabletop/common'
+import { type GameAction, GameResult } from '@tabletop/common'
 import { PyramidSize } from '@tabletop/card-territory'
 import { ActionType } from './actions.js'
 import { MachineState } from './states.js'
@@ -369,11 +369,14 @@ describe('winning', () => {
         expect(hydrate(state).board.powerBlocks(0)).toEqual([])
         const won = act(game, state, { type: ActionType.Move, pieceId: small(0, 2), x: 1, y: 1 })
         expect(won.machineState).toBe(MachineState.EndOfGame)
-        expect(won.win?.block).toEqual([
-            { x: 0, y: 0 },
-            { x: 1, y: 0 },
-            { x: 1, y: 1 }
-        ])
+        expect(hydrate(won).win).toEqual({
+            factionId: 0,
+            block: [
+                { x: 0, y: 0 },
+                { x: 1, y: 0 },
+                { x: 1, y: 1 }
+            ]
+        })
     })
 
     it('wins on a run in one suit, in any order, and not with another colour on it', () => {
@@ -396,7 +399,7 @@ describe('winning', () => {
         })
         expect(won.machineState).toBe(MachineState.EndOfGame)
         expect(won.winningPlayerIds).toEqual([hydrate(state).faction(0).playerId])
-        expect(won.win?.block).toHaveLength(3)
+        expect(hydrate(won).win?.block).toHaveLength(3)
     })
 
     it('gives the win to the mover before another player who completes a block', () => {
@@ -422,6 +425,19 @@ describe('winning', () => {
             cardIds: [card(Stars, KING)]
         })
         expect(won.winningPlayerIds).toEqual(['p1'])
+        expect(hydrate(won).win?.factionId).toBe(0)
+    })
+
+    it('has no block won in a game conceded, whatever its winner holds', () => {
+        const { state } = position({
+            territories: row([card(Hearts, 7), card(Clubs, 7), card(Stars, 7)]),
+            pyramids: [at(small(0), 0, 0), at(small(0, 1), 1, 0), at(small(0, 2), 2, 0)]
+        })
+        const conceded = hydrate(state)
+        expect(conceded.board.powerBlocks(0)).toHaveLength(1)
+        conceded.result = GameResult.Win
+        conceded.winningPlayerIds = [conceded.faction(0).playerId]
+        expect(conceded.win).toBeUndefined()
     })
 })
 
