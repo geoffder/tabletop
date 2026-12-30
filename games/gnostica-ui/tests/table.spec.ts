@@ -59,7 +59,7 @@ test("the Magician's power is used as the suit chosen for it, and only that suit
     const chosen = (name: string) => panel.getByRole('img', { name })
     const minion = page.locator('[aria-label="Pyramid 0"]')
     await page.locator('.fan .hit[aria-label="The Magician"]').click()
-    await expect(panel).toContainText('use it as which suit?')
+    await expect(panel).toContainText('choose a suit')
     await expect(minion).toHaveAttribute('aria-disabled', 'true')
 
     await suit('Disc').click()
@@ -71,11 +71,11 @@ test("the Magician's power is used as the suit chosen for it, and only that suit
     await undo.click()
     await expect(panel).toContainText('choose a minion')
     await undo.click()
-    await expect(panel).toContainText('use it as which suit?')
+    await expect(panel).toContainText('choose a suit')
     await suit('Cup').click()
     await expect(chosen('Cup')).toBeVisible()
     await undo.click()
-    await expect(panel).toContainText('use it as which suit?')
+    await expect(panel).toContainText('choose a suit')
 
     // The suit may be tapped on the card's coin too.
     await page.locator('.slot.out .coin.open button[title^="Sword"]').click({

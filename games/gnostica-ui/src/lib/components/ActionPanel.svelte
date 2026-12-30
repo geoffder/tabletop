@@ -188,7 +188,7 @@
                 ></span
             >
         {:else if session.facingFor}
-            <span>Which way should it point?</span>
+            <span>Choose which way it points</span>
         {:else if session.canPlace}
             <span>Place a small pyramid on an empty space</span>
         {:else}
@@ -232,7 +232,7 @@
             {:else if session.recallLimit > 0}
                 <PromptWords text={TAKE_BACK.fromPile(session.recallLimit)} />
             {:else if session.choosingSuit}
-                <PromptWords text="use it as which suit?" />
+                <PromptWords text={ASK.suit} />
             {:else if session.uses.length === 0}
                 <PromptWords
                     text={session.tradeRepeats
@@ -243,18 +243,18 @@
                 <PromptWords
                     text={`${uncapitalized(session.selectedHalf.label)}; the next power finishes it: ${
                         session.awaitingCredit
-                            ? 'which minion earns the bonus?'
+                            ? 'choose a minion to earn the bonus'
                             : session.selectedPartner === undefined &&
                                 session.partnerChoices.length > 0
                               ? ASK.which
                               : session.facingFor
-                                ? 'which way should it point?'
+                                ? ASK.facing
                                 : session.destinationChoices.size > 0 &&
                                     session.listedChoices.length === 0
-                                  ? 'where does it end?'
+                                  ? 'choose where it ends'
                                   : session.cardPrompt && session.listedChoices.length === 0
                                     ? session.cardPrompt
-                                    : 'how?'
+                                    : 'choose how'
                     }`}
                 />
             {:else if session.selectedMinion === undefined && session.minionChoices.length > 0}
@@ -280,7 +280,7 @@
                 <PromptWords text={boardPrompt(asks, marked([...session.spaceTargets]))} />
             {:else if session.awaitingCredit}
                 <!-- Asked only where the Star Wheel's bonus would follow the minion credited. -->
-                <PromptWords text="which minion earns the bonus?" />
+                <PromptWords text="choose a minion to earn the bonus" />
             {:else if session.facingFor}
                 <PromptWords
                     text={session.untoldChoice

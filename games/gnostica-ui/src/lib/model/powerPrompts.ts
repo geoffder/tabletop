@@ -34,7 +34,7 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
         ...GENERIC,
         target: 'send a minion, or a pyramid or territory a minion targets',
         reach: { self: 'send', others: 'send' },
-        where: 'send it where?'
+        where: 'choose where to send it'
     },
     [PowerKind.Trade]: {
         ...GENERIC,

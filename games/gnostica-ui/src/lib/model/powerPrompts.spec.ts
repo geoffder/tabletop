@@ -112,7 +112,7 @@ describe('a power that could be used several ways', () => {
             damage: 1
         }
         const asks = promptsFor(PowerKind.Sword, false, [])
-        expect(howPrompt(asks, [pyramid, pyramid])).toBe('shrink how far?')
+        expect(howPrompt(asks, [pyramid, pyramid])).toBe('choose how far to shrink it')
         expect(howPrompt(asks, [pyramid, territory])).toBe('choose what to do')
     })
 })
