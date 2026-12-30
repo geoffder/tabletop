@@ -69,8 +69,9 @@
         --tile: 54px;
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         justify-content: center;
-        gap: 7px;
+        gap: 12px 7px;
         padding: 4px 2px 9px;
     }
 
@@ -205,7 +206,28 @@
         padding-left: 6px;
     }
 
-    :global(.beside) .count {
+    /* Over the board wider than a phone: a row across the column while the tiles can stay big
+       enough to tap, and wrapped past that. */
+    @media (min-width: 640px) {
+        :global(.turn-area) .strip {
+            --tile: clamp(40px, (100cqw - 100px) / 9, 54px);
+        }
+    }
+
+    /* Beside the board on a wide window: a row each for the towers, the domes and the caps. */
+    :global(.beside.desk) .strip {
+        --tile: 50px;
+        gap: 12px 8px;
+        padding-left: 2px;
+    }
+
+    :global(.beside.desk) .rule {
+        flex-basis: 100%;
+        height: 0;
+    }
+
+    /* Only in the phone's column: the board's own .beside round a desk column is not one. */
+    :global(.beside:not(.desk):not(:has(.desk))) .count {
         min-width: 17px;
         height: 17px;
         padding: 0 3px;

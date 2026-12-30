@@ -24,6 +24,7 @@
     import { AlienCityGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
     import { zoomLimits } from '$lib/board/zoom.js'
+    import { boardView } from '$lib/board/view.js'
     import { CustomFont } from '@tabletop/frontend-components'
     import ExoFont from '$lib/fonts/Exo2.woff2'
 
@@ -46,6 +47,15 @@
     const sideways = new MediaQuery(
         '(max-height: 520px) and (orientation: landscape) and (pointer: coarse)'
     )
+    // A wide window lays the turn row and the prompt beside the board too, so the board takes the
+    // column's full height and they stand together, not spread across the width above it.
+    const wide = new MediaQuery('(min-width: 1180px) and (min-aspect-ratio: 5/4)')
+    const besideBoard = $derived(sideways.current || wide.current)
+    // An upright window wider than a phone has the board fill its width with room to spare under
+    // it: the board's room ends at its foot, so the zoom buttons and the view menu lie just under
+    // it, not at the foot of the page.
+    const upright = new MediaQuery('(min-width: 640px) and (orientation: portrait)')
+    const roomToBoard = $derived(upright.current && !besideBoard)
     let foldChoice: { sideways: boolean; folded: boolean } | undefined = $state()
     const sideFolded = $derived(
         foldChoice !== undefined && foldChoice.sideways === sideways.current
@@ -70,22 +80,34 @@
         table?.querySelector('.table-scroller')?.scrollTo({ left: 0, behavior: 'smooth' })
     }
 
+    // Beside the board on a wide window, the board and its column stand together in the middle of
+    // the game column: as wide as the board is at the column's height, and the column's 340px.
+    // On an upright window, the zoom buttons under the board may lie over the room kept for its
+    // shadow, under the foot of the board as it is drawn.
+    const boardShape = $derived.by(() => {
+        const { frame, face } = boardView(session.flatBoard)
+        return {
+            aspect: frame.width / frame.height,
+            drawnAspect: frame.width / (face.y + face.height - frame.y)
+        }
+    })
+
     let expanded = $state(false)
     let fullScreenTable: HTMLElement | undefined = $state()
 </script>
 
-<!-- Upright, the turn row runs over the prompt above the board; on a phone held sideways both
-     stand to the right of the board with the view menu under them, so the board takes the
-     column's full height. Only on phones: desktops keep them above the board. -->
+<!-- Upright, the turn row runs over the prompt above the board; on a phone held sideways or a
+     wide window both stand to the right of the board with the view menu under them, so the board
+     takes the column's full height. -->
 {#snippet turnControls()}
-    {#if !sideways.current}
+    {#if !besideBoard}
         <Header />
         <ActionCard />
     {/if}
 {/snippet}
 
 {#snippet beside()}
-    <div class="beside" class:on-page={!expanded}>
+    <div class="beside" class:on-page={!expanded} class:desk={!sideways.current}>
         <div class="beside-header">
             <Header />
         </div>
@@ -150,43 +172,51 @@
             </DefaultTabs>
         {/snippet}
         {#snippet gameContent()}
-            <div class="shrink-0">
+            <div class="turn-area shrink-0">
                 {#if phone.current && !sideways.current}<PlayerStrip onopen={showPlayers} />{/if}
                 {@render turnControls()}
             </div>
-            <div class="board-side grow-0 overflow-hidden pt-2">
-                <ScalingWrapper
-                    bind:expanded
-                    beside={sideways.current ? beside : undefined}
-                    justify={sideways.current ? 'right' : 'center'}
-                    controls="bottom-left"
-                    maxScale={zoom.maxScale}
-                    maxFitScale={zoom.maxFitScale}
-                    renderAtViewScale
-                    expandable
-                >
-                    <Board {fullScreenTable} />
-                    {#snippet overlay()}
-                        {#if !sideways.current}
-                            <div class="pointer-events-auto absolute right-3 bottom-2 z-10">
-                                <ViewMenu />
-                            </div>
-                        {/if}
-                    {/snippet}
-                    {#snippet toolbar()}
-                        {#if expanded}
-                            <!-- The table drawn round the board, as the page draws it. -->
-                            <div
-                                class="full-screen-table"
-                                aria-hidden="true"
-                                bind:this={fullScreenTable}
-                            ></div>
-                            <div class="fullscreen-controls">
-                                {@render turnControls()}
-                            </div>
-                        {/if}
-                    {/snippet}
-                </ScalingWrapper>
+            <div
+                class="board-side grow-0 overflow-hidden pt-2"
+                class:desk={besideBoard && !sideways.current}
+                class:upright={roomToBoard}
+                style:--board-aspect={boardShape.aspect}
+                style:--board-drawn-aspect={boardShape.drawnAspect}
+            >
+                <div class="board-room">
+                    <ScalingWrapper
+                        bind:expanded
+                        beside={besideBoard ? beside : undefined}
+                        justify={besideBoard ? 'right' : 'center'}
+                        controls="bottom-left"
+                        maxScale={zoom.maxScale}
+                        maxFitScale={zoom.maxFitScale}
+                        renderAtViewScale
+                        expandable
+                    >
+                        <Board {fullScreenTable} />
+                        {#snippet overlay()}
+                            {#if !besideBoard}
+                                <div class="pointer-events-auto absolute right-3 bottom-2 z-10">
+                                    <ViewMenu />
+                                </div>
+                            {/if}
+                        {/snippet}
+                        {#snippet toolbar()}
+                            {#if expanded}
+                                <!-- The table drawn round the board, as the page draws it. -->
+                                <div
+                                    class="full-screen-table"
+                                    aria-hidden="true"
+                                    bind:this={fullScreenTable}
+                                ></div>
+                                <div class="fullscreen-controls">
+                                    {@render turnControls()}
+                                </div>
+                            {/if}
+                        {/snippet}
+                    </ScalingWrapper>
+                </div>
             </div>
         {/snippet}
     </DefaultTableLayout>
@@ -215,6 +245,41 @@
         min-height: 40dvh;
     }
 
+    .board-side.desk {
+        container-type: size;
+    }
+
+    .board-room {
+        height: 100%;
+    }
+
+    .desk > .board-room {
+        max-width: calc(100cqh * var(--board-aspect) + 372px);
+        margin-inline: auto;
+    }
+
+    /* As tall as the board is at the column's width, and the zoom buttons under it, while the
+       column has the height for that. */
+    .board-side.upright {
+        container-type: size;
+    }
+
+    .upright > .board-room {
+        height: min(
+            100%,
+            max(100cqw / var(--board-aspect), 100cqw / var(--board-drawn-aspect) + 46px)
+        );
+    }
+
+    /* The supply sizes its tiles to the column's width. */
+    .turn-area {
+        container-type: inline-size;
+    }
+
+    .beside.desk .beside-header :global(.header-grid > :first-child) {
+        white-space: nowrap;
+    }
+
     /* The turn row, the prompt and the view menu, beside the board on a phone held sideways:
        compact, and scrolling if a very short screen can't hold them. */
     .beside {
@@ -228,6 +293,11 @@
 
     .beside.on-page {
         margin: 0 8px;
+    }
+
+    .beside.desk {
+        width: 340px;
+        gap: 10px;
     }
 
     /* At the column's foot, its list opening up over the prompt. */
@@ -258,16 +328,16 @@
         margin-left: auto;
     }
 
-    .beside-header :global(.header-grid) {
+    .beside:not(.desk) .beside-header :global(.header-grid) {
         font-size: 14px;
         white-space: nowrap;
     }
 
-    .beside-header :global(.reversals) {
+    .beside:not(.desk) .beside-header :global(.reversals) {
         font-size: 14px;
     }
 
-    .beside-header :global(.reversals button) {
+    .beside:not(.desk) .beside-header :global(.reversals button) {
         padding: 0.125rem 0.3rem;
         letter-spacing: 0.08em;
     }
@@ -276,7 +346,7 @@
         margin: 0 0 3px;
     }
 
-    .beside :global(.panel.panel) {
+    .beside:not(.desk) :global(.panel.panel) {
         min-height: 0;
         padding-inline: 8px;
         font-size: 16px;
