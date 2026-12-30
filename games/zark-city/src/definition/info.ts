@@ -23,7 +23,7 @@ export const ZarkCityInfo: GameInfo = {
         hasScores: false,
         tags: [TitleTag.Abstract],
         beta: true,
-        visibility: GameVisibility.Alpha
+        visibility: GameVisibility.Beta
     },
     preferences: ZarkCityPreferenceDefinition
 }
