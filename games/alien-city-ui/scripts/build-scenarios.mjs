@@ -9,7 +9,11 @@ import { startingPositionFile } from '@tabletop/common/testing'
 import {
     ActionType,
     AlienCityInfo,
+    capsOf,
     capSide,
+    HydratedAlienCityBoard,
+    parseLot,
+    supply,
     Guild,
     structure,
     AlienCityRuntime,
@@ -325,6 +329,59 @@ function tiedBonus(state) {
     const board = new HydratedAlienCityGameState(state).board
     notes.push(
         `no-rival: ${found.guild} tower on ${lotName(board.lotOf(found.towerId))} has no rival, distance ${found.distance} to the farthest structure; Alice holds a ${found.guild} tower`
+    )
+}
+
+// A late city from a game between two of Abstract Play's strongest players (game
+// ea385f3e-002f-4996-a5ac-56bea28cd311, July 2023), after its 33rd build; the catalog cover shows
+// it. Abstract Play lists the tiles from the far row down, each with its emblem's corner counted 0
+// top left, 1 top right, 2 bottom left, 3 bottom right, and its first player has White's supply.
+// A move is a structure, its lot and any tower capped, as `RT-e6` or `GT-d6(d6)`.
+const AP_TILES = 'B2,R3,G1,B1,R0,R2,N2,N0,G1,N1,R2,B0,G2,N2,G3,R1,B0,G1,B3,N0'
+const AP_MOVES =
+    'RT-e6 GD-c2 GD-f4 RD-g4 BD-g5 ND-g7 RD-d8 BT-h8 ND-e8 BD-b2 ND-c4 RT-d5 GD-e4 BD-a1 GD-d2 ' +
+    'GD-b3 ND-g1 ND-c5 RD-c8 ND-c6 RD-e5 RD-c7 GT-d6(d6) GT-f9 BT-h7(e6) RT-g3 RT-f3 RD-b7(h8) ' +
+    'BD-h9 BD-h10 GT-a5(a5) BT-b10 RT-c3'
+const AP_GUILDS = { R: Guild.Red, G: Guild.Green, B: Guild.Blue, N: Guild.Black }
+const AP_KINDS = { T: StructureKind.Tower, D: StructureKind.Dome }
+const AP_CORNERS = [3, 2, 0, 1]
+
+function abstractPlayCity(tiles, moves) {
+    const listed = tiles.split(',')
+    const board = new HydratedAlienCityBoard({
+        tiles: Array.from({ length: TILE_COUNT }, (_, tile) => {
+            const [guild, corner] = listed[(4 - Math.floor(tile / 4)) * 4 + (tile % 4)]
+            return { guild: AP_GUILDS[guild], icon: AP_CORNERS[Number(corner)] }
+        }),
+        buildings: [],
+        caps: []
+    })
+    moves.split(' ').forEach((move, index) => {
+        const [, guild, kind, at, capped] = /^(\w)(\w)-(\w+)(?:\((\w+)\))?$/.exec(move)
+        const side = index % 2 === 0 ? Color.White : Color.Black
+        const built = new Set(board.buildings.map((building) => building.id))
+        const piece = supply(side).find(
+            (candidate) =>
+                candidate.kind === AP_KINDS[kind] &&
+                candidate.guild === AP_GUILDS[guild] &&
+                !built.has(candidate.id)
+        )
+        board.build(piece.id, parseLot(at.toUpperCase()))
+        if (capped !== undefined) {
+            const used = board.caps.filter((cap) => capSide(cap.id) === side).length
+            board.cap(capsOf(side)[used], board.occupantOf(parseLot(capped.toUpperCase())))
+        }
+    })
+    return { tiles: board.tiles, buildings: board.buildings, caps: board.caps }
+}
+
+{
+    const { startedGame: game, initialState } = newGame()
+    const state = { ...initialState, board: abstractPlayCity(AP_TILES, AP_MOVES) }
+    write('late-game', 'Late game', { game, state })
+    const hydrated = new HydratedAlienCityGameState(state)
+    notes.push(
+        `late-game: ${state.board.buildings.length} structures, White ${hydrated.scoreOf(BOB).total} to Black ${hydrated.scoreOf(ALICE).total}, Alice to build`
     )
 }
 
