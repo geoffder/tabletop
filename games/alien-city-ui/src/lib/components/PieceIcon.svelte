@@ -11,30 +11,22 @@
     // pixels; a cap or a dome alone is drawn smaller, as it stands lower, and the width follows.
     // On the dark, `rim` draws its light edge behind it, so black caps and domes show; the edge
     // spills past the icon's box and takes no room.
-    let {
-        kind,
-        color,
-        capped,
-        height = 24,
-        rim = false
-    }: {
-        kind: StructureKind | 'cap'
-        color: Guild | Side
-        capped?: Side
-        height?: number
-        rim?: boolean
-    } = $props()
+    type Piece = { kind: 'cap'; color: Side } | { kind: StructureKind; color: Guild; capped?: Side }
+    let props: Piece & { height?: number; rim?: boolean } = $props()
+    const rim = $derived(props.rim ?? false)
 
     void decodeImage(LOOK_SHEET.url)
 
     const SHARE = { [StructureKind.Tower]: 1, [StructureKind.Dome]: 0.72, cap: 0.8 }
-    const shown = $derived(Math.round(height * SHARE[kind]))
+    const shown = $derived(Math.round((props.height ?? 24) * SHARE[props.kind]))
 
     const looks = $derived.by(() => {
-        if (kind === 'cap') return [capLook(color as Side, TILTED_VIEW)]
-        if (kind === StructureKind.Dome) return [domeLook(color as Guild, 'panel', TILTED_VIEW)]
-        const tower = towerLook(color as Guild, TILTED_VIEW)
-        return capped === undefined ? [tower] : [tower, capLook(capped, TILTED_VIEW)]
+        if (props.kind === 'cap') return [capLook(props.color, TILTED_VIEW)]
+        if (props.kind === StructureKind.Dome) {
+            return [domeLook(props.color, 'panel', TILTED_VIEW)]
+        }
+        const tower = towerLook(props.color, TILTED_VIEW)
+        return props.capped === undefined ? [tower] : [tower, capLook(props.capped, TILTED_VIEW)]
     })
 
     // The looks' bounds together, in board units about the piece's anchor.
