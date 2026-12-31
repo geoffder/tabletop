@@ -45,15 +45,25 @@
     >
 {/snippet}
 
-{#snippet pips()}
-    <span class="pips" role="img" aria-label={plural(session.gameState.actionsLeft, 'action left')}>
-        {#each { length: 2 }, index (index)}
-            <i class:spent={index >= session.gameState.actionsLeft}></i>
+<!-- Cards that may change places with those of the other kind are ringed, as choices are. -->
+{#snippet swaps(cards: readonly CardId[], canSwap: boolean, label: (emblem: Emblem) => string)}
+    <span class="chips" class:swapping={canSwap}>
+        {#each cards as card (card)}
+            {#if canSwap}
+                <button
+                    type="button"
+                    aria-label={label(emblemOf(card))}
+                    onclick={() => session.swapGiven(card)}
+                    ><EmblemChip emblem={emblemOf(card)} height={26} /></button
+                >
+            {:else}
+                <EmblemChip emblem={emblemOf(card)} height={26} />
+            {/if}
         {/each}
     </span>
 {/snippet}
 
-<div class="prompt" class:ended>
+<div class="prompt" class:ended class:levying={session.levying}>
     {#if ended}
         <GameEndPanel />
     {:else if session.isViewingHistory || !session.acting}
@@ -70,12 +80,14 @@
         {#if plan}
             <span class="line">
                 {#if plan.built.length === 0}
-                    No new walls
+                    Builds no walls
                 {:else}
-                    <b>{plural(plan.built.length, 'wall')}</b>, {wallsAfter} left
+                    <span class="roomy">{'Builds '}</span><b>{plural(plan.built.length, 'wall')}</b
+                    >, {wallsAfter}
+                    left
                 {/if}
                 {#if plan.red}
-                    <em>This is the last turn</em>
+                    <em>Last turn of the game</em>
                 {/if}
             </span>
             <span class="acts">
@@ -107,21 +119,30 @@
             >
         {/if}
     {:else if session.levying}
-        <span class="line incomes">
-            {#each session.incomes as { playerId, amount } (playerId)}
-                <span class="income" class:mine={playerId === me}
-                    ><GuardIcon {playerId} size={22} /><span class="who">{named(playerId)}</span>
-                    <b>+{amount}</b></span
-                >
-            {/each}
+        <span class="line">
+            Play this card and everyone scores
+            <span class="incomes">
+                {#each session.incomes as { playerId, amount } (playerId)}
+                    <span class="income" class:mine={playerId === me}
+                        ><GuardIcon {playerId} size={22} /><span class="unseen"
+                            >{named(playerId)}</span
+                        >
+                        <b>+{amount}</b></span
+                    >
+                {/each}
+            </span>
         </span>
-        <button type="button" class="act" onclick={() => session.levyTaxes()}>Levy taxes</button>
+        <span class="acts">
+            <button type="button" class="act" onclick={() => session.levyTaxes()}
+                >Levy<span class="wide">{' taxes'}</span></button
+            >
+        </span>
     {:else if chosen?.mine}
         <span class="line">
             {#if ownGuards.length > 1}
-                Two guards here, so it pays nothing. Recall
+                {ownGuards.length} guards pay nothing
             {:else}
-                Yours, worth <Coin value={chosen.province.value} size={26} />. Recall
+                Pays you <Coin value={chosen.province.value} size={26} /> per levy
             {/if}
         </span>
         <span class="acts">
@@ -132,52 +153,69 @@
                     class="act quiet icon"
                     aria-label={`Recall the guard on the ${emblem}`}
                     onclick={() => session.recall(guard.id)}
-                    ><GuardIcon playerId={me} {emblem} size={30} /></button
+                    >Recall <GuardIcon playerId={me} {emblem} size={28} /></button
                 >
             {/each}
         </span>
     {:else if chosen?.plan}
-        {@const { plan: occupation, given, garrison } = chosen}
+        {@const { plan: occupation, given, garrison, canSwap } = chosen}
+        {@const postEmblem = occupation.guards.map((space) => emblemAt(space))[0]}
+        {@const discarded = chips(occupation.cards, false, given)}
+        {@const pays = occupation.guards.length > 1 ? 0 : chosen.province.value}
         <span class="line">
-            <Coin value={occupation.guards.length === 1 ? chosen.province.value : 0} size={26} />
-            <span class="wide">a levy</span>
-            {#if occupation.cards.length > 0}
-                for
-                {#if garrison && occupation.owed > 0}
-                    <span class="chips">
-                        {#each chips(occupation.cards, false, given) as card (card)}
-                            <button
-                                type="button"
-                                aria-label={`Give the ${emblemOf(card)} instead`}
-                                onclick={() => session.swapGiven(card)}
-                                ><EmblemChip emblem={emblemOf(card)} height={26} /></button
-                            >
-                        {/each}
-                    </span>
-                    <span class="kept">
-                        <span class="narrow"
-                            ><GuardIcon playerId={garrison.playerId} size={22} /></span
-                        ><span class="who">{session.getPlayerName(garrison.playerId)}</span> keeps
-                        <span class="chips">
-                            {#each chips(occupation.cards, true, given) as card (card)}
-                                <button
-                                    type="button"
-                                    aria-label={`Keep the ${emblemOf(card)} from them`}
-                                    onclick={() => session.swapGiven(card)}
-                                    ><EmblemChip emblem={emblemOf(card)} height={26} /></button
-                                >
-                            {/each}
-                        </span>
-                    </span>
+            {#if garrison}
+                <span class="row">
+                    Pays <Coin value={pays} size={26} /><span class="wide">{' per levy'}</span>
+                </span>
+            {/if}
+            <span class="row">
+                {#if garrison}
+                    {occupation.owed > 0 ? 'costs' : 'Costs'}
                 {:else}
-                    {@render emblems(occupation.cards.map(emblemOf))}
+                    {#if occupation.guards.length > 1}
+                        {occupation.guards.length} guards,
+                    {:else if postEmblem}
+                        Guard on <EmblemChip emblem={postEmblem} height={26} />,
+                    {/if}
+                    costs
                 {/if}
+                {#if occupation.cards.length === 0}
+                    no cards
+                {:else}
+                    {@render swaps(discarded, canSwap, (emblem) => `Give the ${emblem} instead`)}
+                {/if}
+            </span>
+            {#if !garrison}
+                <span class="row">
+                    {#if pays === 0}
+                        Pays nothing
+                    {:else}
+                        Pays <Coin value={pays} size={26} /> per levy
+                    {/if}
+                </span>
+            {/if}
+            {#if garrison && occupation.owed > 0}
+                <span class="row">
+                    <span class="narrow"><GuardIcon playerId={garrison.playerId} size={22} /></span
+                    ><span class="who">{session.getPlayerName(garrison.playerId)}</span> keeps
+                    {@render swaps(
+                        chips(occupation.cards, true, given),
+                        canSwap,
+                        (emblem) => `Keep the ${emblem} from them`
+                    )}
+                </span>
             {/if}
         </span>
         <span class="acts">
             {#if chosen.canAddGuard}
-                <button type="button" class="act quiet" onclick={() => session.addGuard()}
-                    >+ Guard</button
+                <button
+                    type="button"
+                    class="act quiet post"
+                    aria-label="+ Guard"
+                    onclick={() => session.addGuard()}
+                    >+<span class="roomy">Guard</span><span class="tight"
+                        ><GuardIcon playerId={me} size={20} /></span
+                    ></button
                 >
             {/if}
             <button type="button" class="act" onclick={() => session.occupy()}
@@ -186,24 +224,27 @@
         </span>
     {:else if chosen?.lacking}
         <span class="line">
-            Worth <Coin value={chosen.province.value} size={26} />, but you need
-            {#if chosen.lacking.guards > 0}a guard to post{:else}{@render emblems(
+            Pays <Coin value={chosen.province.value} size={26} /> per levy, but
+            {#if chosen.lacking.guards > 0}all your guards are posted{:else}you still need {@render emblems(
                     chosen.lacking.cards
                 )}{/if}
         </span>
     {:else}
         <span class="line">
-            {@render pips()}
-            Take a card or choose a province
+            <b
+                >{plural(session.gameState.actionsLeft, 'action')}<span class="wide">{' left'}</span
+                >:</b
+            >
+            take a card or a province
         </span>
         <span class="acts">
             {#if session.canLevy && me}
                 <button type="button" class="act" onclick={() => session.weighTaxes()}
-                    >Levy <b>+{session.incomeOf(me)}</b></button
+                    >Levy<span class="wide">{' taxes'}</span> <b>+{session.incomeOf(me)}</b></button
                 >
             {/if}
             <button type="button" class="act quiet" onclick={() => session.endTurn()}
-                >End turn</button
+                >{session.onLastTurn ? 'End game' : 'End turn'}</button
             >
         </span>
     {/if}
@@ -215,7 +256,7 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: center;
-        gap: 6px 14px;
+        gap: 2px 14px;
         min-height: var(--sx-prompt-height);
         font-size: 20px;
         font-weight: 500;
@@ -233,6 +274,7 @@
     }
 
     em {
+        display: block;
         color: #7a1410;
         font-style: normal;
         font-weight: 700;
@@ -250,16 +292,52 @@
         vertical-align: middle;
     }
 
-    .chips:has(+ .kept) {
-        margin-right: 6px;
+    .line :global(.coin),
+    .line :global(.emblem-chip) {
+        margin-block: -2px;
     }
 
-    .narrow {
+    .row + .row::before {
+        content: ' ';
+    }
+
+    /* What it pays, then what it costs. */
+    .row:first-child {
+        display: block;
+    }
+
+    .row:first-child:has(+ .row + .row) {
+        display: inline;
+    }
+
+    .row:first-child:has(+ .row + .row)::after {
+        content: ',';
+    }
+
+    .row + .row + .row {
+        display: block;
+    }
+
+    /* Smaller by their rings, so those of two lines stay apart. */
+    .swapping {
+        gap: 6px;
+        margin-inline: 3px;
+    }
+
+    .swapping button {
+        border-radius: 4px;
+        box-shadow: 0 0 0 1.5px var(--sx-mark);
+        line-height: 0;
+    }
+
+    .swapping :global(.emblem-chip) {
+        width: 17px;
+        height: 19px;
+    }
+
+    .narrow,
+    .tight {
         display: none;
-    }
-
-    .kept {
-        white-space: nowrap;
     }
 
     .acts {
@@ -271,8 +349,8 @@
         display: inline-flex;
         align-items: center;
         gap: 7px;
-        min-height: 40px;
-        padding: 4px 18px;
+        min-height: 38px;
+        padding: 3px 18px;
         border-radius: 6px;
         background: var(--sx-ink);
         box-shadow: inset 0 0 0 2px var(--sx-mark);
@@ -298,6 +376,10 @@
         padding: 3px 8px;
     }
 
+    .act.post {
+        gap: 4px;
+    }
+
     .act:disabled {
         opacity: 0.5;
     }
@@ -318,30 +400,20 @@
         }
     }
 
-    .pips {
-        display: inline-flex;
-        gap: 4px;
-        margin-right: 6px;
-        vertical-align: 1px;
-    }
-
-    .pips i {
-        width: 13px;
-        height: 13px;
-        border-radius: 50%;
-        background: var(--sx-ink);
-        box-shadow: inset 0 0 0 2px var(--sx-ink);
-    }
-
-    .pips .spent {
-        background: none;
-        opacity: 0.45;
-    }
-
     .incomes {
         display: flex;
         flex-wrap: wrap;
         gap: 2px 14px;
+        font-variant-numeric: lining-nums;
+    }
+
+    /* The player cards say whose each shield is. */
+    .unseen {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 
     .income {
@@ -352,6 +424,14 @@
 
     /* By the width of the dock, too narrow here to name everybody. */
     @container (max-width: 1060px) {
+        .prompt {
+            font-size: 17px;
+        }
+
+        .levying {
+            flex-wrap: nowrap;
+        }
+
         .wide {
             display: none;
         }
@@ -370,23 +450,119 @@
         }
     }
 
-    @media (max-width: 639px) {
+    /* One row: the words in two short lines, the buttons at its end. */
+    @container (max-width: 840px) {
         .prompt {
-            gap: 4px 10px;
-            font-size: 17px;
+            flex-wrap: nowrap;
+            justify-content: space-between;
+            gap: 4px 8px;
+            font-size: 16px;
+            line-height: 20px;
+        }
+
+        .prompt.ended {
+            justify-content: center;
+        }
+
+        .line :global(.emblem-chip) {
+            width: 18px;
+            height: 20px;
+        }
+
+        .line :global(.coin),
+        .line :global(.alexander-icon) {
+            width: 22px;
+            height: 22px;
+            margin-block: -2px;
         }
 
         small {
-            font-size: 14px;
+            font-size: 13px;
+            line-height: 14px;
+        }
+
+        .chips {
+            gap: 2px;
+            margin-block: -3px;
+        }
+
+        .line {
+            min-width: 0;
+        }
+
+        .swapping {
+            gap: 5px;
+        }
+
+        .swapping :global(.emblem-chip) {
+            width: 14px;
+            height: 16px;
+        }
+
+        .incomes {
+            gap: 0 10px;
+        }
+
+        .income {
+            gap: 4px;
+        }
+
+        .line :global(.guard-icon) {
+            width: 19px;
+            height: 19px;
+            margin-block: -1px;
+        }
+
+        .acts {
+            flex-shrink: 0;
+            gap: 6px;
+        }
+
+        .act {
+            flex-shrink: 0;
+            min-height: 38px;
+            padding: 3px 12px;
+        }
+
+        .act.quiet {
+            padding-inline: 10px;
+        }
+
+        .act.icon {
+            padding: 1px 6px;
+        }
+    }
+
+    @container (max-width: 350px) {
+        .roomy {
+            display: none;
+        }
+
+        .tight {
+            display: inline;
+        }
+
+        .prompt {
+            gap: 3px 6px;
+            font-size: 15px;
+            line-height: 18px;
         }
 
         .act {
             min-height: 36px;
-            padding: 3px 14px;
+            padding-inline: 9px;
         }
 
         .act.quiet {
-            padding-inline: 11px;
+            padding-inline: 8px;
+        }
+    }
+
+    /* Beside the map, where there is height for the buttons under the words. */
+    @container (max-width: 270px) {
+        .prompt {
+            flex-wrap: wrap;
+            justify-content: flex-start;
         }
     }
 </style>

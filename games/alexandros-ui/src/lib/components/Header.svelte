@@ -63,7 +63,7 @@
 
     @media (max-width: 639px), (max-height: 520px) {
         .turn-row {
-            height: 34px;
+            height: 31px;
             padding: 0 8px;
         }
 

@@ -229,6 +229,9 @@ describe('taking over a province', () => {
             return session.chosenProvince?.plan?.guards[0] === space
         })
         assertExists(other, 'Another space for the guard')
+        // Where it came from is offered in turn, and where it stands is not.
+        expect(session.chosenProvince?.openSpaces).toContain(post)
+        expect(session.chosenProvince?.openSpaces).not.toContain(other)
         await settled(session.occupy())
         const garrison = session.gameState.garrisonOf(session.provinces.provinceOf(other))
         expect(garrison?.playerId).toBe(ALICE)

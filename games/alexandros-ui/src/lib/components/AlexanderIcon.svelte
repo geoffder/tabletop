@@ -5,7 +5,9 @@
     let { size = 28 }: { size?: number } = $props()
 </script>
 
-<svg viewBox="-36 -36 73 74" width={size} height={size} aria-hidden="true"><Alexander /></svg>
+<svg class="alexander-icon" viewBox="-36 -36 73 74" width={size} height={size} aria-hidden="true"
+    ><Alexander /></svg
+>
 
 <style>
     svg {

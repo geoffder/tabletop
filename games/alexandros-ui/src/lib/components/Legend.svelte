@@ -48,8 +48,9 @@
         <section>
             <h3>Goal</h3>
             <p>
-                Score the most points by levying taxes. Each open space in a province you govern
-                with a single guard is worth one point. The coin <Coin value={8} size={22} /> on a province
+                Score the most points. They come only from levies of taxes: each time anybody
+                levies, every open space in a province you govern with a single guard brings you one
+                point. Nothing more is scored at the end. The coin <Coin value={8} size={22} /> on a province
                 is what it pays its governor each levy, and the one on a player is what all theirs pay.
                 A blue coin marks a province you could take now.
             </p>
@@ -97,8 +98,10 @@
         <section>
             <h3>The end</h3>
             <p>
-                The dark walls run out: the turn that first needs a red one is the last. Or somebody
-                reaches a hundred points, which ends the game at once.
+                When a march needs more walls than the dark ones left, red ones finish it, and that
+                turn is the last of the game. Its player still takes two actions, but the round is
+                not played out: nobody else gets another turn. Or somebody reaches a hundred points,
+                which ends the game at once.
             </p>
         </section>
     </div>

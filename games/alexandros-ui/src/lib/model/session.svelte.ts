@@ -90,7 +90,11 @@ export type ChosenProvince = ProvinceView & {
     plan: OccupationPlan | undefined
     lacking: Shortfall | undefined
     given: readonly CardId[]
+    // Whether the player turned out could keep cards of other emblems instead.
+    canSwap: boolean
     canAddGuard: boolean
+    // Emblems where a guard could stand instead, or as well.
+    openSpaces: readonly SpaceId[]
 }
 
 export type Income = { playerId: string; amount: number }
@@ -157,6 +161,11 @@ export class AlexandrosGameSession extends GameSession<
     }
 
     provinces: ProvinceMap = $derived(provincesWithin(new Set(this.gameState.walls)))
+
+    // Red walls stand, so the game ends once the turn being played does.
+    onLastTurn: boolean = $derived(
+        this.gameState.usedRedWalls() && this.gameState.result === undefined
+    )
 
     lastTurn: LastTurn = $derived(lastTurn(this.actions))
 
@@ -339,20 +348,41 @@ export class AlexandrosGameSession extends GameSession<
         const view = this.viewOf(this.provinces.provinceOf(spaceId))
         const { province, garrison, mine } = view
         if (mine) {
-            return { ...view, plan: undefined, lacking: undefined, given: [], canAddGuard: false }
+            return {
+                ...view,
+                plan: undefined,
+                lacking: undefined,
+                given: [],
+                canSwap: false,
+                canAddGuard: false,
+                openSpaces: []
+            }
         }
         const guards =
             this.ownSelection.guards?.value ?? fewestGuards(province, garrison, means.hand)
         const plan = planWith(province, garrison, means, guards)
-        const chosen = this.ownSelection.given?.value
+        const given = this.ownSelection.given?.value ?? plan?.cards.slice(0, plan.owed) ?? []
+        const discarded = plan?.cards.filter((card) => !given.includes(card)) ?? []
         return {
             ...view,
             plan,
             lacking: plan ? undefined : shortfall(province, garrison, means),
-            given: chosen ?? plan?.cards.slice(0, plan.owed) ?? [],
+            given,
+            canSwap: given.some((card) =>
+                discarded.some((other) => emblemOf(other) !== emblemOf(card))
+            ),
             canAddGuard:
                 plan !== undefined &&
-                anotherGuard(province, garrison, means, plan.guards) !== undefined
+                anotherGuard(province, garrison, means, plan.guards) !== undefined,
+            openSpaces:
+                plan === undefined
+                    ? []
+                    : province.emblemSpaces.filter(
+                          (space) =>
+                              !plan.guards.includes(space) &&
+                              pressedSpace(province, garrison, means, plan.guards, space) !==
+                                  plan.guards
+                      )
         }
     })
 

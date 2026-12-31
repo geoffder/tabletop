@@ -43,7 +43,7 @@
     .strip {
         display: flex;
         gap: 5px;
-        padding: 5px 0 0 8px;
+        padding: 3px 0 0 8px;
     }
 
     .chip {
@@ -51,7 +51,7 @@
         flex: 1;
         flex-direction: column;
         min-width: 0;
-        height: 41px;
+        height: 40px;
         overflow: hidden;
         container-type: inline-size;
         font-family: var(--sx-face);
@@ -78,7 +78,7 @@
         display: flex;
         align-items: center;
         gap: 6px;
-        height: 23px;
+        height: 22px;
         padding: 0 6px;
         font-size: 13px;
         font-variant-numeric: lining-nums;

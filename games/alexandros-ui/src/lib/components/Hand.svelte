@@ -113,7 +113,7 @@
 
     .paying .face {
         box-shadow: 0 0 0 2.5px var(--sx-mark);
-        transform: translateY(-14%);
+        transform: translateY(var(--sx-raise, -14%));
     }
 
     .held:focus-visible {

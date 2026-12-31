@@ -94,6 +94,14 @@
         line-clamp: 3;
     }
 
+    @container (max-width: 840px) {
+        .told {
+            line-height: 20px;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+        }
+    }
+
     .told :global(.emblem-chip) {
         margin-block: -2px;
     }

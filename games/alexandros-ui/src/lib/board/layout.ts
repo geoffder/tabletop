@@ -23,7 +23,7 @@ export const WALL_WIDTH = 13
 export const INRADIUS = SIDE / (2 * Math.sqrt(3))
 export const PIECE_RADIUS = Math.floor(INRADIUS - WALL_WIDTH / 2)
 
-export const FRAME = { x: -58, y: -56, width: 1316, height: 1065 } as const
+export const FRAME = { x: -36, y: -36, width: 1272, height: 1025 } as const
 
 export function pointAt(id: PointId): Point {
     const { x, y } = pointOf(id)

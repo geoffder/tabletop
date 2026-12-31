@@ -11,11 +11,14 @@
 
     const session = getGameSession()
     const { fromHome, toHome } = untrack(() => animator)
+    // Taking no room, but still where a card put back leaves from.
+    const idle = $derived(!session.canMarch && !session.levying)
     const cards = $derived(animator.inPlay === undefined ? [] : [animator.inPlay])
 </script>
 
 <div
     class="place"
+    class:idle
     class:waiting={session.canMarch && session.choicesShown}
     {@attach animator.playAt}
 >
@@ -37,9 +40,16 @@
     .place {
         position: relative;
         flex-shrink: 0;
-        width: var(--sx-card);
+        width: var(--sx-play, var(--sx-card));
         aspect-ratio: 62 / 84;
         border-radius: 10%;
+    }
+
+    /* It lies over the prompt then, so presses go through it. */
+    .idle {
+        position: absolute;
+        z-index: 4;
+        pointer-events: none;
     }
 
     /* A card has to be laid here first. */

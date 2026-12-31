@@ -375,6 +375,9 @@
                     {...press(() => session.pressGuardSpace(space))}
                 >
                     <circle r="34" class="hit"></circle>
+                    {#if chosen.openSpaces.includes(space)}
+                        <circle r={PIECE_RADIUS - 2} class="elsewhere"></circle>
+                    {/if}
                     {#if posted.has(space)}
                         <Shield color={colorOf(me)} ink={inkOf(me)} emblem={emblemAt(space)} />
                         <circle r={PIECE_RADIUS - 1.5} class="planned"></circle>
@@ -536,6 +539,14 @@
         fill: none;
         stroke: var(--sx-mark);
         stroke-width: 3;
+    }
+
+    /* Where a guard could stand instead. */
+    .elsewhere {
+        fill: none;
+        stroke: var(--sx-mark);
+        stroke-width: 3;
+        stroke-dasharray: 7 4.4;
     }
 
     /* The walls a march would add, laid where they would stand. */

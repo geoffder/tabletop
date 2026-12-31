@@ -138,6 +138,28 @@ test('levying taxes shows everybody’s share, then the ending', async ({ page }
     await expect(page.getByText('A hundred points were reached')).toBeVisible()
 })
 
+test('red walls make the turn the last, and the table says so', async ({ page }) => {
+    await openScenario(page, 'Last walls')
+    const cards = page.getByRole('button', { name: /^March with the |in hand\. March with it$/ })
+    const warning = page.getByText('Last turn of the game')
+    for (let card = 0; card < (await cards.count()); card++) {
+        await cards.nth(card).press('Enter')
+        const stops = await corners(page).count()
+        for (let stop = 0; stop < stops; stop++) {
+            await corners(page).nth(stop).press('Enter')
+            if (await warning.isVisible()) break
+        }
+        if (await warning.isVisible()) break
+    }
+    await expect(warning).toBeVisible()
+    await page.locator('.act', { hasText: 'March' }).click()
+    await settle(page)
+    await expect(page.locator('.walls')).toHaveText('Last turn')
+    await page.getByRole('button', { name: 'End game', exact: true }).click()
+    await settle(page)
+    await expect(page.getByText(/^The dark walls ran out, so .* turn was the last$/)).toBeVisible()
+})
+
 for (const [width, height] of [
     [1440, 900],
     [1280, 900],
@@ -176,6 +198,19 @@ test.describe('a phone held upright', () => {
         await page.getByRole('button', { name: /^Alice: .*Show the players$/ }).click()
         await expect.poll(left).toBeGreaterThanOrEqual(0)
         await expect.poll(async () => (await full.boundingBox())?.width).toBeLessThanOrEqual(390)
+    })
+
+    // As much of a phone's page as its browser's own bars leave.
+    test('gives the map most of the width under the browser’s bars', async ({ page }) => {
+        await page.setViewportSize({ width: 393, height: 660 })
+        await openScenario(page, 'Midgame')
+        expect((await map(page).boundingBox())?.width).toBeGreaterThan(393 * 0.88)
+        await page
+            .getByRole('button', { name: /in hand\. March with it$/ })
+            .first()
+            .press('Enter')
+        await corners(page).first().press('Enter')
+        expect((await map(page).boundingBox())?.width).toBeGreaterThan(393 * 0.88)
     })
 
     test('fits every card of the dock on the screen', async ({ page }) => {

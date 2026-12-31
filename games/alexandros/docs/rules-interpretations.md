@@ -30,6 +30,6 @@ _Alexandros_ is by Leo Colovini (Winning Moves, 2003), who has permitted this ed
 
 ## The end
 
-- **Red walls**: the turn in which one is first built is the last. Its player still takes both actions. Using the last dark wall exactly does not end the game.
+- **Red walls**: the turn in which one is first built is the last. Its player still takes both actions, and the game is over: the round is not played out, so some players may have had a turn more than others. Using the last dark wall exactly does not end the game.
 - **A hundred points** end the game at once, after everybody has been paid for the same levy. The English rules say 100 or more and the German _more than_ 100; this title follows the English.
 - **Ties** are not broken by the rules, so players level at the top share the win.

@@ -1,6 +1,5 @@
 <script lang="ts">
     import { untrack } from 'svelte'
-    import { DARK_WALLS, RED_WALLS } from '@tabletop/alexandros'
     import { DockAnimator } from '$lib/animators/dockAnimator.svelte.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import Card from './Card.svelte'
@@ -16,7 +15,6 @@
     const session = getGameSession()
     const animator = untrack(() => new DockAnimator(session))
     const dark = $derived(session.gameState.darkWallsLeft())
-    const red = $derived(RED_WALLS + DARK_WALLS - session.gameState.walls.length - dark)
 </script>
 
 <div class="room" class:side>
@@ -26,19 +24,19 @@
             <span
                 class="walls"
                 class:low={dark <= 10}
-                title={`${dark} dark walls left, then ${red} red ones end the game`}
+                title={`${dark} dark walls left. The turn that first needs a red one is the last of the game`}
             >
-                <WallIcon red={dark === 0} /><span><b>{dark === 0 ? red : dark}</b> walls left</span
-                >
+                <WallIcon red={dark === 0} />
+                {#if session.onLastTurn}<b>Last turn</b>{:else}<span><b>{dark}</b> walls left</span
+                    >{/if}
             </span>
         </div>
-        <div class="say">
-            {#if session.acting && !session.chosenProvince}<PlayPlace {animator} />{/if}
+        <div class="say" class:alone={!session.hand}>
+            {#if session.acting}<PlayPlace {animator} />{/if}
             <Prompt />
         </div>
         {#if session.hand}
             <div class="yours">
-                <span class="title" aria-hidden="true">Your hand</span>
                 <Hand {animator} />
             </div>
         {/if}
@@ -64,7 +62,7 @@
     .dock {
         --sx-card: 58px;
         --sx-card-gap: 9px;
-        --sx-prompt-height: 88px;
+        --sx-prompt-height: 95px;
         position: relative;
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) clamp(230px, 28cqw, 300px);
@@ -97,15 +95,16 @@
         min-height: max(var(--sx-prompt-height), calc(var(--sx-card) * 1.36));
     }
 
+    .alone {
+        grid-column: 2 / -1;
+    }
+
     .say > :global(.prompt) {
         flex: 1;
         min-width: 0;
     }
 
     .yours {
-        display: flex;
-        flex-direction: column;
-        gap: 11px;
         grid-column: 3;
         min-width: 0;
     }
@@ -114,13 +113,6 @@
     .say > :global(.prompt:not(.ended)) {
         justify-content: flex-start;
         text-align: left;
-    }
-
-    .title {
-        font-size: 14px;
-        font-weight: 700;
-        line-height: 1;
-        text-align: center;
     }
 
     .walls {
@@ -161,27 +153,36 @@
         visibility: hidden;
     }
 
-    /* A narrow dock has the prompt across its top, and the cards under it. */
+    /* A narrow dock keeps low, to leave the height to the map: the prompt in one row across its
+       top, a small card in play beside it, and one row of cards under it. */
     @container (max-width: 840px) {
         .dock {
             --sx-card-gap: 5px;
-            --sx-card: clamp(38px, 12cqw, 58px);
-            --sx-prompt-height: 72px;
+            --sx-pile-room: 11px;
+            --sx-card: clamp(36px, 10.2cqw, 52px);
+            --sx-play: 30px;
+            --sx-raise: -8%;
+            --sx-prompt-height: 41px;
             grid-template-columns: auto minmax(0, 1fr);
-            gap: 6px 10px;
-            padding: 14px 9px 7px;
+            align-items: end;
+            gap: 4px 10px;
+            padding: 13px 8px 4px;
+            background-size:
+                100% 2px,
+                20px 9px,
+                auto;
         }
 
         .say {
             grid-column: 1 / -1;
             grid-row: 1;
-            gap: 10px;
+            gap: 9px;
+            min-height: var(--sx-prompt-height);
         }
 
         .offer {
-            flex-direction: column;
-            gap: 7px;
-            padding: 6px 7px 5px;
+            gap: 8px;
+            padding: 4px 7px 5px 6px;
         }
 
         .yours {
@@ -191,15 +192,24 @@
         }
 
         .walls {
-            flex-direction: row;
-            font-size: 14px;
+            width: min-content;
+            min-width: 32px;
+            gap: 4px;
+            font-size: 13px;
+            text-align: center;
+            white-space: normal;
+        }
+
+        .walls b {
+            display: block;
+            font-size: 17px;
         }
     }
 
-    /* The narrowest phones wrap the prompt above its buttons. */
+    /* The narrowest phones take three lines for the longest prompts. */
     @container (max-width: 330px) {
         .dock {
-            --sx-prompt-height: 86px;
+            --sx-prompt-height: 54px;
         }
     }
 
@@ -214,33 +224,29 @@
         }
     }
 
-    /* Beside the map on a phone held sideways: laid out as on a narrow one, smaller. */
+    /* Beside the map on a phone held sideways, where it has height but little width. */
     .dock.side {
         --sx-card: 31px;
-        --sx-card-gap: 5px;
         --sx-prompt-height: 84px;
         align-content: start;
-        gap: 4px 8px;
         height: 100%;
         padding: 14px 6px 4px;
     }
 
-    .side .title,
-    .side .offer :global(.title) {
-        font-size: 13px;
-    }
-
-    .side .walls {
-        font-size: 13px;
-    }
-
     .side .offer {
+        flex-direction: column;
         gap: 6px;
         padding: 5px 6px 4px;
     }
 
-    .side :global(.prompt) {
-        gap: 3px 10px;
-        font-size: 16px;
+    .side .walls {
+        flex-direction: row;
+        width: auto;
+        white-space: nowrap;
+    }
+
+    .side .walls b {
+        display: inline;
+        font-size: inherit;
     }
 </style>

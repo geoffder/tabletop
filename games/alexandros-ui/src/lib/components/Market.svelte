@@ -25,21 +25,26 @@
     }
     const drawing = $derived(session.choicesShown && session.canDraw)
     const left = $derived(session.gameState.deck.count())
+    // The cards drawn under the top one: a thicker pile the more are left.
+    const under = $derived(Math.max(0, Math.min(left - 1, left > 15 ? 3 : 2)))
 </script>
 
 <div class="market">
-    <span class="title" aria-hidden="true">Deck</span>
-    <span class="title up" aria-hidden="true">Face up</span>
     <button
         type="button"
         class="slot deck"
         class:ready={drawing}
-        style:--thick={`${Math.min(5, Math.ceil(left / 8))}px`}
+        class:gap={left === 0}
         disabled={!drawing}
         aria-label={`Draw from the deck, ${left} left`}
         onclick={() => session.drawCard()}
     >
-        <span class="face" {@attach animator.deckAt}><Card /></span>
+        <span class="face pile" {@attach animator.deckAt}>
+            {#each { length: under }, index (index)}
+                <span class="edge" style:--under={under - index}></span>
+            {/each}
+            {#if left > 0}<span class="top"><Card /></span>{/if}
+        </span>
         <span class="left">{left}</span>
     </button>
     {#each animator.market as cardId, place (place)}
@@ -62,21 +67,8 @@
 
 <style>
     .market {
-        display: grid;
-        grid-template-columns: repeat(3, var(--sx-card));
-        gap: 3px var(--sx-card-gap);
-    }
-
-    .title {
-        font-size: 14px;
-        font-weight: 700;
-        line-height: 1;
-        text-align: center;
-        white-space: nowrap;
-    }
-
-    .up {
-        grid-column: 2 / 4;
+        display: flex;
+        gap: var(--sx-card-gap);
     }
 
     .slot {
@@ -94,11 +86,27 @@
         transition: transform 0.14s ease-out;
     }
 
-    /* As thick as the cards left in it. */
+    /* A pile apart from the two cards that lie singly beside it. */
     .deck {
-        box-shadow:
-            0 calc(var(--thick) * 0.5) 0 0 #dd9259,
-            0 var(--thick) 0 0 var(--sx-ink);
+        margin-right: var(--sx-pile-room, 14px);
+    }
+
+    .pile {
+        position: relative;
+    }
+
+    .top,
+    .edge {
+        position: absolute;
+        inset: 0;
+        border-radius: 10%;
+    }
+
+    /* The cards under the top one, seen by their edges. */
+    .edge {
+        background: #dd9259;
+        box-shadow: inset 0 0 0 1px var(--sx-ink);
+        transform: translate(calc(var(--under) * 3.5px), calc(var(--under) * 1.3px));
     }
 
     .gap {
@@ -121,7 +129,8 @@
         cursor: pointer;
     }
 
-    .ready .face {
+    .ready .face:not(.pile),
+    .ready .top {
         box-shadow:
             0 0 0 1px var(--sx-ink),
             0 0 0 3px var(--sx-mark);

@@ -7,11 +7,23 @@
 
     const session = getGameSession()
 
-    const REASONS: Readonly<Record<EndReason, string>> = {
-        [EndReason.RedWalls]: 'The dark walls ran out',
-        [EndReason.Score]: 'A hundred points were reached',
-        [EndReason.NoMarch]: 'Alexander had nowhere left to go'
-    }
+    // Red walls end the game with the turn that needed them, wherever that is in the turn order.
+    const reason = $derived.by(() => {
+        switch (session.gameState.endReason()) {
+            case EndReason.RedWalls: {
+                const last = session.gameState.turnManager.lastPlayer()
+                const whose =
+                    last === undefined || last === session.myPlayer?.id
+                        ? 'your'
+                        : `${session.getPlayerName(last)}’s`
+                return `The dark walls ran out, so ${whose} turn was the last`
+            }
+            case EndReason.Score:
+                return 'A hundred points were reached'
+            case EndReason.NoMarch:
+                return 'Alexander had nowhere left to go'
+        }
+    })
 
     const ending = $derived.by(() => {
         const { players, winningPlayerIds } = session.gameState
@@ -40,7 +52,7 @@
                 <span><GuardIcon {playerId} size={22} /> <b>{score}</b></span>
             {/each}
         </span>
-        <small>{REASONS[session.gameState.endReason()]}</small>
+        <small>{reason}</small>
     </div>
 {/if}
 
