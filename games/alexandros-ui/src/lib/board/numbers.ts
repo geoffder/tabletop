@@ -1,6 +1,17 @@
 import { placedPath } from './emblems.js'
 import { DIGITS } from './digits.js'
 
+// As tall as fits between the walls of a space.
+export function numberHeight(text: string): number {
+    if (text.length === 1) return 30
+    return text.length === 2 ? 25 : 19
+}
+
+// As tall as fits a disc on a space.
+export function discNumberHeight(text: string): number {
+    return text.length === 1 ? 24 : 18
+}
+
 // A number as one path about a point, `height` tall.
 export function numberPath(value: number | string, x: number, y: number, height: number): string {
     const glyphs = [...String(value)].flatMap((digit) => DIGITS[digit] ?? [])

@@ -4,7 +4,7 @@ Satrapies plays by the rules of _Alexandros_, by Leo Colovini (Winning Moves, 20
 
 ## What is this title's own
 
-- **The map.** The published board is its publisher's artwork, so this title has a map of its own: 200 triangles, 75 of them with an emblem, fifteen of each kind, no two side by side. Its outline and its emblems are in `src/model/map.ts` and nothing else depends on them, so another layout can take its place by changing that file. Lines and spaces are numbered by their place in the grid.
+- **The map.** The published board is its publisher's artwork, so this title has a map of its own: 201 triangles, 75 of them with an emblem, fifteen of each kind, no two side by side. Its outline and its emblems are in `src/model/map.ts` and nothing else depends on them, so another layout can take its place by changing that file. Lines and spaces are numbered by their place in the grid.
 - **The numbers** are the published game's: 55 cards (eleven of each emblem), 65 dark walls and 10 red ones, four guards a player, 100 points.
 
 ## Alexander's march

@@ -16,13 +16,10 @@
         'M0 0 C8 -9 18 -9 24 -1 C28 5 22 11 17 7 M34 0 C42 -9 52 -9 58 -1 C62 5 56 11 51 7 ' +
         'M68 0 C76 -9 86 -9 92 -1 C96 5 90 11 85 7'
     const SWELLS = [
-        [48, 470],
-        [150, 440],
+        [40, 440],
         [560, 40],
-        [500, 905],
-        [640, 960],
-        [770, 860],
-        [10, 410]
+        [520, 985],
+        [742, 990]
     ] as const
 </script>
 
@@ -30,8 +27,6 @@
     <path d={SWELL} transform={`translate(${x} ${y})`} class="swell"></path>
 {/each}
 <path d={DOLPHIN} transform="translate(96 372) scale(0.9)" class="figure"></path>
-<path d={DOLPHIN} transform="translate(196 505) scale(-0.72 0.72) rotate(-14)" class="figure"
-></path>
 <g transform="translate(640 872) scale(0.98)">
     <path d={HULL} class="figure"></path>
     <path d={OARS} class="oars"></path>

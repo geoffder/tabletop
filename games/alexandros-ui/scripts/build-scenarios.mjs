@@ -131,12 +131,15 @@ function outlook(state, playerId, map) {
     )
 }
 
-function march(table) {
+function march(table, fromHand = false) {
     const state = new HydratedAlexandrosGameState(table.state)
     const [playerId] = state.activePlayerIds
     const walls = new Set(state.walls)
     let best
-    for (const cardId of state.market.filter((card) => card !== null)) {
+    const cards = fromHand
+        ? state.getPlayerState(playerId).hand
+        : state.market.filter((card) => card !== null)
+    for (const cardId of cards) {
         for (const { spaceId, points } of state.targetsFor(cardId)) {
             for (const point of points) {
                 for (const price of [
@@ -156,13 +159,14 @@ function march(table) {
             }
         }
     }
+    if (best === undefined) return march(table, true)
     const { cardId, spaceId, route } = best
     return play(table, {
         type: ActionType.March,
         cardId,
         spaceId,
         route,
-        ...(state.drawableCount() > 0 ? { revealsInfo: true } : {})
+        ...(!fromHand && state.drawableCount() > 0 ? { revealsInfo: true } : {})
     })
 }
 
@@ -255,6 +259,7 @@ function rearranged(slug, { game, state }, { hands, market, ...changes }) {
 mkdirSync(OUT, { recursive: true })
 for (const name of readdirSync(OUT)) if (name.endsWith('.json')) rmSync(join(OUT, name))
 
+const alices = (state) => state.activePlayerIds[0] === 'player-1'
 const marching = (state) => state.machineState === MachineState.Marching
 const acting = (state) => state.machineState === MachineState.Acting && state.actionsLeft === 2
 const guards = (state) => state.players.reduce((sum, player) => sum + player.guards.length, 0)
@@ -262,11 +267,12 @@ const { Temple, Amphora, Horse, Lyre, Helmet } = Emblem
 
 save(
     'midgame',
-    find('midgame', 3, (s) => marching(s) && s.walls.length > 30 && guards(s) >= 5)
+    find('midgame', 3, (s) => marching(s) && alices(s) && s.walls.length > 30 && guards(s) >= 5)
 )
 save(
     'four-governors',
     find('four-governors', 4, (s) => {
+        if (!acting(s) || !alices(s)) return false
         const [id] = s.activePlayerIds
         const mine = s.incomeOf(id) >= 8 && s.canLevy(id)
         return acting(s) && s.walls.length > 38 && guards(s) >= 7 && mine
@@ -274,7 +280,11 @@ save(
 )
 save(
     'last-walls',
-    find('last-walls', 3, (s) => marching(s) && s.darkWallsLeft() <= 2 && !s.usedRedWalls())
+    find(
+        'last-walls',
+        3,
+        (s) => marching(s) && alices(s) && s.darkWallsLeft() <= 2 && !s.usedRedWalls()
+    )
 )
 save(
     'finished-game',
@@ -288,6 +298,7 @@ const contested = find('take-over', 3, (s) => {
     const map = s.provinceMap()
     return (
         s.getPlayerState('player-1').guards.length < 4 &&
+        s.getPlayerState('player-2').guards.length === 1 &&
         s.taxesOf('player-2').some(({ value, guardSpaceId }) => {
             const kinds = new Set(map.provinceOf(guardSpaceId).emblemSpaces.map(emblemAt))
             return value >= 6 && kinds.size >= 3
@@ -310,6 +321,7 @@ const contested = find('take-over', 3, (s) => {
 
 // Everyone stands on the brink of a hundred.
 const rich = find('near-a-hundred', 3, (s) => {
+    if (!acting(s)) return false
     const [id] = s.activePlayerIds
     return acting(s) && id === 'player-1' && s.incomeOf(id) >= 6 && s.canLevy(id)
 })

@@ -18,6 +18,11 @@ export const SIDE = 100
 export const ROW_HEIGHT = SIDE * Math.sin(Math.PI / 3)
 const COLUMN = SIDE / 2
 
+// What stands on a space keeps inside its walls: a circle of this radius touches none of them.
+export const WALL_WIDTH = 13
+export const INRADIUS = SIDE / (2 * Math.sqrt(3))
+export const PIECE_RADIUS = Math.floor(INRADIUS - WALL_WIDTH / 2)
+
 export const FRAME = { x: -58, y: -56, width: 1316, height: 1065 } as const
 
 export function pointAt(id: PointId): Point {
@@ -40,8 +45,7 @@ function at({ x, y }: Point): string {
 // A space's triangle, drawn in from its sides by `inset`.
 export function spacePath(id: SpaceId, inset = 0): string {
     const centre = centreOf(id)
-    const inradius = SIDE / (2 * Math.sqrt(3))
-    const keep = 1 - inset / inradius
+    const keep = 1 - inset / INRADIUS
     const corners = spaceOf(id).points.map((point) => {
         const corner = pointAt(point)
         return at({
@@ -55,10 +59,6 @@ export function spacePath(id: SpaceId, inset = 0): string {
 export function linePath(id: LineId): string {
     const { from, to } = lineOf(id)
     return `M${at(pointAt(from))}L${at(pointAt(to))}`
-}
-
-export function routePath(route: readonly PointId[]): string {
-    return `M${route.map((point) => at(pointAt(point))).join('L')}`
 }
 
 // The outline of a group of spaces, each ring drawn in from its edge by `inset`, with holes wound
@@ -151,18 +151,34 @@ export function tilesOf(emblem: Emblem): readonly SpaceId[] {
     return EMBLEM_SPACES.filter((space) => emblemAt(space.id) === emblem).map((space) => space.id)
 }
 
-// Where a province's worth is written: the open space nearest its middle, away from its emblems.
-export function labelSpace(spaces: readonly SpaceId[]): SpaceId | undefined {
+// How far towards its flat side a number sits from the middle of a space, where there is more room.
+const NUMBER_SHIFT = 5
+
+export function numberPlace(id: SpaceId): Point {
+    const { x, y } = centreOf(id)
+    return { x, y: y + (spaceOf(id).pointsUp ? NUMBER_SHIFT : -NUMBER_SHIFT) }
+}
+
+// Where a province's worth is written: the open space nearest its middle, rather than one beside a
+// guard.
+export function labelSpace(
+    spaces: readonly SpaceId[],
+    guarded: readonly SpaceId[] = []
+): SpaceId | undefined {
     const centres = spaces.map(centreOf)
     const middle = {
         x: centres.reduce((sum, centre) => sum + centre.x, 0) / centres.length,
         y: centres.reduce((sum, centre) => sum + centre.y, 0) / centres.length
     }
+    const besideGuard = new Set(
+        guarded.flatMap((space) => spaceOf(space).lines.flatMap((line) => lineOf(line).spaces))
+    )
     let best: { id: SpaceId; distance: number } | undefined
     for (const id of spaces) {
         if (emblemAt(id) !== undefined) continue
         const centre = centreOf(id)
-        const distance = Math.hypot(centre.x - middle.x, centre.y - middle.y)
+        const distance =
+            Math.hypot(centre.x - middle.x, centre.y - middle.y) + (besideGuard.has(id) ? SIDE : 0)
         if (best === undefined || distance < best.distance) best = { id, distance }
     }
     return best?.id

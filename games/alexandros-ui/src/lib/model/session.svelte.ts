@@ -501,6 +501,8 @@ export class AlexandrosGameSession extends GameSession<
 
     turnRestart: TurnRestart | undefined = $derived.by(() => {
         if (this.isViewingHistory || this.myPlayer === undefined) return undefined
+        // At a shared screen Undo reaches into the turn of the player before.
+        if (this.undoableAction?.playerId !== this.myPlayer.id) return undefined
         const reach = this.actions.length - this.undoableActions({ stopAtReveal: false }).length
         return turnRestart(this.actions, reach, this.undoableAction)
     })

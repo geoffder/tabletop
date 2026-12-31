@@ -84,7 +84,7 @@ describe('the map', () => {
         for (const point of POINTS) {
             expect(distanceBetween(START_POINT, point.id)).toBeLessThan(30)
         }
-        expect(new Set(SPACES.map((space) => space.id)).size).toBe(200)
+        expect(new Set(SPACES.map((space) => space.id)).size).toBe(201)
         expect(hydrate(startGame(createGame()).state).provinceMap().provinces).toHaveLength(1)
     })
 })

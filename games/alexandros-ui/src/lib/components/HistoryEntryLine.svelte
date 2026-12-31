@@ -14,7 +14,7 @@
     }: { entry: HistoryEntry; brief?: boolean; named?: boolean } = $props()
 
     const session = getGameSession()
-    const chip = $derived(brief ? 24 : 20)
+    const chip = $derived(brief ? 22 : 20)
 
     function nameOf(playerId: string): string {
         return playerId === session.myPlayer?.id ? 'You' : session.getPlayerName(playerId)
@@ -83,6 +83,21 @@
 {/if}
 
 <style>
+    /* Three lines at most, each as tall as its tiles, so a long turn never moves the map; the
+       history tells it whole. */
+    .told {
+        display: -webkit-box;
+        overflow: hidden;
+        line-height: 24px;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+    }
+
+    .told :global(.emblem-chip) {
+        margin-block: -2px;
+    }
+
     b {
         font-weight: 700;
         font-variant-numeric: lining-nums;

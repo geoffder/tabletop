@@ -6,7 +6,7 @@ import { Emblem } from './cards.js'
 export const MAP_ROWS: readonly string[] = [
     '.H...L.H       L.H.A.L ',
     'S.....T..S    .S..T...H',
-    ' T.H.S.A..H. .A..L.S..A',
+    ' T.H.S.A..H...A..L.S..A',
     '  A..L.T...T.L.H.....L.',
     '     .H..A..S.T..A.T..H',
     '       S.L...A..S....S.',

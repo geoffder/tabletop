@@ -17,6 +17,7 @@
         color={session.colors.getPlayerBgColorValue(playerId)}
         ink={session.colors.getPlayerTextColorValue(playerId)}
         {emblem}
+        radius={31}
     />
 </svg>
 

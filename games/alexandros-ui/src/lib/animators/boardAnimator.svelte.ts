@@ -369,7 +369,7 @@ function paymentsOf(state: HydratedAlexandrosGameState, levy: LevyTaxes): Paymen
     const map = state.provinceMap()
     return (levy.metadata?.incomes ?? []).flatMap(({ playerId, provinces }) =>
         provinces.flatMap(({ guardSpaceId, value }) => {
-            const spaceId = labelSpace(map.provinceOf(guardSpaceId).spaces)
+            const spaceId = labelSpace(map.provinceOf(guardSpaceId).spaces, [guardSpaceId])
             return value > 0 && spaceId !== undefined ? [{ spaceId, playerId, value }] : []
         })
     )

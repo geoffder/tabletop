@@ -8,11 +8,13 @@
         LAND_PATH,
         labelSpace,
         linePath,
+        numberPlace,
         outlinePath,
+        PIECE_RADIUS,
         pointAt,
-        routePath,
         spacePath,
-        tilesOf
+        tilesOf,
+        WALL_WIDTH
     } from '$lib/board/layout.js'
     import { EMBLEM_COLORS, SLIP } from '$lib/board/palette.js'
 
@@ -59,7 +61,7 @@
         guardsOn,
         type ShownGuard
     } from '$lib/animators/boardAnimator.svelte.js'
-    import { numberPath } from '$lib/board/numbers.js'
+    import { discNumberHeight, numberHeight, numberPath } from '$lib/board/numbers.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { describeProvince } from '$lib/model/describe.js'
     import slipTexture from '$lib/images/slip.webp'
@@ -112,6 +114,7 @@
             return {
                 province,
                 playerId: garrison?.playerId,
+                guarded: garrison?.guards.map((guard) => guard.spaceId) ?? [],
                 pays: garrison?.guards.length === 1,
                 formed: formed.has(province.id)
             }
@@ -126,8 +129,7 @@
                           id: province.id,
                           color: colorOf(playerId),
                           pays,
-                          area: outlinePath(province.spaces),
-                          edge: outlinePath(province.spaces, 9)
+                          area: outlinePath(province.spaces)
                       }
                   ]
         )
@@ -141,27 +143,29 @@
         )
     )
 
-    const badges = $derived.by(() => {
+    // Worths written on the land itself, one for each province.
+    const worths = $derived.by(() => {
         if (!session.showValues && !levying && plan === undefined) return []
-        return lands.flatMap(({ province, playerId, pays, formed }) => {
+        const paying = new Set(animator.payments.map((payment) => payment.spaceId))
+        return lands.flatMap(({ province, playerId, guarded, pays, formed }) => {
             if (province.emblemSpaces.length === 0) return []
             if (session.isWideOpen(province) && playerId === undefined) return []
             if (!session.showValues && !formed && !(levying && playerId)) return []
-            const space = labelSpace(province.spaces)
-            if (space === undefined) return []
-            const { x, y } = centreOf(space)
+            const space = labelSpace(province.spaces, guarded)
+            if (space === undefined || paying.has(space)) return []
+            const centre = centreOf(space)
+            const open = openNow.has(province.id) && plan === undefined && !levying
             const text = levying && pays ? `+${province.value}` : `${province.value}`
+            const { x, y } = formed || open ? centre : numberPlace(space)
+            const height = formed || open ? discNumberHeight(text) : numberHeight(text)
             return [
                 {
                     id: province.id,
-                    x,
-                    y,
-                    number: numberPath(text, x, y, text.length > 2 ? 26 : 31),
-                    color: playerId === undefined ? undefined : colorOf(playerId),
-                    ink: playerId === undefined ? undefined : inkOf(playerId),
+                    centre,
+                    number: numberPath(text, x, y, height),
                     faint: (playerId !== undefined && !pays) || (levying && playerId === undefined),
                     formed,
-                    open: openNow.has(province.id) && plan === undefined && !levying
+                    open
                 }
             ]
         })
@@ -194,7 +198,8 @@
         session.choicesShown ? [...session.marchPoints].map(([id]) => ({ id, ...pointAt(id) })) : []
     )
     const end = $derived(plan?.route.at(-1))
-    const routeWalls = $derived(plan?.built.map(linePath).join('') ?? '')
+    const newWalls = $derived(plan?.built.map(linePath).join('') ?? '')
+    const standsAt = $derived(end === undefined ? animator.alexander : pointAt(end))
     const elsewhere = $derived(plan?.otherPoints.map((id) => ({ id, ...pointAt(id) })) ?? [])
 
     function press(action: () => void) {
@@ -237,6 +242,7 @@
 <div class="tap-off" role="presentation" onclick={tapOff}>
     <svg
         class="board"
+        style:--wall={WALL_WIDTH}
         role="group"
         aria-label="Map of the empire"
         viewBox={`${FRAME.x} ${FRAME.y} ${FRAME.width} ${FRAME.height}`}
@@ -271,10 +277,9 @@
                 <path
                     d={land.area}
                     fill={land.color}
-                    fill-opacity={land.pays ? 0.4 : 0.22}
+                    fill-opacity={land.pays ? 0.5 : 0.28}
                     fill-rule="evenodd"
                 ></path>
-                <path d={land.edge} class="border" stroke={land.color}></path>
             {/each}
 
             <path d={GRID_PATH} class="grid"></path>
@@ -299,21 +304,21 @@
                 <circle r="5" fill="#d07a42"></circle>
             </g>
 
-            {#each badges as badge (badge.id)}
-                <circle
-                    cx={badge.x}
-                    cy={badge.y}
-                    r="24"
-                    fill={badge.color ?? SLIP}
-                    stroke={badge.color ? SLIP : '#6b4a33'}
-                    stroke-width={badge.color ? 3 : 2}
-                    opacity={badge.faint ? 0.55 : 1}
-                ></circle>
-                {#if badge.open || badge.formed}
-                    <circle cx={badge.x} cy={badge.y} r="26" class="mark under"></circle>
-                    <circle cx={badge.x} cy={badge.y} r="26" class="mark"></circle>
+            {#each worths as worth (worth.id)}
+                {#if worth.formed || worth.open}
+                    <g transform={`translate(${worth.centre.x} ${worth.centre.y})`}>
+                        <circle r={PIECE_RADIUS} fill="#150d0a"></circle>
+                        {#if worth.open}
+                            <circle r={PIECE_RADIUS - 2} class="open"></circle>
+                            <circle r={PIECE_RADIUS - 5.5} fill={SLIP}></circle>
+                        {/if}
+                    </g>
                 {/if}
-                <path d={badge.number} fill={badge.ink ?? '#3a241a'} opacity={badge.faint ? 0.6 : 1}
+                <path
+                    d={worth.number}
+                    class="number"
+                    class:formed-number={worth.formed}
+                    opacity={worth.faint ? 0.4 : 1}
                 ></path>
             {/each}
 
@@ -321,7 +326,9 @@
             <path d={standing.dark} class="stones"></path>
             <path d={standing.red} class="wall red"></path>
             <path d={standing.red} class="stones red"></path>
-            <path d={standing.latest} class="stones latest"></path>
+            {#if plan === undefined}
+                <path d={standing.latest} class="stones latest"></path>
+            {/if}
             {#each animator.newWalls as wall (wall.id)}
                 <g {@attach animator.wallAt(wall.id)}>
                     {@render wallLine(wall, `wall${wall.red ? ' red' : ''}`)}
@@ -349,8 +356,8 @@
             ></path>
         {/each}
         {#if chosen}
-            <path d={outlinePath(chosen.province.spaces, 8)} class="mark under still"></path>
-            <path d={outlinePath(chosen.province.spaces, 8)} class="mark still"></path>
+            <path d={outlinePath(chosen.province.spaces, 11)} class="mark under still"></path>
+            <path d={outlinePath(chosen.province.spaces, 11)} class="mark still"></path>
         {/if}
 
         <g class="still">
@@ -360,7 +367,7 @@
                     transform={`translate(${x} ${y})`}
                     opacity={ousted.has(guard.spaceId) ? 0.45 : undefined}
                 >
-                    <ellipse cx="3" cy="6" rx="31" ry="30" class="shade"></ellipse>
+                    <circle cx="1.5" cy="3" r={PIECE_RADIUS} class="shade"></circle>
                     <g {@attach animator.guardAt(guardKey(guard))}>
                         <Shield
                             color={colorOf(guard.playerId)}
@@ -384,11 +391,10 @@
                     aria-pressed={posted.has(space)}
                     {...press(() => session.pressGuardSpace(space))}
                 >
-                    <circle r="40" class="hit"></circle>
+                    <circle r="34" class="hit"></circle>
                     {#if posted.has(space)}
                         <Shield color={colorOf(me)} ink={inkOf(me)} emblem={emblemAt(space)} />
-                        <circle r="34" class="mark under"></circle>
-                        <circle r="34" class="mark"></circle>
+                        <circle r={PIECE_RADIUS - 1.5} class="planned"></circle>
                     {/if}
                 </g>
             {/each}
@@ -396,14 +402,15 @@
 
         {#if targets.length > 0}
             <g class="still">
-                <path d={targetPath} class="mark under"></path>
-                <path d={targetPath} class="mark"></path>
                 {#if plan}
-                    <path d={routePath(plan.route)} class="way under"></path>
-                    <path d={routePath(plan.route)} class="way"></path>
-                    <path d={routeWalls} class="ghost" class:red={plan.red}></path>
+                    <path d={newWalls} class="wall"></path>
+                    <path d={newWalls} class="ghost" class:red={plan.red}></path>
+                {:else}
+                    <path d={targetPath} class="mark under"></path>
+                    <path d={targetPath} class="mark"></path>
                 {/if}
             </g>
+            <!-- Seen only under a pointer or with the keyboard: Other way does the same. -->
             {#each elsewhere as point (point.id)}
                 <g
                     transform={`translate(${point.x} ${point.y})`}
@@ -413,16 +420,14 @@
                     aria-label={`Go by ${placeName(point.id)}`}
                     {...press(() => session.chooseWayThrough(point.id))}
                 >
-                    <circle r="44" class="hit"></circle>
-                    <circle r="11" class="dot-under"></circle>
-                    <circle r="8" class="dot"></circle>
+                    <circle r="40" class="hit"></circle>
+                    <circle r="9" class="dot"></circle>
                 </g>
             {/each}
             {#each points as point (point.id)}
                 <g
                     transform={`translate(${point.x} ${point.y})`}
                     class="point"
-                    class:quiet={plan !== undefined && point.id !== end}
                     role="button"
                     tabindex="0"
                     aria-label={`Stop at ${placeName(point.id)}`}
@@ -430,24 +435,23 @@
                     {...press(() => session.choosePoint(point.id))}
                 >
                     <circle r="46" class="hit"></circle>
-                    <circle r="20" class="dot-under"></circle>
-                    <circle r="15" class="dot"></circle>
+                    <circle r="28" class="focus"></circle>
+                    {#if point.id !== end}
+                        <circle r={plan ? 9 : 15} class="dot"></circle>
+                    {/if}
                 </g>
             {/each}
         {/if}
 
-        <g class="still" transform={`translate(${animator.alexander.x} ${animator.alexander.y})`}>
-            <g class="alexander" class:leaving={plan !== undefined} {@attach animator.alexanderAt}>
+        <!-- While a march is weighed Alexander stands where it would end, and a ring where he is. -->
+        <g class="still" transform={`translate(${standsAt.x} ${standsAt.y})`}>
+            <g class="alexander" {@attach animator.alexanderAt}>
                 <Alexander />
             </g>
         </g>
-        {#if plan && end !== undefined}
-            {@const { x, y } = pointAt(end)}
-            <g class="still" transform={`translate(${x} ${y})`}>
-                <Alexander />
-                <circle r="33" class="mark under"></circle>
-                <circle r="33" class="mark"></circle>
-            </g>
+        {#if plan}
+            <circle cx={animator.alexander.x} cy={animator.alexander.y} r="11" class="origin still"
+            ></circle>
         {/if}
 
         <g class="still">
@@ -455,10 +459,10 @@
                 {@const { x, y } = centreOf(payment.spaceId)}
                 <g transform={`translate(${x} ${y})`}>
                     <g {@attach animator.paymentAt(payment.spaceId)}>
-                        <circle r="33" fill={colorOf(payment.playerId)}></circle>
-                        <circle r="33" fill="none" stroke={SLIP} stroke-width="4"></circle>
+                        <circle r="25" fill={colorOf(payment.playerId)}></circle>
+                        <circle r="25" fill="none" stroke={SLIP} stroke-width="3"></circle>
                         <path
-                            d={numberPath(`+${payment.value}`, 0, 0, 34)}
+                            d={numberPath(`+${payment.value}`, 0, 0, 23)}
                             fill={inkOf(payment.playerId)}
                         ></path>
                     </g>
@@ -495,27 +499,20 @@
         stroke-opacity: 0.42;
     }
 
-    .border {
-        fill: none;
-        stroke-width: 6;
-        stroke-opacity: 0.85;
-        stroke-linejoin: round;
-    }
-
     /* A wall seen from above: dressed stones in a row, dark round the edge and at the joints. */
     .wall {
         fill: none;
         stroke: #21140e;
-        stroke-width: 17;
+        stroke-width: var(--wall);
         stroke-linecap: round;
     }
 
     .stones {
         fill: none;
         stroke: #8d7a69;
-        stroke-width: 10;
-        stroke-dasharray: 29.33 4;
-        stroke-dashoffset: -2;
+        stroke-width: 7.5;
+        stroke-dasharray: 30.33 3;
+        stroke-dashoffset: -1.5;
     }
 
     .wall.red {
@@ -536,38 +533,46 @@
         fill-opacity: 0.3;
     }
 
+    /* Written on the land in the painter's ink. */
+    .number {
+        fill: #2a1b14;
+    }
+
+    /* A province the player could take now. */
+    .open {
+        fill: var(--sx-mark);
+    }
+
+    /* A province the march being weighed would form or cut down. */
+    .formed-number {
+        fill: var(--sx-mark);
+    }
+
     /* Choices: cyan over a dark band. */
     .mark {
         fill: none;
         stroke: var(--sx-mark);
-        stroke-width: 5;
+        stroke-width: 4;
         stroke-linejoin: round;
     }
 
     .mark.under {
         stroke: #0d0806;
         stroke-opacity: 0.8;
-        stroke-width: 9;
+        stroke-width: 7.5;
     }
 
-    .way {
+    .planned {
         fill: none;
         stroke: var(--sx-mark);
-        stroke-width: 6;
-        stroke-linejoin: round;
-        stroke-linecap: round;
+        stroke-width: 3;
     }
 
-    .way.under {
-        stroke: #0d0806;
-        stroke-opacity: 0.85;
-        stroke-width: 26;
-    }
-
+    /* The walls a march would add, laid where they would stand. */
     .ghost {
         fill: none;
         stroke: var(--sx-mark);
-        stroke-width: 15;
+        stroke-width: 7.5;
         stroke-linecap: round;
     }
 
@@ -575,8 +580,10 @@
         stroke: #ff6a52;
     }
 
-    .leaving {
-        opacity: 0.55;
+    .origin {
+        fill: #21140e;
+        stroke: #ffd36b;
+        stroke-width: 4;
     }
 
     .hit {
@@ -603,19 +610,24 @@
 
     .dot {
         fill: var(--sx-mark);
+        stroke: #0d0806;
+        stroke-width: 4;
     }
 
-    .dot-under {
-        fill: #0d0806;
-        fill-opacity: 0.85;
+    .other .dot {
+        visibility: hidden;
     }
 
-    .point.quiet .dot {
-        fill-opacity: 0.6;
+    .other:focus-visible .dot {
+        visibility: visible;
+    }
+
+    .focus {
+        fill: none;
     }
 
     .post:focus-visible .hit,
-    .point:focus-visible .hit {
+    .point:focus-visible .focus {
         stroke: var(--sx-mark);
         stroke-width: 5;
     }
@@ -627,6 +639,7 @@
 
         .point:hover .dot {
             fill: #ffffff;
+            visibility: visible;
         }
 
         .post:hover .hit {

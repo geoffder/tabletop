@@ -58,7 +58,10 @@ test('a turn: march, take a card, end the turn, and Undo', async ({ page }) => {
 
 test('a corner is chosen where it is pressed', async ({ page }) => {
     await openScenario(page, 'Midgame')
-    await page.getByRole('button', { name: 'March with the temple' }).click()
+    await page
+        .getByRole('button', { name: /^March with the / })
+        .first()
+        .click()
     const corner = corners(page).nth(2)
     const box = await corner.boundingBox()
     if (box === null) throw Error('The corner is on the page')
@@ -74,7 +77,10 @@ test('a corner is chosen where it is pressed', async ({ page }) => {
 
 test('another way is a press away, and every corner stays a place to stop', async ({ page }) => {
     await openScenario(page, 'Midgame')
-    await page.getByRole('button', { name: 'March with the temple' }).click()
+    await page
+        .getByRole('button', { name: /^March with the / })
+        .first()
+        .click()
     const stops = await corners(page).count()
     const way = () => page.evaluate(() => window.satrapiesSession.marchPlan?.route.join())
     for (let index = 0; index < stops; index++) {
@@ -99,7 +105,7 @@ test('taking a province over from the player who holds it', async ({ page }) => 
     await page.getByRole('button', { name: 'Take over', exact: true }).click()
     await settle(page)
     expect(await actionCount(page)).toBe(1)
-    await expect(page.getByRole('button', { name: /^Alice’s province worth 8/ })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: /^Bartholomew’s province/ })).toHaveCount(0)
 })
 
 test('levying taxes shows everybody’s share, then the ending', async ({ page }) => {
@@ -198,4 +204,14 @@ test('the last turn is told in a sentence while looking back', async ({ page }) 
     expect(told.replace(/\s+/g, ' ')).toMatch(
         /^\w+ marched with ?(from hand)?, (no new|\d+) walls?(, \w+.*)*$/
     )
+})
+
+test('Restart turn is not offered for the turn of the player before', async ({ page }) => {
+    await openScenario(page, 'Midgame')
+    await page
+        .getByRole('button', { name: /^March with the / })
+        .first()
+        .click()
+    await expect(undoButton(page)).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Restart turn' })).toHaveCount(0)
 })

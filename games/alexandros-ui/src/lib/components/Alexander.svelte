@@ -9,11 +9,13 @@
 </script>
 
 <!-- Alexander: a struck gold stater with a sun on it, about 0,0. -->
-<circle cx="3" cy="5" r="29" fill="#1a0f0a" fill-opacity="0.35"></circle>
-<circle r="29" fill="#4d3108"></circle>
-<circle r="26.5" fill="url(#alexandros-gold)"></circle>
-<circle r="22.5" fill="none" stroke="#7d5410" stroke-width="1.6" stroke-dasharray="1.8 2.6"
-></circle>
-<path d={SUN} fill="#7a4c0a"></path>
-<path d={SUN} fill="#fff3bd" transform="translate(-0.8 -1) scale(0.86)"></path>
-<circle r="4.6" fill="#8a5a10"></circle>
+<g transform="scale(0.8)">
+    <circle cx="3" cy="5" r="29" fill="#1a0f0a" fill-opacity="0.35"></circle>
+    <circle r="29" fill="#4d3108"></circle>
+    <circle r="26.5" fill="url(#alexandros-gold)"></circle>
+    <circle r="22.5" fill="none" stroke="#7d5410" stroke-width="1.6" stroke-dasharray="1.8 2.6"
+    ></circle>
+    <path d={SUN} fill="#7a4c0a"></path>
+    <path d={SUN} fill="#fff3bd" transform="translate(-0.8 -1) scale(0.86)"></path>
+    <circle r="4.6" fill="#8a5a10"></circle>
+</g>

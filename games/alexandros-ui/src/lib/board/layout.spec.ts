@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { emblemAt, provincesWithin, SPACES } from '@tabletop/alexandros'
 import { EMBLEM_FIGURES, placedPath } from './emblems.js'
-import { centreOf, FRAME, labelSpace, LAND_PATH, outlinePath, pointAt } from './layout.js'
-import { numberPath } from './numbers.js'
+import {
+    centreOf,
+    FRAME,
+    INRADIUS,
+    labelSpace,
+    LAND_PATH,
+    numberPlace,
+    outlinePath,
+    PIECE_RADIUS,
+    pointAt,
+    WALL_WIDTH
+} from './layout.js'
+import { numberHeight, numberPath } from './numbers.js'
 
 const numbers = (path: string) => (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
 
@@ -39,6 +50,32 @@ describe('the map as drawn', () => {
         const [province] = provincesWithin(new Set()).provinces
         const label = labelSpace(province!.spaces)
         expect(label !== undefined && emblemAt(label)).toBeFalsy()
+    })
+
+    it('keeps guards and numbers clear of the walls round their space', () => {
+        expect(PIECE_RADIUS + WALL_WIDTH / 2).toBeLessThanOrEqual(INRADIUS)
+        const [up, down] = [true, false].map((want) => SPACES.find((s) => s.pointsUp === want)!)
+        for (const space of [up!, down!]) {
+            const { x: cx, y: cy } = centreOf(space.id)
+            // How near the nearest side a point lies, by the three directions out to the sides.
+            const room = (x: number, y: number) => {
+                const out = space.pointsUp ? 1 : -1
+                return Math.min(
+                    ...[90, 210, 330].map((degrees) => {
+                        const angle = (degrees * Math.PI) / 180
+                        const along = (x - cx) * Math.cos(angle) + (y - cy) * out * Math.sin(angle)
+                        return INRADIUS - along
+                    })
+                )
+            }
+            const { x, y } = numberPlace(space.id)
+            for (const text of ['1', '8', '10', '28', '+4', '+9']) {
+                const values = numbers(numberPath(text, x, y, numberHeight(text)))
+                for (let index = 0; index < values.length; index += 2) {
+                    expect(room(values[index]!, values[index + 1]!)).toBeGreaterThan(WALL_WIDTH / 2)
+                }
+            }
+        }
     })
 
     it('moves a figure without changing its shape', () => {
