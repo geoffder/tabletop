@@ -1,0 +1,157 @@
+{
+    "game": {
+        "id": "scenario-near-a-hundred",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "alexandros",
+        "deleted": false,
+        "name": "Near a hundred",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "userId": "owner",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bartholomew",
+                "userId": "other-1",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-3",
+                "name": "Chen",
+                "userId": "other-2",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {},
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 918595571,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2027-01-01T00:00:00.000Z",
+        "protectedInformation": true,
+        "progress": {
+            "fraction": 0,
+            "label": "65 walls left · best score 0"
+        }
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "g1t2ErAhIM9-l9i8A9GAc",
+        "gameId": "scenario-near-a-hundred",
+        "seed": 918595571,
+        "prng": {
+            "seed": 918595571,
+            "invocations": 632
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "68d7df7c81e83d0fcbdd69589db27b1a6b1cc40c8120e67aadb89ed004f15ebf",
+            "invocations": 89
+        },
+        "masterSeed": "00000000000000000000000000000002",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "blue",
+                "score": 95,
+                "guards": [
+                    {
+                        "id": 1,
+                        "spaceId": 140
+                    },
+                    {
+                        "id": 0,
+                        "spaceId": 83
+                    }
+                ],
+                "hand": [44, 22],
+                "handCount": 2
+            },
+            {
+                "playerId": "player-2",
+                "color": "red",
+                "score": 91,
+                "guards": [
+                    {
+                        "id": 1,
+                        "spaceId": 81
+                    },
+                    {
+                        "id": 0,
+                        "spaceId": 69
+                    }
+                ],
+                "hand": [0, 33],
+                "handCount": 2
+            },
+            {
+                "playerId": "player-3",
+                "color": "purple",
+                "score": 88,
+                "guards": [
+                    {
+                        "id": 0,
+                        "spaceId": 50
+                    },
+                    {
+                        "id": 1,
+                        "spaceId": 1
+                    }
+                ],
+                "hand": [45],
+                "handCount": 1
+            }
+        ],
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-1",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2", "player-3"],
+            "turnCounts": {
+                "player-1": 10,
+                "player-2": 10,
+                "player-3": 10
+            },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "Acting",
+        "alexander": 151,
+        "walls": [
+            4, 104, 195, 110, 17, 16, 115, 215, 308, 306, 221, 219, 226, 324, 239, 331, 431, 524,
+            326, 419, 511, 609, 615, 530, 437, 344, 251, 151, 52, 51, 53, 145, 245, 337, 244, 152,
+            59, 343, 350, 348, 263, 163, 64, 65, 158, 441, 447, 443, 536, 627, 542, 540, 455
+        ],
+        "market": [34, 11],
+        "deck": {
+            "items": [
+                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 25,
+                26, 27, 28, 29, 30, 31, 32, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 47, 48, 49, 50,
+                51, 52, 53, 54
+            ],
+            "remaining": 48
+        },
+        "discard": [],
+        "actionsLeft": 2,
+        "hasLevied": false
+    },
+    "actions": []
+}

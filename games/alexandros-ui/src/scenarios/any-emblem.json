@@ -1,0 +1,110 @@
+{
+    "game": {
+        "id": "scenario-any-emblem",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "alexandros",
+        "deleted": false,
+        "name": "Any emblem",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "userId": "owner",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bartholomew",
+                "userId": "other-1",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {},
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 4149959042,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2027-01-01T00:00:00.000Z",
+        "protectedInformation": true,
+        "progress": {
+            "fraction": 0,
+            "label": "65 walls left · best score 0"
+        }
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "CgL3NqtVC8MDFSnDU3v60",
+        "gameId": "scenario-any-emblem",
+        "seed": 4149959042,
+        "prng": {
+            "seed": 4149959042,
+            "invocations": 1
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "faf31c5d6f39e94f894413429057702ad5427715a8eb9de7d984032cd813ab32",
+            "invocations": 54
+        },
+        "masterSeed": "00000000000000000000000000000003",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "blue",
+                "score": 0,
+                "guards": [],
+                "hand": [33, 0],
+                "handCount": 2
+            },
+            {
+                "playerId": "player-2",
+                "color": "red",
+                "score": 0,
+                "guards": [],
+                "hand": [22],
+                "handCount": 1
+            }
+        ],
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-1",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2"],
+            "turnCounts": {
+                "player-1": 0,
+                "player-2": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "Marching",
+        "alexander": 168,
+        "walls": [23, 53, 64, 243, 307, 331, 355, 511, 586, 621, 831, 790, 809, 870, 1011],
+        "market": [34, 11],
+        "deck": {
+            "items": [
+                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 25,
+                26, 27, 28, 29, 30, 31, 32, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48,
+                49, 50, 51, 52, 53, 54
+            ],
+            "remaining": 50
+        },
+        "discard": [],
+        "actionsLeft": 2,
+        "hasLevied": false
+    },
+    "actions": []
+}

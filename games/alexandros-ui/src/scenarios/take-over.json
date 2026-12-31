@@ -1,0 +1,142 @@
+{
+    "game": {
+        "id": "scenario-take-over",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "alexandros",
+        "deleted": false,
+        "name": "Take over",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "userId": "owner",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bartholomew",
+                "userId": "other-1",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-3",
+                "name": "Chen",
+                "userId": "other-2",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {},
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 918595571,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2027-01-01T00:00:00.000Z",
+        "protectedInformation": true,
+        "progress": {
+            "fraction": 0,
+            "label": "65 walls left · best score 0"
+        }
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "hiAOUV4Qcdd495r6Qu7AQ",
+        "gameId": "scenario-take-over",
+        "seed": 918595571,
+        "prng": {
+            "seed": 918595571,
+            "invocations": 352
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "68d7df7c81e83d0fcbdd69589db27b1a6b1cc40c8120e67aadb89ed004f15ebf",
+            "invocations": 54
+        },
+        "masterSeed": "00000000000000000000000000000002",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "blue",
+                "score": 0,
+                "guards": [],
+                "hand": [11, 12, 0, 22, 44, 13],
+                "handCount": 6
+            },
+            {
+                "playerId": "player-2",
+                "color": "red",
+                "score": 0,
+                "guards": [
+                    {
+                        "id": 1,
+                        "spaceId": 98
+                    }
+                ],
+                "hand": [1, 23],
+                "handCount": 2
+            },
+            {
+                "playerId": "player-3",
+                "color": "purple",
+                "score": 0,
+                "guards": [
+                    {
+                        "id": 0,
+                        "spaceId": 107
+                    },
+                    {
+                        "id": 1,
+                        "spaceId": 1
+                    }
+                ],
+                "hand": [33],
+                "handCount": 1
+            }
+        ],
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-1",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2", "player-3"],
+            "turnCounts": {
+                "player-1": 5,
+                "player-2": 5,
+                "player-3": 5
+            },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "Acting",
+        "alexander": 145,
+        "walls": [
+            4, 104, 195, 110, 17, 16, 115, 215, 308, 306, 221, 219, 226, 324, 239, 331, 431, 524,
+            326, 419, 511, 609, 615, 530, 437
+        ],
+        "market": [45, 14],
+        "deck": {
+            "items": [
+                2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26, 27, 28, 29, 30,
+                31, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 47, 48, 49, 50, 51, 52, 53, 54
+            ],
+            "remaining": 44
+        },
+        "discard": [],
+        "actionsLeft": 2,
+        "hasLevied": false
+    },
+    "actions": []
+}
