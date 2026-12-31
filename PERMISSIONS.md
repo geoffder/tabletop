@@ -6,6 +6,14 @@ of this project and/or hosting on https://boardtogether.games
 This means that while you may use any code or non-copyrighted assets from this project for any use per MIT license, you may _not_ use any third party copyrighted assets
 found in this project without express permission from the rights holder.
 
+## This site
+
+This branch runs a separate, invite-only site, not https://boardtogether.games. Nearly every permission below was given for boardtogether.games only, so none of them is taken to cover this site, and none of those games is offered here. The records stay because the games' code and assets are still in the repository.
+
+A game is offered here only once it is listed in `config/config-games/src/games.json`. Before adding one, record under this heading what allows it to be hosted on this site.
+
+## https://boardtogether.games
+
 ### Kaivai
 
 Permission granted by Helge Ostertag to Justin Waugh on 2024-09-11 for non-commercial use of the name Kaivai and its graphical assets for this project only when hosted on https://boardtogether.games
