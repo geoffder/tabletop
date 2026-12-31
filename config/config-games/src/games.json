@@ -326,5 +326,9 @@
     {
         "gameId": "cannes",
         "packageId": "cannes"
+    },
+    {
+        "gameId": "alexandros",
+        "packageId": "alexandros"
     }
 ]

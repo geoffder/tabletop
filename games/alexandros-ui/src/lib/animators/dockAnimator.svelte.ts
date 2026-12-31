@@ -10,7 +10,6 @@ import {
     emblemOf,
     type HydratedAlexandrosGameState,
     isDrawCard,
-    isFillMarket,
     isLevyTaxes,
     isMarch,
     isOccupy,
@@ -35,6 +34,12 @@ export class DockAnimator {
     fliers: readonly Flier[] = $derived.by(() => {
         void this.session.gameState
         return []
+    })
+
+    // Cards of the hand on their way out of it.
+    leaving: ReadonlySet<CardId> = $derived.by(() => {
+        void this.session.gameState
+        return new Set()
     })
 
     private root: HTMLElement | undefined
@@ -85,6 +90,7 @@ export class DockAnimator {
         this.timeline = undefined
         this.market = this.session.gameState.market
         this.fliers = []
+        this.leaving = new Set()
         for (const place of this.places.values())
             gsap.set(place, { clearProps: 'transform,opacity' })
     }
@@ -108,6 +114,7 @@ export class DockAnimator {
         )
         if (fliers.length === 0 && turnedUp.length === 0) return
         this.fliers = fliers
+        this.leaving = this.playedBy(action)
         this.market = from.market.map((cardId, place) =>
             cardId !== null && cardId !== to.market[place] ? null : cardId
         )
@@ -182,15 +189,18 @@ export class DockAnimator {
                 known ? emblemOf(drawn) : undefined
             )
         }
-        if (!hand || isFillMarket(action)) return []
-        const played = isOccupy(action)
-            ? action.cardIds
-            : isLevyTaxes(action)
-              ? [action.cardId]
-              : []
-        return played.flatMap((cardId) =>
+        if (!hand) return []
+        return [...this.playedBy(action)].flatMap((cardId) =>
             this.flier(this.pileOf(cardId), undefined, emblemOf(cardId))
         )
+    }
+
+    private playedBy(action: GameAction): ReadonlySet<CardId> {
+        if (isOccupy(action)) return new Set(action.cardIds)
+        if (isLevyTaxes(action) || (isMarch(action) && action.metadata?.fromHand)) {
+            return new Set([action.cardId])
+        }
+        return new Set()
     }
 
     private flier(from: Place | undefined, to: Place | undefined, emblem?: Emblem): Flier[] {

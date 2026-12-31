@@ -46,7 +46,7 @@ import {
     type Shortfall,
     shortfall
 } from './occupationPlan.js'
-import { routeThrough, straightestRoute } from './routes.js'
+import { nextRoute, routeThrough, straightestRoute } from './routes.js'
 import {
     type AlexandrosSelection,
     AlexandrosStageOrder,
@@ -66,7 +66,9 @@ export type MarchPlan = {
     built: readonly LineId[]
     // Whether it takes a red wall, which makes this turn the last.
     red: boolean
-    // Points another way to the same corner could pass.
+    // Whether there is another way as short.
+    hasOtherWays: boolean
+    // Points another way could pass, other than those he may stop at.
     otherPoints: readonly PointId[]
     provinces: ProvinceMap
     // Provinces the new walls would close off or cut down.
@@ -215,7 +217,7 @@ export class AlexandrosGameSession extends GameSession<
                 province.spaces.length < WIDE_OPEN &&
                 this.provinces.provinceOf(province.id).spaces.length !== province.spaces.length
         )
-        const otherPoints = [...pointsOnShortestRoutes(state.alexander, point)].filter(
+        const elsewhere = [...pointsOnShortestRoutes(state.alexander, point)].filter(
             (candidate) => !route.includes(candidate)
         )
         return {
@@ -224,7 +226,8 @@ export class AlexandrosGameSession extends GameSession<
             route,
             built,
             red: state.walls.length + built.length > DARK_WALLS,
-            otherPoints,
+            hasOtherWays: elsewhere.length > 0,
+            otherPoints: elsewhere.filter((candidate) => !this.marchPoints.has(candidate)),
             provinces,
             formed
         }
@@ -259,6 +262,12 @@ export class AlexandrosGameSession extends GameSession<
         this.select(
             setAlexandrosSelection(this.ownSelection, 'route', routeThrough(plan.route, point))
         )
+    }
+
+    goAnotherWay() {
+        const plan = this.marchPlan
+        if (this.moving || !plan?.hasOtherWays) return
+        this.select(setAlexandrosSelection(this.ownSelection, 'route', nextRoute(plan.route)))
     }
 
     async march() {

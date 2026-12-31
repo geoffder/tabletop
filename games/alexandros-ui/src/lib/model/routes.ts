@@ -1,4 +1,4 @@
-import { cheapestShortestRoute, pointOf, type PointId } from '@tabletop/alexandros'
+import { cheapestShortestRoute, distancesFrom, pointOf, type PointId } from '@tabletop/alexandros'
 
 function turns(previous: PointId | undefined, at: PointId, next: PointId): boolean {
     if (previous === undefined) return false
@@ -24,4 +24,36 @@ export function routeThrough(route: readonly PointId[], via: PointId): PointId[]
     const out = cheapestShortestRoute(from, via, price).route
     const home = cheapestShortestRoute(via, to, price).route
     return [...out, ...home.slice(1)]
+}
+
+// Across open land the shortest ways run to hundreds; stepping through more than this helps nobody.
+const MOST_WAYS = 40
+
+// The shortest ways between two points, in a steady order, up to a limit.
+export function shortestRoutes(from: PointId, to: PointId): PointId[][] {
+    const homeward = distancesFrom(to)
+    const routes: PointId[][] = []
+    const walk = (route: PointId[], at: PointId) => {
+        if (routes.length >= MOST_WAYS) return
+        const left = homeward.get(at) ?? 0
+        if (left === 0) {
+            routes.push(route)
+            return
+        }
+        for (const { to: next } of pointOf(at).ways) {
+            if (homeward.get(next) === left - 1) walk([...route, next], next)
+        }
+    }
+    walk([from], from)
+    return routes
+}
+
+// The way after the one shown, round and round.
+export function nextRoute(route: readonly PointId[]): PointId[] {
+    const from = route[0]
+    const to = route[route.length - 1]
+    if (from === undefined || to === undefined) return [...route]
+    const routes = shortestRoutes(from, to)
+    const shown = routes.findIndex((candidate) => candidate.join() === route.join())
+    return routes[(shown + 1) % routes.length] ?? [...route]
 }

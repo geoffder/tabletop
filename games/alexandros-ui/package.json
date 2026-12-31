@@ -19,7 +19,8 @@
         "lint": "eslint .",
         "test:integration": "playwright test",
         "test:unit": "vitest",
-        "render-textures": "node scripts/render-textures.mjs"
+        "render-textures": "node scripts/render-textures.mjs",
+        "render-cover": "node scripts/render-cover.mjs"
     },
     "exports": {
         ".": {

@@ -1,0 +1,191 @@
+import { expect, test, type Page } from '@playwright/test'
+import {
+    actionCount,
+    createGame,
+    expectNoErrors,
+    openScenario,
+    press,
+    settle,
+    undoButton,
+    watchErrors
+} from './harness.js'
+
+test.use({ reducedMotion: 'reduce' })
+test.beforeEach(({ page }) => watchErrors(page))
+test.afterEach(({ page }) => expectNoErrors(page))
+
+const map = (page: Page) => page.getByRole('group', { name: 'Map of the empire' })
+const corners = (page: Page) => page.getByRole('button', { name: /^Stop at / })
+
+async function mapPlace(page: Page) {
+    const box = await map(page).boundingBox()
+    if (box === null) throw Error('The map is on the page')
+    return [box.x, box.y, box.width].map(Math.round)
+}
+
+async function chooseMarch(page: Page) {
+    await page
+        .getByRole('button', { name: /^March with the / })
+        .first()
+        .click()
+    await corners(page).first().press('Enter')
+}
+
+test('a turn: march, take a card, end the turn, and Undo', async ({ page }) => {
+    await createGame(page)
+    expect(await actionCount(page)).toBe(0)
+    await chooseMarch(page)
+    await undoButton(page).click()
+    await expect(page.getByText('Choose where Alexander stops')).toBeVisible()
+    await corners(page).first().press('Enter')
+    await page.getByRole('button', { name: /^March\b.*turns up a card/ }).click()
+    await settle(page)
+    expect(await actionCount(page)).toBe(1)
+
+    await page
+        .getByRole('button', { name: /^Take the / })
+        .first()
+        .click()
+    await settle(page)
+    expect(await actionCount(page)).toBe(2)
+    await undoButton(page).click()
+    await settle(page)
+    expect(await actionCount(page)).toBe(1)
+    await page.getByRole('button', { name: 'Redo', exact: true }).click()
+    await settle(page)
+    expect(await actionCount(page)).toBe(2)
+})
+
+test('a corner is chosen where it is pressed', async ({ page }) => {
+    await openScenario(page, 'Midgame')
+    await page.getByRole('button', { name: 'March with the temple' }).click()
+    const corner = corners(page).nth(2)
+    const box = await corner.boundingBox()
+    if (box === null) throw Error('The corner is on the page')
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(corner).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.act', { hasText: 'March' })).toBeEnabled()
+    // A press on the sea lets go of it.
+    const sea = await map(page).boundingBox()
+    if (sea === null) throw Error('The map is on the page')
+    await page.mouse.click(sea.x + sea.width * 0.44, sea.y + sea.height * 0.07)
+    await expect(corner).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('another way is a press away, and every corner stays a place to stop', async ({ page }) => {
+    await openScenario(page, 'Midgame')
+    await page.getByRole('button', { name: 'March with the temple' }).click()
+    const stops = await corners(page).count()
+    const way = () => page.evaluate(() => window.satrapiesSession.marchPlan?.route.join())
+    for (let index = 0; index < stops; index++) {
+        await corners(page).nth(index).press('Enter')
+        await expect(corners(page)).toHaveCount(stops)
+        const other = page.getByRole('button', { name: 'Other way' })
+        if ((await other.count()) === 0) continue
+        const before = await way()
+        await other.click()
+        expect(await way()).not.toBe(before)
+    }
+})
+
+test('taking a province over from the player who holds it', async ({ page }) => {
+    await openScenario(page, 'Take over')
+    await page.getByRole('button', { name: /^Bartholomew’s province/ }).press('Enter')
+    await expect(page.getByText(/keeps/)).toBeVisible()
+    await page
+        .getByRole('button', { name: /^Post a guard on the / })
+        .first()
+        .press('Enter')
+    await page.getByRole('button', { name: 'Take over', exact: true }).click()
+    await settle(page)
+    expect(await actionCount(page)).toBe(1)
+    await expect(page.getByRole('button', { name: /^Alice’s province worth 8/ })).toHaveCount(1)
+})
+
+test('levying taxes shows everybody’s share, then the ending', async ({ page }) => {
+    await openScenario(page, 'Near a hundred')
+    await page.locator('.act', { hasText: 'Levy' }).click()
+    await expect(page.locator('.incomes .income')).toHaveCount(3)
+    await page.locator('.act', { hasText: 'Levy with' }).click()
+    await settle(page)
+    await expect(page.getByText(/Alice wins/i)).toBeVisible()
+    await expect(page.getByText('A hundred points were reached')).toBeVisible()
+})
+
+for (const [width, height] of [
+    [1280, 900],
+    [390, 760],
+    [320, 640]
+] as const) {
+    test(`the map keeps its place through a turn at ${width} wide`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await openScenario(page, 'Four governors')
+        const place = await mapPlace(page)
+        await page.locator('.act', { hasText: 'Levy' }).click()
+        expect(await mapPlace(page)).toEqual(place)
+        await undoButton(page).click()
+        const provinces = page.locator('.land-target')
+        for (let index = 0; index < Math.min(6, await provinces.count()); index++) {
+            await provinces.nth(index).press('Enter')
+            expect(await mapPlace(page)).toEqual(place)
+        }
+        // The harness shows a banner of its own in History, which moves the whole table.
+        const dock = page.locator('.dock')
+        const tall = (await dock.boundingBox())?.height
+        await page.evaluate(() => window.satrapiesSession.history.goToPreviousAction())
+        await settle(page)
+        expect((await dock.boundingBox())?.height).toBe(tall)
+    })
+}
+
+test.describe('a phone held upright', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+    test('shows small player cards that open the full ones', async ({ page }) => {
+        await openScenario(page, 'Midgame')
+        const full = page.locator('.player', { hasText: 'Alice' })
+        const left = async () => (await full.boundingBox())?.x ?? Number.NaN
+        expect(await left()).toBeLessThan(0)
+        await page.getByRole('button', { name: /^Alice: .*Show the players$/ }).click()
+        await expect.poll(left).toBeGreaterThanOrEqual(0)
+        await expect.poll(async () => (await full.boundingBox())?.width).toBeLessThanOrEqual(390)
+    })
+
+    test('fits every card of the dock on the screen', async ({ page }) => {
+        for (const width of [390, 360, 320]) {
+            await page.setViewportSize({ width, height: 844 })
+            await openScenario(page, 'Midgame')
+            const boxes = await page.locator('.market .slot, .hand .pile').evaluateAll((nodes) =>
+                nodes.map((node) => {
+                    const { left, right } = node.getBoundingClientRect()
+                    return [left, right] as const
+                })
+            )
+            expect(boxes).toHaveLength(8)
+            boxes.forEach(([left, right], index) => {
+                expect(left).toBeGreaterThanOrEqual(8)
+                expect(right).toBeLessThanOrEqual(width - 8)
+                const before = boxes[index - 1]
+                if (before) expect(left).toBeGreaterThanOrEqual(before[1])
+            })
+        }
+    })
+})
+
+for (const [width, height] of [
+    [568, 320],
+    [600, 540]
+] as const) {
+    test(`no small player cards at ${width} by ${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await openScenario(page, 'Midgame')
+        await expect(page.locator('.strip')).toHaveCount(0)
+    })
+}
+
+test('a card that stands for any emblem says so', async ({ page }) => {
+    await openScenario(page, 'Any emblem')
+    await press(page, 'March with the lyre')
+    await expect(page.getByText(/is free, so choose/)).toBeVisible()
+    expect(await corners(page).count()).toBeGreaterThan(3)
+})

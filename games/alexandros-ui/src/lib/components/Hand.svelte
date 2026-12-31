@@ -22,7 +22,7 @@
     }
     const piles: readonly Pile[] = $derived(
         EMBLEMS.map((emblem) => {
-            const cards = session.handOf(emblem)
+            const cards = session.handOf(emblem).filter((card) => !animator.leaving.has(card))
             const [first] = cards
             const held = plural(cards.length, `${emblem} card`)
             const pile = { emblem, cards, left: cards.length, chosen: false, label: held }

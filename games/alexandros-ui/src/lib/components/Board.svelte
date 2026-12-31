@@ -43,6 +43,7 @@
 
 <script lang="ts">
     import { untrack } from 'svelte'
+    import type { Point } from '@tabletop/common'
     import {
         DARK_WALLS,
         emblemAt,
@@ -228,6 +229,10 @@
     }
 </script>
 
+{#snippet wallLine({ start, end: to }: { start: Point; end: Point }, kind: string)}
+    <line x1={start.x} y1={start.y} x2={to.x} y2={to.y} class={kind}></line>
+{/snippet}
+
 <!-- Tapping the sea lets go of the latest choice; Undo does the same from the keyboard. -->
 <div class="tap-off" role="presentation" onclick={tapOff}>
     <svg
@@ -318,25 +323,16 @@
             <path d={standing.red} class="stones red"></path>
             <path d={standing.latest} class="stones latest"></path>
             {#each animator.newWalls as wall (wall.id)}
-                <line
-                    x1={wall.start.x}
-                    y1={wall.start.y}
-                    x2={wall.end.x}
-                    y2={wall.end.y}
-                    class="wall"
-                    class:red={wall.red}
-                    {@attach animator.wallAt(wall.id)}
-                ></line>
+                <g {@attach animator.wallAt(wall.id)}>
+                    {@render wallLine(wall, `wall${wall.red ? ' red' : ''}`)}
+                    {@render wallLine(wall, 'stones latest')}
+                </g>
             {/each}
             {#each going as wall (wall.id)}
-                <line
-                    x1={wall.start.x}
-                    y1={wall.start.y}
-                    x2={wall.end.x}
-                    y2={wall.end.y}
-                    class="wall"
-                    {@attach animator.wallAt(wall.id)}
-                ></line>
+                <g {@attach animator.wallAt(wall.id)}>
+                    {@render wallLine(wall, 'wall')}
+                    {@render wallLine(wall, 'stones')}
+                </g>
             {/each}
         </g>
 
@@ -423,27 +419,25 @@
                 </g>
             {/each}
             {#each points as point (point.id)}
-                {#if !elsewhere.some((other) => other.id === point.id)}
-                    <g
-                        transform={`translate(${point.x} ${point.y})`}
-                        class="point"
-                        class:quiet={plan !== undefined && point.id !== end}
-                        role="button"
-                        tabindex="0"
-                        aria-label={`Stop at ${placeName(point.id)}`}
-                        aria-pressed={point.id === end}
-                        {...press(() => session.choosePoint(point.id))}
-                    >
-                        <circle r="46" class="hit"></circle>
-                        <circle r="20" class="dot-under"></circle>
-                        <circle r="15" class="dot"></circle>
-                    </g>
-                {/if}
+                <g
+                    transform={`translate(${point.x} ${point.y})`}
+                    class="point"
+                    class:quiet={plan !== undefined && point.id !== end}
+                    role="button"
+                    tabindex="0"
+                    aria-label={`Stop at ${placeName(point.id)}`}
+                    aria-pressed={point.id === end}
+                    {...press(() => session.choosePoint(point.id))}
+                >
+                    <circle r="46" class="hit"></circle>
+                    <circle r="20" class="dot-under"></circle>
+                    <circle r="15" class="dot"></circle>
+                </g>
             {/each}
         {/if}
 
         <g class="still" transform={`translate(${animator.alexander.x} ${animator.alexander.y})`}>
-            <g {@attach animator.alexanderAt} class:leaving={plan !== undefined}>
+            <g class="alexander" class:leaving={plan !== undefined} {@attach animator.alexanderAt}>
                 <Alexander />
             </g>
         </g>

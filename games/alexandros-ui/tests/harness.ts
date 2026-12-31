@@ -3,7 +3,7 @@ import type { AlexandrosGameSession } from '../src/lib/model/session.svelte.js'
 
 declare global {
     interface Window {
-        alienCitySession: AlexandrosGameSession
+        satrapiesSession: AlexandrosGameSession
     }
 }
 
@@ -41,15 +41,15 @@ async function exposeSession(page: Page) {
             response,
             body: body.replace(
                 'return getContext();',
-                'return window.alienCitySession = getContext();'
+                'return window.satrapiesSession = getContext();'
             )
         })
     })
 }
 
 async function ready(page: Page) {
-    await expect.poll(() => page.evaluate(() => !!window.alienCitySession)).toBe(true)
-    await expect(page.getByRole('group', { name: 'Alien City board' })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => !!window.satrapiesSession)).toBe(true)
+    await expect(page.getByRole('group', { name: 'Map of the empire' })).toBeVisible()
     await settle(page)
 }
 
@@ -92,18 +92,18 @@ export async function settle(page: Page) {
     await expect
         .poll(() =>
             page.evaluate(
-                () => window.alienCitySession.updatingVisibleState || window.alienCitySession.busy
+                () => window.satrapiesSession.updatingVisibleState || window.satrapiesSession.busy
             )
         )
         .toBe(false)
 }
 
 export function actionCount(page: Page) {
-    return page.evaluate(() => window.alienCitySession.gameState.actionCount)
+    return page.evaluate(() => window.satrapiesSession.gameState.actionCount)
 }
 
 export function undoButton(page: Page) {
-    return page.getByRole('button', { name: 'UNDO', exact: true })
+    return page.getByRole('button', { name: 'Undo', exact: true })
 }
 
 // Taps a board button by keyboard, which reaches it wherever a piece stands over it, once the

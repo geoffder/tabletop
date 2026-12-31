@@ -58,7 +58,7 @@ export class BoardAnimator {
 
     private alexanderNode: SVGElement | undefined
     private readonly guardNodes = new Map<string, SVGElement>()
-    private readonly wallNodes = new Map<LineId, SVGLineElement>()
+    private readonly wallNodes = new Map<LineId, SVGElement>()
     private readonly paymentNodes = new Map<SpaceId, SVGElement>()
     private timeline: gsap.core.Timeline | undefined
     private readonly touched = new Set<SVGElement>()
@@ -94,7 +94,7 @@ export class BoardAnimator {
         return registered(this.guardNodes, key)
     }
 
-    wallAt(id: LineId): Attachment<SVGLineElement> {
+    wallAt(id: LineId): Attachment<SVGElement> {
         return registered(this.wallNodes, id)
     }
 
@@ -153,7 +153,7 @@ export class BoardAnimator {
 
         if (isMarch(action)) this.march(timeline, action, change)
         else this.shift(timeline, change)
-        this.moveGuards(timeline, to, change, action !== undefined)
+        this.moveGuards(timeline, to, change, action !== undefined, kind === 'own-action')
         if (isLevyTaxes(action)) this.pay(timeline)
 
         // Drawing what is about to move takes a moment, which the motion does not lose.
@@ -216,9 +216,9 @@ export class BoardAnimator {
         const lines = points.length - 1
         const pose = this.touch(node)
         const walls = this.newWalls.flatMap((wall) => {
-            const line = this.wallNodes.get(wall.id)
+            const node = this.wallNodes.get(wall.id)
             const at = points.findIndex(({ x, y }) => x === wall.start.x && y === wall.start.y)
-            return line === undefined ? [] : [{ wall, line, at }]
+            return node === undefined ? [] : [{ wall, node, lines: [...node.children], at }]
         })
         const walk = {
             along: 0,
@@ -232,11 +232,15 @@ export class BoardAnimator {
                 if (a === undefined || b === undefined) return
                 pose.x = a.x + (b.x - a.x) * (along - step) - origin.x
                 pose.y = a.y + (b.y - a.y) * (along - step) - origin.y
-                for (const { wall, line, at } of walls) {
+                for (const { wall, node, lines: courses, at } of walls) {
                     const grown = Math.min(1, Math.max(0, along - at))
-                    line.setAttribute('x2', `${wall.start.x + (wall.end.x - wall.start.x) * grown}`)
-                    line.setAttribute('y2', `${wall.start.y + (wall.end.y - wall.start.y) * grown}`)
-                    line.style.visibility = grown > 0.04 ? '' : 'hidden'
+                    const x = `${wall.start.x + (wall.end.x - wall.start.x) * grown}`
+                    const y = `${wall.start.y + (wall.end.y - wall.start.y) * grown}`
+                    for (const course of courses) {
+                        course.setAttribute('x2', x)
+                        course.setAttribute('y2', y)
+                    }
+                    node.style.visibility = grown > 0.04 ? '' : 'hidden'
                 }
             }
         }
@@ -277,12 +281,13 @@ export class BoardAnimator {
     }
 
     // Guards turned out or recalled are lifted off, then the new ones are set down and the province
-    // takes their colour.
+    // takes their colour. A player's own were standing there already as they chose.
     private moveGuards(
         timeline: gsap.core.Timeline,
         to: HydratedAlexandrosGameState,
         change: Change,
-        full: boolean
+        full: boolean,
+        staged: boolean
     ) {
         for (const guard of change.left) {
             const node = this.guardNodes.get(guardKey(guard))
@@ -293,7 +298,7 @@ export class BoardAnimator {
             timeline.to(node, { opacity: 0, duration: time * 0.5, ease: 'none' }, time * 0.5)
         }
         const start = full && change.left.length > 0 ? LIFT.time * 0.7 : 0
-        for (const [index, guard] of change.came.entries()) {
+        for (const [index, guard] of (staged ? [] : change.came).entries()) {
             const node = this.guardNodes.get(guardKey(guard))
             if (node === undefined) continue
             const pose = this.touch(node)
@@ -306,7 +311,7 @@ export class BoardAnimator {
         }
         if (change.came.length > 0 || change.left.length > 0) {
             const landing = full
-                ? start + (change.came.length > 0 ? DROP.time : LIFT.time * 0.3)
+                ? start + (change.came.length > 0 && !staged ? DROP.time : LIFT.time * 0.3)
                 : QUICK / 2
             timeline.call(() => (this.ground = to), undefined, landing)
         }

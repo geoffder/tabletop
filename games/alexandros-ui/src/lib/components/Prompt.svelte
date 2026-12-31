@@ -74,17 +74,22 @@
                 {/if}
                 {#if plan.red}
                     <em>This is the last turn</em>
-                {:else if plan.otherPoints.length > 0}
-                    <small>Choose a small dot to go another way</small>
                 {/if}
             </span>
-            <button
-                type="button"
-                class="act"
-                disabled={!session.marchFits || !session.choicesShown}
-                onclick={() => session.march()}
-                >March{#if turnsUpCard}<small>turns up a card</small>{/if}</button
-            >
+            <span class="acts">
+                {#if plan.hasOtherWays}
+                    <button type="button" class="act quiet" onclick={() => session.goAnotherWay()}
+                        >Other way</button
+                    >
+                {/if}
+                <button
+                    type="button"
+                    class="act"
+                    disabled={!session.marchFits || !session.choicesShown}
+                    onclick={() => session.march()}
+                    >March{#if turnsUpCard}<small>turns up a card</small>{/if}</button
+                >
+            </span>
         {:else if session.chosenCard !== undefined}
             <span class="line">
                 {#if session.cardIsWild}
