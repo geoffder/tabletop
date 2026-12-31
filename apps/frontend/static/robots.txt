@@ -1,2 +1,4 @@
+# Pages carry a noindex tag, which crawlers can only obey if they may load the page.
 User-agent: *
-Disallow: /
+Disallow: /api/
+Disallow: /games/
