@@ -189,3 +189,13 @@ test('a card that stands for any emblem says so', async ({ page }) => {
     await expect(page.getByText(/is free, so choose/)).toBeVisible()
     expect(await corners(page).count()).toBeGreaterThan(3)
 })
+
+test('the last turn is told in a sentence while looking back', async ({ page }) => {
+    await openScenario(page, 'Four governors')
+    await page.evaluate(() => window.satrapiesSession.history.goToPreviousAction())
+    await settle(page)
+    const told = await page.locator('.prompt .told').innerText()
+    expect(told.replace(/\s+/g, ' ')).toMatch(
+        /^\w+ marched with ?(from hand)?, (no new|\d+) walls?(, \w+.*)*$/
+    )
+})

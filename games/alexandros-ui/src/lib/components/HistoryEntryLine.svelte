@@ -67,10 +67,11 @@
 {#if entry.kind === 'call'}
     <CalledGameDescription action={entry.action} />
 {:else if brief}
-    <span
-        >{#if named}<b>{nameOf(entry.playerId)}</b>
-        {/if}{#each entry.steps as told, index (index)}{#if index > 0},
-            {/if}{@render step(told)}{/each}</span
+    <span class="told"
+        >{#if named}<b>{nameOf(entry.playerId)}</b
+            >{' '}{/if}{#each entry.steps as told, index (index)}{index > 0
+                ? ', '
+                : ''}{@render step(told)}{/each}</span
     >
 {:else}
     <span class="steps">
