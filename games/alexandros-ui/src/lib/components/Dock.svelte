@@ -6,7 +6,9 @@
     import Card from './Card.svelte'
     import Hand from './Hand.svelte'
     import Market from './Market.svelte'
+    import PlayPlace from './PlayPlace.svelte'
     import Prompt from './Prompt.svelte'
+    import WallIcon from './WallIcon.svelte'
 
     // The painted band under the map: the cards on offer, what to do now, and your hand.
     let { side = false }: { side?: boolean } = $props()
@@ -26,21 +28,24 @@
                 class:low={dark <= 10}
                 title={`${dark} dark walls left, then ${red} red ones end the game`}
             >
-                <i class:red={dark === 0}></i><b>{dark === 0 ? red : dark}</b> walls
+                <WallIcon red={dark === 0} /><span><b>{dark === 0 ? red : dark}</b> walls left</span
+                >
             </span>
         </div>
-        <div class="say"><Prompt /></div>
+        <div class="say">
+            {#if session.acting && !session.chosenProvince}<PlayPlace {animator} />{/if}
+            <Prompt />
+        </div>
         {#if session.hand}
-            <div class="yours"><Hand {animator} /></div>
+            <div class="yours">
+                <span class="title" aria-hidden="true">Your hand</span>
+                <Hand {animator} />
+            </div>
         {/if}
         {#each animator.fliers as flier (flier.key)}
-            <span
-                class="flier"
-                style:left={`${flier.from.left}px`}
-                style:top={`${flier.from.top}px`}
-                {@attach animator.flierAt(flier.key)}
-            >
-                <Card emblem={flier.emblem} />
+            <span class="flier" {@attach animator.flierAt(flier.key)}>
+                {#if flier.emblem}<span class="front"><Card emblem={flier.emblem} /></span>{/if}
+                {#if flier.turnsOver || !flier.emblem}<span class="back"><Card /></span>{/if}
             </span>
         {/each}
     </div>
@@ -62,53 +67,71 @@
         --sx-prompt-height: 88px;
         position: relative;
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-columns: auto minmax(0, 1fr) clamp(230px, 28cqw, 300px);
         align-items: center;
         gap: 6px 20px;
-        padding: 19px 18px 10px;
+        padding: 17px 18px 6px;
         background: var(--sx-key-band), var(--sx-clay);
         color: var(--sx-ink);
         font-family: var(--sx-face);
     }
 
+    /* The cards that belong to nobody lie in a tray sunk into the clay; the hand is held over it. */
     .offer {
         display: flex;
-        flex-direction: column;
         align-items: center;
-        gap: 4px;
-    }
-
-    .say {
-        grid-column: 2;
-    }
-
-    /* The hand lies in a tray of its own, apart from the cards on offer. */
-    .yours {
-        grid-column: 3;
-        padding: 9px 12px 10px 10px;
+        gap: 14px;
+        padding: 7px 12px 9px 10px;
         border-radius: 8px;
         background: rgb(29 21 18 / 0.2);
         box-shadow: inset 0 0 0 1.5px rgb(29 21 18 / 0.45);
     }
 
+    .say {
+        display: flex;
+        grid-column: 2;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+        /* As tall with a card in play as without one. */
+        min-height: max(var(--sx-prompt-height), calc(var(--sx-card) * 1.36));
+    }
+
+    .say > :global(.prompt) {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .yours {
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+        grid-column: 3;
+        min-width: 0;
+    }
+
+    /* The prompt reads on from the card in play beside it. */
+    .say > :global(.prompt:not(.ended)) {
+        justify-content: flex-start;
+        text-align: left;
+    }
+
+    .title {
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1;
+        text-align: center;
+    }
+
     .walls {
         display: inline-flex;
+        flex-direction: column;
         align-items: center;
-        gap: 5px;
+        gap: 6px;
+        min-width: 78px;
         font-size: 15px;
         line-height: 1;
         white-space: nowrap;
-    }
-
-    .walls i {
-        width: 24px;
-        height: 7px;
-        border-radius: 4px;
-        background: var(--sx-ink);
-    }
-
-    .walls i.red {
-        background: #a51d14;
     }
 
     .walls.low b {
@@ -117,43 +140,66 @@
 
     .flier {
         position: absolute;
+        top: 0;
+        left: 0;
         z-index: 5;
         width: var(--sx-card);
         aspect-ratio: 62 / 84;
+        border-radius: 10%;
+        box-shadow: 0 5px 10px rgb(29 21 18 / 0.5);
         pointer-events: none;
     }
 
-    /* A narrow dock has the prompt across its top and eight cards in one row under it, whatever its
-       width. */
-    @container (max-width: 940px) {
+    .front,
+    .back {
+        position: absolute;
+        inset: 0;
+    }
+
+    .flier:global(.face-down) .front,
+    .flier:not(:global(.face-down)) .front + .back {
+        visibility: hidden;
+    }
+
+    /* A narrow dock has the prompt across its top, and the cards under it. */
+    @container (max-width: 840px) {
         .dock {
-            --sx-card-gap: clamp(4px, 1.3cqw, 9px);
-            --sx-card: min(58px, calc((100cqw - 50px - 6 * var(--sx-card-gap)) / 8));
+            --sx-card-gap: 5px;
+            --sx-card: clamp(38px, 12cqw, 58px);
             --sx-prompt-height: 72px;
             grid-template-columns: auto minmax(0, 1fr);
-            justify-content: space-between;
-            gap: 4px 8px;
-            padding: 14px 9px 9px;
+            gap: 6px 10px;
+            padding: 14px 9px 7px;
         }
 
         .say {
             grid-column: 1 / -1;
             grid-row: 1;
+            gap: 10px;
+        }
+
+        .offer {
+            flex-direction: column;
+            gap: 7px;
+            padding: 6px 7px 5px;
         }
 
         .yours {
             grid-column: 2;
-            align-self: start;
-            justify-self: end;
-            padding: 6px 8px 7px 6px;
+            justify-self: center;
+            width: min(100%, 340px);
         }
 
         .walls {
-            font-size: 13px;
+            flex-direction: row;
+            font-size: 14px;
         }
+    }
 
-        .walls i {
-            width: 16px;
+    /* The narrowest phones wrap the prompt above its buttons. */
+    @container (max-width: 330px) {
+        .dock {
+            --sx-prompt-height: 86px;
         }
     }
 
@@ -168,29 +214,33 @@
         }
     }
 
+    /* Beside the map on a phone held sideways: laid out as on a narrow one, smaller. */
     .dock.side {
-        --sx-card: 34px;
-        --sx-card-gap: 6px;
-        --sx-prompt-height: 64px;
-        grid-template-columns: minmax(0, 1fr);
-        justify-items: center;
+        --sx-card: 31px;
+        --sx-card-gap: 5px;
+        --sx-prompt-height: 84px;
         align-content: start;
+        gap: 4px 8px;
         height: 100%;
-        padding: 14px 8px 8px;
+        padding: 14px 6px 4px;
     }
 
-    .side .say,
-    .side .yours,
+    .side .title,
+    .side .offer :global(.title) {
+        font-size: 13px;
+    }
+
+    .side .walls {
+        font-size: 13px;
+    }
+
     .side .offer {
-        grid-column: 1;
-        justify-self: center;
-    }
-
-    .side .say {
-        grid-row: 1;
+        gap: 6px;
+        padding: 5px 6px 4px;
     }
 
     .side :global(.prompt) {
+        gap: 3px 10px;
         font-size: 16px;
     }
 </style>

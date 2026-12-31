@@ -59,8 +59,8 @@
     --sx-turn: #f0a45f;
     /* Choices: cyan over a dark band. */
     --sx-mark: #5ef0ff;
-    --sx-face: 'Satrapies Text', 'Alegreya Sans', 'Gill Sans', system-ui, sans-serif;
-    --sx-inscribed: 'Satrapies Inscribed', 'Gill Sans', system-ui, sans-serif;
+    --sx-face: 'Alexandros Text', 'Alegreya Sans', 'Gill Sans', system-ui, sans-serif;
+    --sx-inscribed: 'Alexandros Inscribed', 'Gill Sans', system-ui, sans-serif;
 }
 
 /* A panel left in the glaze, edged in clay. */

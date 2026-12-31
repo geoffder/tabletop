@@ -8,7 +8,6 @@
         LAND_PATH,
         labelSpace,
         linePath,
-        numberPlace,
         outlinePath,
         PIECE_RADIUS,
         pointAt,
@@ -61,11 +60,12 @@
         guardsOn,
         type ShownGuard
     } from '$lib/animators/boardAnimator.svelte.js'
-    import { discNumberHeight, numberHeight, numberPath } from '$lib/board/numbers.js'
+    import { numberPath } from '$lib/board/numbers.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { describeProvince } from '$lib/model/describe.js'
     import slipTexture from '$lib/images/slip.webp'
     import Alexander from './Alexander.svelte'
+    import CoinFace from './CoinFace.svelte'
     import SeaFigures from './SeaFigures.svelte'
     import Shield from './Shield.svelte'
 
@@ -143,7 +143,7 @@
         )
     )
 
-    // Worths written on the land itself, one for each province.
+    // What each province pays, as a coin lying on it.
     const worths = $derived.by(() => {
         if (!session.showValues && !levying && plan === undefined) return []
         const paying = new Set(animator.payments.map((payment) => payment.spaceId))
@@ -155,18 +155,14 @@
             if (space === undefined || paying.has(space)) return []
             const centre = centreOf(space)
             const open = openNow.has(province.id) && plan === undefined && !levying
-            const text = levying && pays ? `+${province.value}` : `${province.value}`
-            const { x, y } = formed || open ? centre : numberPlace(space)
-            const height = formed || open ? discNumberHeight(text) : numberHeight(text)
             return [
                 {
                     id: province.id,
                     centre,
-                    number: numberPath(text, x, y, height),
+                    text: levying && pays ? `+${province.value}` : `${province.value}`,
                     faint: (playerId !== undefined && !pays) || (levying && playerId === undefined),
-                    formed,
-                    open
-                }
+                    tone: formed ? 'planned' : open ? 'open' : 'plain'
+                } as const
             ]
         })
     })
@@ -198,6 +194,7 @@
         session.choicesShown ? [...session.marchPoints].map(([id]) => ({ id, ...pointAt(id) })) : []
     )
     const end = $derived(plan?.route.at(-1))
+    const otherWays = $derived(plan?.otherLines.map(linePath).join('') ?? '')
     const newWalls = $derived(plan?.built.map(linePath).join('') ?? '')
     const standsAt = $derived(end === undefined ? animator.alexander : pointAt(end))
     const elsewhere = $derived(plan?.otherPoints.map((id) => ({ id, ...pointAt(id) })) ?? [])
@@ -254,11 +251,6 @@
             <pattern id={`${uid}-slip`} width="260" height="260" patternUnits="userSpaceOnUse">
                 <image href={slipTexture} width="260" height="260"></image>
             </pattern>
-            <radialGradient id="alexandros-gold" cx="36%" cy="30%" r="80%">
-                <stop offset="0" stop-color="#fff0a8"></stop>
-                <stop offset="0.42" stop-color="#eebb3c"></stop>
-                <stop offset="1" stop-color="#a86c12"></stop>
-            </radialGradient>
         </defs>
 
         <g class="still">
@@ -305,21 +297,12 @@
             </g>
 
             {#each worths as worth (worth.id)}
-                {#if worth.formed || worth.open}
-                    <g transform={`translate(${worth.centre.x} ${worth.centre.y})`}>
-                        <circle r={PIECE_RADIUS} fill="#150d0a"></circle>
-                        {#if worth.open}
-                            <circle r={PIECE_RADIUS - 2} class="open"></circle>
-                            <circle r={PIECE_RADIUS - 5.5} fill={SLIP}></circle>
-                        {/if}
-                    </g>
-                {/if}
-                <path
-                    d={worth.number}
-                    class="number"
-                    class:formed-number={worth.formed}
-                    opacity={worth.faint ? 0.4 : 1}
-                ></path>
+                <g
+                    transform={`translate(${worth.centre.x} ${worth.centre.y})`}
+                    opacity={worth.faint ? 0.4 : undefined}
+                >
+                    <CoinFace text={worth.text} tone={worth.tone} />
+                </g>
             {/each}
 
             <path d={standing.dark} class="wall"></path>
@@ -403,6 +386,8 @@
         {#if targets.length > 0}
             <g class="still">
                 {#if plan}
+                    <path d={otherWays} class="ways under"></path>
+                    <path d={otherWays} class="ways"></path>
                     <path d={newWalls} class="wall"></path>
                     <path d={newWalls} class="ghost" class:red={plan.red}></path>
                 {:else}
@@ -410,7 +395,7 @@
                     <path d={targetPath} class="mark"></path>
                 {/if}
             </g>
-            <!-- Seen only under a pointer or with the keyboard: Other way does the same. -->
+            <!-- The point itself shows only under a pointer or with the keyboard. -->
             {#each elsewhere as point (point.id)}
                 <g
                     transform={`translate(${point.x} ${point.y})`}
@@ -533,21 +518,6 @@
         fill-opacity: 0.3;
     }
 
-    /* Written on the land in the painter's ink. */
-    .number {
-        fill: #2a1b14;
-    }
-
-    /* A province the player could take now. */
-    .open {
-        fill: var(--sx-mark);
-    }
-
-    /* A province the march being weighed would form or cut down. */
-    .formed-number {
-        fill: var(--sx-mark);
-    }
-
     /* Choices: cyan over a dark band. */
     .mark {
         fill: none;
@@ -574,6 +544,22 @@
         stroke: var(--sx-mark);
         stroke-width: 7.5;
         stroke-linecap: round;
+    }
+
+    /* The ways he could go instead, as short as this one. */
+    .ways {
+        fill: none;
+        stroke: var(--sx-mark);
+        stroke-width: 4.5;
+        stroke-dasharray: 9 7.67;
+        stroke-dashoffset: -3.8;
+    }
+
+    .ways.under {
+        stroke: #0d0806;
+        stroke-opacity: 0.45;
+        stroke-width: 7.5;
+        stroke-dasharray: none;
     }
 
     .ghost.red {

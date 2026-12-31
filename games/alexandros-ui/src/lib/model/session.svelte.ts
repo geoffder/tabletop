@@ -21,6 +21,7 @@ import {
     type HydratedAlexandrosGameState,
     LevyTaxes,
     type LineId,
+    linesAlong,
     March,
     type MarchTarget,
     Occupy,
@@ -46,7 +47,7 @@ import {
     type Shortfall,
     shortfall
 } from './occupationPlan.js'
-import { nextRoute, routeThrough, straightestRoute } from './routes.js'
+import { linesOnShortestRoutes, nextRoute, routeThrough, straightestRoute } from './routes.js'
 import {
     type AlexandrosSelection,
     AlexandrosStageOrder,
@@ -68,6 +69,8 @@ export type MarchPlan = {
     red: boolean
     // Whether there is another way as short.
     hasOtherWays: boolean
+    // Lines the other ways run along, where this one does not.
+    otherLines: readonly LineId[]
     // Points another way could pass, other than those he may stop at.
     otherPoints: readonly PointId[]
     provinces: ProvinceMap
@@ -166,8 +169,11 @@ export class AlexandrosGameSession extends GameSession<
             if (cardId !== null) targets.set(cardId, this.gameState.targetsFor(cardId))
         }
         for (const emblem of EMBLEMS) {
-            const [cardId] = this.handOf(emblem)
-            if (cardId !== undefined) targets.set(cardId, this.gameState.targetsFor(cardId))
+            const cards = this.handOf(emblem)
+            const [first] = cards
+            if (first === undefined) continue
+            const led = this.gameState.targetsFor(first)
+            for (const cardId of cards) targets.set(cardId, led)
         }
         return targets
     })
@@ -217,6 +223,7 @@ export class AlexandrosGameSession extends GameSession<
                 province.spaces.length < WIDE_OPEN &&
                 this.provinces.provinceOf(province.id).spaces.length !== province.spaces.length
         )
+        const along = new Set(linesAlong(route))
         const elsewhere = [...pointsOnShortestRoutes(state.alexander, point)].filter(
             (candidate) => !route.includes(candidate)
         )
@@ -227,6 +234,9 @@ export class AlexandrosGameSession extends GameSession<
             built,
             red: state.walls.length + built.length > DARK_WALLS,
             hasOtherWays: elsewhere.length > 0,
+            otherLines: [...linesOnShortestRoutes(state.alexander, point)].filter(
+                (line) => !along.has(line)
+            ),
             otherPoints: elsewhere.filter((candidate) => !this.marchPoints.has(candidate)),
             provinces,
             formed
@@ -414,22 +424,25 @@ export class AlexandrosGameSession extends GameSession<
         return this.gameState.incomeOf(playerId, this.provinces)
     }
 
-    levyEmblems: readonly Emblem[] = $derived.by(() => {
+    // The cards of the hand that would levy taxes: those of an emblem one's guards stand on.
+    private levyCards: readonly CardId[] = $derived.by(() => {
         if (!this.canLevy || this.myPlayer === undefined) return []
-        return this.gameState
-            .levyEmblems(this.myPlayer.id)
-            .filter((emblem) => this.handOf(emblem).length > 0)
+        return this.gameState.levyEmblems(this.myPlayer.id).flatMap((emblem) => this.handOf(emblem))
     })
 
-    // Whether taxes are being weighed: the map shows what everyone would take in.
-    levying: boolean = $derived(this.ownSelection.levy !== undefined && this.canLevy)
+    canLevyWith(cardId: CardId): boolean {
+        return this.levyCards.includes(cardId)
+    }
 
-    levyEmblem: Emblem | undefined = $derived.by(() => {
-        if (!this.levying) return undefined
+    // The card taxes are being weighed with, while the map shows what everyone would take in.
+    levyCard: CardId | undefined = $derived.by(() => {
         const chosen = this.ownSelection.levy?.value
-        if (chosen !== undefined && chosen !== 'open') return chosen
-        return this.levyEmblems[0]
+        return chosen !== undefined && this.canLevyWith(chosen) ? chosen : undefined
     })
+    levying: boolean = $derived(this.levyCard !== undefined)
+
+    // The card out of its place and beside the prompt: to march or to levy taxes with.
+    cardInPlay: CardId | undefined = $derived(this.chosenCard ?? this.levyCard)
 
     incomes: readonly Income[] = $derived(
         this.gameState.turnManager.turnOrder.map((playerId) => ({
@@ -439,21 +452,32 @@ export class AlexandrosGameSession extends GameSession<
     )
 
     weighTaxes() {
-        if (this.moving || !this.canLevy) return
+        const [first] = this.levyCards
+        if (this.moving || first === undefined) return
         const cleared = setAlexandrosSelection(this.ownSelection, 'card', undefined)
-        this.select(this.levying ? cleared : setAlexandrosSelection(cleared, 'levy', 'open'))
+        this.select(this.levying ? cleared : setAlexandrosSelection(cleared, 'levy', first))
     }
 
-    chooseLevyEmblem(emblem: Emblem) {
-        if (this.moving || !this.levyEmblems.includes(emblem)) return
-        this.select(setAlexandrosSelection(this.ownSelection, 'levy', emblem))
+    chooseLevyCard(cardId: CardId) {
+        if (this.moving || !this.canLevyWith(cardId)) return
+        this.select(
+            setAlexandrosSelection(
+                this.ownSelection,
+                'levy',
+                this.levyCard === cardId ? undefined : cardId
+            )
+        )
+    }
+
+    // Puts the card beside the prompt back where it came from.
+    putBack() {
+        if (this.chosenCard !== undefined) this.chooseMarchCard(this.chosenCard)
+        else if (this.levyCard !== undefined) this.chooseLevyCard(this.levyCard)
     }
 
     async levyTaxes() {
-        const emblem = this.levyEmblem
-        if (this.moving || emblem === undefined) return
-        const [cardId] = this.handOf(emblem)
-        if (cardId === undefined) return
+        const cardId = this.levyCard
+        if (this.moving || cardId === undefined) return
         await this.applyAction(this.createPlayerAction(LevyTaxes, { cardId }))
     }
 

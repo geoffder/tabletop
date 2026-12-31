@@ -9,13 +9,13 @@
     type="button"
     class="toggle"
     aria-pressed={session.showValues}
-    aria-label="Province values"
-    title="Province values"
+    aria-label="What provinces pay"
+    title="What provinces pay"
     onclick={() => session.toggleValues()}
 >
     <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 1.8L22.4 20.4H1.6Z"></path>
-        <path d="M9.6 11.6C9.8 10 14.3 9.7 14.3 12.1C14.3 13.8 11.2 14.9 9.6 17H14.6"></path>
+        <circle cx="12" cy="12" r="10.4"></circle>
+        <path d="M9.2 9.4C9.5 7 14.9 6.7 14.9 10.1C14.9 12.6 11 14.2 9.1 17H15.2"></path>
         {#if !session.showValues}<path d="M3 3L21 21.6"></path>{/if}
     </svg>
 </button>

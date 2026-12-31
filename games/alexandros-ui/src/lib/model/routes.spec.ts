@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { distanceBetween, linesAlong, POINTS, pointsOnShortestRoutes } from '@tabletop/alexandros'
-import { nextRoute, routeThrough, shortestRoutes, straightestRoute } from './routes.js'
+import {
+    linesOnShortestRoutes,
+    nextRoute,
+    routeThrough,
+    shortestRoutes,
+    straightestRoute
+} from './routes.js'
 
 const FROM = 7 * 32 + 10
 const pairs = POINTS.filter((point) => {
@@ -26,6 +32,15 @@ describe('the way Alexander goes', () => {
                 expect(led).toContain(via)
                 expect(linesAlong(led)).toHaveLength(distanceBetween(FROM, to))
             }
+        }
+    })
+
+    it('knows every line the ways run along', () => {
+        for (const to of pairs) {
+            const all = shortestRoutes(FROM, to)
+            if (all.length >= 40) continue
+            const lines = new Set(all.flatMap((route) => linesAlong(route) ?? []))
+            expect(linesOnShortestRoutes(FROM, to)).toEqual(lines)
         }
     })
 

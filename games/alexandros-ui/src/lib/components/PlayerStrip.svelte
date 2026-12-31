@@ -2,6 +2,7 @@
     import type { ScoreAnimator } from '$lib/animators/scoreAnimator.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import Card from './Card.svelte'
+    import Coin from './Coin.svelte'
     import GuardIcon from './GuardIcon.svelte'
 
     // On a phone, a small card for each player above the turn row; a press shows the full ones.
@@ -30,7 +31,7 @@
             <span class="name" aria-hidden="true">{session.getPlayerName(playerId)}</span>
             <span class="facts" aria-hidden="true">
                 <b class="score" {@attach scores.scoreAt(playerId)}>{player.score}</b>
-                <span class="income">+{income}</span>
+                <Coin value={income} size={20} />
                 <span class="held"><GuardIcon {playerId} size={13} />{left}</span>
                 <span class="held cards"><i><Card /></i>{player.handCount}</span>
             </span>

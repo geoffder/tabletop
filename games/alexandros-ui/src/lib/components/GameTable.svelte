@@ -39,7 +39,7 @@
         $props()
     // The table keeps the session it is mounted with: another game mounts another table.
     const mounted = untrack(() => gameSession)
-    assert(mounted instanceof AlexandrosGameSession, 'Satrapies needs its own game session')
+    assert(mounted instanceof AlexandrosGameSession, 'Alexandros needs its own game session')
     setGameSession(mounted)
     const session = getGameSession()
     const scores = untrack(() => new ScoreAnimator(session))
@@ -77,9 +77,9 @@
     let expanded = $state(false)
 </script>
 
-<CustomFont fontFamily="Satrapies Text" url={BodyFont} format="woff2" fontWeight={500} />
-<CustomFont fontFamily="Satrapies Text" url={BodyBoldFont} format="woff2" fontWeight={700} />
-<CustomFont fontFamily="Satrapies Inscribed" url={InscribedFont} format="woff2" />
+<CustomFont fontFamily="Alexandros Text" url={BodyFont} format="woff2" fontWeight={500} />
+<CustomFont fontFamily="Alexandros Text" url={BodyBoldFont} format="woff2" fontWeight={700} />
+<CustomFont fontFamily="Alexandros Inscribed" url={InscribedFont} format="woff2" />
 
 {#snippet below()}
     {#if !sideways.current}<Dock />{/if}
@@ -102,7 +102,7 @@
 {/snippet}
 
 <div
-    class="satrapies-table"
+    class="alexandros-table"
     bind:this={table}
     style:--sx-glaze-image={`url(${glaze})`}
     style:--sx-clay-image={`url(${clay})`}
@@ -180,7 +180,7 @@
 </div>
 
 <style>
-    .satrapies-table {
+    .alexandros-table {
         position: relative;
         isolation: isolate;
         background: var(--sx-glaze-image) var(--sx-glaze);

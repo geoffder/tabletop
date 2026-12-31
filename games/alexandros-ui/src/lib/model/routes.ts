@@ -1,4 +1,11 @@
-import { cheapestShortestRoute, distancesFrom, pointOf, type PointId } from '@tabletop/alexandros'
+import {
+    cheapestShortestRoute,
+    distancesFrom,
+    type LineId,
+    lineJoining,
+    pointOf,
+    type PointId
+} from '@tabletop/alexandros'
 
 function turns(previous: PointId | undefined, at: PointId, next: PointId): boolean {
     if (previous === undefined) return false
@@ -24,6 +31,22 @@ export function routeThrough(route: readonly PointId[], via: PointId): PointId[]
     const out = cheapestShortestRoute(from, via, price).route
     const home = cheapestShortestRoute(via, to, price).route
     return [...out, ...home.slice(1)]
+}
+
+// Every line some shortest way between two points runs along.
+export function linesOnShortestRoutes(from: PointId, to: PointId): Set<LineId> {
+    const outward = distancesFrom(from)
+    const homeward = distancesFrom(to)
+    const total = outward.get(to) ?? 0
+    const lines = new Set<LineId>()
+    for (const [at, distance] of outward) {
+        for (const { to: next } of pointOf(at).ways) {
+            if (distance + 1 + (homeward.get(next) ?? Infinity) !== total) continue
+            const line = lineJoining(at, next)
+            if (line !== undefined) lines.add(line)
+        }
+    }
+    return lines
 }
 
 // Across open land the shortest ways run to hundreds; stepping through more than this helps nobody.

@@ -3,6 +3,7 @@
     import type { ScoreAnimator } from '$lib/animators/scoreAnimator.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import Card from './Card.svelte'
+    import Coin from './Coin.svelte'
     import GuardIcon from './GuardIcon.svelte'
 
     // A panel off a painted jar: the governor's name on their own glaze, their points and what the
@@ -39,7 +40,7 @@
     <div class="points">
         <span class="score" {@attach scores.scoreAt(playerId)}>{player.score}</span>
         <span class="levy" title="What the next levy of taxes would bring">
-            <b>+{income}</b> next levy
+            <Coin value={income} size={28} /> next levy
         </span>
         <span class="track" aria-hidden="true">
             <i
@@ -121,11 +122,6 @@
 
     .levy {
         font-size: 16px;
-    }
-
-    .levy b {
-        font-size: 19px;
-        font-variant-numeric: lining-nums;
     }
 
     .track {

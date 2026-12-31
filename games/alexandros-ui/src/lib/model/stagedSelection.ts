@@ -3,11 +3,11 @@ import {
     setStagedSelectionValue,
     type StagedSelectionState
 } from '@tabletop/frontend-components'
-import type { CardId, Emblem, PointId, SpaceId } from '@tabletop/alexandros'
+import type { CardId, PointId, SpaceId } from '@tabletop/alexandros'
 
 // A march: its card, the point where Alexander stops, and the way there once the player has
 // changed it. Or a province: any of its spaces, where guards are to stand and the cards its
-// governor would keep, both once the player has changed them. Or the emblem to levy taxes with.
+// governor would keep, both once the player has changed them. Or the card to levy taxes with.
 export type AlexandrosSelectionValues = {
     card: CardId
     point: PointId
@@ -15,7 +15,7 @@ export type AlexandrosSelectionValues = {
     province: SpaceId
     guards: readonly SpaceId[]
     given: readonly CardId[]
-    levy: Emblem | 'open'
+    levy: CardId
 }
 
 export type AlexandrosSelection = StagedSelectionState<AlexandrosSelectionValues>

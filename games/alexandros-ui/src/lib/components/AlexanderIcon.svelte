@@ -1,0 +1,16 @@
+<script lang="ts">
+    import Alexander from './Alexander.svelte'
+
+    // His piece, in a line of text.
+    let { size = 28 }: { size?: number } = $props()
+</script>
+
+<svg viewBox="-36 -36 73 74" width={size} height={size} aria-hidden="true"><Alexander /></svg>
+
+<style>
+    svg {
+        display: inline-block;
+        flex-shrink: 0;
+        vertical-align: -0.36em;
+    }
+</style>

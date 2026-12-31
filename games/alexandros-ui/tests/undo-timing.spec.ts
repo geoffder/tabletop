@@ -21,7 +21,7 @@ async function timeSteps(page: Page) {
     await page.evaluate(() => {
         window.steps = []
         // The presenter is the session's own; the spec reaches in to time each step.
-        const presenter = Reflect.get(window.satrapiesSession, 'presenter')
+        const presenter = Reflect.get(window.alexandrosSession, 'presenter')
         const deps = Reflect.get(presenter, 'deps')
         const create = deps.createAnimationContext
         deps.createAnimationContext = () => {
@@ -46,7 +46,7 @@ async function timeSteps(page: Page) {
             context.step = step
             return context
         }
-        window.satrapiesSession.addGameStateChangeListener(
+        window.alexandrosSession.addGameStateChangeListener(
             async ({ kind, action, animationContext }) => {
                 const step: Step = Reflect.get(animationContext, 'step')
                 step.kind = kind
@@ -74,7 +74,7 @@ async function expectActionlessWithinBudget(page: Page) {
 async function aTurn(page: Page) {
     await openScenario(page, 'Midgame')
     await page
-        .getByRole('button', { name: /March with one from your hand$/ })
+        .getByRole('button', { name: /in hand\. March with it$/ })
         .first()
         .press('Enter')
     await page
@@ -93,8 +93,8 @@ async function aTurn(page: Page) {
 test('your own Undo of a card and of a march', async ({ page }) => {
     await aTurn(page)
     await timeSteps(page)
-    await act(page, () => window.satrapiesSession.undo())
-    await act(page, () => window.satrapiesSession.undo())
+    await act(page, () => window.alexandrosSession.undo())
+    await act(page, () => window.alexandrosSession.undo())
     await expectActionlessWithinBudget(page)
 })
 
@@ -103,18 +103,18 @@ test("another player's Undo", async ({ page }) => {
     await timeSteps(page)
     // As another client sees an Undo: no action of this session's is being taken back.
     await page.evaluate(() => {
-        window.satrapiesSession.willUndo = () => {}
+        window.alexandrosSession.willUndo = () => {}
     })
-    await act(page, () => window.satrapiesSession.undo())
+    await act(page, () => window.alexandrosSession.undo())
     await expectActionlessWithinBudget(page)
 })
 
 test('history steps back and forward, and jumps to either end', async ({ page }) => {
     await aTurn(page)
     await timeSteps(page)
-    await act(page, () => window.satrapiesSession.history.goToPreviousAction())
-    await act(page, () => window.satrapiesSession.history.goToNextAction())
-    await act(page, () => window.satrapiesSession.history.goToBeginning())
-    await act(page, () => window.satrapiesSession.history.goToEnd())
+    await act(page, () => window.alexandrosSession.history.goToPreviousAction())
+    await act(page, () => window.alexandrosSession.history.goToNextAction())
+    await act(page, () => window.alexandrosSession.history.goToBeginning())
+    await act(page, () => window.alexandrosSession.history.goToEnd())
     await expectActionlessWithinBudget(page)
 })

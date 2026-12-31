@@ -1,21 +1,22 @@
 <script module lang="ts">
-    // Eight long rays and eight short ones between them.
-    const RAYS = Array.from({ length: 32 }, (_, index) => {
-        const reach = index % 2 === 1 ? 7 : index % 4 === 0 ? 20 : 14
-        const angle = (index / 32) * Math.PI * 2 - Math.PI / 2
-        return `${(Math.cos(angle) * reach).toFixed(1)} ${(Math.sin(angle) * reach).toFixed(1)}`
-    })
-    const SUN = `M${RAYS.join('L')}Z`
+    // A star about 0,0, its points at `reach` and the notches between them at `notch`.
+    function star(points: number, reach: number, notch: number): string {
+        const corners = Array.from({ length: points * 2 }, (_, index) => {
+            const angle = (index / points) * Math.PI - Math.PI / 2
+            const at = index % 2 === 0 ? reach : notch
+            return `${(Math.cos(angle) * at).toFixed(1)} ${(Math.sin(angle) * at).toFixed(1)}`
+        })
+        return `M${corners.join('L')}Z`
+    }
+    const RAYS = star(8, 31.5, 19.5)
+    const SHADE = star(8, 34, 22)
+    const SUN = star(8, 12.5, 4.5)
 </script>
 
-<!-- Alexander: a struck gold stater with a sun on it, about 0,0. -->
-<g transform="scale(0.8)">
-    <circle cx="3" cy="5" r="29" fill="#1a0f0a" fill-opacity="0.35"></circle>
-    <circle r="29" fill="#4d3108"></circle>
-    <circle r="26.5" fill="url(#alexandros-gold)"></circle>
-    <circle r="22.5" fill="none" stroke="#7d5410" stroke-width="1.6" stroke-dasharray="1.8 2.6"
-    ></circle>
-    <path d={SUN} fill="#7a4c0a"></path>
-    <path d={SUN} fill="#fff3bd" transform="translate(-0.8 -1) scale(0.86)"></path>
-    <circle r="4.6" fill="#8a5a10"></circle>
-</g>
+<!-- Alexander: the sun of Macedon, about 0,0. Its points set it apart from every other piece and
+     mark on the map, which are round. -->
+<path d={SHADE} transform="translate(2 4)" fill="#1a0f0a" fill-opacity="0.35"></path>
+<path d={RAYS} fill="#1d0f0b" stroke="#1d0f0b" stroke-width="5" stroke-linejoin="round"></path>
+<path d={RAYS} fill="#ffcf45" transform="scale(0.96)"></path>
+<circle r="16" fill="#1d0f0b"></circle>
+<path d={SUN} fill="#fff6cf"></path>

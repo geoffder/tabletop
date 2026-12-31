@@ -53,7 +53,7 @@ test('a march walks Alexander along his way, and Undo and history slide him', as
     await openScenario(page, 'Midgame', { clock: true })
     // A card from the hand turns nothing up, so the march can be undone.
     await page
-        .getByRole('button', { name: /March with one from your hand$/ })
+        .getByRole('button', { name: /in hand\. March with it$/ })
         .first()
         .press('Enter')
     await page
@@ -63,12 +63,12 @@ test('a march walks Alexander along his way, and Undo and history slide him', as
     expect(await film(page, act(page, 'March'))).toBeGreaterThan(8)
     expect(
         await film(page, () =>
-            page.evaluate(() => void window.satrapiesSession.history.goToPreviousAction())
+            page.evaluate(() => void window.alexandrosSession.history.goToPreviousAction())
         )
     ).toBeGreaterThan(2)
-    await film(page, () => page.evaluate(() => void window.satrapiesSession.history.goToEnd()))
+    await film(page, () => page.evaluate(() => void window.alexandrosSession.history.goToEnd()))
     expect(
-        await film(page, () => page.evaluate(() => void window.satrapiesSession.undo()))
+        await film(page, () => page.evaluate(() => void window.alexandrosSession.undo()))
     ).toBeGreaterThan(2)
 })
 
@@ -76,19 +76,19 @@ test('guards are turned out, posted and recalled', async ({ page }) => {
     await openScenario(page, 'Take over', { clock: true })
     await page.getByRole('button', { name: /^Bartholomew’s province/ }).press('Enter')
     await film(page, act(page, 'Take over'))
-    await film(page, () => page.evaluate(() => void window.satrapiesSession.undo()))
+    await film(page, () => page.evaluate(() => void window.alexandrosSession.undo()))
     await expect(page.getByRole('button', { name: /^Bartholomew’s province/ })).toHaveCount(1)
 })
 
 test('taxes count every score up to where it ends', async ({ page }) => {
     await openScenario(page, 'Four governors', { clock: true })
     await page.locator('.act', { hasText: 'Levy' }).press('Enter')
-    await film(page, act(page, 'Levy with'))
+    await film(page, act(page, 'Levy taxes'))
     const shown = await page
         .locator('.player .score')
         .evaluateAll((nodes) => nodes.map((node) => Number(node.textContent)))
     const scores = await page.evaluate(() => {
-        const state = window.satrapiesSession.gameState
+        const state = window.alexandrosSession.gameState
         return state.turnManager.turnOrder.map((id) => state.getPlayerState(id).score)
     })
     expect(shown).toEqual(scores)
@@ -96,10 +96,10 @@ test('taxes count every score up to where it ends', async ({ page }) => {
 
 test('a turn replayed from the history ends where it was', async ({ page }) => {
     await openScenario(page, 'Four governors', { clock: true })
-    const before = await page.evaluate(() => window.satrapiesSession.gameState.actionCount)
+    const before = await page.evaluate(() => window.alexandrosSession.gameState.actionCount)
     await page.getByRole('tab', { name: 'History' }).or(page.getByText('History')).first().click()
     await film(page, () => page.getByTitle('Replay on the map').nth(2).press('Enter'))
     await page.clock.runFor(6000)
     await settle(page)
-    expect(await page.evaluate(() => window.satrapiesSession.gameState.actionCount)).toBe(before)
+    expect(await page.evaluate(() => window.alexandrosSession.gameState.actionCount)).toBe(before)
 })

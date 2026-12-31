@@ -3,7 +3,7 @@ import type { AlexandrosGameSession } from '../src/lib/model/session.svelte.js'
 
 declare global {
     interface Window {
-        satrapiesSession: AlexandrosGameSession
+        alexandrosSession: AlexandrosGameSession
     }
 }
 
@@ -41,14 +41,14 @@ async function exposeSession(page: Page) {
             response,
             body: body.replace(
                 'return getContext();',
-                'return window.satrapiesSession = getContext();'
+                'return window.alexandrosSession = getContext();'
             )
         })
     })
 }
 
 async function ready(page: Page) {
-    await expect.poll(() => page.evaluate(() => !!window.satrapiesSession)).toBe(true)
+    await expect.poll(() => page.evaluate(() => !!window.alexandrosSession)).toBe(true)
     await expect(page.getByRole('group', { name: 'Map of the empire' })).toBeVisible()
     await settle(page)
 }
@@ -92,14 +92,14 @@ export async function settle(page: Page) {
     await expect
         .poll(() =>
             page.evaluate(
-                () => window.satrapiesSession.updatingVisibleState || window.satrapiesSession.busy
+                () => window.alexandrosSession.updatingVisibleState || window.alexandrosSession.busy
             )
         )
         .toBe(false)
 }
 
 export function actionCount(page: Page) {
-    return page.evaluate(() => window.satrapiesSession.gameState.actionCount)
+    return page.evaluate(() => window.alexandrosSession.gameState.actionCount)
 }
 
 export function undoButton(page: Page) {

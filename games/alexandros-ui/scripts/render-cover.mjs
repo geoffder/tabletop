@@ -1,4 +1,4 @@
-// Renders the catalog cover, src/lib/images/satrapies-cover.webp, from the title's own table:
+// Renders the catalog cover, src/lib/images/alexandros-cover.webp, from the title's own table:
 // `node scripts/render-cover.mjs [url]` with the dev harness running.
 import { readFile, writeFile } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
@@ -37,7 +37,7 @@ try {
             .foot { height: 52px; }
         </style>
         <div class="key"></div>
-        <div class="title"><h1>Satrapies</h1><p>Wall by wall, an empire</p></div>
+        <div class="title"><h1>Alexandros</h1><p>Wall by wall, an empire</p></div>
         <div class="key"></div>
         <div class="map"><img src="data:image/png;base64,${map.toString('base64')}"></div>
         <div class="key"></div><div class="key"></div>`)
@@ -60,7 +60,7 @@ try {
         { png: shot.toString('base64'), width: WIDTH, height: HEIGHT }
     )
     await writeFile(
-        new URL('../src/lib/images/satrapies-cover.webp', import.meta.url),
+        new URL('../src/lib/images/alexandros-cover.webp', import.meta.url),
         Buffer.from(webp, 'base64')
     )
 } finally {

@@ -56,6 +56,26 @@ test('a turn: march, take a card, end the turn, and Undo', async ({ page }) => {
     expect(await actionCount(page)).toBe(2)
 })
 
+test('a card chosen leaves its place for the prompt, and goes back when pressed', async ({
+    page
+}) => {
+    await openScenario(page, 'Midgame')
+    const held = page.getByRole('button', { name: /in hand\. March with it$/ })
+    const count = await held.count()
+    await held.nth(2).press('Enter')
+    await expect(held).toHaveCount(count - 1)
+    const inPlay = page.getByRole('button', { name: /^Put the .* back$/ })
+    await expect(inPlay).toHaveCount(1)
+    // Another card takes its place in one press.
+    const [first] = await page.getByRole('button', { name: /^March with the / }).all()
+    await first?.press('Enter')
+    await expect(held).toHaveCount(count)
+    await expect(inPlay).toHaveCount(1)
+    await inPlay.press('Enter')
+    await expect(inPlay).toHaveCount(0)
+    await expect(page.getByText('Choose a card, face up or from your hand')).toBeVisible()
+})
+
 test('a corner is chosen where it is pressed', async ({ page }) => {
     await openScenario(page, 'Midgame')
     await page
@@ -82,7 +102,7 @@ test('another way is a press away, and every corner stays a place to stop', asyn
         .first()
         .click()
     const stops = await corners(page).count()
-    const way = () => page.evaluate(() => window.satrapiesSession.marchPlan?.route.join())
+    const way = () => page.evaluate(() => window.alexandrosSession.marchPlan?.route.join())
     for (let index = 0; index < stops; index++) {
         await corners(page).nth(index).press('Enter')
         await expect(corners(page)).toHaveCount(stops)
@@ -112,13 +132,14 @@ test('levying taxes shows everybody’s share, then the ending', async ({ page }
     await openScenario(page, 'Near a hundred')
     await page.locator('.act', { hasText: 'Levy' }).click()
     await expect(page.locator('.incomes .income')).toHaveCount(3)
-    await page.locator('.act', { hasText: 'Levy with' }).click()
+    await page.locator('.act', { hasText: 'Levy taxes' }).click()
     await settle(page)
     await expect(page.getByText(/Alice wins/i)).toBeVisible()
     await expect(page.getByText('A hundred points were reached')).toBeVisible()
 })
 
 for (const [width, height] of [
+    [1440, 900],
     [1280, 900],
     [390, 760],
     [320, 640]
@@ -138,7 +159,7 @@ for (const [width, height] of [
         // The harness shows a banner of its own in History, which moves the whole table.
         const dock = page.locator('.dock')
         const tall = (await dock.boundingBox())?.height
-        await page.evaluate(() => window.satrapiesSession.history.goToPreviousAction())
+        await page.evaluate(() => window.alexandrosSession.history.goToPreviousAction())
         await settle(page)
         expect((await dock.boundingBox())?.height).toBe(tall)
     })
@@ -161,19 +182,20 @@ test.describe('a phone held upright', () => {
         for (const width of [390, 360, 320]) {
             await page.setViewportSize({ width, height: 844 })
             await openScenario(page, 'Midgame')
-            const boxes = await page.locator('.market .slot, .hand .pile').evaluateAll((nodes) =>
-                nodes.map((node) => {
-                    const { left, right } = node.getBoundingClientRect()
-                    return [left, right] as const
+            const sides = (cards: string) =>
+                page.locator(cards).evaluateAll((nodes) => {
+                    const boxes = nodes.map((node) => node.getBoundingClientRect())
+                    return {
+                        count: nodes.length,
+                        left: Math.min(...boxes.map(({ left }) => left)),
+                        right: Math.max(...boxes.map(({ right }) => right))
+                    }
                 })
-            )
-            expect(boxes).toHaveLength(8)
-            boxes.forEach(([left, right], index) => {
-                expect(left).toBeGreaterThanOrEqual(8)
-                expect(right).toBeLessThanOrEqual(width - 8)
-                const before = boxes[index - 1]
-                if (before) expect(left).toBeGreaterThanOrEqual(before[1])
-            })
+            const [offer, hand] = [await sides('.market .slot'), await sides('.hand .held')]
+            expect([offer.count, hand.count]).toEqual([3, 8])
+            expect(offer.left).toBeGreaterThanOrEqual(8)
+            expect(hand.left).toBeGreaterThanOrEqual(offer.right)
+            expect(hand.right).toBeLessThanOrEqual(width - 8)
         }
     })
 })
@@ -198,7 +220,7 @@ test('a card that stands for any emblem says so', async ({ page }) => {
 
 test('the last turn is told in a sentence while looking back', async ({ page }) => {
     await openScenario(page, 'Four governors')
-    await page.evaluate(() => window.satrapiesSession.history.goToPreviousAction())
+    await page.evaluate(() => window.alexandrosSession.history.goToPreviousAction())
     await settle(page)
     const told = await page.locator('.prompt .told').innerText()
     expect(told.replace(/\s+/g, ' ')).toMatch(

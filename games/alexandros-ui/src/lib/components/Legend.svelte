@@ -1,6 +1,8 @@
 <script lang="ts">
     import type { Attachment } from 'svelte/attachments'
     import { Popover } from 'flowbite-svelte'
+    import AlexanderIcon from './AlexanderIcon.svelte'
+    import Coin from './Coin.svelte'
 
     // A (?) chip that opens a short rules reference.
     let { reference }: { reference: string } = $props()
@@ -47,17 +49,20 @@
             <h3>Goal</h3>
             <p>
                 Score the most points by levying taxes. Each open space in a province you govern
-                with a single guard is worth one point.
+                with a single guard is worth one point. The coin <Coin value={8} size={22} /> on a province
+                is what it pays its governor each levy, and the one on a player is what all theirs pay.
+                A blue coin marks a province you could take now.
             </p>
         </section>
         <section>
             <h3>March</h3>
             <p>
-                Start your turn by choosing a card, face up or from your hand. Alexander goes to the
-                nearest free space with its emblem and stops at any corner of it, by any of the
-                shortest ways. Walls rise along the way he goes. A space is free if no wall is on a
-                side of it and nobody stands on it or at a corner of it. A face-up card goes to your
-                hand; one from your hand is spent.
+                Start your turn by choosing a card, face up or from your hand. Alexander
+                <AlexanderIcon size={24} /> goes to the nearest free space with its emblem and stops at
+                any corner of it, by any of the shortest ways: the dashed lines are the others you could
+                choose. Walls rise along the way he goes. A space is free if no wall is on a side of it
+                and nobody stands on it or at a corner of it. A face-up card goes to your hand; one from
+                your hand is spent.
             </p>
         </section>
         <section>

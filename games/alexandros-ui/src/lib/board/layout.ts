@@ -151,14 +151,6 @@ export function tilesOf(emblem: Emblem): readonly SpaceId[] {
     return EMBLEM_SPACES.filter((space) => emblemAt(space.id) === emblem).map((space) => space.id)
 }
 
-// How far towards its flat side a number sits from the middle of a space, where there is more room.
-const NUMBER_SHIFT = 5
-
-export function numberPlace(id: SpaceId): Point {
-    const { x, y } = centreOf(id)
-    return { x, y: y + (spaceOf(id).pointsUp ? NUMBER_SHIFT : -NUMBER_SHIFT) }
-}
-
 // Where a province's worth is written: the open space nearest its middle, rather than one beside a
 // guard.
 export function labelSpace(

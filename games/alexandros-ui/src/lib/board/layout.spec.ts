@@ -7,13 +7,12 @@ import {
     INRADIUS,
     labelSpace,
     LAND_PATH,
-    numberPlace,
     outlinePath,
     PIECE_RADIUS,
     pointAt,
     WALL_WIDTH
 } from './layout.js'
-import { numberHeight, numberPath } from './numbers.js'
+import { coinNumberHeight, numberPath } from './numbers.js'
 
 const numbers = (path: string) => (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
 
@@ -52,28 +51,16 @@ describe('the map as drawn', () => {
         expect(label !== undefined && emblemAt(label)).toBeFalsy()
     })
 
-    it('keeps guards and numbers clear of the walls round their space', () => {
+    it('keeps guards and coins clear of the walls round their space', () => {
         expect(PIECE_RADIUS + WALL_WIDTH / 2).toBeLessThanOrEqual(INRADIUS)
-        const [up, down] = [true, false].map((want) => SPACES.find((s) => s.pointsUp === want)!)
-        for (const space of [up!, down!]) {
-            const { x: cx, y: cy } = centreOf(space.id)
-            // How near the nearest side a point lies, by the three directions out to the sides.
-            const room = (x: number, y: number) => {
-                const out = space.pointsUp ? 1 : -1
-                return Math.min(
-                    ...[90, 210, 330].map((degrees) => {
-                        const angle = (degrees * Math.PI) / 180
-                        const along = (x - cx) * Math.cos(angle) + (y - cy) * out * Math.sin(angle)
-                        return INRADIUS - along
-                    })
-                )
-            }
-            const { x, y } = numberPlace(space.id)
-            for (const text of ['1', '8', '10', '28', '+4', '+9']) {
-                const values = numbers(numberPath(text, x, y, numberHeight(text)))
-                for (let index = 0; index < values.length; index += 2) {
-                    expect(room(values[index]!, values[index + 1]!)).toBeGreaterThan(WALL_WIDTH / 2)
-                }
+    })
+
+    it('keeps every number inside its coin', () => {
+        const values = Array.from({ length: 80 }, (_, value) => value)
+        for (const text of values.flatMap((value) => [`${value}`, `+${value}`])) {
+            const at = numbers(numberPath(text, 0, 0, coinNumberHeight(text)))
+            for (let index = 0; index < at.length; index += 2) {
+                expect(Math.hypot(at[index]!, at[index + 1]!)).toBeLessThan(PIECE_RADIUS - 2)
             }
         }
     })

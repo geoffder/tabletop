@@ -3,6 +3,8 @@
     import { historyEntries } from '$lib/history/historyEntries.js'
     import { plural } from '$lib/model/describe.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
+    import AlexanderIcon from './AlexanderIcon.svelte'
+    import Coin from './Coin.svelte'
     import EmblemChip from './EmblemChip.svelte'
     import GameEndPanel from './GameEndPanel.svelte'
     import GuardIcon from './GuardIcon.svelte'
@@ -96,13 +98,15 @@
                     No <EmblemChip emblem={emblemOf(session.chosenCard)} height={24} /> is free, so choose
                     any corner shown
                 {:else}
-                    Choose where Alexander stops
+                    Choose where <AlexanderIcon /> Alexander stops
                 {/if}
             </span>
         {:else}
-            <span class="line">Choose a card for Alexander’s march</span>
+            <span class="line"
+                >Choose a card, face up or from your hand, for <AlexanderIcon /> Alexander’s march</span
+            >
         {/if}
-    {:else if session.levying && session.levyEmblem}
+    {:else if session.levying}
         <span class="line incomes">
             {#each session.incomes as { playerId, amount } (playerId)}
                 <span class="income" class:mine={playerId === me}
@@ -111,15 +115,13 @@
                 >
             {/each}
         </span>
-        <button type="button" class="act" onclick={() => session.levyTaxes()}
-            >Levy with <EmblemChip emblem={session.levyEmblem} height={24} /></button
-        >
+        <button type="button" class="act" onclick={() => session.levyTaxes()}>Levy taxes</button>
     {:else if chosen?.mine}
         <span class="line">
             {#if ownGuards.length > 1}
                 Two guards here, so it pays nothing. Recall
             {:else}
-                Yours, worth <b>{chosen.province.value}</b>. Recall
+                Yours, worth <Coin value={chosen.province.value} size={26} />. Recall
             {/if}
         </span>
         <span class="acts">
@@ -137,7 +139,7 @@
     {:else if chosen?.plan}
         {@const { plan: occupation, given, garrison } = chosen}
         <span class="line">
-            <b>+{occupation.guards.length === 1 ? chosen.province.value : 0}</b>
+            <Coin value={occupation.guards.length === 1 ? chosen.province.value : 0} size={26} />
             <span class="wide">a levy</span>
             {#if occupation.cards.length > 0}
                 for
@@ -184,7 +186,7 @@
         </span>
     {:else if chosen?.lacking}
         <span class="line">
-            Worth <b>{chosen.province.value}</b>, but you need
+            Worth <Coin value={chosen.province.value} size={26} />, but you need
             {#if chosen.lacking.guards > 0}a guard to post{:else}{@render emblems(
                     chosen.lacking.cards
                 )}{/if}
@@ -192,7 +194,7 @@
     {:else}
         <span class="line">
             {@render pips()}
-            Choose a card or a province
+            Take a card or choose a province
         </span>
         <span class="acts">
             {#if session.canLevy && me}
@@ -248,12 +250,15 @@
         vertical-align: middle;
     }
 
+    .chips:has(+ .kept) {
+        margin-right: 6px;
+    }
+
     .narrow {
         display: none;
     }
 
     .kept {
-        margin-left: 6px;
         white-space: nowrap;
     }
 
@@ -336,7 +341,6 @@
     .incomes {
         display: flex;
         flex-wrap: wrap;
-        justify-content: center;
         gap: 2px 14px;
     }
 
@@ -344,6 +348,26 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
+    }
+
+    /* By the width of the dock, too narrow here to name everybody. */
+    @container (max-width: 1060px) {
+        .wide {
+            display: none;
+        }
+
+        .narrow {
+            display: inline;
+        }
+
+        /* The player cards say whose each shield is. */
+        .who {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
     }
 
     @media (max-width: 639px) {
@@ -354,23 +378,6 @@
 
         small {
             font-size: 14px;
-        }
-
-        .wide {
-            display: none;
-        }
-
-        .narrow {
-            display: inline;
-        }
-
-        /* The small player cards above the map say whose each shield is. */
-        .who {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            overflow: hidden;
-            clip-path: inset(50%);
         }
 
         .act {
