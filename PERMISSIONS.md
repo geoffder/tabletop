@@ -86,4 +86,4 @@ Permission granted by Carol Monahan (VP & Co-Owner, Crab Fragment LLC) to Geoff 
 
 ### Alexandros
 
-Permission granted by Leo Colovini to Geoff deRosenroll on 2026-12-31 for non-commercial use of Alexandros
+Permission granted by Leo Colovini to Geoff deRosenroll on 2026-12-31 for non-commercial use of Alexandros when hosted on https://boardtogether.games
