@@ -20,7 +20,7 @@ export const GnosticaInfo: GameInfo = {
         hasScores: false,
         tags: [TitleTag.Abstract],
         beta: true,
-        visibility: GameVisibility.Alpha
+        visibility: GameVisibility.Public
     },
     configurator: new GnosticaConfigurator(),
     preferences: GnosticaPreferenceDefinition
