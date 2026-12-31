@@ -1,11 +1,17 @@
 <script lang="ts">
-    import { ArrowRightOutline, DiscordSolid, GithubSolid, HeartSolid } from 'flowbite-svelte-icons'
+    import { ArrowRightOutline } from 'flowbite-svelte-icons'
     import LibraryLink from '$lib/components/project/LibraryLink.svelte'
     import ProjectPrinciples from '$lib/components/project/ProjectPrinciples.svelte'
     import Wordmark from '$lib/components/project/Wordmark.svelte'
     import LegalLinks from '$lib/components/project/LegalLinks.svelte'
     import RichMessage from '$lib/components/RichMessage.svelte'
     import { m } from '$lib/paraglide/messages'
+
+    const UPSTREAM = {
+        name: 'Board Together',
+        site: 'https://boardtogether.games',
+        repository: 'https://github.com/justinkwaugh/tabletop'
+    }
 </script>
 
 {#snippet wordmark()}<Wordmark />{/snippet}
@@ -33,67 +39,22 @@
         <ProjectPrinciples />
     </div>
 
-    <div class="community">
-        <section class="community-card" aria-labelledby="conversation-heading">
-            <div class="card-heading">
-                <DiscordSolid class="h-7 w-7 shrink-0" />
-                <h2 id="conversation-heading">{m.content_about_talk_heading()}</h2>
-            </div>
-            <p>
-                {m.content_about_talk_body()}
-            </p>
-            <a
-                class="community-link"
-                href="https://discord.gg/5ggK5VGGvA"
-                target="_blank"
-                rel="noreferrer"
-            >
-                {m.content_about_join_discord()}
+    <section class="credit" aria-labelledby="credit-heading">
+        <h2 id="credit-heading">{m.content_about_credit_heading({ project: UPSTREAM.name })}</h2>
+        <p>{m.content_about_credit_body({ project: UPSTREAM.name })}</p>
+        <div class="credit-links">
+            <a class="credit-link" href={UPSTREAM.site} target="_blank" rel="noreferrer">
+                {m.content_about_credit_visit({ project: UPSTREAM.name })}
                 <ArrowRightOutline class="h-4 w-4" />
                 <span class="sr-only">{m.content_opens_in_new_tab()}</span>
             </a>
-        </section>
-
-        <section class="community-card" aria-labelledby="contribute-heading">
-            <div class="card-heading">
-                <GithubSolid class="h-7 w-7 shrink-0" />
-                <h2 id="contribute-heading">{m.content_about_contribute_heading()}</h2>
-            </div>
-            <p>
-                {m.content_about_contribute_body()}
-            </p>
-            <ul class="contributions" aria-label={m.content_about_contributions_label()}>
-                <li>{m.content_about_contribution_design()}</li>
-                <li>{m.content_about_contribution_code()}</li>
-                <li>{m.content_about_contribution_games()}</li>
-                <li>{m.content_about_contribution_ideas()}</li>
-            </ul>
-            <a
-                class="community-link"
-                href="https://github.com/justinkwaugh/tabletop"
-                target="_blank"
-                rel="noreferrer"
-            >
+            <a class="credit-link" href={UPSTREAM.repository} target="_blank" rel="noreferrer">
                 {m.content_about_explore_github()}
                 <ArrowRightOutline class="h-4 w-4" />
                 <span class="sr-only">{m.content_opens_in_new_tab()}</span>
             </a>
-        </section>
-
-        <section class="community-card" aria-labelledby="pay-it-forward-heading">
-            <div class="card-heading">
-                <HeartSolid class="h-7 w-7 shrink-0" />
-                <h2 id="pay-it-forward-heading">{m.nav_pay_it_forward()}</h2>
-            </div>
-            <p>
-                {m.content_about_pay_it_forward_body()}
-            </p>
-            <a class="community-link" href="/pay-it-forward">
-                {m.content_about_see_charities()}
-                <ArrowRightOutline class="h-4 w-4" />
-            </a>
-        </section>
-    </div>
+        </div>
+    </section>
     <footer class="about-footer">
         <LegalLinks />
     </footer>
@@ -138,26 +99,8 @@
         font-size: 15px;
         line-height: 1.7;
     }
-    .community {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 24px;
+    .credit {
         margin-top: 32px;
-        align-items: start;
-    }
-    .community-card {
-        min-width: 0;
-        padding: 28px;
-        background: color-mix(in srgb, var(--color-gray-800) 50%, transparent);
-        border: 1px solid color-mix(in srgb, var(--color-gray-700) 60%, transparent);
-        border-radius: 12px;
-    }
-    .card-heading {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 16px;
-        color: var(--color-blue-300);
     }
     h2 {
         font-family: 'Source Sans 3', sans-serif;
@@ -167,26 +110,23 @@
         letter-spacing: -0.02em;
         color: var(--color-gray-200);
     }
-    .community-card p {
+    .credit p {
+        max-width: 56ch;
+        margin-top: 12px;
         color: var(--color-gray-400);
         font-size: 15px;
         line-height: 1.7;
     }
-    .contributions {
-        list-style-type: disc;
-        padding-left: 18px;
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px 20px;
+    .credit-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 32px;
         margin-top: 20px;
-        font-size: 14px;
-        line-height: 1.5;
     }
-    .community-link {
+    .credit-link {
         display: inline-flex;
         align-items: center;
         gap: 12px;
-        margin-top: 28px;
         color: var(--color-blue-300);
         font-size: 14px;
         line-height: 1.5;
@@ -200,21 +140,10 @@
         outline-offset: 5px;
         border-radius: 3px;
     }
-    @media (900px < width <= 1100px) {
-        .contributions {
-            grid-template-columns: 1fr;
-        }
-    }
     @media (max-width: 900px) {
         .introduction {
             gap: 32px;
             grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-        }
-        .community {
-            grid-template-columns: 1fr;
-        }
-        .community-card {
-            padding: 24px;
         }
     }
     @media (max-width: 700px) {
@@ -228,15 +157,6 @@
         }
         .lead {
             font-size: 24px;
-        }
-        .community {
-            grid-template-columns: 1fr;
-            gap: 16px;
-            margin-top: 24px;
-        }
-        .contributions {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            column-gap: 12px;
         }
     }
 </style>

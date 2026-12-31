@@ -1,4 +1,4 @@
-import { UserNotification, UserNotificationAction } from '@tabletop/common'
+import { SITE_NAME, UserNotification, UserNotificationAction } from '@tabletop/common'
 import {
     ButtonStyle,
     ComponentType,
@@ -7,7 +7,6 @@ import {
 import { truncate } from '../../discord/discordFormatting.js'
 import { siteUrl } from '../../site/siteUrl.js'
 import { userNotificationCopy } from './userNotificationCopy.js'
-import { SITE_NAME } from '../../site/siteName.js'
 import type { Locale } from '@tabletop/email/i18n'
 
 export type DiscordNotificationContext = {

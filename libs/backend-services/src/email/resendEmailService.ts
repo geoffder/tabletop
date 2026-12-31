@@ -43,13 +43,17 @@ type EmailRendering = {
 }
 
 export type EmailServiceOptions = {
+    from?: string
     replyTo?: string
 }
 
 export class ResendEmailService implements EmailService {
     private resend!: Resend
     private rendering?: Promise<EmailRendering>
-    private constructor(private readonly replyTo: string | undefined) {}
+    private constructor(
+        private readonly from: string,
+        private readonly replyTo: string | undefined
+    ) {}
 
     // The templates pull in the whole react-email component set, which is too costly to
     // import while the backend starts; load it with the first email instead.
@@ -69,7 +73,7 @@ export class ResendEmailService implements EmailService {
     ): Promise<void> {
         const { templates } = await this.loadRendering()
         await this.resend.emails.send({
-            from: 'noreply@boardtogether.games',
+            from: this.from,
             to,
             subject,
             html,
@@ -85,13 +89,16 @@ export class ResendEmailService implements EmailService {
 
     static async createEmailService(
         secretsService: SecretsService,
-        { replyTo }: EmailServiceOptions = {}
+        { from, replyTo }: EmailServiceOptions = {}
     ): Promise<EmailService> {
-        const emailService = new ResendEmailService(replyTo)
         const resendKey = await secretsService.getSecret('RESEND_API_KEY')
         if (!resendKey) {
             return new NullEmailService()
         }
+        if (!from) {
+            throw new Error('Sending email needs EMAIL_FROM as well as RESEND_API_KEY')
+        }
+        const emailService = new ResendEmailService(from, replyTo)
         emailService.resend = new Resend(resendKey)
         return emailService
     }

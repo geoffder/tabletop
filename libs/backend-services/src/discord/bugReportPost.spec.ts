@@ -106,7 +106,7 @@ describe('bugReportPost', () => {
         expect(embed?.url).toBeUndefined()
         expect(post.message.components).toBeUndefined()
         expect(embed?.description).toBe(report.description)
-        expect(embed?.footer).toEqual({ text: 'BoardTogether · report r-123' })
+        expect(embed?.footer).toEqual({ text: 'Boardgame Wasteland · report r-123' })
         expect(embed?.fields).toEqual([
             { name: 'Reporter', value: 'alice (<@discord-1>)', inline: true },
             { name: 'Status', value: GameStatus.Started, inline: true },

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
+import { siteNameFs } from '@tabletop/messages-config'
 import type { Plugin } from 'vite'
 import { PSEUDO_LOCALE, pseudoLocalizeMessages } from './src/lib/i18n/pseudoLocale.js'
 
@@ -12,7 +13,7 @@ const pseudoMessagesFile = path.join(appRoot, 'messages', `${PSEUDO_LOCALE}.json
 export function siteMessages(): Plugin[] {
     return [
         pseudoLocale(),
-        paraglideVitePlugin({ project: path.join(appRoot, 'project.inlang') })
+        paraglideVitePlugin({ project: path.join(appRoot, 'project.inlang'), fs: siteNameFs })
     ].flat()
 }
 

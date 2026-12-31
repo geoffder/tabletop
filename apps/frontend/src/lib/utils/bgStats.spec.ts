@@ -81,10 +81,10 @@ function playData(
 describe('BG Stats play links', () => {
     it('encodes the BGG identity and final scores without adding elapsed duration', () => {
         expect(playData(game())).toEqual({
-            sourceName: 'BoardTogether',
+            sourceName: 'Boardgame Wasteland',
             sourcePlayId: bgStatsPlayId('play-1'),
             playDate: '2026-10-26 23:02:03',
-            location: 'BoardTogether',
+            location: 'Boardgame Wasteland',
             game: {
                 name: 'Game & Title',
                 sourceGameId: 'test-title',

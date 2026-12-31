@@ -1,6 +1,7 @@
 import {
     canDiscoverTitle,
     descriptionParagraphs,
+    SITE_NAME,
     type GameCatalogEntry,
     type GameMetadata
 } from '@tabletop/common'
@@ -10,8 +11,7 @@ import { siteUrl } from './siteUrl.js'
 export const TITLE_PAGE_PREFIX = '/library/'
 export const SITEMAP_PATH = '/sitemap.xml'
 
-const PAGE_SITE_NAME = 'Board Together'
-const PUBLIC_SITE_PATHS = ['/', '/about', '/pay-it-forward']
+const PUBLIC_SITE_PATHS = ['/', '/about']
 const NO_SCRIPT_STYLE =
     'max-width:720px;margin:0 auto;padding:32px 20px;color:#d1d5db;font:16px/1.6 system-ui,sans-serif'
 
@@ -56,14 +56,14 @@ function insertBefore(html: string, closingTag: string, addition: string): strin
 
 function titleHeadTags(title: GameCatalogEntry, frontendHost: string): string {
     const { name, description } = title.metadata
-    const pageTitle = `${name}: Play Online Free | ${PAGE_SITE_NAME}`
+    const pageTitle = `${name}: Play Online Free | ${SITE_NAME}`
     const pageDescription = `Play ${name} online with friends, free, at your own pace. ${firstSentence(description)}`
     const pageUrl = siteUrl(titlePagePath(title.id), frontendHost)
     return [
         `<title>${escapeMarkup(pageTitle)}</title>`,
         metaTag('name', 'description', pageDescription),
         `<link rel="canonical" href="${escapeMarkup(pageUrl)}" />`,
-        metaTag('property', 'og:site_name', PAGE_SITE_NAME),
+        metaTag('property', 'og:site_name', SITE_NAME),
         metaTag('property', 'og:type', 'website'),
         metaTag('property', 'og:url', pageUrl),
         metaTag('property', 'og:title', pageTitle),

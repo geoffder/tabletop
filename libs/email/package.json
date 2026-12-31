@@ -18,7 +18,7 @@
     },
     "scripts": {
         "clean": "rimraf esm",
-        "build": "paraglide-js compile --project ./project.inlang --silent && tsgo",
+        "build": "node node_modules/@tabletop/messages-config/esm/compile.js && tsgo",
         "lint": "eslint ."
     },
     "dependencies": {
@@ -29,6 +29,7 @@
         "@inlang/paraglide-js": "3.2.2",
         "@inlang/plugin-message-format": "4.6.2",
         "@tabletop/eslint-config": "workspace:*",
+        "@tabletop/messages-config": "workspace:*",
         "@typescript/native-preview": "7.0.0-dev.20260707.2",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",

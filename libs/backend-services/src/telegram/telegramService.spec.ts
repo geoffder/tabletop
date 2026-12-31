@@ -251,7 +251,7 @@ describe('TelegramService', () => {
         })
 
         expect(sent.at(-1)?.text).toBe(
-            'Ich verschicke nur Benachrichtigungen von BoardTogether. Schick /stop, um sie abzuschalten, oder verwalte sie auf https://example.com/notifications.'
+            'Ich verschicke nur Benachrichtigungen von Boardgame Wasteland. Schick /stop, um sie abzuschalten, oder verwalte sie auf https://example.com/notifications.'
         )
     })
 

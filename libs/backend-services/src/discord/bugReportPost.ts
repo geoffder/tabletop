@@ -1,4 +1,10 @@
-import { Game, Player, type BugReportRequest, type BugReportView } from '@tabletop/common'
+import {
+    Game,
+    Player,
+    SITE_NAME,
+    type BugReportRequest,
+    type BugReportView
+} from '@tabletop/common'
 import { Type } from 'typebox'
 import {
     ButtonStyle,
@@ -9,7 +15,6 @@ import {
 } from 'discord-api-types/v10'
 import { truncate } from './discordFormatting.js'
 import { siteUrl } from '../site/siteUrl.js'
-import { SITE_NAME } from '../site/siteName.js'
 
 export type BugReporter = {
     username: string

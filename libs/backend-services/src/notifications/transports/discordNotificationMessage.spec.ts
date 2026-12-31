@@ -39,7 +39,7 @@ describe('discordNotificationMessage', () => {
                     thumbnail: {
                         url: 'https://example.com/games/lowenherz/ui/2.5.0/assets/cover.jpg'
                     },
-                    footer: { text: 'BoardTogether' },
+                    footer: { text: 'Boardgame Wasteland' },
                     timestamp: '2026-09-24T21:14:00.000Z'
                 }
             ],

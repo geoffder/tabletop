@@ -24,7 +24,7 @@ describe('discordWebhookNotificationMessage', () => {
                 locale: 'en'
             })
         ).toEqual({
-            username: 'BoardTogether',
+            username: 'Boardgame Wasteland',
             avatar_url: 'https://example.com/android-chrome-192x192.png',
             content:
                 "<@99> It's your turn in 1846 · [Friday night](https://example.com/game/game-1)",

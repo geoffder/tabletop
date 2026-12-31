@@ -5,10 +5,12 @@ import type { EmailRecipient } from './emailService.js'
 
 const player: EmailRecipient = { email: 'player@example.com', locale: 'en' }
 
+const SENDER = 'Boardgame Wasteland <noreply@example.test>'
+
 async function serviceWithSpiedSend(replyTo?: string) {
     const service = await ResendEmailService.createEmailService(
         { getSecret: async () => 're_test_key' },
-        { replyTo }
+        { from: SENDER, replyTo }
     )
     const emails: Resend['emails'] = Reflect.get(Reflect.get(service, 'resend'), 'emails')
     const send = vi.spyOn(emails, 'send').mockResolvedValue({
@@ -20,11 +22,18 @@ async function serviceWithSpiedSend(replyTo?: string) {
 }
 
 describe('ResendEmailService', () => {
+    it('needs an address to send from', async () => {
+        await expect(
+            ResendEmailService.createEmailService({ getSecret: async () => 're_test_key' })
+        ).rejects.toThrow('EMAIL_FROM')
+    })
+
     it('renders the template when it sends', async () => {
         const { service, send } = await serviceWithSpiedSend()
         await service.sendVerificationEmail('verification-token', player)
         expect(send).toHaveBeenCalledWith(
             expect.objectContaining({
+                from: SENDER,
                 to: 'player@example.com',
                 html: expect.stringContaining('verification-token')
             })
@@ -40,7 +49,7 @@ describe('ResendEmailService', () => {
         })
         const [payload] = send.mock.calls[0]
         const text = 'text' in payload ? payload.text : undefined
-        expect(text?.startsWith('BOARD TOGETHER\n\nReset your password')).toBe(true)
+        expect(text?.startsWith('BOARDGAME WASTELAND\n\nReset your password')).toBe(true)
         expect(text).toContain('Your username\n\nPlayerOne')
         expect(text).toContain(
             'Reset password https://boardtogether.games/email/passwordReset/reset-token'
@@ -113,10 +122,10 @@ describe('ResendEmailService', () => {
             to: player
         })
         const [payload] = send.mock.calls[0]
-        expect(payload.subject).toBe('A message from Board Together')
+        expect(payload.subject).toBe('A message from Boardgame Wasteland')
         expect(payload).not.toHaveProperty('replyTo')
         const text = 'text' in payload ? payload.text : undefined
-        expect(text).toContain('Open Board Together https://boardtogether.games')
+        expect(text).toContain('Open Boardgame Wasteland https://boardtogether.games')
         expect(text).not.toContain('You can reply to this email.')
     })
 

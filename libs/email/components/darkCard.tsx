@@ -13,10 +13,9 @@ import {
     Text,
 } from '@react-email/components'
 import type { CSSProperties, ReactNode } from 'react'
+import { SITE_WORDMARK } from '@tabletop/common'
 import { m, type Locale } from '../i18n.js'
 import { RichMessage } from './richMessage.js'
-
-const SITE_URL = 'https://boardtogether.games'
 
 export const darkPalette = {
     canvas: '#111827',
@@ -29,7 +28,7 @@ export const darkPalette = {
     muted: '#9ca3af',
     faint: '#6b7280',
     blue: '#93c5fd',
-    brandBlue: '#4a7fd0',
+    brand: '#f0913f',
     gold: '#fbbf24',
     warningSurface: '#3a2f12',
     button: '#2563eb',
@@ -112,14 +111,14 @@ export const darkStyles = {
 
 const wordmarkStyles = {
     section: { textAlign: 'center', padding: '0 0 20px' },
-    board: {
+    strong: {
         fontSize: '18px',
         fontWeight: 800,
         letterSpacing: '0.04em',
-        color: darkPalette.brandBlue,
+        color: darkPalette.brand,
         textDecoration: 'none',
     },
-    together: {
+    light: {
         fontSize: '18px',
         fontWeight: 300,
         letterSpacing: '0.04em',
@@ -128,22 +127,38 @@ const wordmarkStyles = {
     },
 } satisfies Record<string, CSSProperties>
 
-const Wordmark = ({ href }: { href: string }) => (
+const WordmarkPart = ({
+    href,
+    style,
+    children,
+}: {
+    href?: string
+    style: CSSProperties
+    children: ReactNode
+}) =>
+    href ? (
+        <Link href={href} style={style} data-wordmark="true">
+            {children}
+        </Link>
+    ) : (
+        <span style={style}>{children}</span>
+    )
+
+const Wordmark = ({ href }: { href?: string }) => (
     <Section style={wordmarkStyles.section}>
-        <Link href={href} style={wordmarkStyles.board} data-wordmark="true">
-            BOARD
-        </Link>
-        <Link href={href} style={wordmarkStyles.together} data-wordmark="true">
-            {' '}
-            TOGETHER
-        </Link>
+        <WordmarkPart href={href} style={wordmarkStyles.strong}>
+            {SITE_WORDMARK.strong.toUpperCase()}
+        </WordmarkPart>
+        <WordmarkPart href={href} style={wordmarkStyles.light}>
+            {` ${SITE_WORDMARK.light.toUpperCase()}`}
+        </WordmarkPart>
     </Section>
 )
 
 interface DarkCardEmailProps {
     locale: Locale
     preview: string
-    // Where the wordmark goes; the site's home page when the email has no page of its own.
+    // Where the wordmark goes; plain text when the email has no page of its own.
     wordmarkHref?: string
     eyebrow?: string
     heading: ReactNode
@@ -155,7 +170,7 @@ interface DarkCardEmailProps {
 export const DarkCardEmail = ({
     locale,
     preview,
-    wordmarkHref = SITE_URL,
+    wordmarkHref,
     eyebrow,
     heading,
     subline,
