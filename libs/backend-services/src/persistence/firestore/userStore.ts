@@ -38,7 +38,8 @@ import {
     UserStore,
     type PasswordLogin,
     type AbandonedSignUpDeletion,
-    type PasswordUpdateOptions
+    type PasswordUpdateOptions,
+    type UserCreationOptions
 } from '../stores/userStore.js'
 import type { SiteStatsUserSource } from '../stores/siteStatsStore.js'
 import { isFirestoreError } from './errors.js'
@@ -250,7 +251,7 @@ export class FirestoreUserStore implements UserStore, SiteStatsUserSource {
     async createUser(
         user: User,
         password?: string,
-        { confirmAge = false }: { confirmAge?: boolean } = {}
+        { confirmAge = false, participant }: UserCreationOptions = {}
     ): Promise<User> {
         const newStoredUser = structuredClone(user) as StoredUser
 
@@ -291,8 +292,11 @@ export class FirestoreUserStore implements UserStore, SiteStatsUserSource {
         }
 
         const transactionBody = async (
-            transaction: FirebaseFirestore.Transaction
+            transaction: FirebaseFirestore.Transaction,
+            locks: CacheWriteLocks
         ): Promise<StoredUser> => {
+            await participant?.(transaction, locks)
+
             // Unique fields
             if (newStoredUser.cleanUsername) {
                 transaction.create(this.userUsernames.doc(newStoredUser.cleanUsername!), {})
@@ -322,12 +326,22 @@ export class FirestoreUserStore implements UserStore, SiteStatsUserSource {
         const userCacheKey = this.makeUserCacheKey(user.id)
 
         try {
-            const user = await this.cacheService.lockWhileWriting([userCacheKey], async () =>
-                this.users.firestore.runTransaction(transactionBody)
+            const user = await this.cacheService.lockWhileWriting([userCacheKey], async (locks) =>
+                this.users.firestore.runTransaction((transaction) =>
+                    transactionBody(transaction, locks)
+                )
             )
             return this.sanitize(user)
         } catch (error) {
             this.handleError(error, user.id)
+        }
+    }
+
+    async hasUsers(): Promise<boolean> {
+        try {
+            return !(await this.users.limit(1).get()).empty
+        } catch (error) {
+            this.handleError(error, 'any')
         }
     }
 

@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify'
 import { Type, type Static } from 'typebox'
 import { ExternalAuthService } from '@tabletop/common'
-import { authSession } from '../../../../lib/session.js'
+import { authSession, heldSiteInvite } from '../../../../lib/session.js'
 import { verifyGoogleCredential } from '../../../../lib/googleCredential.js'
 
 type LoginRequest = Static<typeof LoginRequest>
@@ -22,7 +22,8 @@ export default async function (fastify: FastifyInstance) {
                 service: ExternalAuthService.Google,
                 externalId: payload.sub,
                 email: payload.email,
-                emailVerified: payload.email_verified
+                emailVerified: payload.email_verified,
+                inviteCode: heldSiteInvite(request.session)
             })
             await authSession({
                 session: request.session,

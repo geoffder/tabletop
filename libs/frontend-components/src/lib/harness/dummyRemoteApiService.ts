@@ -40,6 +40,9 @@ import type {
     LeagueState,
     SensitiveChangeRequest,
     PendingEmailChange,
+    SiteInvite,
+    SiteInviteOverview,
+    SiteInviteTerms,
     SiteStatsNow,
     SiteStatsReport,
     UtcDayRange,
@@ -601,6 +604,22 @@ export class DummyRemoteApiService implements RemoteApiService {
 
     async assignUserRoles(_userId: string, _roles: AdminAssignableRole[]): Promise<User> {
         return this.fail('assignUserRoles')
+    }
+
+    async acceptSiteInvite(_code: string): Promise<void> {
+        return this.fail('acceptSiteInvite')
+    }
+
+    async getSiteInvites(): Promise<SiteInviteOverview[]> {
+        return this.fail('getSiteInvites')
+    }
+
+    async createSiteInvite(_terms: SiteInviteTerms): Promise<SiteInvite> {
+        return this.fail('createSiteInvite')
+    }
+
+    async cancelSiteInvite(_code: string): Promise<void> {
+        return this.fail('cancelSiteInvite')
     }
 
     async renameUser(_userId: string, _username: string): Promise<User> {

@@ -39,6 +39,21 @@ An Email Address whose control has been established through an Email Verificatio
 **Pending Email Address**:
 A proposed replacement awaiting verification while the existing Verified Email Address remains active and the Account retains its status. Verification atomically promotes an available address and releases the previous one; an unverified proposal reserves neither an address nor an Authentication Method.
 
+## Joining
+
+**Site Invite**:
+A link an Administrator creates so that people can join. It carries a use count and an expiry, and is Open until it is used up, expired or cancelled. Creating a User Account takes one use, in the same commit that creates the Account, so a link can never admit more people than it allows; signing in to an existing Account takes none. It is not returned when an Account is later deleted or abandoned. While the site requires Site Invites, a new Account is created only through an External Identity: signing up with a Password Credential is refused, although an Account may set one afterwards.
+_Avoid_: Invitation (that is an invitation to a Game), referral, sign-up code
+
+**Accepting a Site Invite**:
+Opening its link, which checks that it is Open and holds its code in the browser's encrypted session cookie until a sign-in completes. It reserves no use, so a held invite may still be refused when the Account is created.
+
+**First Invite**:
+A one-use Site Invite the server issues for itself and prints when it starts while no User Account exists, because there is no Administrator yet to create one.
+
+**Open Sign-up**:
+The setting (`OPEN_SIGN_UP`, with `PUBLIC_OPEN_SIGN_UP` for the Site Frontend) under which anyone may create an Account without a Site Invite. It is off unless set to `true`.
+
 ## Account Status
 
 **Account Status**:

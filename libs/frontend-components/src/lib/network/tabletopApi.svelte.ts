@@ -43,6 +43,9 @@ import {
     type PagedLobbyList,
     ACTIVITY_UNAVAILABLE,
     UserGameStats,
+    SiteInvite,
+    SiteInviteOverview,
+    type SiteInviteTerms,
     SiteStatsNow,
     CharityTally,
     SiteStatsReport,
@@ -308,6 +311,10 @@ export class TabletopApi {
             .json<UserResponse>()
 
         return response.payload.user as User
+    }
+
+    async acceptSiteInvite(code: string): Promise<void> {
+        await this.wretch.post({ code }, '/invite/accept').badRequest(this.handleError).json<void>()
     }
 
     async linkGoogle(credential: string) {
@@ -1564,6 +1571,33 @@ export class TabletopApi {
             .json<UserResponse>()
 
         return response.payload.user
+    }
+
+    async getSiteInvites(): Promise<SiteInviteOverview[]> {
+        const response = await this.wretch
+            .get('/admin/invites')
+            .unauthorized(this.on401)
+            .badRequest(this.handleError)
+            .json<unknown>()
+        return this.validPayload(Type.Object({ invites: Type.Array(SiteInviteOverview) }), response)
+            .invites
+    }
+
+    async createSiteInvite(terms: SiteInviteTerms): Promise<SiteInvite> {
+        const response = await this.wretch
+            .post(terms, '/admin/invites')
+            .unauthorized(this.on401)
+            .badRequest(this.handleError)
+            .json<unknown>()
+        return this.validPayload(Type.Object({ invite: SiteInvite }), response).invite
+    }
+
+    async cancelSiteInvite(code: string): Promise<void> {
+        await this.wretch
+            .post({}, `/admin/invites/${encodeURIComponent(code)}/cancel`)
+            .unauthorized(this.on401)
+            .badRequest(this.handleError)
+            .json<void>()
     }
 
     async renameUser(userId: string, username: string): Promise<User> {

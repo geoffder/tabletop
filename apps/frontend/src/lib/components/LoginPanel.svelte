@@ -18,7 +18,7 @@
     import DiscordSignIn from '$lib/components/DiscordSignIn.svelte'
     import UsernameLoginForm from '$lib/components/UsernameLoginForm.svelte'
     import ForgotPasswordForm from '$lib/components/ForgotPasswordForm.svelte'
-    import SignupForm from '$lib/components/SignupForm.svelte'
+    import SignupPanel from '$lib/components/SignupPanel.svelte'
     import AuthLink from '$lib/components/AuthLink.svelte'
     import RichMessage from '$lib/components/RichMessage.svelte'
 
@@ -31,7 +31,7 @@
     >{/snippet}
 
 {#if view === 'signup'}
-    <SignupForm onsignin={() => (view = 'signin')} />
+    <SignupPanel onsignin={() => (view = 'signin')} />
 {:else if view === 'recovery'}
     <ForgotPasswordForm onback={() => (view = 'signin')} />
 {:else if showUsernameLogin || !hasSocialLogin}

@@ -41,6 +41,7 @@ import {
     FirestoreTokenStore,
     FirestoreTournamentStore,
     FirestoreLeagueStore,
+    FirestoreSiteInviteStore,
     FirestoreSiteStatsStore,
     FirestoreUserStore,
     GameService,
@@ -87,12 +88,14 @@ import {
     TournamentStallAlerts,
     AdministratorMessages,
     LeagueService,
+    SiteInvites,
     SiteStatsService,
     UserService,
     WebPushTransport
 } from '@tabletop/backend-services'
 import { GameClientCapability, parseTimeDifferenceStartDate } from '@tabletop/common'
 import { TitleValidation } from '../../runtime/titleValidation.js'
+import { offerFirstInvite } from '../lib/firstInvite.js'
 import { publishedUiSupports } from '../lib/publishedUi.js'
 
 import { FastifyInstance } from 'fastify'
@@ -132,6 +135,7 @@ declare module 'fastify' {
         timeDifferences: TimeDifferences
         timeDifferenceNotice: TimeDifferenceNotice
         leagueService: LeagueService
+        siteInvites: SiteInvites
         siteStatsService: SiteStatsService
         bugReportService: BugReportService | undefined
         lobbyPosts: LobbyPosts | undefined
@@ -148,6 +152,7 @@ const FRONTEND_HOST = process.env['FRONTEND_HOST'] ?? ''
 const SITE_MANIFEST_PATH =
     process.env['SITE_MANIFEST_PATH'] ?? path.join(STATIC_ROOT, 'config', 'site-manifest.json')
 
+const SIGN_UP_IS_OPEN = process.env['OPEN_SIGN_UP'] === 'true'
 const useAbly = !!process.env['ABLY_API_KEY']
 const useRealtimeRelay = !!process.env['REALTIME_SIGNING_KEY']
 const useSseRealtime = process.env['ENABLE_SSE_REALTIME'] === 'true'
@@ -209,7 +214,19 @@ export default fp(async (fastify: FastifyInstance, options: ServicesOptions) => 
     const sessionService = new SessionService(
         new FirestoreSessionStore(redisCacheService, fastify.firestore)
     )
-    const userService = new UserService(userStore, tokenService, taskService)
+    const siteInvites = new SiteInvites(new FirestoreSiteInviteStore(fastify.firestore))
+    fastify.decorate('siteInvites', siteInvites)
+    if (!SIGN_UP_IS_OPEN) {
+        fastify.addHook('onListen', () =>
+            offerFirstInvite({ siteInvites, users: userStore, frontendHost: FRONTEND_HOST })
+        )
+    }
+    const userService = new UserService(
+        userStore,
+        tokenService,
+        taskService,
+        SIGN_UP_IS_OPEN ? undefined : siteInvites
+    )
     const discordOAuth = new DiscordOAuthClient({
         clientId: process.env['DISCORD_CLIENT_ID'] ?? '',
         clientSecret: () => secretsService.getSecret('DISCORD_SECRET')

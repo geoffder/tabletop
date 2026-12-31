@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import { ExternalAuthService } from '@tabletop/common'
-import { authSession } from '../../../../lib/session.js'
+import { authSession, heldSiteInvite } from '../../../../lib/session.js'
 import {
     completeDiscordCallback,
     DiscordCallbackRequest
@@ -18,7 +18,8 @@ export default async function (fastify: FastifyInstance) {
 
             const user = await fastify.userService.handleExternalAuth({
                 service: ExternalAuthService.Discord,
-                ...identity
+                ...identity,
+                inviteCode: heldSiteInvite(request.session)
             })
             await authSession({
                 session: request.session,

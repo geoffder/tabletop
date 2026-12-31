@@ -376,6 +376,8 @@ const runApplications = async (backendPort, frontendPort, game, infrastructure) 
         FIRESTORE_EMULATOR_HOST: `${firestore.host}:${firestore.port}`,
         // Never on Google Cloud, so skip google-auth-library's 3 s metadata server probe.
         METADATA_SERVER_DETECTION: 'none',
+        OPEN_SIGN_UP: process.env.OPEN_SIGN_UP ?? 'true',
+        PUBLIC_OPEN_SIGN_UP: process.env.PUBLIC_OPEN_SIGN_UP ?? 'true',
         HOST: '0.0.0.0',
         PORT: String(backendPort),
         LOCAL_HOSTED_FRONTEND_PORT: String(frontendPort),
