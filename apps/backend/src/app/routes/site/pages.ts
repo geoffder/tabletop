@@ -13,6 +13,7 @@ export const SITE_PAGE_PREFIXES = [TITLE_PAGE_PREFIX, SITEMAP_PATH]
 
 export interface SitePagesOptions {
     frontendShell: FrontendShell
+    listsTitles: boolean
     frontendHost: string
     frontendVersion: () => Promise<string>
     backendRevision: string
@@ -25,12 +26,12 @@ function sendMarkup(reply: FastifyReply, contentType: string, markup: string) {
 
 export default async function (
     fastify: FastifyInstance,
-    { frontendShell, frontendHost, frontendVersion, backendRevision }: SitePagesOptions
+    { frontendShell, listsTitles, frontendHost, frontendVersion, backendRevision }: SitePagesOptions
 ) {
     async function publicTitles() {
         const manifest = await fastify.libraryService.getServedManifest()
         const catalog = await fastify.catalogService.getCatalog(manifest)
-        return { manifest, titles: catalog.filter(isPublicTitle) }
+        return { manifest, titles: listsTitles ? catalog.filter(isPublicTitle) : [] }
     }
 
     fastify.get(

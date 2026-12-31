@@ -17,7 +17,7 @@ export default async function (fastify: FastifyInstance) {
     fastify.post<{ Body: SetPasswordRequest }>(
         '/setPassword',
         {
-            config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+            config: { opensToVisitors: true, rateLimit: { max: 10, timeWindow: '1 minute' } },
             schema: { body: SetPasswordRequest }
         },
         async function (request, _reply) {

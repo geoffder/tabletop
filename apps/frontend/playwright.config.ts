@@ -5,7 +5,7 @@ const config: PlaywrightTestConfig = {
     webServer: {
         command: 'pnpm run build && pnpm run preview',
         port: 4173,
-        env: { PUBLIC_OPEN_SIGN_UP: 'true' }
+        env: { PUBLIC_OPEN_SITE: 'true' }
     },
     testDir: 'tests',
     testMatch: /(.+\.)?(test|spec)\.[jt]s/

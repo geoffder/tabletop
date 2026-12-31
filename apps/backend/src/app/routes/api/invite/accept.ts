@@ -10,7 +10,7 @@ export default async function (fastify: FastifyInstance) {
     fastify.post<{ Body: AcceptRequest }>(
         '/accept',
         {
-            config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+            config: { opensToVisitors: true, rateLimit: { max: 20, timeWindow: '1 minute' } },
             schema: { body: AcceptRequest }
         },
         async function (request) {

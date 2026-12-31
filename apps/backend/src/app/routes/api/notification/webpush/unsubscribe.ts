@@ -14,6 +14,7 @@ export default async function (fastify: FastifyInstance) {
     fastify.post<{ Body: UnsubscribeWebPush }>(
         '/unsubscribe',
         {
+            config: { opensToVisitors: true },
             schema: { body: UnsubscribeWebPush }
         },
         async function (request, _reply) {

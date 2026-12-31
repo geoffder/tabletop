@@ -5,7 +5,7 @@ import { hasValidDiscordSignature } from '../../../lib/discordSignature.js'
 export default async function (fastify: FastifyInstance) {
     fastify.post<{ Body: APIWebhookEvent }>(
         '/events',
-        { config: { rawBody: true } },
+        { config: { opensToVisitors: true, rawBody: true } },
         async function (request, reply) {
             if (!(await hasValidDiscordSignature(request))) {
                 return reply.status(401).send({ error: 'Bad request signature' })

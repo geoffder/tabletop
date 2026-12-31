@@ -10,7 +10,7 @@ export default async function (fastify: FastifyInstance) {
     fastify.post<{ Body: DiscordCallbackRequest }>(
         '/login',
         {
-            config: { rateLimit: { max: 50, timeWindow: '1 minute' } },
+            config: { opensToVisitors: true, rateLimit: { max: 50, timeWindow: '1 minute' } },
             schema: { body: DiscordCallbackRequest }
         },
         async function (request) {

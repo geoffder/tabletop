@@ -57,6 +57,7 @@
     import { toast } from 'svelte-sonner'
     import { followFailureMessage } from '$lib/services/followedGames.svelte'
     import { onceMounted } from '$lib/components/RunOnceMounted.svelte'
+    import { isSiteOpen } from '$lib/utils/siteAccess'
     import { adminTabPath } from '$lib/utils/adminPaths'
     import { gameHeading } from '$lib/utils/libraryTitles'
     import { m } from '$lib/paraglide/messages'
@@ -461,111 +462,119 @@
                     </div>
                 </div>
                 <div class="header-actions flex shrink-0 items-center">
-                    <div class="header-links flex items-center gap-3 mr-4">
-                        <a
-                            href="/about"
-                            class="about-link hidden md:inline-flex text-sm font-medium text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                        >
-                            {m.nav_about_us()}
-                        </a>
-                        <a
-                            id="pay-it-forward-link"
-                            href="/pay-it-forward"
-                            class="hidden md:inline-flex items-center gap-1.5 text-sm font-medium text-amber-800 hover:text-amber-900 dark:text-[#f2dfae] dark:hover:text-[#fbefcf]"
-                        >
-                            <HeartOutline class="h-5 w-5" />
-                            <span class="pay-it-forward-label">{m.nav_pay_it_forward()}</span>
-                        </a>
-                        <Tooltip triggeredBy="#pay-it-forward-link" placement="bottom" class="z-50">
-                            {m.nav_pay_it_forward_tooltip()}
-                        </Tooltip>
-                        <div class="header-icons flex items-center gap-3">
+                    {#if isSiteOpen || sessionUser}
+                        <div class="header-links flex items-center gap-3 mr-4">
                             <a
+                                href="/about"
+                                class="about-link hidden md:inline-flex text-sm font-medium text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                            >
+                                {m.nav_about_us()}
+                            </a>
+                            <a
+                                id="pay-it-forward-link"
                                 href="/pay-it-forward"
-                                class="pay-it-forward-icon inline-flex md:hidden items-center leading-none text-amber-600 hover:text-amber-700 dark:text-[#f2dfae] dark:hover:text-[#fbefcf]"
+                                class="hidden md:inline-flex items-center gap-1.5 text-sm font-medium text-amber-800 hover:text-amber-900 dark:text-[#f2dfae] dark:hover:text-[#fbefcf]"
                             >
-                                <span class="sr-only">{m.nav_pay_it_forward()}</span>
-                                <HeartOutline class="h-6 w-6" />
+                                <HeartOutline class="h-5 w-5" />
+                                <span class="pay-it-forward-label">{m.nav_pay_it_forward()}</span>
                             </a>
-                            <a
-                                href="https://github.com/justinkwaugh/tabletop"
-                                target="_blank"
-                                rel="noreferrer"
-                                class="community-link hidden md:inline-flex items-center leading-none"
+                            <Tooltip
+                                triggeredBy="#pay-it-forward-link"
+                                placement="bottom"
+                                class="z-50"
                             >
-                                <span class="sr-only">GitHub</span>
-                                <svg
-                                    aria-hidden="true"
-                                    viewBox="0 0 24 24"
-                                    preserveAspectRatio="xMidYMid meet"
-                                    class="h-5 w-5 block text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                                    fill="currentColor"
+                                {m.nav_pay_it_forward_tooltip()}
+                            </Tooltip>
+                            <div class="header-icons flex items-center gap-3">
+                                <a
+                                    href="/pay-it-forward"
+                                    class="pay-it-forward-icon inline-flex md:hidden items-center leading-none text-amber-600 hover:text-amber-700 dark:text-[#f2dfae] dark:hover:text-[#fbefcf]"
                                 >
-                                    <path
-                                        d="M12 .5C5.65.5.5 5.77.5 12.26c0 5.2 3.44 9.6 8.21 11.17.6.12.82-.27.82-.6 0-.3-.01-1.1-.02-2.16-3.34.74-4.04-1.65-4.04-1.65-.55-1.42-1.34-1.8-1.34-1.8-1.09-.77.08-.76.08-.76 1.2.09 1.83 1.26 1.83 1.26 1.08 1.89 2.84 1.35 3.53 1.03.11-.8.42-1.35.77-1.66-2.67-.31-5.47-1.36-5.47-6.05 0-1.34.46-2.43 1.22-3.29-.12-.31-.53-1.56.12-3.26 0 0 1-.33 3.3 1.26.96-.27 1.98-.4 3-.41 1.02.01 2.05.14 3 .41 2.3-1.6 3.3-1.26 3.3-1.26.65 1.7.24 2.95.12 3.26.76.86 1.22 1.95 1.22 3.29 0 4.7-2.81 5.74-5.49 6.04.43.38.82 1.13.82 2.28 0 1.64-.01 2.96-.01 3.36 0 .33.22.72.83.6 4.77-1.57 8.2-5.97 8.2-11.17C23.5 5.77 18.35.5 12 .5z"
-                                    ></path>
-                                </svg>
-                            </a>
-                            <a
-                                href="https://discord.gg/5ggK5VGGvA"
-                                target="_blank"
-                                rel="noreferrer"
-                                class="community-link inline-flex items-center leading-none"
-                            >
-                                <span class="sr-only">Discord</span>
-                                <svg
-                                    aria-hidden="true"
-                                    viewBox="0 -28.5 256 256"
-                                    preserveAspectRatio="xMidYMid meet"
-                                    class="h-5 w-5 block text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                                    fill="currentColor"
+                                    <span class="sr-only">{m.nav_pay_it_forward()}</span>
+                                    <HeartOutline class="h-6 w-6" />
+                                </a>
+                                <a
+                                    href="https://github.com/justinkwaugh/tabletop"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    class="community-link hidden md:inline-flex items-center leading-none"
                                 >
-                                    <path
-                                        d="M216.856339,16.5966031 C200.285002,8.84328665 182.566144,3.2084988 164.041564,0 C161.766523,4.11318106 159.108624,9.64549908 157.276099,14.0464379 C137.583995,11.0849896 118.072967,11.0849896 98.7430163,14.0464379 C96.9108417,9.64549908 94.1925838,4.11318106 91.8971895,0 C73.3526068,3.2084988 55.6133949,8.86399117 39.0420583,16.6376612 C5.61752293,67.146514 -3.4433191,116.400813 1.08711069,164.955721 C23.2560196,181.510915 44.7403634,191.567697 65.8621325,198.148576 C71.0772151,190.971126 75.7283628,183.341335 79.7352139,175.300261 C72.104019,172.400575 64.7949724,168.822202 57.8887866,164.667963 C59.7209612,163.310589 61.5131304,161.891452 63.2445898,160.431257 C105.36741,180.133187 151.134928,180.133187 192.754523,160.431257 C194.506336,161.891452 196.298154,163.310589 198.110326,164.667963 C191.183787,168.842556 183.854737,172.420929 176.223542,175.320965 C180.230393,183.341335 184.861538,190.991831 190.096624,198.16893 C211.238746,191.588051 232.743023,181.531619 254.911949,164.955721 C260.227747,108.668201 245.831087,59.8662432 216.856339,16.5966031 Z M85.4738752,135.09489 C72.8290281,135.09489 62.4592217,123.290155 62.4592217,108.914901 C62.4592217,94.5396472 72.607595,82.7145587 85.4738752,82.7145587 C98.3405064,82.7145587 108.709962,94.5189427 108.488529,108.914901 C108.508531,123.290155 98.3405064,135.09489 85.4738752,135.09489 Z M170.525237,135.09489 C157.88039,135.09489 147.510584,123.290155 147.510584,108.914901 C147.510584,94.5396472 157.658606,82.7145587 170.525237,82.7145587 C183.391518,82.7145587 193.761324,94.5189427 193.539891,108.914901 C193.539891,123.290155 183.391518,135.09489 170.525237,135.09489 Z"
-                                    ></path>
-                                </svg>
-                            </a>
-                            {#if bugReportSession}
-                                <button
-                                    type="button"
-                                    class="bug-report-button inline-flex items-center leading-none cursor-pointer text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                                    title={m.nav_report_bug()}
-                                    onclick={() => (showBugReport = true)}
-                                >
-                                    <span class="sr-only">{m.nav_report_bug()}</span>
+                                    <span class="sr-only">GitHub</span>
                                     <svg
                                         aria-hidden="true"
                                         viewBox="0 0 24 24"
                                         preserveAspectRatio="xMidYMid meet"
-                                        class="h-5 w-5 block"
+                                        class="h-5 w-5 block text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
                                         fill="currentColor"
                                     >
                                         <path
-                                            d="M12 4a4 4 0 0 1 3.995 3.8l.005 .2a1 1 0 0 1 .428 .096l3.033 -1.938a1 1 0 1 1 1.078 1.684l-3.015 1.931a7.17 7.17 0 0 1 .476 2.227h3a1 1 0 0 1 0 2h-3v1a6.01 6.01 0 0 1 -.195 1.525l2.708 1.616a1 1 0 1 1 -1.026 1.718l-2.514 -1.501a6.002 6.002 0 0 1 -3.973 2.56v-5.918a1 1 0 0 0 -2 0v5.917a6.002 6.002 0 0 1 -3.973 -2.56l-2.514 1.503a1 1 0 1 1 -1.026 -1.718l2.708 -1.616a6.01 6.01 0 0 1 -.195 -1.526v-1h-3a1 1 0 0 1 0 -2h3.001v-.055a7 7 0 0 1 .474 -2.173l-3.014 -1.93a1 1 0 1 1 1.078 -1.684l3.032 1.939l.024 -.012l.068 -.027l.019 -.005l.016 -.006l.032 -.008l.04 -.013l.034 -.007l.034 -.004l.045 -.008l.015 -.001l.015 -.002l.087 -.004a4 4 0 0 1 4 -4zm0 2a2 2 0 0 0 -2 2h4a2 2 0 0 0 -2 -2z"
+                                            d="M12 .5C5.65.5.5 5.77.5 12.26c0 5.2 3.44 9.6 8.21 11.17.6.12.82-.27.82-.6 0-.3-.01-1.1-.02-2.16-3.34.74-4.04-1.65-4.04-1.65-.55-1.42-1.34-1.8-1.34-1.8-1.09-.77.08-.76.08-.76 1.2.09 1.83 1.26 1.83 1.26 1.08 1.89 2.84 1.35 3.53 1.03.11-.8.42-1.35.77-1.66-2.67-.31-5.47-1.36-5.47-6.05 0-1.34.46-2.43 1.22-3.29-.12-.31-.53-1.56.12-3.26 0 0 1-.33 3.3 1.26.96-.27 1.98-.4 3-.41 1.02.01 2.05.14 3 .41 2.3-1.6 3.3-1.26 3.3-1.26.65 1.7.24 2.95.12 3.26.76.86 1.22 1.95 1.22 3.29 0 4.7-2.81 5.74-5.49 6.04.43.38.82 1.13.82 2.28 0 1.64-.01 2.96-.01 3.36 0 .33.22.72.83.6 4.77-1.57 8.2-5.97 8.2-11.17C23.5 5.77 18.35.5 12 .5z"
                                         ></path>
                                     </svg>
-                                </button>
-                            {/if}
-                            {#if followableGame}
-                                <button
-                                    type="button"
-                                    class="follow-button inline-flex items-center leading-none cursor-pointer {following
-                                        ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300'
-                                        : 'text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'}"
-                                    aria-pressed={following}
-                                    title={following ? m.nav_following_game() : m.nav_follow_game()}
-                                    onclick={toggleFollowing}
+                                </a>
+                                <a
+                                    href="https://discord.gg/5ggK5VGGvA"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    class="community-link inline-flex items-center leading-none"
                                 >
-                                    <span class="sr-only">{m.nav_follow_game()}</span>
-                                    {#if following}
-                                        <BookmarkSolid class="h-5 w-5" aria-hidden="true" />
-                                    {:else}
-                                        <BookmarkOutline class="h-5 w-5" aria-hidden="true" />
-                                    {/if}
-                                </button>
-                            {/if}
+                                    <span class="sr-only">Discord</span>
+                                    <svg
+                                        aria-hidden="true"
+                                        viewBox="0 -28.5 256 256"
+                                        preserveAspectRatio="xMidYMid meet"
+                                        class="h-5 w-5 block text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                                        fill="currentColor"
+                                    >
+                                        <path
+                                            d="M216.856339,16.5966031 C200.285002,8.84328665 182.566144,3.2084988 164.041564,0 C161.766523,4.11318106 159.108624,9.64549908 157.276099,14.0464379 C137.583995,11.0849896 118.072967,11.0849896 98.7430163,14.0464379 C96.9108417,9.64549908 94.1925838,4.11318106 91.8971895,0 C73.3526068,3.2084988 55.6133949,8.86399117 39.0420583,16.6376612 C5.61752293,67.146514 -3.4433191,116.400813 1.08711069,164.955721 C23.2560196,181.510915 44.7403634,191.567697 65.8621325,198.148576 C71.0772151,190.971126 75.7283628,183.341335 79.7352139,175.300261 C72.104019,172.400575 64.7949724,168.822202 57.8887866,164.667963 C59.7209612,163.310589 61.5131304,161.891452 63.2445898,160.431257 C105.36741,180.133187 151.134928,180.133187 192.754523,160.431257 C194.506336,161.891452 196.298154,163.310589 198.110326,164.667963 C191.183787,168.842556 183.854737,172.420929 176.223542,175.320965 C180.230393,183.341335 184.861538,190.991831 190.096624,198.16893 C211.238746,191.588051 232.743023,181.531619 254.911949,164.955721 C260.227747,108.668201 245.831087,59.8662432 216.856339,16.5966031 Z M85.4738752,135.09489 C72.8290281,135.09489 62.4592217,123.290155 62.4592217,108.914901 C62.4592217,94.5396472 72.607595,82.7145587 85.4738752,82.7145587 C98.3405064,82.7145587 108.709962,94.5189427 108.488529,108.914901 C108.508531,123.290155 98.3405064,135.09489 85.4738752,135.09489 Z M170.525237,135.09489 C157.88039,135.09489 147.510584,123.290155 147.510584,108.914901 C147.510584,94.5396472 157.658606,82.7145587 170.525237,82.7145587 C183.391518,82.7145587 193.761324,94.5189427 193.539891,108.914901 C193.539891,123.290155 183.391518,135.09489 170.525237,135.09489 Z"
+                                        ></path>
+                                    </svg>
+                                </a>
+                                {#if bugReportSession}
+                                    <button
+                                        type="button"
+                                        class="bug-report-button inline-flex items-center leading-none cursor-pointer text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                                        title={m.nav_report_bug()}
+                                        onclick={() => (showBugReport = true)}
+                                    >
+                                        <span class="sr-only">{m.nav_report_bug()}</span>
+                                        <svg
+                                            aria-hidden="true"
+                                            viewBox="0 0 24 24"
+                                            preserveAspectRatio="xMidYMid meet"
+                                            class="h-5 w-5 block"
+                                            fill="currentColor"
+                                        >
+                                            <path
+                                                d="M12 4a4 4 0 0 1 3.995 3.8l.005 .2a1 1 0 0 1 .428 .096l3.033 -1.938a1 1 0 1 1 1.078 1.684l-3.015 1.931a7.17 7.17 0 0 1 .476 2.227h3a1 1 0 0 1 0 2h-3v1a6.01 6.01 0 0 1 -.195 1.525l2.708 1.616a1 1 0 1 1 -1.026 1.718l-2.514 -1.501a6.002 6.002 0 0 1 -3.973 2.56v-5.918a1 1 0 0 0 -2 0v5.917a6.002 6.002 0 0 1 -3.973 -2.56l-2.514 1.503a1 1 0 1 1 -1.026 -1.718l2.708 -1.616a6.01 6.01 0 0 1 -.195 -1.526v-1h-3a1 1 0 0 1 0 -2h3.001v-.055a7 7 0 0 1 .474 -2.173l-3.014 -1.93a1 1 0 1 1 1.078 -1.684l3.032 1.939l.024 -.012l.068 -.027l.019 -.005l.016 -.006l.032 -.008l.04 -.013l.034 -.007l.034 -.004l.045 -.008l.015 -.001l.015 -.002l.087 -.004a4 4 0 0 1 4 -4zm0 2a2 2 0 0 0 -2 2h4a2 2 0 0 0 -2 -2z"
+                                            ></path>
+                                        </svg>
+                                    </button>
+                                {/if}
+                                {#if followableGame}
+                                    <button
+                                        type="button"
+                                        class="follow-button inline-flex items-center leading-none cursor-pointer {following
+                                            ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300'
+                                            : 'text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'}"
+                                        aria-pressed={following}
+                                        title={following
+                                            ? m.nav_following_game()
+                                            : m.nav_follow_game()}
+                                        onclick={toggleFollowing}
+                                    >
+                                        <span class="sr-only">{m.nav_follow_game()}</span>
+                                        {#if following}
+                                            <BookmarkSolid class="h-5 w-5" aria-hidden="true" />
+                                        {:else}
+                                            <BookmarkOutline class="h-5 w-5" aria-hidden="true" />
+                                        {/if}
+                                    </button>
+                                {/if}
+                            </div>
                         </div>
-                    </div>
+                    {/if}
                     {#if sessionUser}
                         {#if sessionUser.status === UserStatus.Active}
                             <Button
