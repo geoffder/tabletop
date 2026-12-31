@@ -5,6 +5,7 @@ import {
     isEndTurn,
     isMoveZodiac,
     isOrient,
+    isPlacePyramid,
     isPlayCard,
     isSkipPower,
     isTurnOverCard,
@@ -50,7 +51,9 @@ export const GNOSTICA_HISTORY: HistoryRules = {
     factionOf: (action) => actionFaction(action, []),
     endsTurn: isEndTurn,
     changesBoard: (action) =>
-        isOrient(action) || (isUsePower(action) && !OFF_BOARD.has(action.use.kind))
+        isPlacePyramid(action) ||
+        isOrient(action) ||
+        (isUsePower(action) && !OFF_BOARD.has(action.use.kind))
 }
 
 export function historyEntries(actions: readonly GameAction[]): HistoryEntry[] {

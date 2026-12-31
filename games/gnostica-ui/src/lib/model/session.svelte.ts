@@ -244,6 +244,13 @@ export class GnosticaGameSession extends CardTableSession<
         return [...super.spentCards(action), ...discards]
     }
 
+    // Judgement's, and the card the Star or the Tower lays from the discards.
+    override takesDiscards(action: GameAction): boolean {
+        if (!isUsePower(action)) return false
+        const { use } = action
+        return use.kind === UseKind.Recall || takenCardOf(use)?.fromDiscard === true
+    }
+
     tradeIn(action: GameAction): { factionId: number; withId: number } | undefined {
         if (!isUsePower(action) || action.use.kind !== UseKind.Trade) return undefined
         const withId = action.metadata?.tradedWith
