@@ -38,7 +38,7 @@ function revealed(actions: readonly GameAction[]) {
 // large 25–29.
 const CUPS = (rank = 2) => minorCard(Suit.Cups, rank)
 const RODS = (rank = 2) => minorCard(Suit.Rods, rank)
-const DISCS = (rank = 2) => minorCard(Suit.Discs, rank)
+const COINS = (rank = 2) => minorCard(Suit.Coins, rank)
 const SWORDS = (rank = 2) => minorCard(Suit.Swords, rank)
 
 describe('the table', () => {
@@ -295,14 +295,14 @@ describe('rods', () => {
     })
 })
 
-describe('discs and swords', () => {
+describe('coins and swords', () => {
     it('cannot grow a major arcana', () => {
         const table = Table.at({
             territories: grid(Major.Sun),
             pyramids: [pyramid(10, 0, 0)],
-            hands: [[DISCS()]]
+            hands: [[COINS()]]
         })
-        table.play(DISCS())
+        table.play(COINS())
         expect(
             isLegalUse(table.hydrated, {
                 kind: UseKind.GrowTerritory,
@@ -318,9 +318,9 @@ describe('discs and swords', () => {
         const table = Table.at({
             territories: grid(),
             pyramids: [pyramid(10, 0, 0)],
-            hands: [[DISCS(), minorCard(Suit.Cups, QUEEN)]]
+            hands: [[COINS(), minorCard(Suit.Cups, QUEEN)]]
         })
-        table.play(DISCS())
+        table.play(COINS())
         table.use({
             kind: UseKind.GrowTerritory,
             minionIds: [10],
@@ -1039,7 +1039,7 @@ describe('bidding for first place', () => {
             minorCard(Suit.Cups, 2),
             minorCard(Suit.Rods, KING),
             Major.World,
-            minorCard(Suit.Discs, QUEEN)
+            minorCard(Suit.Coins, QUEEN)
         ])
         const [first, second] = before.turnManager.turnOrder
         expect(hydrate(before).seats).toEqual([0, 1, 2, 3])

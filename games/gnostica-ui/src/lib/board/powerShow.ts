@@ -191,7 +191,7 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
         case UseKind.GrowPyramid: {
             const grown = result?.swapped?.to
             const placed = grown === undefined ? undefined : after.get(grown)
-            if (!placed) return { charges: chargesIn(PowerKind.Disc) }
+            if (!placed) return { charges: chargesIn(PowerKind.Coin) }
             return {
                 effect: {
                     kind: 'seal',
@@ -200,13 +200,13 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
                     height: height(placed),
                     when: 0
                 },
-                charges: chargesIn(PowerKind.Disc)
+                charges: chargesIn(PowerKind.Coin)
             }
         }
         case UseKind.GrowTerritory: {
             const territory = territoryAt(scene.to, use)
             const minion = use.minionIds.flatMap((id) => before.get(id) ?? [])[0]
-            if (!territory || !minion) return { charges: chargesIn(PowerKind.Disc) }
+            if (!territory || !minion) return { charges: chargesIn(PowerKind.Coin) }
             return {
                 effect: {
                     kind: 'pentacle',
@@ -218,7 +218,7 @@ export function powerShowOf(action: GameAction, scene: Scene): PowerShow | undef
                     stood: scene.from.board.countAt(territory) > 0,
                     when: FLY
                 },
-                charges: chargesIn(PowerKind.Disc),
+                charges: chargesIn(PowerKind.Coin),
                 landing: territory.cardId
             }
         }

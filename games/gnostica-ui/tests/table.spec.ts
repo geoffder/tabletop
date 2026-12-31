@@ -62,7 +62,7 @@ test("the Magician's power is used as the suit chosen for it, and only that suit
     await expect(panel).toContainText('choose a suit')
     await expect(minion).toHaveAttribute('aria-disabled', 'true')
 
-    await suit('Disc').click()
+    await suit('Coin').click()
     await minion.dispatchEvent('click')
     await expect(panel).toContainText('grow')
     // Undo steps back through the minion to choosing a suit, where another may be taken instead,

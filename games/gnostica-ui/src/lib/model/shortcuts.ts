@@ -31,7 +31,7 @@ export function isCombined(use: PowerUse): boolean {
 }
 
 // The first power of a combined use, chosen on its own as the player would use it: one rod's
-// move, one sword's damage, one disc's growth, the cup's new pyramid or card. Where it would be
+// move, one sword's damage, one coin's growth, the cup's new pyramid or card. Where it would be
 // legal alone the player simply uses it; where it would not, it waits for the second power.
 export type Half = {
     key: string

@@ -29,7 +29,7 @@ const MASTER_SEED = '5c3e1d2b4a69788796a5b4c3d2e1f001'
 const { Up, North, East, South, West } = Facing
 const C = (rank) => minorCard(Suit.Cups, rank)
 const R = (rank) => minorCard(Suit.Rods, rank)
-const D = (rank) => minorCard(Suit.Discs, rank)
+const D = (rank) => minorCard(Suit.Coins, rank)
 const S = (rank) => minorCard(Suit.Swords, rank)
 
 // A piece id from its colour (0, 1, …), size (1–3) and which of the five.
@@ -134,7 +134,7 @@ write(
     })
 )
 
-// The middle game with Alice's hand in another order: the King of Discs, played to grow the
+// The middle game with Alice's hand in another order: the King of Coins, played to grow the
 // Queen of Cups, offers the Chariot and the Star, which lie beside or under it in the hand.
 for (const [slug, name, hand] of [
     [
@@ -345,7 +345,7 @@ for (const [slug, name, challenge] of [
 
 // The card whose pyramids move most when one grows: on the Sun lying across, Alice's medium
 // standing between her small pointing away and Bob's large pointing towards the viewer. Growing
-// the medium with the King of Discs re-lays the card.
+// the medium with the King of Coins re-lays the card.
 write(
     'refit-worst-case',
     'Refit worst case',
@@ -618,7 +618,7 @@ write(
 const POWERS = [
     ['suit-cups', C(3), East],
     ['suit-rods', R(4), South],
-    ['suit-discs', D(3), South],
+    ['suit-coins', D(3), South],
     ['suit-swords', S(3), East],
     ['major-00-fool', Major.Fool, East],
     ['major-01-magician', Major.Magician, East],

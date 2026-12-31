@@ -17,7 +17,7 @@ export const POWER_PROMPTS: Record<PowerKind, PowerPrompts> = {
         how: 'create what?'
     },
     [PowerKind.Rod]: SHARED_PROMPTS.move,
-    [PowerKind.Disc]: SHARED_PROMPTS.grow,
+    [PowerKind.Coin]: SHARED_PROMPTS.grow,
     [PowerKind.Sword]: SHARED_PROMPTS.attack,
     // The Magician's power is asked for as the suit chosen for it.
     [PowerKind.Any]: GENERIC,

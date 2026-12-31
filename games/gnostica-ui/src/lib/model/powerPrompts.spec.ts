@@ -40,22 +40,22 @@ describe("what the board's marks ask", () => {
     })
 
     it('says destroy of what is at its lowest level', () => {
-        const pips = { named: 'the Eight of Discs', lowestTerritory: true }
+        const pips = { named: 'the Eight of Coins', lowestTerritory: true }
         expect(boardPrompt(sword, { pyramids: false, territories: true, ...pips })).toBe(
-            'destroy the Eight of Discs'
+            'destroy the Eight of Coins'
         )
         expect(boardPrompt(sword, { pyramids: true, territories: true, ...pips })).toBe(
-            'shrink a pyramid or destroy the Eight of Discs'
+            'shrink a pyramid or destroy the Eight of Coins'
         )
         expect(
             boardPrompt(sword, { pyramids: true, territories: true, lowestPyramids: true, ...pips })
-        ).toBe('destroy a pyramid or the Eight of Discs')
+        ).toBe('destroy a pyramid or the Eight of Coins')
         expect(
             boardPrompt(sword, { pyramids: true, territories: false, lowestPyramids: true })
         ).toBe('destroy a pyramid')
-        const disc = POWER_PROMPTS[PowerKind.Disc]
-        expect(boardPrompt(disc, { pyramids: true, territories: true, ...pips })).toBe(
-            'grow a pyramid or the Eight of Discs'
+        const coin = POWER_PROMPTS[PowerKind.Coin]
+        expect(boardPrompt(coin, { pyramids: true, territories: true, ...pips })).toBe(
+            'grow a pyramid or the Eight of Coins'
         )
     })
 })
