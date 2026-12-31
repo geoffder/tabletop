@@ -5,10 +5,11 @@ import { GAME_VERSION } from './version.js'
 export const AlexandrosInfo: GameInfo = {
     id: 'alexandros',
     metadata: {
-        name: 'Satrapies',
+        name: 'Alexandros',
+        bggId: 8273,
         designer: 'Leo Colovini',
         description:
-            'Wherever Alexander marches, he leaves a wall behind him, and the walls cut his empire into provinces. Choose the card that sends him on, close off land with much open country and few emblems, post a guard to govern it and levy taxes before a rival cuts it in two or takes it from you. Played by the rules of Alexandros, by Leo Colovini, on a map of its own.',
+            'Wherever Alexander marches, he leaves a wall behind him, and the walls cut his empire into provinces. Choose the card that sends him on, close off land with much open country and few emblems, post a guard to govern it and levy taxes before a rival cuts it in two or takes it from you. Played on a map of this edition’s own.',
         year: '2003',
         minPlayers: 2,
         maxPlayers: 4,

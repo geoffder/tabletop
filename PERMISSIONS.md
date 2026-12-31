@@ -83,3 +83,7 @@ Permission granted by Joris Wiersinga (Splotter Spellen) to Justin Waugh on 2026
 ### Tak
 
 Permission granted by Carol Monahan (VP & Co-Owner, Crab Fragment LLC) to Geoff deRosenroll on 2026-12-29 for non-commercial use of Tak and its graphical assets when hosted on https://boardtogether.games
+
+### Alexandros
+
+Permission granted by Leo Colovini to Geoff deRosenroll on 2026-12-31 for non-commercial use of Alexandros

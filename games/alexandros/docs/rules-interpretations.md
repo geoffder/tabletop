@@ -1,6 +1,6 @@
 # Rules interpretations
 
-Satrapies plays by the rules of _Alexandros_, by Leo Colovini (Winning Moves, 2003), read from the German rules sheet and checked against the English rules as published by Rio Grande Games. This page records what the title does where those rules leave room, or where online play needs a firm rule. The specs in `src/definition/` cover each reading.
+_Alexandros_ is by Leo Colovini (Winning Moves, 2003), who has permitted this edition (see `PERMISSIONS.md`). Its rules were read from the German rules sheet and checked against the English rules as published by Rio Grande Games. This page records what the title does where those rules leave room, or where online play needs a firm rule. The specs in `src/definition/` cover each reading.
 
 ## What is this title's own
 
