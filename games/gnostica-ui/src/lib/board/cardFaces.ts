@@ -7,6 +7,7 @@ import {
     faceTint,
     setCardRules
 } from '@tabletop/card-territory-ui'
+import { BLACK_LOOKS } from '@tabletop/card-territory-ui/black'
 import { LYING_LOOKS } from '@tabletop/card-territory-ui/lying'
 import { TAROT_ART } from '@tabletop/card-territory-ui/tarot'
 
@@ -65,6 +66,7 @@ const SLASHED_GOLD_BACK: BackDesign = {
 // Tells the shared drawing about Gnostica's cards: the tarot's art, and the coins they show; and
 // gives it the pictures of its pyramids lying down.
 export function useGnosticaCards() {
+    addLooks(BLACK_LOOKS)
     addLooks(LYING_LOOKS)
     setCardRules({
         ...TAROT_ART,

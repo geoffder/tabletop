@@ -10,6 +10,7 @@ const names: Describer = {
     playerName: (playerId) => playerId,
     samePlayer: (a, b) => a === b,
     colorOf: (factionId) => (factionId === 0 ? 'red' : 'blue'),
+    factionOf: () => 0,
     tableFacing: (facing) => facing
 }
 

@@ -46,7 +46,8 @@ export class HydratedRevealBids extends HydratableAction<typeof RevealBids> impl
     }
 
     apply(state: HydratedGnosticaGameState) {
-        const { bids } = openBids(state.seats.map((factionId) => state.faction(factionId)))
+        const opened = openBids(state.seats.map((factionId) => state.faction(factionId)))
+        const bids = opened.bids.map(({ bidder, cardId }) => ({ factionId: bidder.id, cardId }))
         state.bidPool.push(...bids.map((bid) => bid.cardId))
         const outcome = bidOutcome(
             bids.map((bid) => ({ ...bid, team: state.faction(bid.factionId).team })),
