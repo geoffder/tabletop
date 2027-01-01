@@ -5,7 +5,7 @@ export const SEGMENTS = 12
 // Aries (1) is red, Taurus green, Gemini yellow, Cancer blue, and round again.
 const SEGMENT_POWERS: readonly SuitPower[] = [
     PowerKind.Rod,
-    PowerKind.Disc,
+    PowerKind.Coin,
     PowerKind.Sword,
     PowerKind.Cup
 ]

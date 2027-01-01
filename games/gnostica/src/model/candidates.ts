@@ -53,7 +53,7 @@ export function* candidateUses(state: HydratedGnosticaGameState): Generator<Powe
         const territory = state.board.territoryAt(space)
 
         if (allowsSuit(step, PowerKind.Cup)) {
-            const grownToo = next !== undefined && allowsSuit(next, PowerKind.Disc)
+            const grownToo = next !== undefined && allowsSuit(next, PowerKind.Coin)
             for (const grown of grownToo ? [false, true] : [false]) {
                 for (const facing of FACINGS) {
                     yield { kind: UseKind.CreatePyramid, minionId, ...space, facing, grown }
@@ -111,11 +111,11 @@ export function* candidateUses(state: HydratedGnosticaGameState): Generator<Powe
         }
 
         const pairs: number[][] = [[minionId]]
-        const twice = (power: PowerKind.Disc | PowerKind.Sword) =>
+        const twice = (power: PowerKind.Coin | PowerKind.Sword) =>
             next !== undefined && allowsSuit(next, power)
 
-        if (allowsSuit(step, PowerKind.Disc)) {
-            const groups = twice(PowerKind.Disc)
+        if (allowsSuit(step, PowerKind.Coin)) {
+            const groups = twice(PowerKind.Coin)
                 ? [...pairs, ...minions.map((other) => [minionId, other])]
                 : pairs
             for (const minionIds of groups) {

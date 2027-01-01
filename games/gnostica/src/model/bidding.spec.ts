@@ -25,7 +25,7 @@ describe('bidding for first place', () => {
             bid(0, minorCard(Suit.Cups, 4)),
             bid(1, Major.Sun),
             bid(2, minorCard(Suit.Rods, 4)),
-            bid(3, minorCard(Suit.Discs, 4))
+            bid(3, minorCard(Suit.Coins, 4))
         ]
         // A tie among losing bids goes to whoever sits first to the winner's left.
         expect(bidOutcome(losersTied, [0, 1, 2, 3], false)).toEqual({
@@ -39,7 +39,7 @@ describe('bidding for first place', () => {
             bid(0, minorCard(Suit.Cups, QUEEN), 0),
             bid(1, minorCard(Suit.Rods, KING), 1),
             bid(2, Major.Death, 0),
-            bid(3, minorCard(Suit.Discs, 2), 1)
+            bid(3, minorCard(Suit.Coins, 2), 1)
         ]
         expect(bidOutcome(bids, [0, 1, 2, 3], true)).toEqual({ tie: false, seats: [2, 1, 0, 3] })
         const level = [
