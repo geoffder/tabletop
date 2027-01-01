@@ -12,9 +12,9 @@ Two players on a 3×3 board grown to eleven territories, ten pyramids of every s
 
 ## Played card right, Played card middle, Played card left
 
-The middle game with Alice's hand in another order, the King of Discs at the right of the hand, in the middle or at the left, and the Chariot and the Star beside it (on both sides of it in the middle).
+The middle game with Alice's hand in another order, the King of Coins at the right of the hand, in the middle or at the left, and the Chariot and the Star beside it (on both sides of it in the middle).
 
-- Play the King of Discs and tap Alice's pyramid on the Three of Rods (with **Auto-pick minions** on in the view menu, no minion is chosen first): the Chariot and the Star are offered at once to grow the Queen of Cups into, the only territory a minion targets that they fit. Where the King, rising over the hand, would cover them (a desktop window, or a short phone), they stay in view: the King slides along the strip and the hand parts round it, and any of them still under it are drawn over it.
+- Play the King of Coins and tap Alice's pyramid on the Three of Rods (with **Auto-pick minions** on in the view menu, no minion is chosen first): the Chariot and the Star are offered at once to grow the Queen of Cups into, the only territory a minion targets that they fit. Where the King, rising over the hand, would cover them (a desktop window, or a short phone), they stay in view: the King slides along the strip and the hand parts round it, and any of them still under it are drawn over it.
 
 ## Two colours each
 
@@ -82,7 +82,7 @@ The bidding for turn order with one card in each hand: Alice the King of Cups, B
 
 Alice holds the Fool, the Hermit, the Sun, the Chariot, the World and Justice; the board has Death, the Devil and Judgement, and the discards hold the Star.
 
-- Play the Sun and target the space a pyramid points at: the choices offer a small pyramid or a medium one (cup and disc together).
+- Play the Sun and target the space a pyramid points at: the choices offer a small pyramid or a medium one (cup and coin together).
 - Play the Hermit: any pyramid targeted may be sent to any empty space, which the board marks.
 - Play the World: the major arcana on the board are the targets; choosing Death gives its two swords.
 
@@ -130,7 +130,7 @@ Four players on a 4×2 board of majors: three large pyramids on each of six (the
 
 The Sun lying across holds Alice's small pyramid pointing away, her medium standing, and Bob's large pointing towards the viewer: laid out afresh, growing the medium would swap the small and the large end for end.
 
-- Play the King of Discs, tap the medium (the minion), tap it again (the pyramid to grow) and tap the tick: the medium swells into a large where it stands, the small and Bob's large staying at their ends, nudged a little to make room.
+- Play the King of Coins, tap the medium (the minion), tap it again (the pyramid to grow) and tap the tick: the medium swells into a large where it stands, the small and Bob's large staying at their ends, nudged a little to make room.
 - Undo: the card is laid out exactly as before.
 
 ## One for each power
@@ -141,7 +141,7 @@ The Sun lying across holds Alice's small pyramid pointing away, her medium stand
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Suit cups                 | Add a small pyramid beside Bob's, one of Alice's or a copy of his.                                                               |
 | Suit rods                 | The medium moves south one or two spaces, and may turn.                                                                          |
-| Suit discs                | Grow the medium to large, or the Six of Cups to the south into a knight from the hand.                                           |
+| Suit coins                | Grow the medium to large, or the Six of Cups to the south into a knight from the hand.                                           |
 | Suit swords               | Destroy Bob's small pyramid.                                                                                                     |
 | Major 00 fool             | Turn over two cards, the King then the Queen of Rods, using each or skipping its power; the turn-overs themselves offer no Skip. |
 | Major 01 magician         | Choose a suit first; it then plays as that suit.                                                                                 |
@@ -162,6 +162,6 @@ The Sun lying across holds Alice's small pyramid pointing away, her medium stand
 | Major 16 tower            | Turn the medium south, then shrink the Knight of Cups there into a card from the discards.                                       |
 | Major 17 star             | Turn the medium south, then grow the Six of Cups there into the Page of Swords from the discards.                                |
 | Major 18 moon             | Move the medium in with Bob's three to the east, then thin that space, with no Skip.                                             |
-| Major 19 sun              | Add a small pyramid or a medium one to the south; after a small one, the disc grows the medium or the territory.                 |
+| Major 19 sun              | Add a small pyramid or a medium one to the south; after a small one, the coin grows the medium or the territory.                 |
 | Major 20 judgement        | Take back up to two discards, one for each of the medium's pips.                                                                 |
 | Major 21 world            | Copy the Hierophant in the far corner, then replace Bob's large pyramid.                                                         |

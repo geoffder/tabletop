@@ -150,7 +150,7 @@ const TARGET_FIRST: ReadonlySet<PowerKind> = new Set([
     PowerKind.Trade,
     PowerKind.Cup,
     PowerKind.Rod,
-    PowerKind.Disc,
+    PowerKind.Coin,
     PowerKind.Sword
 ])
 
@@ -158,7 +158,7 @@ const TARGET_FIRST: ReadonlySet<PowerKind> = new Set([
 const SUIT_COINS: Record<SuitKind, Pick<SuitOption, 'face' | 'name'>> = {
     [PowerKind.Cup]: { face: 'cup', name: 'Cup: add a pyramid or territory' },
     [PowerKind.Rod]: { face: 'rod', name: 'Rod: move or push' },
-    [PowerKind.Disc]: { face: 'disc', name: 'Disc: grow' },
+    [PowerKind.Coin]: { face: 'coin', name: 'Coin: grow' },
     [PowerKind.Sword]: { face: 'sword', name: 'Sword: attack' }
 }
 
@@ -242,6 +242,13 @@ export class GnosticaGameSession extends CardTableSession<
     override spentCards(action: GameAction): readonly number[] {
         const discards = isDrawCards(action) ? action.discards : []
         return [...super.spentCards(action), ...discards]
+    }
+
+    // Judgement's, and the card the Star or the Tower lays from the discards.
+    override takesDiscards(action: GameAction): boolean {
+        if (!isUsePower(action)) return false
+        const { use } = action
+        return use.kind === UseKind.Recall || takenCardOf(use)?.fromDiscard === true
     }
 
     tradeIn(action: GameAction): { factionId: number; withId: number } | undefined {
@@ -869,7 +876,7 @@ export class GnosticaGameSession extends CardTableSession<
         const key = chosenFinish(this.play.current)
         const chosen = this.finishingChoices.find((choice) => choice.key === key)
         if (chosen) return chosen
-        // The Sun's disc can only grow what its cup has just made, so it follows at once.
+        // The Sun's coin can only grow what its cup has just made, so it follows at once.
         const [only] = this.finishingChoices
         const sun =
             only?.use?.kind === UseKind.CreatePyramid || only?.use?.kind === UseKind.CreateTerritory

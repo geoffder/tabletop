@@ -255,7 +255,7 @@ export function describeAction(action: GameAction, names: Describer): string | u
             ? `${who(action.factionId)} rolled ${signName(roll)} and refilled their hand`
             : undefined
     }
-    const factionId = actionFaction(action)
+    const factionId = actionFaction(action, [])
     const step = describeStep(action, names)
     if (step === undefined || factionId === undefined) return undefined
     return `${who(factionId)} ${wordsOf(step)}`

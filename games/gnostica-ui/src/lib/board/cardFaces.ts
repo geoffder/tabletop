@@ -7,13 +7,14 @@ import {
     faceTint,
     setCardRules
 } from '@tabletop/card-territory-ui'
+import { BLACK_LOOKS } from '@tabletop/card-territory-ui/black'
 import { LYING_LOOKS } from '@tabletop/card-territory-ui/lying'
 import { TAROT_ART } from '@tabletop/card-territory-ui/tarot'
 
 const POWER_FACES: Record<PowerKind, CoinFace> = {
     [PowerKind.Cup]: 'cup',
     [PowerKind.Rod]: 'rod',
-    [PowerKind.Disc]: 'disc',
+    [PowerKind.Coin]: 'coin',
     [PowerKind.Sword]: 'sword',
     [PowerKind.Any]: 'any',
     [PowerKind.OrientMinion]: 'orientMinion',
@@ -34,13 +35,13 @@ export function powerTint(kind: PowerKind): string | undefined {
 
 // A power as its sticker draws it: the Empress's cup and the Emperor's rod among pyramids (no
 // limit of three), the Wheel of Fortune's cup with a question (from the deck), and the
-// Tower's sword and the Star's disc ringed by arrows (from the discards).
+// Tower's sword and the Star's coin ringed by arrows (from the discards).
 export function coinFace(step: PowerStep): CoinFace {
     if (step.unlimited && step.kind === PowerKind.Cup) return 'cupUnlimited'
     if (step.unlimited && step.kind === PowerKind.Rod) return 'rodUnlimited'
     if (step.fortune) return 'cupFortune'
     if (step.fromDiscard && step.kind === PowerKind.Sword) return 'swordFromDiscard'
-    if (step.fromDiscard && step.kind === PowerKind.Disc) return 'discFromDiscard'
+    if (step.fromDiscard && step.kind === PowerKind.Coin) return 'coinFromDiscard'
     return POWER_FACES[step.kind]
 }
 
@@ -65,6 +66,7 @@ const SLASHED_GOLD_BACK: BackDesign = {
 // Tells the shared drawing about Gnostica's cards: the tarot's art, and the coins they show; and
 // gives it the pictures of its pyramids lying down.
 export function useGnosticaCards() {
+    addLooks(BLACK_LOOKS)
     addLooks(LYING_LOOKS)
     setCardRules({
         ...TAROT_ART,

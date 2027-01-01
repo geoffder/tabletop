@@ -30,8 +30,8 @@
             text: 'Move your minion, or push a pyramid it targets, up to its pips the way it points; or push the targeted territory. Not when upright.'
         },
         {
-            kind: PowerKind.Disc,
-            name: 'Discs: grow',
+            kind: PowerKind.Coin,
+            name: 'Coins: grow',
             text: 'Grow a targeted pyramid one size, or swap the targeted territory for a card from your hand worth one more.'
         },
         {
@@ -44,14 +44,14 @@
     const MAJOR_TEXT: Record<Major, string> = {
         [Major.Fool]:
             'Turn over the top card of the deck and play it, then do the same with the next card.',
-        [Major.Magician]: 'Use as a cup, rod, disc or sword.',
+        [Major.Magician]: 'Use as a cup, rod, coin or sword.',
         [Major.HighPriestess]: 'Discard and draw, twice.',
         [Major.Empress]: 'Orient a minion, then a cup that ignores the limit of three.',
         [Major.Emperor]: 'Orient a minion, then a rod that ignores the limit of three.',
         [Major.Hierophant]: 'Replace a targeted pyramid with one of yours of its size.',
         [Major.Lovers]: 'A rod, then a cup.',
         [Major.Chariot]: 'Two rods; one pyramid moved by both may stop between them anywhere.',
-        [Major.Strength]: 'Two discs; on one target they skip the step between.',
+        [Major.Strength]: 'Two coins; on one target they skip the step between.',
         [Major.Hermit]:
             'Send a targeted pyramid to any empty space, or a territory to any wasteland.',
         [Major.WheelOfFortune]: 'A cup that may lay the top card of the deck.',
@@ -63,16 +63,16 @@
         [Major.Tower]:
             'Orient a minion, then a sword that may take the lesser card from the discard pile.',
         [Major.Star]:
-            'Orient a minion, then a disc that may take the greater card from the discard pile.',
+            'Orient a minion, then a coin that may take the greater card from the discard pile.',
         [Major.Moon]: 'A rod, then a sword; the rod may enter a full space the sword then thins.',
-        [Major.Sun]: 'A cup, then a disc; on one target they skip the step between.',
+        [Major.Sun]: 'A cup, then a coin; on one target they skip the step between.',
         [Major.Judgement]: 'Take a card per pip of your minion from the discard pile.',
         [Major.World]: 'Use the powers of another major arcana on the board.'
     }
     // The Star Wheel's signs by suit, in the wheel's order of colours.
     const SIGN_SUITS = [
         { kind: PowerKind.Rod, name: 'Rods' },
-        { kind: PowerKind.Disc, name: 'Discs' },
+        { kind: PowerKind.Coin, name: 'Coins' },
         { kind: PowerKind.Sword, name: 'Swords' },
         { kind: PowerKind.Cup, name: 'Cups' }
     ]

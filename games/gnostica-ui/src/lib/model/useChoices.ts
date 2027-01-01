@@ -180,7 +180,7 @@ export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): st
         case UseKind.CreatePyramid:
             // Named by colour: a cup on an enemy may add a copy of theirs or one of the player's.
             return use.grown
-                ? `${CHOOSE.addPyramid('medium', createdColor(state, use))} (cup and disc)`
+                ? `${CHOOSE.addPyramid('medium', createdColor(state, use))} (cup and coin)`
                 : CHOOSE.addPyramid('small', createdColor(state, use))
         case UseKind.CreateTerritory:
             return use.fromDrawPile
@@ -289,7 +289,7 @@ export function withFacing(use: PowerUse, facing: Facing): PowerUse {
     }
 }
 
-export const SUIT_KINDS = [PowerKind.Cup, PowerKind.Rod, PowerKind.Disc, PowerKind.Sword] as const
+export const SUIT_KINDS = [PowerKind.Cup, PowerKind.Rod, PowerKind.Coin, PowerKind.Sword] as const
 export type SuitKind = (typeof SUIT_KINDS)[number]
 
 // The suit a use is recorded under for the Star Wheel, if any.
@@ -303,7 +303,7 @@ export function suitOf(use: PowerUse): SuitKind | undefined {
             return PowerKind.Rod
         case UseKind.GrowPyramid:
         case UseKind.GrowTerritory:
-            return PowerKind.Disc
+            return PowerKind.Coin
         case UseKind.AttackPyramid:
         case UseKind.AttackTerritory:
             return PowerKind.Sword
@@ -312,7 +312,7 @@ export function suitOf(use: PowerUse): SuitKind | undefined {
     }
 }
 
-// Every minion a use names: both rods', discs' or swords' of a combined use.
+// Every minion a use names: both rods', coins' or swords' of a combined use.
 export function minionsOf(use: PowerUse): number[] {
     if (use.kind === UseKind.Move) return use.legs.map((leg) => leg.minionId)
     if ('minionIds' in use) return [...use.minionIds]

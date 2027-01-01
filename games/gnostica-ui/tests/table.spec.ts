@@ -62,7 +62,7 @@ test("the Magician's power is used as the suit chosen for it, and only that suit
     await expect(panel).toContainText('choose a suit')
     await expect(minion).toHaveAttribute('aria-disabled', 'true')
 
-    await suit('Disc').click()
+    await suit('Coin').click()
     await minion.dispatchEvent('click')
     await expect(panel).toContainText('grow')
     // Undo steps back through the minion to choosing a suit, where another may be taken instead,
@@ -201,7 +201,7 @@ test('cards discarded for a draw show to everyone before they are shuffled away'
     }
 })
 
-test('a discard is drawn large under a mouse, tapped, or held where a tap would choose it', async ({
+test('a discard is drawn large when pressed, or held where a press would choose it', async ({
     browser
 }) => {
     const file = (name: string) => new URL(`../src/scenarios/${name}.json`, import.meta.url)
@@ -227,9 +227,9 @@ test('a discard is drawn large under a mouse, tapped, or held where a tap would 
     await desk
         .locator('.discard-view .view-card')
         .first()
-        .hover({ position: { x: 8, y: 40 } })
+        .click({ position: { x: 8, y: 40 } })
     await expect(desk.locator('.close-look')).toBeVisible()
-    await desk.mouse.move(5, 5)
+    await desk.locator('.close-look').click()
     await expect(desk.locator('.close-look')).toHaveCount(0)
     await expect(desk.locator('.discard-view')).toBeVisible()
     await desk.context().close()

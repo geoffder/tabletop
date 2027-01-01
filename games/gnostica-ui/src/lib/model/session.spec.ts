@@ -550,7 +550,7 @@ const at = (id: number, x: number, y: number, facing = Facing.Up): Placed => ({ 
 const enemySmalls = [at(15, -1, -1), at(16, 1, -1), at(17, -1, 1), at(18, 1, 1), at(19, 1, 0)]
 
 describe('cards from the hand a use takes', () => {
-    const disc = minorCard(Suit.Discs, 2)
+    const coin = minorCard(Suit.Coins, 2)
     const page = minorCard(Suit.Cups, PAGE)
     const king = minorCard(Suit.Swords, KING)
     const spot = minorCard(Suit.Rods, 3)
@@ -559,14 +559,14 @@ describe('cards from the hand a use takes', () => {
         const session = await sessionFor(
             arranged(
                 [at(0, 0, 0, Facing.East)],
-                [disc, page, king, spot],
+                [coin, page, king, spot],
                 [
                     { x: 0, y: 0, cardId: minorCard(Suit.Cups, 4) },
                     { x: 1, y: 0, cardId: minorCard(Suit.Rods, 5) }
                 ]
             )
         )
-        await staged(session, disc)
+        await staged(session, coin)
         session.tapPiece(0)
         flushSync()
         // The minion chosen, its one territory goes unchosen: the cards are offered with it.
@@ -634,7 +634,7 @@ describe('cards from the hand a use takes', () => {
         const session = await autoPicking(
             arranged(
                 [at(0, 0, 0, Facing.East), at(1, 0, 0, Facing.North)],
-                [disc, page, king, Major.Star],
+                [coin, page, king, Major.Star],
                 [
                     { x: 0, y: 0, cardId: minorCard(Suit.Cups, 4) },
                     { x: 1, y: 0, cardId: minorCard(Suit.Rods, 5) },
@@ -642,7 +642,7 @@ describe('cards from the hand a use takes', () => {
                 ]
             )
         )
-        await staged(session, disc)
+        await staged(session, coin)
         flushSync()
         // A court card grows the Five of Rods, a major arcana the Page of Swords: lettered top to
         // bottom.
@@ -662,7 +662,7 @@ describe('cards from the hand a use takes', () => {
         const session = await autoPicking(
             arranged(
                 [at(0, 0, 0, Facing.East), at(1, 0, 0, Facing.North)],
-                [disc, page, king, spot],
+                [coin, page, king, spot],
                 [
                     { x: 0, y: 0, cardId: minorCard(Suit.Cups, 4) },
                     { x: 1, y: 0, cardId: minorCard(Suit.Rods, 5) },
@@ -670,7 +670,7 @@ describe('cards from the hand a use takes', () => {
                 ]
             )
         )
-        await staged(session, disc)
+        await staged(session, coin)
         flushSync()
         // Either court card grows either pip territory: offered, unlettered, and no card a tap uses.
         expect(session.handChoices.size).toBe(0)
@@ -1181,7 +1181,7 @@ describe('suit powers, targets first', () => {
     })
 
     it('does not ask on a segment of another suit', async () => {
-        // Taurus, a disc segment.
+        // Taurus, a coin segment.
         const session = await autoPicking(onWheel(2))
         await staged(session, rod)
         session.tapPiece(0)
@@ -1201,7 +1201,7 @@ describe('a cup on an enemy pyramid', () => {
                 [seven],
                 [
                     { x: 0, y: 0, cardId: minorCard(Suit.Rods, 4) },
-                    { x: 1, y: 0, cardId: minorCard(Suit.Discs, 5) }
+                    { x: 1, y: 0, cardId: minorCard(Suit.Coins, 5) }
                 ]
             )
         )

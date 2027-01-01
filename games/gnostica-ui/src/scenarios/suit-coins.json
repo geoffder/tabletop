@@ -1,11 +1,11 @@
 {
     "game": {
-        "id": "scenario-suit-discs",
+        "id": "scenario-suit-coins",
         "isPublic": false,
         "status": "started",
         "typeId": "gnostica",
         "deleted": false,
-        "name": "suit-discs",
+        "name": "suit-coins",
         "ownerId": "owner",
         "players": [
             {
@@ -41,7 +41,7 @@
     "state": {
         "systemVersion": 3,
         "id": "6pp5dj-ai64hJXGvmwc1I",
-        "gameId": "scenario-suit-discs",
+        "gameId": "scenario-suit-coins",
         "seed": 622303373,
         "prng": {
             "seed": 622303373,
@@ -200,7 +200,7 @@
             "used": {
                 "cup": [],
                 "rod": [],
-                "disc": [],
+                "coin": [],
                 "sword": []
             }
         }
