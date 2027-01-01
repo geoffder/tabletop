@@ -83,3 +83,7 @@ Permission granted by Joris Wiersinga (Splotter Spellen) to Justin Waugh on 2026
 ### Tak
 
 Permission granted by Carol Monahan (VP & Co-Owner, Crab Fragment LLC) to Geoff deRosenroll on 2026-12-29 for non-commercial use of Tak and its graphical assets when hosted on https://boardtogether.games
+
+### The King Is Dead
+
+Permission granted by Peer Sylvester to Geoff deRosenroll on 2027-01-01 for non-commercial use of The King Is Dead when hosted on https://boardtogether.games
