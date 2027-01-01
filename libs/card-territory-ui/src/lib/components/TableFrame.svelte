@@ -114,10 +114,10 @@
             : 'faces',
         {
             // On the minimal faces only.
-            label: 'Suit colours',
+            label: 'Suit colors',
             icon: 'wash',
-            pressed: () => session.colourWash,
-            onToggle: () => session.toggleColourWash(),
+            pressed: () => session.colorWash,
+            onToggle: () => session.toggleColorWash(),
             hidden: () => ownDeck || !session.plainFaces
         },
         {

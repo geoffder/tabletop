@@ -31,6 +31,7 @@ export interface HandMotionHost<U extends TableState> {
     boardCardIds(state: U): readonly number[]
     tradeIn(action: GameAction): { factionId: number; withId: number } | undefined
     spentCards(action: GameAction): readonly number[]
+    takesDiscards(action: GameAction): boolean
 }
 
 // The state and actions the hand, the cards in play over it and the discard pile show while a
@@ -67,7 +68,8 @@ const TAKE_UP = 0.7
 // Two cards played together, as drawn, for their coins to crash together.
 type Joining = {
     parts: CollisionParts
-    coins: readonly FlyingCoin[]
+    // Each coin, with the card it is on.
+    coins: readonly (FlyingCoin & { cardId: number })[]
     centre: Point
     // Whether the coin they become grows on to its full size, for its suit to be chosen on it.
     opens: () => boolean
@@ -142,7 +144,8 @@ export class HandMotion<U extends TableState = TableState> {
     private readonly cards = new Map<number, { element: HTMLElement; place: HandPlace }>()
     private plan: Plan | undefined
     private touched: (HTMLElement | SVGElement)[] = []
-    private hidden: HTMLElement[] = []
+    // What is hidden until a card lands, and when that is on the timeline it moves on.
+    private hidden: { element: HTMLElement | SVGElement; until: number }[] = []
 
     constructor(private readonly session: HandMotionHost<U>) {}
 
@@ -167,6 +170,7 @@ export class HandMotion<U extends TableState = TableState> {
     }
 
     // Once the two cards lie together, their coins crash into each other and become the one coin.
+    // A card still flying there shows its own coins on the way, so they show here once it lands.
     private collideCoins(timeline: gsap.core.Timeline) {
         const joined = this.joined
         if (!joined) return
@@ -174,10 +178,17 @@ export class HandMotion<U extends TableState = TableState> {
         const opens = joined.opens()
         const draw = () => drawCollision(joined.parts, joined.coins, joined.centre, opens, clock.t)
         draw()
+        const start = timeline.duration()
+        joined.coins.forEach(({ cardId }, index) => {
+            const node = joined.parts.coins[index]
+            const card = this.cards.get(cardId)?.element
+            const landing = this.hidden.find(({ element }) => element === card)
+            if (node && landing) this.hideUntil(timeline, node, landing.until)
+        })
         timeline.to(
             clock,
             { t: COLLISION, duration: COLLISION, ease: 'none', onUpdate: draw },
-            timeline.duration()
+            start
         )
     }
 
@@ -358,10 +369,12 @@ export class HandMotion<U extends TableState = TableState> {
         const heldBefore = held(from)
         const heldAfter = held(to)
         const moves: Move[] = []
-        const shuffled = !quick && reshuffles(from, to)
+        const spent = action ? this.session.spentCards(action) : []
+        const takesBack = action !== undefined && this.session.takesDiscards(action)
+        const shuffled = !quick && reshuffles(from, to, { spent, takesBack })
         // The cards the old deck still gives, before the discards are shuffled.
         let old = shuffled ? from.deck.remaining : Infinity
-        const spending = shuffled && action ? this.session.spentCards(action) : []
+        const spending = shuffled ? spent : []
         // One spent and dealt back at once goes to the pile and comes again off the new deck.
         const again = (cardId: number) =>
             spending.includes(cardId) &&
@@ -417,10 +430,10 @@ export class HandMotion<U extends TableState = TableState> {
         const flights = this.flightsOf(shown)
         if (!shuffled) return flights
         const discards = this.session.shownDiscardOf(from, this.session.inPlayOf(from, fromActions))
-        const spent = shown.flatMap((move) =>
+        const seenSpent = shown.flatMap((move) =>
             isSpent(move) && !isHiddenCard(move.cardId) ? [move.cardId] : []
         )
-        const pack = packOf([...discards, ...spent])
+        const pack = packOf([...discards, ...seenSpent])
         this.plan.reshuffle = { pack, discards: discards.length, left: to.deck.remaining }
         const packed = pack.map((cardId, index) => ({
             key: packKey(cardId),
@@ -429,7 +442,7 @@ export class HandMotion<U extends TableState = TableState> {
             place: 'hand' as const,
             turnsOver: true,
             packed: true,
-            unfaced: !showsFace(index, pack.length, spent.length)
+            unfaced: !showsFace(index, pack.length, seenSpent.length)
         }))
         return [...packed, ...flights]
     }
@@ -687,7 +700,7 @@ export class HandMotion<U extends TableState = TableState> {
             gsap.set(element, { clearProps: 'transform,transformOrigin,opacity' })
         }
         this.touched = []
-        for (const element of this.hidden) element.style.visibility = ''
+        for (const { element } of this.hidden) element.style.visibility = ''
         this.hidden = []
         this.session.cardFlights.flying = []
         this.plan = undefined
@@ -754,10 +767,14 @@ export class HandMotion<U extends TableState = TableState> {
         timeline.set(flyer, { opacity: 0 }, at + time)
     }
 
-    private hideUntil(timeline: gsap.core.Timeline, element: HTMLElement, at: number) {
-        this.hidden.push(element)
+    private hideUntil(
+        timeline: gsap.core.Timeline,
+        element: HTMLElement | SVGElement,
+        until: number
+    ) {
+        this.hidden.push({ element, until })
         element.style.visibility = 'hidden'
-        timeline.call(() => (element.style.visibility = ''), [], at)
+        timeline.call(() => (element.style.visibility = ''), [], until)
     }
 }
 
