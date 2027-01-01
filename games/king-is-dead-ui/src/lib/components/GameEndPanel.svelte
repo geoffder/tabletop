@@ -5,7 +5,7 @@
     import { FLEUR_PATH } from '$lib/board/heraldry.js'
     import { FACTION_PEOPLES, plural } from '$lib/model/describe.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import Shields from './Shields.svelte'
+    import Followers from './Followers.svelte'
 
     let { roomy = false }: { roomy?: boolean } = $props()
 
@@ -84,7 +84,7 @@
             <strong>{ending.title}</strong>
             <span class="reason">
                 {reason}{#if ending.standing.plot}{'. '}{nameOf(ending.standing.plot.playerId)} turned
-                    up the Plot for one more <Shields
+                    up the Plot for one more <Followers
                         factions={[ending.standing.plot.faction]}
                     />{/if}
             </span>

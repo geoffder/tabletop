@@ -121,16 +121,16 @@ const fleur =
     'M0-11c3.4 4 4.4 7 3 11c4-5 9-4 9 0c0 3-4 4-6 2c-.6 3-3 4-4.6 4l1.4 5h-5.6l1.4-5c-1.6 0-4-1-4.6-4c-2 2-6 1-6-2c0-4 5-5 9 0c-1.4-4-.4-7 3-11z'
 
 // The cartouche the supply lies on: a sheet curling at both ends.
-const SHEET = 'M640 30H900V252H640z'
+const SHEET = 'M640 30H900V186H640z'
 
 const FURNITURE = `
-<path d="M634 44H906V262H634z" fill="#2c463f" opacity=".5" filter="url(#soft6)"/>
+<path d="M634 44H906V196H634z" fill="#2c463f" opacity=".5" filter="url(#soft6)"/>
 <path d="${SHEET}" fill="#f0e2c0"/>
-<rect x="640" y="30" width="260" height="222" filter="url(#bloom)" opacity=".36"/>
+<rect x="640" y="30" width="260" height="156" filter="url(#bloom)" opacity=".36"/>
 <path d="${SHEET}" fill="none" stroke="#b98e4c" stroke-width="16" filter="url(#soft6)" opacity=".5"/>
 <g stroke="${INK}" stroke-width="1.6" filter="url(#pen)">
-    <path d="M640 30V252M900 30V252"/>
-    ${[22, 244].map((y) => `<rect x="630" y="${y}" width="280" height="17" rx="8.5" fill="#dcc591"/><path d="M638 ${y + 5.5}H902" stroke="#fbf3dc" stroke-width="3" opacity=".8"/><circle cx="630" cy="${y + 8.5}" r="6" fill="#b9634a"/><circle cx="910" cy="${y + 8.5}" r="6" fill="#b9634a"/>`).join('')}
+    <path d="M640 30V186M900 30V186"/>
+    ${[22, 178].map((y) => `<rect x="630" y="${y}" width="280" height="17" rx="8.5" fill="#dcc591"/><path d="M638 ${y + 5.5}H902" stroke="#fbf3dc" stroke-width="3" opacity=".8"/><circle cx="630" cy="${y + 8.5}" r="6" fill="#b9634a"/><circle cx="910" cy="${y + 8.5}" r="6" fill="#b9634a"/>`).join('')}
 </g>
 
 <!-- The roll the order of the struggles is kept on, down the map's edge. -->
@@ -219,13 +219,13 @@ const groundPage = (
             [0, 0],
             [0.9, 0.1]
         ])}
-        ${castle(690, 508, 32)}${wood(552, 606, 14, [
+        ${castle(684, 622, 30)}${wood(552, 606, 14, [
             [0, 0],
             [0.9, 0.2],
             [1.8, 0]
-        ])}${hills(676, 604, 22, 3)}
-        ${hills(204, 802, 24, 3)}${castle(272, 820, 30)}${hills(268, 716, 20, 1)}
-        ${wood(590, 704, 14, [
+        ])}
+        ${hills(204, 802, 24, 3)}${castle(302, 838, 28)}${hills(268, 716, 20, 1)}
+        ${wood(604, 668, 14, [
             [0, 0],
             [0.9, 0.2],
             [0.4, 0.9]
@@ -235,7 +235,7 @@ const groundPage = (
             [0.9, 0.1],
             [1.8, 0.1]
         ])}
-        ${castle(600, 896, 28)}${hills(250, 966, 20, 2)}
+        ${castle(587, 915, 25)}${hills(250, 966, 20, 2)}
     </g>
     <g opacity=".92">
         ${windRose(206, 512, 52)}

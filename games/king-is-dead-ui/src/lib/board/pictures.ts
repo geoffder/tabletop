@@ -1,7 +1,5 @@
 import { ActionCard, type Card, CunningCard, Faction } from '@tabletop/king-is-dead'
-
-// A follower in a card's picture; `any` stands for one of whichever faction you like.
-export type Figure = Faction | 'any'
+import type { Figure } from './heraldry.js'
 
 // What a card's picture shows: followers coming to a region or leaving it, or two regions whose
 // followers change places.

@@ -3,7 +3,7 @@
     import type { CourtFlights } from '$lib/animators/courtFlights.svelte.js'
     import { FACTION_ADJECTIVES, plural } from '$lib/model/describe.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import ShieldIcon from './ShieldIcon.svelte'
+    import FollowerIcon from './FollowerIcon.svelte'
 
     // On a phone, a small card for each player above the turn row; a press shows the full ones.
     let { onopen, courts }: { onopen: () => void; courts: CourtFlights } = $props()
@@ -40,7 +40,7 @@
                 {#each FACTIONS as faction (faction)}
                     <span class="count">
                         <span {@attach courts.courtAt(playerId, faction)}
-                            ><ShieldIcon {faction} size={15} /></span
+                            ><FollowerIcon {faction} size={15} /></span
                         >{court[faction]}
                     </span>
                 {/each}

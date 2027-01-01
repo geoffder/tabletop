@@ -270,7 +270,7 @@ test.describe('a phone held upright', () => {
             .locator('.strip .count')
             .evaluateAll((nodes) => nodes.map((node) => node.textContent?.trim()))
         const full = await page
-            .locator('.player .seal b')
+            .locator('.player .backing b')
             .evaluateAll((nodes) => nodes.map((node) => node.textContent?.trim()))
         expect(small).toHaveLength(12)
         expect(small).toEqual(full)

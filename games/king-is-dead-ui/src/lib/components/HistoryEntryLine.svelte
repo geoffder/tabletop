@@ -4,7 +4,7 @@
     import type { HistoryEntry, PlayTold } from '$lib/history/historyEntries.js'
     import { CARD_NAMES, FACTION_PEOPLES, REGION_NAMES } from '$lib/model/describe.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import Shields from './Shields.svelte'
+    import Followers from './Followers.svelte'
 
     // What happened, in the past tense. `brief` runs it on in one line, beside a picture of the card
     // played; `named` false leaves off whose it was, as a list of one player's own moves does.
@@ -36,7 +36,7 @@
 
 {#snippet passages(play: PlayTold)}
     {#each play.passages as { factions, from, to }, index (index)}
-        {#if index > 0}{', '}{/if}<Shields {factions} />{' '}{#if from !== SUPPLY}{placeName(
+        {#if index > 0}{', '}{/if}<Followers {factions} />{' '}{#if from !== SUPPLY}{placeName(
                 from
             )}{' '}{/if}<span class="to">→</span>{' '}{placeName(to)}{/each}
 {/snippet}
@@ -76,7 +76,7 @@
             : `went to the ${FACTION_PEOPLES[entry.outcome]}`}{#if FACTIONS.some((faction) => entry.counts[faction] > 0)}{' '}<span
                 class="counts"
                 >{#each FACTIONS.filter((faction) => entry.counts[faction] > 0) as faction (faction)}<span
-                        ><Shields factions={[faction]} />&#8202;{entry.counts[faction]}</span
+                        ><Followers factions={[faction]} />&#8202;{entry.counts[faction]}</span
                     >{/each}</span
             >{/if}
     </span>
@@ -88,7 +88,7 @@
                     entry.play.copied.card
                 ]},{' '}{/if}{@render did(entry.play)}{/if}{#if entry.summon}{entry.play
                 ? ', took '
-                : 'took '}<Shields factions={[entry.summon.faction]} /> from {REGION_NAMES[
+                : 'took '}<Followers factions={[entry.summon.faction]} /> from {REGION_NAMES[
                 entry.summon.region
             ]}{/if}</span
     >
@@ -104,7 +104,7 @@
         {#if entry.summon}
             <span class="detail">
                 {entry.play ? 'Summoned' : 'summoned'}
-                <Shields factions={[entry.summon.faction]} /> from {REGION_NAMES[
+                <Followers factions={[entry.summon.faction]} /> from {REGION_NAMES[
                     entry.summon.region
                 ]}
             </span>

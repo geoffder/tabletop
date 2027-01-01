@@ -25,12 +25,13 @@
     import { KingIsDeadGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
     import Board from './Board.svelte'
+    import CubePaints from './CubePaints.svelte'
     import Dock from './Dock.svelte'
     import Header from './Header.svelte'
     import History from './History.svelte'
     import PlayersPanel from './PlayersPanel.svelte'
     import PlayerStrip from './PlayerStrip.svelte'
-    import ShieldIcon from './ShieldIcon.svelte'
+    import FollowerIcon from './FollowerIcon.svelte'
     import SideRail from './SideRail.svelte'
 
     let {
@@ -111,6 +112,7 @@
     style:--kd-vellum-image={`url(${vellum})`}
     {@attach courts.attach}
 >
+    <CubePaints />
     <DefaultTableLayout
         bind:sideFolded={() => sideFolded, foldSide}
         phoneColumns={{ sidePeekVw: 0, paged: true, sideWidth: '90vw' }}
@@ -182,7 +184,7 @@
     <div class="flights" aria-hidden="true">
         {#each courts.flights as { key, faction } (key)}
             <span class="flier" {@attach courts.flierAt(key)}
-                ><ShieldIcon {faction} size={46.3} /></span
+                ><FollowerIcon {faction} size={49} /></span
             >
         {/each}
     </div>
@@ -256,10 +258,10 @@
 
     .flier {
         position: absolute;
-        top: -23px;
+        top: -24.5px;
         left: -20px;
         width: 40px;
-        height: 46px;
+        height: 49px;
         visibility: hidden;
     }
 </style>

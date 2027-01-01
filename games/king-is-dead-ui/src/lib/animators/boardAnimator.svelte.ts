@@ -11,7 +11,7 @@ import {
     REGIONS,
     type Struggle
 } from '@tabletop/king-is-dead'
-import { orderPlace, type Places, placesOf } from '$lib/board/layout.js'
+import { orderPlace, type Places, placesOf, type Stand } from '$lib/board/layout.js'
 import type { KingIsDeadGameSession } from '$lib/model/session.svelte.js'
 import type { CourtFlights } from './courtFlights.svelte.js'
 import { type Pose, poseOf, REST, setPose } from './svgPose.js'
@@ -23,7 +23,7 @@ const STAGE_TIME = 0.24
 const QUICK = 0.16
 // A struggle: the banner comes down, its colour runs over the region, and everybody leaves.
 const BANNER = { time: 0.34, height: 70 }
-const WASH = { at: 0.26, time: 0.55 }
+const WASH = { at: 0.26, time: 0.55, edge: 0.3 }
 const DISPERSE = { at: 0.5, time: 0.5, apart: 0.035 }
 
 type Shown = {
@@ -57,6 +57,7 @@ export class BoardAnimator {
     private readonly orderNodes = new Map<Region, SVGElement>()
     private readonly bannerNodes = new Map<Region, SVGElement>()
     private readonly washNodes = new Map<Region, SVGElement>()
+    private readonly edgeNodes = new Map<Region, SVGElement>()
     private timeline: gsap.core.Timeline | undefined
     private readonly staged = new Set<gsap.core.Tween>()
     private readonly touched = new Set<SVGElement>()
@@ -103,6 +104,10 @@ export class BoardAnimator {
         return registered(this.washNodes, region)
     }
 
+    edgeAt(region: Region): Attachment<SVGElement> {
+        return registered(this.edgeNodes, region)
+    }
+
     private abandon() {
         this.abandoned = this.session.gameState
         this.stop()
@@ -144,13 +149,18 @@ export class BoardAnimator {
         const [places, undecided] = [this.places, this.undecided]
         await tick()
         if (this.session.updatingVisibleState) return
-        const slide = (node: SVGElement | undefined, from: Point, to: Point) => {
+        const slide = (node: SVGElement | undefined, from: Point, to: Point, swell = 1) => {
             if (node === undefined) return
             const pose = this.touch(node)
-            setPose(node, { x: pose.x + from.x - to.x, y: pose.y + from.y - to.y })
+            setPose(node, {
+                x: pose.x + from.x - to.x,
+                y: pose.y + from.y - to.y,
+                scale: pose.scale * swell
+            })
             const tween = gsap.to(pose, {
                 x: 0,
                 y: 0,
+                scale: 1,
                 duration: STAGE_TIME,
                 ease: 'power2.out',
                 overwrite: true,
@@ -159,7 +169,7 @@ export class BoardAnimator {
             this.staged.add(tween)
         }
         for (const { id, from, to } of changedPlaces(places, this.places)) {
-            slide(this.nodes.get(id), from, to)
+            slide(this.nodes.get(id), from, to, from.size / to.size)
         }
         for (const { region, from, to } of changedOrder(undecided, this.undecided)) {
             slide(this.orderNodes.get(region), from, to)
@@ -207,7 +217,7 @@ export class BoardAnimator {
         this.moving = new Set(moves.map(({ id }) => id))
         for (const { id, from: start, to: end } of moves) {
             const node = this.nodes.get(id)
-            if (node) setPose(node, { x: start.x - end.x, y: start.y - end.y })
+            if (node) setPose(node, offsetFrom(start, end))
         }
         await tick()
         if (this.timeline !== timeline) return
@@ -258,7 +268,8 @@ export class BoardAnimator {
             this.cross(timeline, node, move, at, time, order >= 0 && full)
         }
         for (const { region } of won) {
-            for (const node of [this.bannerNodes.get(region), this.washNodes.get(region)]) {
+            for (const nodes of [this.bannerNodes, this.washNodes, this.edgeNodes]) {
+                const node = nodes.get(region)
                 if (node) this.fadeIn(timeline, node, 0, QUICK)
             }
         }
@@ -273,9 +284,12 @@ export class BoardAnimator {
         lifted: boolean
     ) {
         const pose = this.touch(node)
-        setPose(node, { x: from.x - to.x, y: from.y - to.y })
+        setPose(node, offsetFrom(from, to))
         timeline.to(pose, { x: 0, y: 0, duration: time, ease: 'power2.inOut' }, at)
-        if (!lifted) return
+        if (!lifted) {
+            timeline.to(pose, { scale: 1, duration: time, ease: 'power2.inOut' }, at)
+            return
+        }
         timeline.to(pose, { scale: MOVE.lift, duration: time * 0.45, ease: 'power2.out' }, at)
         timeline.to(pose, { scale: 1, duration: time * 0.45, ease: 'power2.in' }, at + time * 0.55)
     }
@@ -305,6 +319,8 @@ export class BoardAnimator {
                 setPose(wash, { scale: 0.02 })
                 timeline.to(pose, { scale: 1, duration: WASH.time, ease: 'power2.out' }, WASH.at)
             }
+            const edge = this.edgeNodes.get(region)
+            if (edge) this.fadeIn(timeline, edge, WASH.at + WASH.time * 0.5, WASH.edge)
         }
         for (const [index, move] of moves.entries()) {
             const node = this.nodes.get(move.id)
@@ -340,12 +356,17 @@ export class BoardAnimator {
     }
 }
 
-type Move = { id: FollowerId; from: Point; to: Point }
+type Move = { id: FollowerId; from: Stand; to: Stand }
+
+function offsetFrom(from: Stand, to: Stand): Partial<Pose> {
+    return { x: from.x - to.x, y: from.y - to.y, scale: from.size / to.size }
+}
 
 function changedPlaces(before: Places, after: Places): Move[] {
     return [...after].flatMap(([id, to]) => {
         const from = before.get(id)
-        return from === undefined || (from.x === to.x && from.y === to.y) ? [] : [{ id, from, to }]
+        const same = from?.x === to.x && from.y === to.y && from.size === to.size
+        return from === undefined || same ? [] : [{ id, from, to }]
     })
 }
 

@@ -2,6 +2,7 @@
     import { PlayerName } from '@tabletop/frontend-components'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import Legend from './Legend.svelte'
+    import PiecesSwitch from '$lib/trial/PiecesSwitch.svelte'
     import ReversalControls from './ReversalControls.svelte'
 
     const session = getGameSession()
@@ -24,6 +25,7 @@
             <PlayerName playerId={currentPlayerId} possessive={true} additionalClasses="" /> turn
         {/if}
     </div>
+    <PiecesSwitch />
     <div class="controls">
         <ReversalControls />
         <Legend reference={`#${headerId}`} />
@@ -39,10 +41,10 @@
         gap: 10px;
         height: 44px;
         padding: 0 14px;
-        color: var(--kd-slip);
     }
 
     .whose {
+        flex: 1;
         min-width: 0;
         overflow: hidden;
         font-family: var(--kd-gothic);

@@ -11,8 +11,8 @@ The table is a leaf from an illuminated book on a royal pall. The map starts as 
 | Choose a card            | A turn to play                      | The card rises out of the hand with a cyan edge and the others are shaded                                                                                           | A press on it, or Undo, puts it back; another card replaces it                |
 | Read a card              | A card that cannot be played now    | It rises the same way, and the scroll says what it does                                                                                                             | A second press puts it back                                                   |
 | Choose regions           | A card that brings or moves someone | Regions that can be chosen are edged and tinted cyan                                                                                                                | Each is a button; for Negotiate its place in the order is one too             |
-| Choose followers         | A swap, a march or a summons        | Followers who can be chosen stand on a cyan edge; one chosen is raised                                                                                              | Each faction's row in a region is one button, since its followers are alike   |
-| Choose from the supply   | Cards that bring any follower       | Rows that can be chosen are ringed                                                                                                                                  | Each row is a button                                                          |
+| Choose followers         | A swap, a march or a summons        | Followers who can be chosen stand on a cyan edge; one chosen is raised                                                                                              | Each faction's followers in a region are one button, since they are alike     |
+| Choose from the supply   | Cards that bring any follower       | Piles that can be chosen are ringed                                                                                                                                 | Each pile is a button                                                         |
 | Weigh a card             | Some choices made                   | Whatever the choices settle already is shown done: followers placed, sent away or swapped, two regions trading places                                               | Undo takes back one press at a time; a press on the sea lets go of the latest |
 | Copy a card              | Spy is chosen                       | The latest cards of the others stand on the scroll, each over its player's colour                                                                                   |                                                                               |
 | Play a card for nothing  | A card that can do nothing          | The scroll says so and offers Play                                                                                                                                  |                                                                               |
@@ -36,15 +36,18 @@ Choices are cyan over a dark band everywhere. The player to act, and the winner,
 | Staged selection                                | Session → map, hand, scroll          | Cleared by each new state; Undo pops one press at a time | Read only by the player who made it; a card no longer held or a player not spied on reads as none |
 | Arrangement: followers, supply and order        | Session → map, seals, order          | As long as the choices behind it                         | Only what every way still open has in common                                                      |
 | Places, order, struggles on show                | Board animator → map                 | From the start of a step until its state is shown        | Written once as a step starts; motion itself writes to the nodes                                  |
-| Shields on their way to or from a court         | Court flights → layer over the table | One flight                                               | The court on screen, on the full card or the small one; else the shield fades out upward          |
+| Followers on their way to or from a court       | Court flights → layer over the table | One flight                                               | The court on screen, on the full card or the small one; else the follower fades out upward        |
 | Latest card played, and the card gone from hand | Card animator → scroll, hand         | From the start of a step until its state is shown        | Empty once a region has been decided since                                                        |
 
 ## Render ownership
 
 - The map is one SVG drawn at view scale over one painted image. Names and numbers on it are outlines, not text.
-- Each follower is a shield with its faction's charge, so the factions differ in shape as well as colour: a saltire, a chevron and a cross. The same charges are on seals at court and on banners.
-- A region's followers stand in a row for each faction there, always in the same order, drawn closer together the more there are and never wider than the region allows.
-- The edges of light behind choosable followers are one path.
+- **On trial**: a follower is a crest or a wooden cube, by the switch in the turn row (`src/lib/trial`). A crest bears its faction's charge, a saltire, chevronels or a cross, so the factions differ in shape as well as colour; cubes differ in colour and lightness alone. Banners bear the charges either way. `Follower.svelte` is the only place that draws one or the other.
+- The same piece stands for a follower everywhere: on the map, at court, on cards and among words.
+- A region's followers stand in lines, the strongest faction first, with a wider gap between factions than within one. They never overlap: `musterPlaces` takes whichever lines let them be drawn largest in the region's room, and draws them smaller only when a crowd needs it.
+- The supply is a pile for each faction over its count. Only the lowest in a pile casts a shadow.
+- A region decided is tinted like a map coloured by hand, its pigment gathered in three steps towards the edge.
+- The edges of light behind choosable followers are drawn beneath all of them.
 - Only targets take presses; everything drawn lets them through. The handler that lets go is on a wrapper with no role of its own.
 - Moving pieces are placed by an outer group and moved by a pose on an inner one, which writes `translate()` and `scale()`, never `matrix()`.
 - There are no filters, masks or blends. Shadows are offset shapes. Region-shaped clips are plain paths.
@@ -52,7 +55,7 @@ Choices are cyan over a dark band everywhere. The player to act, and the winner,
 ## Motion
 
 - **A card played** goes from the hand to its place on the scroll in 0.42 s, or comes down from above when another player plays it.
-- **Followers moved** cross the map in 0.52 s, lifted clear, one just after another, while the rows they leave and join close up.
+- **Followers moved** cross the map in 0.52 s, lifted clear, one just after another, while those they leave and join close up.
 - **A summons** flies to the player's court over the whole table in 0.62 s.
 - **A struggle**: the banner comes down, its colour runs out over the region, and everyone there goes back to the supply.
 - **The order** slides when two regions trade places.

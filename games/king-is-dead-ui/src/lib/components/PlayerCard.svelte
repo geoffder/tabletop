@@ -1,13 +1,13 @@
 <script lang="ts">
     import { type Card, commonHand, FACTIONS, isCunningCard, setsIn } from '@tabletop/king-is-dead'
     import type { CourtFlights } from '$lib/animators/courtFlights.svelte.js'
-    import { CHARGES, TINCTURES } from '$lib/board/heraldry.js'
     import { CARD_NAMES, FACTION_ADJECTIVES, plural } from '$lib/model/describe.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import CardFace from './CardFace.svelte'
+    import FollowerIcon from './FollowerIcon.svelte'
 
-    // A charter under the seals of those who back its holder: a seal for each faction, with how many
-    // of its followers are at court. The cards below are those still to play, and those played.
+    // A player's court, with how many followers of each faction are there, and under it their cards:
+    // those still to play, and those played.
     let { playerId, courts }: { playerId: string; courts: CourtFlights } = $props()
 
     const session = getGameSession()
@@ -59,13 +59,44 @@
         style:background={session.colors.getPlayerBgColorValue(playerId)}
         style:color={session.colors.getPlayerTextColorValue(playerId)}
     >
-        <h3>{session.getPlayerName(playerId)}</h3>
+        <h3>
+            {session.getPlayerName(playerId)}{#if partner}<small
+                    >&ensp;with {session.getPlayerName(partner)}</small
+                >{/if}
+        </h3>
         <span class="note">{note}</span>
     </header>
     <div class="body">
-        {#if partner}
-            <p class="partner">with <b>{session.getPlayerName(partner)}</b></p>
-        {/if}
+        <div class="court">
+            {#each FACTIONS as faction (faction)}
+                <div
+                    class="backing"
+                    role="img"
+                    aria-label={`${court[faction]} ${FACTION_ADJECTIVES[faction]} at court`}
+                >
+                    <span class="piece" {@attach courts.courtAt(playerId, faction)}>
+                        <FollowerIcon {faction} size={42} />
+                    </span>
+                    <b>{court[faction]}</b>
+                    {#if faction === strongest}
+                        <svg
+                            class="crown"
+                            viewBox="0 0 24 16"
+                            role="img"
+                            aria-label="Strongest faction"
+                        >
+                            <path d="M2 14L1 3L7 8L12 1L17 8L23 3L22 14Z"></path>
+                        </svg>
+                    {/if}
+                </div>
+            {/each}
+            <span
+                class="sets"
+                title="One follower of each faction makes a set. The most sets win if the French invade"
+            >
+                <b>{sets}</b>{sets === 1 ? 'set' : 'sets'}
+            </span>
+        </div>
         <div class="cards" aria-label={`${plural(player.cardsLeft(), 'card')} left to play`}>
             {#each cards as { card, spent }, index (index)}
                 <span
@@ -75,62 +106,10 @@
                         ? `${CARD_NAMES[card]}${spent ? ', played' : ''}`
                         : 'A cunning action'}
                 >
-                    <CardFace {card} />
+                    <CardFace {card} named={false} />
                 </span>
             {/each}
         </div>
-    </div>
-    <div class="seals">
-        {#each FACTIONS as faction (faction)}
-            <div
-                class="seal"
-                role="img"
-                aria-label={`${court[faction]} ${FACTION_ADJECTIVES[faction]} at court`}
-            >
-                <span class="ribbon" style:background={TINCTURES[faction].dark}></span>
-                <span class="wax" {@attach courts.courtAt(playerId, faction)}>
-                    <svg viewBox="-26 -26 52 52" aria-hidden="true">
-                        <path
-                            d="M0-24.5C7-25.5 10.5-21.5 16-19C22.5-15 24-9 24.5-1C25.5 7 21.5 12 17.5 17C12.5 23 7 23.5-1 24.5C-9 25-13 20.5-18 16.5C-24 11-23.5 5.5-24.5-1.5C-25-9.5-20.5-13-16.5-18C-11.5-24.5-7-23.5 0-24.5Z"
-                            fill={TINCTURES[faction].field}
-                            stroke={TINCTURES[faction].dark}
-                            stroke-width="1.6"
-                        ></path>
-                        <circle
-                            r="18.4"
-                            fill="none"
-                            stroke={TINCTURES[faction].dark}
-                            stroke-opacity="0.7"
-                            stroke-width="1.5"
-                        ></circle>
-                        <path
-                            d={CHARGES[faction]}
-                            transform="scale(0.72)"
-                            fill={TINCTURES[faction].charge}
-                            stroke={TINCTURES[faction].dark}
-                            stroke-width="1"
-                        ></path>
-                    </svg>
-                </span>
-                <b>{court[faction]}</b>
-                {#if faction === strongest}
-                    <svg
-                        class="crown"
-                        viewBox="0 0 24 16"
-                        role="img"
-                        aria-label="Strongest faction"
-                    >
-                        <path d="M2 14L1 3L7 8L12 1L17 8L23 3L22 14Z"></path>
-                    </svg>
-                {/if}
-            </div>
-        {/each}
-        <span
-            class="sets"
-            title="One follower of each faction makes a set. The most sets win if the French invade"
-        >
-            <b>{sets}</b>{sets === 1 ? 'set' : 'sets'}
-        </span>
     </div>
 </section>
 
@@ -166,130 +145,84 @@
     }
 
     .body {
-        padding: 8px 10px 30px;
+        padding: 9px 12px 11px;
+        border-radius: 0 0 5px 5px;
         background: var(--kd-paper);
-    }
-
-    /* The foot of the charter is folded up, and the ribbons come through the fold. */
-    .seals {
-        position: relative;
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        height: 62px;
-        margin-top: -23px;
-        padding: 0 12px;
-    }
-
-    .seals::before {
-        content: '';
-        position: absolute;
-        inset: 0 0 auto;
-        height: 23px;
-        border-radius: 0 0 3px 3px;
-        background: linear-gradient(rgb(43 28 16 / 0.28), transparent 5px), var(--kd-paper);
         box-shadow: 0 2px 4px rgb(18 6 8 / 0.5);
     }
 
-    .lit header,
-    .lit .body {
-        box-shadow:
-            -2px 0 0 var(--kd-gold),
-            2px 0 0 var(--kd-gold);
+    .lit {
+        border-radius: 5px;
+        box-shadow: 0 0 0 2px var(--kd-gold);
     }
 
-    .lit header {
-        box-shadow:
-            0 -2px 0 var(--kd-gold),
-            -2px 0 0 var(--kd-gold),
-            2px 0 0 var(--kd-gold),
-            inset 0 0 0 1.5px rgb(43 28 16 / 0.55);
+    .court {
+        display: flex;
+        align-items: center;
+        gap: 14px;
     }
 
-    .lit .seals::before {
-        box-shadow:
-            0 2px 0 var(--kd-gold),
-            -2px 0 0 var(--kd-gold),
-            2px 0 0 var(--kd-gold);
-    }
-
-    .partner {
-        margin-bottom: 6px;
-        font-size: 15px;
-        line-height: 1;
-    }
-
-    .cards {
-        display: grid;
-        grid-template-columns: repeat(8, 1fr);
-        gap: 4px;
-    }
-
-    .card {
-        aspect-ratio: 100 / 132;
-    }
-
-    .spent {
-        opacity: 0.26;
-    }
-
-    .seal {
+    .backing {
         position: relative;
         display: flex;
         align-items: center;
-        gap: 5px;
-        height: 62px;
-        padding-top: 20px;
+        gap: 6px;
     }
 
-    .ribbon {
-        position: absolute;
-        top: 7px;
-        left: 13px;
-        width: 14px;
-        height: 26px;
+    .piece {
+        display: flex;
     }
 
-    .wax {
-        position: relative;
-        width: 40px;
-        height: 40px;
-    }
-
-    .seal b {
-        position: relative;
-        margin-top: 7px;
-        color: var(--kd-pale);
+    .backing b {
         font-family: var(--kd-gothic);
-        font-size: 28px;
+        font-size: 29px;
         font-weight: 400;
         line-height: 1;
     }
 
     .crown {
         position: absolute;
-        top: -1px;
-        left: 11px;
-        width: 19px;
-        height: 13px;
-        fill: #d9a93a;
-        stroke: #5f3c1f;
-        stroke-width: 1.6;
+        top: -7px;
+        left: 7px;
+        width: 21px;
+        height: 14px;
+        fill: #ecb431;
+        stroke: #4a2a10;
+        stroke-width: 1.8;
         stroke-linejoin: round;
     }
 
     .sets {
-        position: relative;
         display: flex;
         gap: 4px;
         align-items: baseline;
-        margin: 32px 0 0 auto;
-        color: var(--kd-quiet);
+        margin-left: auto;
+        color: var(--kd-ink-quiet);
         font-size: 15px;
         font-variant-numeric: lining-nums;
     }
 
     .sets b {
         font-size: 18px;
+    }
+
+    .cards {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 4px;
+        margin-top: 10px;
+    }
+
+    .card {
+        aspect-ratio: 100 / 104;
+    }
+
+    .spent {
+        opacity: 0.24;
+    }
+
+    small {
+        font-family: var(--kd-face);
+        font-size: 15px;
     }
 </style>

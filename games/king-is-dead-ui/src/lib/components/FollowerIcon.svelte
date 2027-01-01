@@ -1,18 +1,19 @@
 <script lang="ts">
     import type { Faction } from '@tabletop/king-is-dead'
-    import Shield from './Shield.svelte'
+    import Follower from './Follower.svelte'
 
+    // A follower among words, as high as `size`.
     let { faction, size = 18 }: { faction: Faction; size?: number } = $props()
 </script>
 
 <svg
-    class="shield-icon"
-    viewBox="-19 -22 38 44"
+    class="follower-icon"
+    viewBox="-20 -24 40 49"
     style:height={`${size}px`}
-    style:width={`${(size * 38) / 44}px`}
+    style:width={`${(size * 40) / 49}px`}
     aria-hidden="true"
 >
-    <Shield {faction} shadow={false} />
+    <Follower figure={faction} shadow={false} />
 </svg>
 
 <style>

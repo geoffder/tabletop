@@ -1,12 +1,14 @@
 <script lang="ts">
     import { type Card, isCunningCard } from '@tabletop/king-is-dead'
-    import { FLEUR_PATH, SHIELD_PATH } from '$lib/board/heraldry.js'
-    import { CARD_PIGMENTS, type Figure, PICTURES } from '$lib/board/pictures.js'
+    import { type Figure, FLEUR_PATH } from '$lib/board/heraldry.js'
+    import { CARD_PIGMENTS, PICTURES } from '$lib/board/pictures.js'
     import { CARD_NAMES } from '$lib/model/describe.js'
-    import Shield from './Shield.svelte'
+    import Follower from './Follower.svelte'
 
-    // A card, or its back: what it does in a picture, and its name on the foot.
-    let { card }: { card?: Card } = $props()
+    // A card, or its back: what it does in a picture, and its name on the foot unless it is small.
+    let { card, named = true }: { card?: Card; named?: boolean } = $props()
+
+    const height = $derived(named ? 132 : 104)
 
     const picture = $derived(card && PICTURES[card])
     const pigment = $derived(card ? CARD_PIGMENTS[card] : '#7a2620')
@@ -16,22 +18,12 @@
     const LAND = 'M-34 2Q-30-9-15-7Q-4-13 8-8Q24-12 31-3Q38 5 27 10Q12 15-4 12Q-26 16-34 2Z'
 </script>
 
-{#snippet figure(kind: Figure)}
-    {#if kind === 'any'}
-        <path d={SHIELD_PATH} transform="translate(2 3.4)" fill="#2b1c10" fill-opacity="0.4"></path>
-        <path d={SHIELD_PATH} fill="#cbb78f" stroke="#5d4630" stroke-width="2.4"></path>
-        <path d="M-15-17.6H15" stroke="#efe2c4" stroke-width="2"></path>
-    {:else}
-        <Shield faction={kind} />
-    {/if}
-{/snippet}
-
 {#snippet row(figures: readonly Figure[], x: number, y: number, scale: number, step: number)}
     {#each figures as kind, index (index)}
         <g
             transform={`translate(${x + (index - (figures.length - 1) / 2) * step} ${y}) scale(${scale})`}
         >
-            {@render figure(kind)}
+            <Follower figure={kind} />
         </g>
     {/each}
 {/snippet}
@@ -44,12 +36,17 @@
     </g>
 {/snippet}
 
-<svg viewBox="0 0 100 132" class="card" role="img" aria-label={card ? CARD_NAMES[card] : 'Card'}>
+<svg
+    viewBox={`0 0 100 ${height}`}
+    class="card"
+    role="img"
+    aria-label={card ? CARD_NAMES[card] : 'Card'}
+>
     <rect
         x="1.5"
         y="1.5"
         width="97"
-        height="129"
+        height={height - 3}
         rx="8"
         fill={pigment}
         stroke="#2b1c10"
@@ -60,30 +57,37 @@
             x="8"
             y="8"
             width="84"
-            height="116"
+            height={height - 16}
             rx="4"
             fill="none"
             stroke="#e6c471"
             stroke-width="2"
         ></rect>
-        <path d="M50 24L78 66L50 108L22 66Z" fill="none" stroke="#e6c471" stroke-width="2"></path>
-        <path d={FLEUR_PATH} transform="translate(50 64) scale(1.5)" fill="#e6c471"></path>
+        <g transform={`translate(50 ${height / 2})`}>
+            <path
+                d={named ? 'M0-42L28 0L0 42L-28 0Z' : 'M0-34L30 0L0 34L-30 0Z'}
+                fill="none"
+                stroke="#e6c471"
+                stroke-width="2"
+            ></path>
+            <path d={FLEUR_PATH} transform="translate(0 -2) scale(1.5)" fill="#e6c471"></path>
+        </g>
     {:else}
         <rect
             x="6.5"
             y="6.5"
             width="87"
-            height="95"
+            height={named ? 95 : 91}
             rx="4"
-            fill="#f3e7c9"
-            stroke="#e6c471"
-            stroke-width="2.4"
+            fill="#a7c5b6"
+            stroke="#f3dfa6"
+            stroke-width="2.6"
         ></rect>
         {#if picture.kind === 'arrive' && picture.leaving}
             <path d={LAND} transform="translate(50 84) scale(1.1 1)" class="land"></path>
-            {@render row(picture.leaving, picture.leaving.length > 1 ? 31 : 27, 31, 0.68, 23)}
+            {@render row(picture.leaving, 28, 32, picture.leaving.length > 1 ? 0.5 : 0.68, 21)}
             {@render arrow(27, 61, 180, 20)}
-            {@render row(picture.figures, 71, 31, 0.68, 20)}
+            {@render row(picture.figures, 72, 32, picture.figures.length > 1 ? 0.5 : 0.68, 21)}
             {@render arrow(71, 61, 0, 20)}
         {:else if picture.kind === 'arrive'}
             <path d={LAND} transform="translate(50 86) scale(1.15 1)" class="land"></path>
@@ -91,8 +95,8 @@
                 picture.figures,
                 50,
                 35,
-                picture.figures.length > 2 ? 0.78 : 0.95,
-                picture.figures.length > 2 ? 27 : 36
+                picture.figures.length > 2 ? 0.66 : 0.9,
+                picture.figures.length > 2 ? 28 : 40
             )}
             {@render arrow(50, 68, 0, 18)}
         {:else if picture.kind === 'swap'}
@@ -107,8 +111,8 @@
                 transform={`translate(${near ? 71 : 73} 74) scale(${near ? 0.64 : 0.55} 0.66)`}
                 class="land"
             ></path>
-            {@render row(picture.figures, 26, 50, picture.figures.length > 1 ? 0.62 : 0.74, 17)}
-            {@render row(picture.others, 74, 50, picture.others.length > 1 ? 0.62 : 0.74, 17)}
+            {@render row(picture.figures, 27, 51, picture.figures.length > 1 ? 0.5 : 0.74, 21)}
+            {@render row(picture.others, 73, 51, picture.others.length > 1 ? 0.5 : 0.74, 21)}
             <path d="M26 27Q50 7 70 21.5" class="shaft"></path>
             <path d="M67 15L75.5 27L61.5 26Z" class="head"></path>
             <path d="M74 86Q50 101 32 90" class="shaft"></path>
@@ -116,7 +120,7 @@
         {:else if picture.kind === 'march'}
             <path d={LAND} transform="translate(29 84) scale(0.64 0.8)" class="land"></path>
             <path d={LAND} transform="translate(71 84) scale(0.64 0.8)" class="land"></path>
-            {@render row(picture.figures, 29, 46, 0.72, 20)}
+            {@render row(picture.figures, 29, 48, 0.5, 21)}
             <path d="M54 46H74" class="shaft"></path>
             <path d="M72 39L86 46L72 53Z" class="head"></path>
         {:else if picture.kind === 'negotiate'}
@@ -169,7 +173,7 @@
             ></circle>
             <circle cx="50" cy="29.5" r="4.6" fill="#2b1c10"></circle>
         {:else}
-            <g transform="translate(50 52) scale(1.5)">{@render figure('any')}</g>
+            <g transform="translate(50 52) scale(1.5)"><Follower figure="any" /></g>
             <text x="50" y="62" class="place" style:fill="#5d4630">?</text>
             <g transform="translate(50 54) rotate(38)">
                 <path
@@ -183,20 +187,22 @@
                 <circle cy="28" r="4.4" fill="#d9a93a" stroke="#2b1c10" stroke-width="2"></circle>
             </g>
         {/if}
-        {#if isCunningCard(card)}
+        {#if named && isCunningCard(card)}
             {#each [12, 88] as x (x)}
                 <path d={FLEUR_PATH} transform={`translate(${x} 116) scale(0.5)`} fill="#e6c471"
                 ></path>
             {/each}
         {/if}
-        <text
-            x="50"
-            y="121.5"
-            class="name"
-            font-size={Math.min(21, (nameRoom * 2.18) / name.length)}
-            textLength={name.length * 10.6 > nameRoom ? nameRoom : undefined}
-            lengthAdjust="spacingAndGlyphs">{name}</text
-        >
+        {#if named}
+            <text
+                x="50"
+                y="121.5"
+                class="name"
+                font-size={Math.min(21, (nameRoom * 2.18) / name.length)}
+                textLength={name.length * 10.6 > nameRoom ? nameRoom : undefined}
+                lengthAdjust="spacingAndGlyphs">{name}</text
+            >
+        {/if}
     {/if}
 </svg>
 
@@ -208,9 +214,9 @@
     }
 
     .land {
-        fill: #b9b383;
+        fill: #f0e2c0;
         stroke: #4a3423;
-        stroke-width: 2;
+        stroke-width: 2.2;
     }
 
     .shaft {

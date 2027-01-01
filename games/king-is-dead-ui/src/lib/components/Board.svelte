@@ -14,20 +14,21 @@
     } from '@tabletop/king-is-dead'
     import { assertExists } from '@tabletop/common'
     import type { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
-    import { FLEUR_PATH, shieldAt, TINCTURES } from '$lib/board/heraldry.js'
+    import { CREST, CUBE, FLEUR_PATH, TINCTURES } from '$lib/board/heraldry.js'
     import {
         BOARD,
         type Box,
+        boxOf,
+        groupsOf,
+        grown,
         GROUNDS,
         LANDINGS,
         NAME_SCALE,
         namePlace,
         ORDER,
         orderPlace,
-        rowBox,
-        rowsOf,
         SUPPLY,
-        supplyRow
+        supplyPile
     } from '$lib/board/layout.js'
     import {
         BORDERS_PATH,
@@ -40,10 +41,11 @@
     import ground from '$lib/images/ground.webp'
     import { FACTION_ADJECTIVES, REGION_NAMES } from '$lib/model/describe.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
+    import { trial } from '$lib/trial/pieces.svelte.js'
     import Banner from './Banner.svelte'
+    import Follower from './Follower.svelte'
     import Numeral from './Numeral.svelte'
     import Seal from './Seal.svelte'
-    import Shield from './Shield.svelte'
 
     let { animator }: { animator: BoardAnimator } = $props()
 
@@ -81,7 +83,7 @@
     const trading = $derived(
         [...session.choices.values()].some((choice) => choice.kind === 'place')
     )
-    type RowChoice = {
+    type GroupChoice = {
         region: Region
         faction: Faction
         count: number
@@ -89,42 +91,30 @@
         ids: readonly FollowerId[]
         tap: Box
     }
-    const rowChoices: RowChoice[] = $derived(
+    const groupChoices: GroupChoice[] = $derived(
         REGIONS.flatMap((region) => {
-            const rows = rowsOf(session.arrangement.followers[region])
-            return rows.flatMap(({ faction, ids }, index): RowChoice[] => {
-                const follower = ids.filter((id) => !session.lifted.has(id)).at(-1)
+            const groups = groupsOf(session.arrangement.followers[region]).flatMap((group) => {
+                const box = boxOf(animator.places, group.ids)
+                return box ? [{ ...group, box }] : []
+            })
+            const taps = grown(
+                groups.map(({ box }) => box),
+                22
+            )
+            return groups.flatMap(({ faction, ids }, index): GroupChoice[] => {
                 if (!session.offers({ kind: 'follower', region, faction })) return []
-                const box = rowBox(animator.places, ids)
-                if (follower === undefined || box === undefined) return []
-                const { muster, width } = GROUNDS[region]
-                const above = index === 0 ? 24 : 2
-                const beneath = index === rows.length - 1 ? 24 : 2
-                return [
-                    {
-                        region,
-                        faction,
-                        count: ids.length,
-                        follower,
-                        ids: ids.filter((id) => !session.lifted.has(id)),
-                        tap: {
-                            x: muster.x - width / 2 - 14,
-                            y: box.y - above,
-                            width: width + 28,
-                            height: box.height + above + beneath
-                        }
-                    }
-                ]
+                const free = ids.filter((id) => !session.lifted.has(id))
+                const [follower, tap] = [free.at(-1), taps[index]]
+                if (follower === undefined || tap === undefined) return []
+                return [{ region, faction, count: ids.length, follower, ids: free, tap }]
             })
         })
     )
-    // An edge of light behind every follower who may be chosen, as one path.
+    // An edge of light behind every follower who may be chosen.
     const halos = $derived(
-        rowChoices
-            .flatMap(({ ids }) => ids.flatMap((id) => animator.places.get(id) ?? []))
-            .map(shieldAt)
-            .join('')
+        groupChoices.flatMap(({ ids }) => ids.flatMap((id) => animator.places.get(id) ?? []))
     )
+    const outline = $derived(trial.pieces === 'cubes' ? CUBE.edge : CREST.edge)
     const supplyChoices = $derived(
         FACTIONS.filter((faction) => session.offers({ kind: 'supply', faction }))
     )
@@ -134,6 +124,10 @@
             count: session.arrangement.supply.filter((id) => factionOf(id) === faction).length
         }))
     )
+
+    function pileBox(faction: Faction): Box {
+        return { x: supplyPile(faction).x - 36, y: 66, width: 72, height: 112 }
+    }
 
     function leaderIn(region: Region): Struggle['outcome'] {
         return outcomeFor(countFactions(session.arrangement.followers[region]))
@@ -205,17 +199,20 @@
                         class="mover"
                         r="330"
                         fill={TINCTURES[outcome].wash}
-                        fill-opacity="0.78"
+                        fill-opacity="0.66"
                         {@attach animator.washAt(region)}
                     ></circle>
                 </g>
-                <path
-                    d={REGION_PATHS[region]}
-                    fill="none"
-                    stroke={TINCTURES[outcome].dark}
-                    stroke-width="16"
-                    stroke-opacity="0.3"
-                ></path>
+                <!-- The pigment gathers towards the edge, as it does on a map tinted by hand. -->
+                <g
+                    class="pooled"
+                    stroke={TINCTURES[outcome].deep}
+                    {@attach animator.edgeAt(region)}
+                >
+                    <path d={REGION_PATHS[region]} stroke-width="62" stroke-opacity="0.16"></path>
+                    <path d={REGION_PATHS[region]} stroke-width="36" stroke-opacity="0.24"></path>
+                    <path d={REGION_PATHS[region]} stroke-width="15" stroke-opacity="0.42"></path>
+                </g>
             </g>
         {/each}
 
@@ -239,14 +236,14 @@
         {#each REGIONS as region (region)}
             {@const { seal } = GROUNDS[region]}
             {@const { d, width } = NAME_LETTERING[region]}
-            {@const decided = outcomes.has(region)}
-            {@const name = namePlace(region, width, decided)}
+            {@const outcome = outcomes.get(region)}
+            {@const name = namePlace(region, width, outcome !== undefined)}
             <path
                 {d}
                 transform={`translate(${name.x} ${name.y}) scale(${NAME_SCALE})`}
-                fill={decided ? '#fbf3e0' : '#33231a'}
+                fill={outcome ? TINCTURES[outcome].name : '#33231a'}
             ></path>
-            {#if !decided}
+            {#if !outcome}
                 <g transform={`translate(${seal.x} ${seal.y})`}>
                     <Seal
                         place={placeOf(region)}
@@ -280,41 +277,42 @@
 
         <path
             d={SUPPLY_LETTERING.d}
-            transform={`translate(${SUPPLY.middle.x} 58) scale(0.74)`}
+            transform={`translate(${SUPPLY.name.x} ${SUPPLY.name.y}) scale(0.74)`}
             fill="#6a4c33"
         ></path>
         {#each supplyCounts as { faction, count } (faction)}
-            {@const { y } = supplyRow(faction)}
-            <g transform={`translate(${SUPPLY.count} ${y})`}>
+            {@const { x, y } = supplyPile(faction)}
+            <path class="gone" d={outline} transform={`translate(${x} ${y}) scale(1.05)`}></path>
+            <g transform={`translate(${x} ${SUPPLY.count})`}>
                 <Numeral value={count} fill={count === 0 ? '#a98f6c' : '#33231a'} />
             </g>
         {/each}
 
-        {#if halos !== ''}
-            <path class="halo-band" d={halos}></path>
-            <path class="halo" d={halos}></path>
-        {/if}
+        {#each ['halo-band', 'halo'] as edge (edge)}
+            {#each halos as { x, y, size } (`${x} ${y}`)}
+                <path class={edge} d={outline} transform={`translate(${x} ${y}) scale(${size})`}
+                ></path>
+            {/each}
+        {/each}
         {#each followers as { id, place, faction } (id)}
             <g transform={`translate(${place.x} ${place.y})`}>
                 <g class="mover" {@attach animator.followerAt(id)}>
-                    {#if session.lifted.has(id)}
-                        <g transform="translate(0 -9)">
-                            <g transform="scale(1.24)" class="lifted">
-                                <path d="M-17-20H17V-3C17 9 9 16.5 0 20.5C-9 16.5-17 9-17-3Z"
-                                ></path>
+                    <g transform={`scale(${place.size})`}>
+                        {#if session.lifted.has(id)}
+                            <g transform="translate(0 -9)">
+                                <path class="lifted" d={outline} transform="scale(1.24)"></path>
+                                <Follower figure={faction} />
                             </g>
-                            <Shield {faction} />
-                        </g>
-                    {:else}
-                        <Shield {faction} />
-                    {/if}
+                        {:else}
+                            <Follower figure={faction} shadow={!place.under || marked.has(id)} />
+                        {/if}
+                    </g>
                 </g>
             </g>
         {/each}
 
         {#each supplyChoices as faction (faction)}
-            {@const { x, y } = supplyRow(faction)}
-            {@render ring({ x: x - 7, y: y - 25, width: 234, height: 50 })}
+            {@render ring(pileBox(faction))}
         {/each}
 
         <g role="group" aria-label="Order of the struggles">
@@ -329,8 +327,24 @@
                 <g transform={`translate(${x} ${y})`}>
                     <g class="mover" {@attach animator.orderAt(region)}>
                         {#if decided}
-                            <rect {...plate} rx="5" fill={TINCTURES[outcome].wash}></rect>
-                            <g transform="translate(0 -15) scale(0.68)"><Banner {outcome} /></g>
+                            <rect
+                                {...plate}
+                                rx="5"
+                                fill={TINCTURES[outcome].wash}
+                                fill-opacity="0.72"
+                            ></rect>
+                            <rect
+                                x={plate.x + 4}
+                                y={plate.y + 4}
+                                width={plate.width - 8}
+                                height={plate.height - 8}
+                                rx="2"
+                                fill="none"
+                                stroke={TINCTURES[outcome].deep}
+                                stroke-width="8"
+                                stroke-opacity="0.35"
+                            ></rect>
+                            <g transform="translate(0 -14) scale(0.7)"><Banner {outcome} /></g>
                         {:else}
                             {#if region === contested}
                                 <rect {...plate} rx="5" fill="#33231a"></rect>
@@ -357,7 +371,11 @@
                         <path
                             d={NAME_LETTERING[region].d}
                             transform={`translate(0 37) scale(${Math.min(0.8, 98 / NAME_LETTERING[region].width)})`}
-                            fill={decided || region === contested ? '#fbf3e0' : '#33231a'}
+                            fill={decided
+                                ? TINCTURES[outcome].name
+                                : region === contested
+                                  ? '#fbf3e0'
+                                  : '#33231a'}
                         ></path>
                         {#if trading && regionChoices.includes(region)}
                             {@render ring({
@@ -398,7 +416,7 @@
                     )}
                 {/if}
             {/each}
-            {#each rowChoices as { region, faction, count, follower, tap } (`${region}-${faction}`)}
+            {#each groupChoices as { region, faction, count, follower, tap } (`${region}-${faction}`)}
                 {@render target(
                     `Choose one of ${count} ${FACTION_ADJECTIVES[faction]} in ${REGION_NAMES[region]}`,
                     () => session.chooseFollower(region, follower),
@@ -406,11 +424,10 @@
                 )}
             {/each}
             {#each supplyChoices as faction (faction)}
-                {@const { x, y } = supplyRow(faction)}
                 {@render target(
                     `Choose ${FACTION_ADJECTIVES[faction]} from the supply`,
                     () => session.chooseSupply(faction),
-                    { x: x - 12, y: y - 27, width: 246, height: 54 }
+                    pileBox(faction)
                 )}
             {/each}
         {/if}
@@ -503,15 +520,27 @@
 
     .halo-band {
         stroke: rgb(10 20 24 / 0.85);
-        stroke-width: 15;
+        stroke-width: 14;
     }
 
     .halo {
         stroke: var(--kd-mark);
-        stroke-width: 11;
+        stroke-width: 10;
     }
 
-    .lifted path {
+    .pooled {
+        fill: none;
+        stroke-linejoin: round;
+    }
+
+    .gone {
+        fill: none;
+        stroke: #a98f6c;
+        stroke-width: 1.6;
+        stroke-dasharray: 3 3;
+    }
+
+    .board .lifted {
         fill: var(--kd-mark);
         stroke: rgb(10 20 24 / 0.82);
         stroke-width: 2;

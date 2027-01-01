@@ -13,7 +13,7 @@
     import CardFace from './CardFace.svelte'
     import GameEndPanel from './GameEndPanel.svelte'
     import HistoryEntryLine from './HistoryEntryLine.svelte'
-    import Shields from './Shields.svelte'
+    import Followers from './Followers.svelte'
 
     // On the scroll over the hand: what to do now, and under it what has just happened or what the
     // card in question does.
@@ -75,7 +75,7 @@
                     {#if session.choices.size === 0}
                         {CARD_NAMES[session.chosenCard]}
                     {:else if session.effectCard === ActionCard.Assemble}
-                        Choose where the <Shields
+                        Choose where the <Followers
                             factions={session.arrivalsLeft.slice(0, 1)}
                             size={22}
                         /> goes
