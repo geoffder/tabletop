@@ -1,0 +1,156 @@
+{
+    "game": {
+        "id": "scenario-invasion-looms",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "king-is-dead",
+        "deleted": false,
+        "name": "Invasion looms",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "userId": "owner",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bartholomew",
+                "userId": "other-1",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-3",
+                "name": "Chen",
+                "userId": "other-2",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {},
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 3758006212,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2027-01-01T00:00:00.000Z",
+        "protectedInformation": true,
+        "progress": {
+            "fraction": 0,
+            "label": "0 of 8 regions decided"
+        }
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "DMYo6W2cTuDCMXTXJ345d",
+        "gameId": "scenario-invasion-looms",
+        "seed": 3758006212,
+        "prng": {
+            "seed": 3758006212,
+            "invocations": 56
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "cf17c8e67e84c50e2c8b94e2c4a8f79e8287f32f4afb8767af180b666499b0a1",
+            "invocations": 0
+        },
+        "masterSeed": "00000000000000000000000000000001",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "purple",
+                "court": [5, 22, 40],
+                "hand": [
+                    "welshSupport",
+                    "englishSupport",
+                    "assemble",
+                    "negotiate",
+                    "manoeuvre",
+                    "outmanoeuvre"
+                ],
+                "cunning": [],
+                "played": ["assemble", "scottishSupport"],
+                "latestPlay": 2
+            },
+            {
+                "playerId": "player-2",
+                "color": "green",
+                "court": [6, 7, 23, 24],
+                "hand": [
+                    "scottishSupport",
+                    "englishSupport",
+                    "assemble",
+                    "negotiate",
+                    "manoeuvre",
+                    "outmanoeuvre"
+                ],
+                "cunning": [],
+                "played": ["welshSupport", "assemble"],
+                "latestPlay": 4
+            },
+            {
+                "playerId": "player-3",
+                "color": "orange",
+                "court": [41, 42, 43, 8],
+                "hand": ["scottishSupport", "welshSupport", "assemble", "assemble", "negotiate"],
+                "cunning": [],
+                "played": ["englishSupport", "outmanoeuvre", "manoeuvre"],
+                "latestPlay": 7
+            }
+        ],
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-1",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2", "player-3"],
+            "turnCounts": {
+                "player-1": 0,
+                "player-2": 0,
+                "player-3": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "TakingTurn",
+        "followers": {
+            "moray": [],
+            "strathclyde": [0, 36],
+            "lancaster": [18, 19, 1],
+            "northumbria": [37, 38, 2],
+            "gwynedd": [],
+            "warwick": [3, 20],
+            "essex": [],
+            "devon": [4, 39, 21]
+        },
+        "undecided": ["warwick", "devon", "lancaster", "northumbria", "strathclyde"],
+        "negotiated": [],
+        "struggles": [
+            {
+                "region": "essex",
+                "outcome": "unstable"
+            },
+            {
+                "region": "moray",
+                "outcome": "scottish"
+            },
+            {
+                "region": "gwynedd",
+                "outcome": "unstable"
+            }
+        ],
+        "passedPlayerIds": ["player-2", "player-3"]
+    },
+    "actions": []
+}

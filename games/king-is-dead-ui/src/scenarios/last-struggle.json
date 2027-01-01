@@ -1,0 +1,165 @@
+{
+    "game": {
+        "id": "scenario-last-struggle",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "king-is-dead",
+        "deleted": false,
+        "name": "Last struggle",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "userId": "owner",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bartholomew",
+                "userId": "other-1",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-3",
+                "name": "Chen",
+                "userId": "other-2",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {},
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 3758006212,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2027-01-01T00:00:00.000Z",
+        "protectedInformation": true,
+        "progress": {
+            "fraction": 0,
+            "label": "0 of 8 regions decided"
+        }
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "wSfHAEbThjMIMRCyMqBWe",
+        "gameId": "scenario-last-struggle",
+        "seed": 3758006212,
+        "prng": {
+            "seed": 3758006212,
+            "invocations": 56
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "cf17c8e67e84c50e2c8b94e2c4a8f79e8287f32f4afb8767af180b666499b0a1",
+            "invocations": 0
+        },
+        "masterSeed": "00000000000000000000000000000001",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "purple",
+                "court": [2, 3, 19, 36],
+                "hand": ["welshSupport", "englishSupport", "assemble", "negotiate", "outmanoeuvre"],
+                "cunning": [],
+                "played": ["assemble", "scottishSupport", "manoeuvre"],
+                "latestPlay": 3
+            },
+            {
+                "playerId": "player-2",
+                "color": "green",
+                "court": [20, 21, 4, 5],
+                "hand": ["scottishSupport", "englishSupport", "manoeuvre", "outmanoeuvre"],
+                "cunning": [],
+                "played": ["welshSupport", "assemble", "assemble", "negotiate"],
+                "latestPlay": 7
+            },
+            {
+                "playerId": "player-3",
+                "color": "orange",
+                "court": [37, 38, 6, 22],
+                "hand": [
+                    "scottishSupport",
+                    "welshSupport",
+                    "assemble",
+                    "assemble",
+                    "negotiate",
+                    "manoeuvre"
+                ],
+                "cunning": [],
+                "played": ["englishSupport", "outmanoeuvre"],
+                "latestPlay": 9
+            }
+        ],
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-1",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2", "player-3"],
+            "turnCounts": {
+                "player-1": 0,
+                "player-2": 0,
+                "player-3": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "TakingTurn",
+        "followers": {
+            "moray": [],
+            "strathclyde": [],
+            "lancaster": [],
+            "northumbria": [],
+            "gwynedd": [],
+            "warwick": [],
+            "essex": [],
+            "devon": [0, 1, 18]
+        },
+        "undecided": ["devon"],
+        "negotiated": [],
+        "struggles": [
+            {
+                "region": "essex",
+                "outcome": "english"
+            },
+            {
+                "region": "gwynedd",
+                "outcome": "welsh"
+            },
+            {
+                "region": "warwick",
+                "outcome": "scottish"
+            },
+            {
+                "region": "lancaster",
+                "outcome": "welsh"
+            },
+            {
+                "region": "northumbria",
+                "outcome": "english"
+            },
+            {
+                "region": "moray",
+                "outcome": "scottish"
+            },
+            {
+                "region": "strathclyde",
+                "outcome": "unstable"
+            }
+        ],
+        "passedPlayerIds": []
+    },
+    "actions": []
+}

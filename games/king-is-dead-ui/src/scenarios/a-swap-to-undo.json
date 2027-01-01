@@ -1,0 +1,178 @@
+{
+    "game": {
+        "id": "scenario-a-swap-to-undo",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "king-is-dead",
+        "deleted": false,
+        "name": "A swap to undo",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "userId": "owner",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bartholomew",
+                "userId": "other-1",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-3",
+                "name": "Chen",
+                "userId": "other-2",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {},
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 3758006212,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2027-01-01T00:00:00.000Z",
+        "protectedInformation": true,
+        "progress": {
+            "fraction": 0,
+            "label": "0 of 8 regions decided"
+        }
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "d8bdq7Z_RC77mQDXQLBLh",
+        "gameId": "scenario-a-swap-to-undo",
+        "seed": 3758006212,
+        "prng": {
+            "seed": 3758006212,
+            "invocations": 56
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "cf17c8e67e84c50e2c8b94e2c4a8f79e8287f32f4afb8767af180b666499b0a1",
+            "invocations": 0
+        },
+        "masterSeed": "00000000000000000000000000000001",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "purple",
+                "court": [7, 44],
+                "hand": [
+                    "scottishSupport",
+                    "welshSupport",
+                    "englishSupport",
+                    "assemble",
+                    "assemble",
+                    "negotiate",
+                    "manoeuvre",
+                    "outmanoeuvre"
+                ],
+                "cunning": [],
+                "played": []
+            },
+            {
+                "playerId": "player-2",
+                "color": "green",
+                "court": [26, 27, 8],
+                "hand": [
+                    "scottishSupport",
+                    "welshSupport",
+                    "englishSupport",
+                    "assemble",
+                    "assemble",
+                    "negotiate",
+                    "outmanoeuvre"
+                ],
+                "cunning": [],
+                "played": ["manoeuvre"],
+                "latestPlay": 1
+            },
+            {
+                "playerId": "player-3",
+                "color": "orange",
+                "court": [45, 28],
+                "hand": [
+                    "scottishSupport",
+                    "welshSupport",
+                    "englishSupport",
+                    "assemble",
+                    "assemble",
+                    "negotiate",
+                    "manoeuvre",
+                    "outmanoeuvre"
+                ],
+                "cunning": [],
+                "played": []
+            }
+        ],
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-1",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2", "player-3"],
+            "turnCounts": {
+                "player-1": 0,
+                "player-2": 0,
+                "player-3": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "TakingTurn",
+        "followers": {
+            "moray": [0, 18, 19],
+            "strathclyde": [1, 36],
+            "lancaster": [20, 21, 2],
+            "northumbria": [37, 38, 3],
+            "gwynedd": [22, 4, 39],
+            "warwick": [5, 23, 40],
+            "essex": [41, 42, 24],
+            "devon": [6, 43, 25]
+        },
+        "undecided": [
+            "moray",
+            "devon",
+            "essex",
+            "warwick",
+            "gwynedd",
+            "lancaster",
+            "northumbria",
+            "strathclyde"
+        ],
+        "negotiated": ["essex"],
+        "struggles": [],
+        "passedPlayerIds": [],
+        "latestSwap": {
+            "card": "manoeuvre",
+            "playerId": "player-2",
+            "transfers": [
+                {
+                    "followerId": 18,
+                    "from": "gwynedd",
+                    "to": "moray"
+                },
+                {
+                    "followerId": 4,
+                    "from": "moray",
+                    "to": "gwynedd"
+                }
+            ]
+        }
+    },
+    "actions": []
+}

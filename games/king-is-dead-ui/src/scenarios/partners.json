@@ -1,0 +1,2198 @@
+{
+    "game": {
+        "id": "scenario-partners",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "king-is-dead",
+        "deleted": false,
+        "name": "Partners",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "userId": "owner",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bartholomew",
+                "userId": "other-1",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-3",
+                "name": "Chen",
+                "userId": "other-2",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-4",
+                "name": "Dimitra",
+                "userId": "other-3",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {},
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 3758006212,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2027-01-01T00:00:00.000Z",
+        "protectedInformation": true,
+        "progress": { "fraction": 0, "label": "0 of 8 regions decided" }
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "2hq-dsYQ5fz_nM8g3wL_o",
+        "gameId": "scenario-partners",
+        "seed": 3758006212,
+        "prng": { "seed": 3758006212, "invocations": 197 },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "cf17c8e67e84c50e2c8b94e2c4a8f79e8287f32f4afb8767af180b666499b0a1",
+            "invocations": 0
+        },
+        "masterSeed": "00000000000000000000000000000001",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 71,
+        "actionChecksum": 1041471483,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "purple",
+                "court": [43, 21, 53, 44, 34, 20],
+                "hand": ["welshSupport", "englishSupport", "assemble", "negotiate"],
+                "cunning": [],
+                "played": ["manoeuvre", "outmanoeuvre", "scottishSupport", "assemble"],
+                "latestPlay": 21
+            },
+            {
+                "playerId": "player-2",
+                "color": "green",
+                "court": [24, 30, 31, 7, 9, 27, 33, 3, 8],
+                "hand": ["negotiate"],
+                "cunning": [],
+                "played": [
+                    "welshSupport",
+                    "assemble",
+                    "englishSupport",
+                    "manoeuvre",
+                    "outmanoeuvre",
+                    "assemble",
+                    "scottishSupport"
+                ],
+                "latestPlay": 22
+            },
+            {
+                "playerId": "player-3",
+                "color": "orange",
+                "court": [50, 5, 0, 17, 4, 23, 16, 10],
+                "hand": ["englishSupport", "negotiate"],
+                "cunning": [],
+                "played": [
+                    "assemble",
+                    "manoeuvre",
+                    "welshSupport",
+                    "outmanoeuvre",
+                    "scottishSupport",
+                    "assemble"
+                ],
+                "latestPlay": 19
+            },
+            {
+                "playerId": "player-4",
+                "color": "black",
+                "court": [49, 45, 12, 52, 47, 1, 13, 48],
+                "hand": ["scottishSupport", "negotiate"],
+                "cunning": [],
+                "played": [
+                    "assemble",
+                    "outmanoeuvre",
+                    "manoeuvre",
+                    "assemble",
+                    "welshSupport",
+                    "englishSupport"
+                ],
+                "latestPlay": 23
+            }
+        ],
+        "turnManager": {
+            "series": [
+                { "type": "turn", "playerId": "player-1", "start": 64, "end": 66 },
+                { "type": "turn", "playerId": "player-2", "start": 65, "end": 67 },
+                { "type": "turn", "playerId": "player-3", "start": 67, "end": 69 },
+                { "type": "turn", "playerId": "player-4", "start": 68, "end": 71 },
+                { "type": "turn", "playerId": "player-1", "start": 70 }
+            ],
+            "turnOrder": ["player-1", "player-2", "player-3", "player-4"],
+            "turnCounts": { "player-1": 11, "player-2": 11, "player-3": 11, "player-4": 11 },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "TakingTurn",
+        "followers": {
+            "moray": [],
+            "strathclyde": [],
+            "lancaster": [25, 28],
+            "northumbria": [19, 15, 38, 51],
+            "gwynedd": [40, 29, 26, 46, 39, 41, 42, 32, 18],
+            "warwick": [],
+            "essex": [36, 37, 11],
+            "devon": []
+        },
+        "undecided": ["northumbria", "lancaster", "essex", "gwynedd"],
+        "negotiated": [],
+        "struggles": [
+            { "region": "strathclyde", "outcome": "scottish" },
+            { "region": "moray", "outcome": "scottish" },
+            { "region": "devon", "outcome": "welsh" },
+            { "region": "warwick", "outcome": "scottish" }
+        ],
+        "passedPlayerIds": []
+    },
+    "actions": [
+        {
+            "id": "s0",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 0,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-1" },
+                { "op": "replace", "path": "/actionCount", "value": 0 },
+                { "op": "replace", "path": "/actionChecksum", "value": 0 },
+                { "op": "remove", "path": "/turnManager/series/0/end" },
+                { "op": "remove", "path": "/turnManager/series/1" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-1", "value": 0 },
+                { "op": "remove", "path": "/passedPlayerIds/0" }
+            ]
+        },
+        {
+            "id": "s1",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "welshSupport",
+            "moves": [
+                { "followerId": 22, "to": "devon" },
+                { "followerId": 25, "to": "devon" }
+            ],
+            "metadata": {
+                "effect": "welshSupport",
+                "transfers": [
+                    { "followerId": 22, "from": "supply", "to": "devon" },
+                    { "followerId": 25, "from": "supply", "to": "devon" }
+                ]
+            },
+            "index": 1,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 1 },
+                { "op": "replace", "path": "/actionChecksum", "value": -807985663 },
+                { "op": "add", "path": "/players/1/hand/1", "value": "welshSupport" },
+                { "op": "remove", "path": "/players/1/played/0" },
+                { "op": "remove", "path": "/players/1/latestPlay" },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/devon", "value": [6, 46, 26, 15] },
+                { "op": "add", "path": "/passedPlayerIds/0", "value": "player-1" }
+            ]
+        },
+        {
+            "id": "s2",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 31,
+            "metadata": { "region": "lancaster" },
+            "index": 2,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-2" },
+                { "op": "replace", "path": "/actionCount", "value": 2 },
+                { "op": "replace", "path": "/actionChecksum", "value": 456097573 },
+                { "op": "remove", "path": "/players/1/court/2" },
+                { "op": "remove", "path": "/turnManager/series/1/end" },
+                { "op": "remove", "path": "/turnManager/series/2" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-2", "value": 0 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/lancaster/0", "value": 31 }
+            ]
+        },
+        {
+            "id": "s3",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "assemble",
+            "moves": [
+                { "followerId": 2, "to": "gwynedd" },
+                { "followerId": 27, "to": "strathclyde" },
+                { "followerId": 38, "to": "warwick" }
+            ],
+            "metadata": {
+                "effect": "assemble",
+                "transfers": [
+                    { "followerId": 2, "from": "supply", "to": "gwynedd" },
+                    { "followerId": 27, "from": "supply", "to": "strathclyde" },
+                    { "followerId": 38, "from": "supply", "to": "warwick" }
+                ]
+            },
+            "index": 3,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 3 },
+                { "op": "replace", "path": "/actionChecksum", "value": -562672262 },
+                { "op": "add", "path": "/players/2/hand/4", "value": "assemble" },
+                { "op": "remove", "path": "/players/2/played/0" },
+                { "op": "remove", "path": "/players/2/latestPlay" },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "remove", "path": "/followers/strathclyde/4" },
+                { "op": "remove", "path": "/followers/gwynedd/4" },
+                { "op": "remove", "path": "/followers/warwick/4" }
+            ]
+        },
+        {
+            "id": "s4",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 0,
+            "metadata": { "region": "moray" },
+            "index": 4,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-3" },
+                { "op": "replace", "path": "/actionCount", "value": 4 },
+                { "op": "replace", "path": "/actionChecksum", "value": 350504169 },
+                { "op": "remove", "path": "/players/2/court/2" },
+                { "op": "remove", "path": "/turnManager/series/2/end" },
+                { "op": "remove", "path": "/turnManager/series/3" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-3", "value": 0 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/moray/0", "value": 0 }
+            ]
+        },
+        {
+            "id": "s5",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "assemble",
+            "moves": [
+                { "followerId": 14, "to": "devon" },
+                { "followerId": 28, "to": "gwynedd" },
+                { "followerId": 40, "to": "gwynedd" }
+            ],
+            "metadata": {
+                "effect": "assemble",
+                "transfers": [
+                    { "followerId": 14, "from": "supply", "to": "devon" },
+                    { "followerId": 28, "from": "supply", "to": "gwynedd" },
+                    { "followerId": 40, "from": "supply", "to": "gwynedd" }
+                ]
+            },
+            "index": 5,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 5 },
+                { "op": "replace", "path": "/actionChecksum", "value": -134285091 },
+                { "op": "add", "path": "/players/3/hand/4", "value": "assemble" },
+                { "op": "remove", "path": "/players/3/played/0" },
+                { "op": "remove", "path": "/players/3/latestPlay" },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/gwynedd", "value": [18, 19, 12, 7, 2] },
+                { "op": "remove", "path": "/followers/devon/6" }
+            ]
+        },
+        {
+            "id": "s6",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 12,
+            "metadata": { "region": "gwynedd" },
+            "index": 6,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-4" },
+                { "op": "replace", "path": "/actionCount", "value": 6 },
+                { "op": "replace", "path": "/actionChecksum", "value": 529837878 },
+                { "op": "remove", "path": "/players/3/court/2" },
+                { "op": "remove", "path": "/turnManager/series/3/end" },
+                { "op": "remove", "path": "/turnManager/series/4" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-4", "value": 0 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/gwynedd/2", "value": 12 }
+            ]
+        },
+        {
+            "id": "s7",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "manoeuvre",
+            "moves": [
+                { "followerId": 18, "to": "moray" },
+                { "followerId": 1, "to": "gwynedd" }
+            ],
+            "metadata": {
+                "effect": "manoeuvre",
+                "transfers": [
+                    { "followerId": 18, "from": "gwynedd", "to": "moray" },
+                    { "followerId": 1, "from": "moray", "to": "gwynedd" }
+                ]
+            },
+            "index": 7,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 7 },
+                { "op": "replace", "path": "/actionChecksum", "value": -950030952 },
+                { "op": "add", "path": "/players/0/hand/6", "value": "manoeuvre" },
+                { "op": "remove", "path": "/players/0/played/0" },
+                { "op": "remove", "path": "/players/0/latestPlay" },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/moray", "value": [1, 17, 4] },
+                { "op": "replace", "path": "/followers/gwynedd", "value": [18, 19, 7, 2, 28, 40] },
+                { "op": "remove", "path": "/latestSwap" }
+            ]
+        },
+        {
+            "id": "s8",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 53,
+            "metadata": { "region": "strathclyde" },
+            "index": 8,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-1" },
+                { "op": "replace", "path": "/actionCount", "value": 8 },
+                { "op": "replace", "path": "/actionChecksum", "value": 425437666 },
+                { "op": "remove", "path": "/players/0/court/2" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-1", "start": 0, "end": 1 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-1", "value": 1 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/strathclyde/2", "value": 53 }
+            ]
+        },
+        {
+            "id": "s9",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "assemble",
+            "moves": [
+                { "followerId": 29, "to": "gwynedd" },
+                { "followerId": 41, "to": "lancaster" }
+            ],
+            "metadata": {
+                "effect": "assemble",
+                "transfers": [
+                    { "followerId": 29, "from": "supply", "to": "gwynedd" },
+                    { "followerId": 41, "from": "supply", "to": "lancaster" }
+                ]
+            },
+            "index": 9,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 9 },
+                { "op": "replace", "path": "/actionChecksum", "value": -271554935 },
+                { "op": "add", "path": "/players/1/hand/3", "value": "assemble" },
+                { "op": "remove", "path": "/players/1/played/1" },
+                { "op": "replace", "path": "/players/1/latestPlay", "value": 1 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "remove", "path": "/followers/lancaster/3" },
+                { "op": "remove", "path": "/followers/gwynedd/6" },
+                {
+                    "op": "add",
+                    "path": "/latestSwap",
+                    "value": {
+                        "card": "manoeuvre",
+                        "playerId": "player-1",
+                        "transfers": [
+                            { "followerId": 18, "from": "gwynedd", "to": "moray" },
+                            { "followerId": 1, "from": "moray", "to": "gwynedd" }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "s10",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 7,
+            "metadata": { "region": "gwynedd" },
+            "index": 10,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-2" },
+                { "op": "replace", "path": "/actionCount", "value": 10 },
+                { "op": "replace", "path": "/actionChecksum", "value": 343785143 },
+                { "op": "remove", "path": "/players/1/court/3" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-2", "start": 0, "end": 3 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-2", "value": 1 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/gwynedd/1", "value": 7 }
+            ]
+        },
+        {
+            "id": "s11",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "manoeuvre",
+            "moves": [
+                { "followerId": 19, "to": "northumbria" },
+                { "followerId": 16, "to": "gwynedd" }
+            ],
+            "metadata": {
+                "effect": "manoeuvre",
+                "transfers": [
+                    { "followerId": 19, "from": "gwynedd", "to": "northumbria" },
+                    { "followerId": 16, "from": "northumbria", "to": "gwynedd" }
+                ]
+            },
+            "index": 11,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 11 },
+                { "op": "replace", "path": "/actionChecksum", "value": -1332630420 },
+                { "op": "add", "path": "/players/2/hand/5", "value": "manoeuvre" },
+                { "op": "remove", "path": "/players/2/played/1" },
+                { "op": "replace", "path": "/players/2/latestPlay", "value": 2 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/northumbria/3", "value": 16 },
+                { "op": "replace", "path": "/followers/gwynedd", "value": [19, 2, 28, 40, 1, 29] },
+                { "op": "remove", "path": "/latestSwap" }
+            ]
+        },
+        {
+            "id": "s12",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 17,
+            "metadata": { "region": "moray" },
+            "index": 12,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-3" },
+                { "op": "replace", "path": "/actionCount", "value": 12 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1976427649 },
+                { "op": "remove", "path": "/players/2/court/3" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-3", "start": 2, "end": 5 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-3", "value": 1 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/moray/0", "value": 17 }
+            ]
+        },
+        {
+            "id": "s13",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "outmanoeuvre",
+            "moves": [
+                { "followerId": 2, "to": "devon" },
+                { "followerId": 26, "to": "gwynedd" },
+                { "followerId": 46, "to": "gwynedd" }
+            ],
+            "metadata": {
+                "effect": "outmanoeuvre",
+                "transfers": [
+                    { "followerId": 2, "from": "gwynedd", "to": "devon" },
+                    { "followerId": 26, "from": "devon", "to": "gwynedd" },
+                    { "followerId": 46, "from": "devon", "to": "gwynedd" }
+                ]
+            },
+            "index": 13,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 13 },
+                { "op": "replace", "path": "/actionChecksum", "value": 622750849 },
+                { "op": "add", "path": "/players/3/hand/6", "value": "outmanoeuvre" },
+                { "op": "remove", "path": "/players/3/played/1" },
+                { "op": "replace", "path": "/players/3/latestPlay", "value": 3 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/gwynedd", "value": [2, 28, 40, 1, 29, 16] },
+                {
+                    "op": "replace",
+                    "path": "/followers/devon",
+                    "value": [6, 46, 26, 15, 22, 25, 14]
+                },
+                {
+                    "op": "replace",
+                    "path": "/latestSwap",
+                    "value": {
+                        "card": "manoeuvre",
+                        "playerId": "player-3",
+                        "transfers": [
+                            { "followerId": 19, "from": "gwynedd", "to": "northumbria" },
+                            { "followerId": 16, "from": "northumbria", "to": "gwynedd" }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "s14",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 52,
+            "metadata": { "region": "lancaster" },
+            "index": 14,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-4" },
+                { "op": "replace", "path": "/actionCount", "value": 14 },
+                { "op": "replace", "path": "/actionChecksum", "value": -1120361055 },
+                { "op": "remove", "path": "/players/3/court/3" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-4", "start": 4, "end": 7 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-4", "value": 1 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/lancaster/0", "value": 52 }
+            ]
+        },
+        {
+            "id": "s15",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "outmanoeuvre",
+            "moves": [
+                { "followerId": 1, "to": "lancaster" },
+                { "followerId": 39, "to": "gwynedd" },
+                { "followerId": 41, "to": "gwynedd" }
+            ],
+            "metadata": {
+                "effect": "outmanoeuvre",
+                "transfers": [
+                    { "followerId": 1, "from": "gwynedd", "to": "lancaster" },
+                    { "followerId": 39, "from": "lancaster", "to": "gwynedd" },
+                    { "followerId": 41, "from": "lancaster", "to": "gwynedd" }
+                ]
+            },
+            "index": 15,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 15 },
+                { "op": "replace", "path": "/actionChecksum", "value": 312945686 },
+                { "op": "add", "path": "/players/0/hand/6", "value": "outmanoeuvre" },
+                { "op": "remove", "path": "/players/0/played/1" },
+                { "op": "replace", "path": "/players/0/latestPlay", "value": 4 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/lancaster", "value": [39, 13, 41] },
+                {
+                    "op": "replace",
+                    "path": "/followers/gwynedd",
+                    "value": [28, 40, 1, 29, 16, 26, 46]
+                },
+                {
+                    "op": "replace",
+                    "path": "/latestSwap",
+                    "value": {
+                        "card": "outmanoeuvre",
+                        "playerId": "player-4",
+                        "transfers": [
+                            { "followerId": 2, "from": "gwynedd", "to": "devon" },
+                            { "followerId": 26, "from": "devon", "to": "gwynedd" },
+                            { "followerId": 46, "from": "devon", "to": "gwynedd" }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "s16",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 44,
+            "metadata": { "region": "warwick" },
+            "index": 16,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-1" },
+                { "op": "replace", "path": "/actionCount", "value": 16 },
+                { "op": "replace", "path": "/actionChecksum", "value": -1029137977 },
+                { "op": "remove", "path": "/players/0/court/3" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-1", "start": 6, "end": 9 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-1", "value": 2 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/warwick/0", "value": 44 }
+            ]
+        },
+        {
+            "id": "s17",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "englishSupport",
+            "moves": [
+                { "followerId": 47, "to": "northumbria" },
+                { "followerId": 48, "to": "northumbria" }
+            ],
+            "metadata": {
+                "effect": "englishSupport",
+                "transfers": [
+                    { "followerId": 47, "from": "supply", "to": "northumbria" },
+                    { "followerId": 48, "from": "supply", "to": "northumbria" }
+                ]
+            },
+            "index": 17,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 17 },
+                { "op": "replace", "path": "/actionChecksum", "value": -1732438450 },
+                { "op": "add", "path": "/players/1/hand/1", "value": "englishSupport" },
+                { "op": "remove", "path": "/players/1/played/2" },
+                { "op": "replace", "path": "/players/1/latestPlay", "value": 5 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/northumbria", "value": [33, 34, 20, 19] },
+                {
+                    "op": "add",
+                    "path": "/latestSwap",
+                    "value": {
+                        "card": "outmanoeuvre",
+                        "playerId": "player-1",
+                        "transfers": [
+                            { "followerId": 1, "from": "gwynedd", "to": "lancaster" },
+                            { "followerId": 39, "from": "lancaster", "to": "gwynedd" },
+                            { "followerId": 41, "from": "lancaster", "to": "gwynedd" }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "s18",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 9,
+            "metadata": { "region": "essex" },
+            "index": 18,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-2" },
+                { "op": "replace", "path": "/actionCount", "value": 18 },
+                { "op": "replace", "path": "/actionChecksum", "value": -887315613 },
+                { "op": "remove", "path": "/players/1/court/4" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-2", "start": 8, "end": 11 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-2", "value": 2 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/essex/2", "value": 9 }
+            ]
+        },
+        {
+            "id": "s19",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "welshSupport",
+            "moves": [
+                { "followerId": 32, "to": "warwick" },
+                { "followerId": 35, "to": "warwick" }
+            ],
+            "metadata": {
+                "effect": "welshSupport",
+                "transfers": [
+                    { "followerId": 32, "from": "supply", "to": "warwick" },
+                    { "followerId": 35, "from": "supply", "to": "warwick" }
+                ]
+            },
+            "index": 19,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 19 },
+                { "op": "replace", "path": "/actionChecksum", "value": 362877737 },
+                { "op": "add", "path": "/players/2/hand/1", "value": "welshSupport" },
+                { "op": "remove", "path": "/players/2/played/2" },
+                { "op": "replace", "path": "/players/2/latestPlay", "value": 6 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/warwick", "value": [23, 42, 51, 38] }
+            ]
+        },
+        {
+            "id": "s20",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 4,
+            "metadata": { "region": "moray" },
+            "index": 20,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-3" },
+                { "op": "replace", "path": "/actionCount", "value": 20 },
+                { "op": "replace", "path": "/actionChecksum", "value": -359873163 },
+                { "op": "remove", "path": "/players/2/court/4" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-3", "start": 10, "end": 13 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-3", "value": 2 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/moray/0", "value": 4 }
+            ]
+        },
+        {
+            "id": "s21",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "manoeuvre",
+            "moves": [
+                { "followerId": 13, "to": "warwick" },
+                { "followerId": 23, "to": "lancaster" }
+            ],
+            "metadata": {
+                "effect": "manoeuvre",
+                "transfers": [
+                    { "followerId": 13, "from": "lancaster", "to": "warwick" },
+                    { "followerId": 23, "from": "warwick", "to": "lancaster" }
+                ]
+            },
+            "index": 21,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 21 },
+                { "op": "replace", "path": "/actionChecksum", "value": 851671487 },
+                { "op": "add", "path": "/players/3/hand/5", "value": "manoeuvre" },
+                { "op": "remove", "path": "/players/3/played/2" },
+                { "op": "replace", "path": "/players/3/latestPlay", "value": 7 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/lancaster", "value": [13, 1] },
+                {
+                    "op": "replace",
+                    "path": "/followers/warwick",
+                    "value": [23, 42, 51, 38, 32, 35]
+                },
+                { "op": "remove", "path": "/latestSwap" }
+            ]
+        },
+        {
+            "id": "s22",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 47,
+            "metadata": { "region": "northumbria" },
+            "index": 22,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-4" },
+                { "op": "replace", "path": "/actionCount", "value": 22 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1898255555 },
+                { "op": "remove", "path": "/players/3/court/4" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-4", "start": 12, "end": 15 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-4", "value": 2 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/northumbria/4", "value": 47 }
+            ]
+        },
+        {
+            "id": "s23",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 23,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-1" },
+                { "op": "replace", "path": "/actionCount", "value": 23 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1206793868 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-1", "start": 14, "end": 17 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-1", "value": 3 },
+                { "op": "remove", "path": "/passedPlayerIds/0" }
+            ]
+        },
+        {
+            "id": "s24",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "manoeuvre",
+            "moves": [
+                { "followerId": 28, "to": "warwick" },
+                { "followerId": 42, "to": "gwynedd" }
+            ],
+            "metadata": {
+                "effect": "manoeuvre",
+                "transfers": [
+                    { "followerId": 28, "from": "gwynedd", "to": "warwick" },
+                    { "followerId": 42, "from": "warwick", "to": "gwynedd" }
+                ]
+            },
+            "index": 24,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 24 },
+                { "op": "replace", "path": "/actionChecksum", "value": -1450597473 },
+                { "op": "add", "path": "/players/1/hand/3", "value": "manoeuvre" },
+                { "op": "remove", "path": "/players/1/played/3" },
+                { "op": "replace", "path": "/players/1/latestPlay", "value": 9 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                {
+                    "op": "replace",
+                    "path": "/followers/gwynedd",
+                    "value": [28, 40, 29, 16, 26, 46, 39, 41]
+                },
+                {
+                    "op": "replace",
+                    "path": "/followers/warwick",
+                    "value": [42, 51, 38, 32, 35, 13]
+                },
+                { "op": "add", "path": "/passedPlayerIds/0", "value": "player-1" },
+                {
+                    "op": "replace",
+                    "path": "/latestSwap",
+                    "value": {
+                        "card": "manoeuvre",
+                        "playerId": "player-4",
+                        "transfers": [
+                            { "followerId": 13, "from": "lancaster", "to": "warwick" },
+                            { "followerId": 23, "from": "warwick", "to": "lancaster" }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "s25",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 27,
+            "metadata": { "region": "strathclyde" },
+            "index": 25,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-2" },
+                { "op": "replace", "path": "/actionCount", "value": 25 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1261345704 },
+                { "op": "remove", "path": "/players/1/court/5" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-2", "start": 16, "end": 19 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-2", "value": 3 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/strathclyde/3", "value": 27 }
+            ]
+        },
+        {
+            "id": "s26",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "outmanoeuvre",
+            "moves": [
+                { "followerId": 16, "to": "warwick" },
+                { "followerId": 16, "to": "gwynedd" },
+                { "followerId": 32, "to": "gwynedd" }
+            ],
+            "metadata": {
+                "effect": "outmanoeuvre",
+                "transfers": [
+                    { "followerId": 16, "from": "gwynedd", "to": "warwick" },
+                    { "followerId": 16, "from": "warwick", "to": "gwynedd" },
+                    { "followerId": 32, "from": "warwick", "to": "gwynedd" }
+                ]
+            },
+            "index": 26,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 26 },
+                { "op": "replace", "path": "/actionChecksum", "value": 101097997 },
+                { "op": "add", "path": "/players/2/hand/4", "value": "outmanoeuvre" },
+                { "op": "remove", "path": "/players/2/played/3" },
+                { "op": "replace", "path": "/players/2/latestPlay", "value": 10 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                {
+                    "op": "replace",
+                    "path": "/followers/gwynedd",
+                    "value": [40, 29, 16, 26, 46, 39, 41, 42]
+                },
+                { "op": "add", "path": "/followers/warwick/2", "value": 32 },
+                {
+                    "op": "replace",
+                    "path": "/latestSwap",
+                    "value": {
+                        "card": "manoeuvre",
+                        "playerId": "player-2",
+                        "transfers": [
+                            { "followerId": 28, "from": "gwynedd", "to": "warwick" },
+                            { "followerId": 42, "from": "warwick", "to": "gwynedd" }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "s27",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 23,
+            "metadata": { "region": "lancaster" },
+            "index": 27,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-3" },
+                { "op": "replace", "path": "/actionCount", "value": 27 },
+                { "op": "replace", "path": "/actionChecksum", "value": -190541010 },
+                { "op": "remove", "path": "/players/2/court/5" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-3", "start": 18, "end": 21 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-3", "value": 3 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/lancaster/1", "value": 23 }
+            ]
+        },
+        {
+            "id": "s28",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 28,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-4" },
+                { "op": "replace", "path": "/actionCount", "value": 28 },
+                { "op": "replace", "path": "/actionChecksum", "value": 230668753 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-4", "start": 20, "end": 23 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-4", "value": 3 },
+                { "op": "remove", "path": "/passedPlayerIds/0" }
+            ]
+        },
+        {
+            "id": "s29",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 29,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-1" },
+                { "op": "replace", "path": "/actionCount", "value": 29 },
+                { "op": "replace", "path": "/actionChecksum", "value": -1816005702 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-1", "start": 22, "end": 24 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-1", "value": 4 },
+                { "op": "remove", "path": "/passedPlayerIds/1" }
+            ]
+        },
+        {
+            "id": "s30",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "outmanoeuvre",
+            "moves": [
+                { "followerId": 6, "to": "warwick" },
+                { "followerId": 35, "to": "devon" },
+                { "followerId": 28, "to": "devon" }
+            ],
+            "metadata": {
+                "effect": "outmanoeuvre",
+                "transfers": [
+                    { "followerId": 6, "from": "devon", "to": "warwick" },
+                    { "followerId": 35, "from": "warwick", "to": "devon" },
+                    { "followerId": 28, "from": "warwick", "to": "devon" }
+                ]
+            },
+            "index": 30,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 30 },
+                { "op": "replace", "path": "/actionChecksum", "value": -304751717 },
+                { "op": "add", "path": "/players/1/hand/3", "value": "outmanoeuvre" },
+                { "op": "remove", "path": "/players/1/played/4" },
+                { "op": "replace", "path": "/players/1/latestPlay", "value": 12 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/warwick", "value": [51, 38, 35, 13, 28] },
+                { "op": "replace", "path": "/followers/devon", "value": [6, 15, 22, 25, 14, 2] },
+                { "op": "replace", "path": "/passedPlayerIds", "value": ["player-4", "player-1"] },
+                {
+                    "op": "replace",
+                    "path": "/latestSwap",
+                    "value": {
+                        "card": "outmanoeuvre",
+                        "playerId": "player-3",
+                        "transfers": [
+                            { "followerId": 16, "from": "gwynedd", "to": "warwick" },
+                            { "followerId": 16, "from": "warwick", "to": "gwynedd" },
+                            { "followerId": 32, "from": "warwick", "to": "gwynedd" }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "s31",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 33,
+            "metadata": { "region": "northumbria" },
+            "index": 31,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-2" },
+                { "op": "replace", "path": "/actionCount", "value": 31 },
+                { "op": "replace", "path": "/actionChecksum", "value": 552809521 },
+                { "op": "remove", "path": "/players/1/court/6" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-2", "start": 23, "end": 26 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-2", "value": 4 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/northumbria/0", "value": 33 }
+            ]
+        },
+        {
+            "id": "s32",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 32,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-3" },
+                { "op": "replace", "path": "/actionCount", "value": 32 },
+                { "op": "replace", "path": "/actionChecksum", "value": 897363255 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-3", "start": 25, "end": 28 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-3", "value": 4 },
+                { "op": "remove", "path": "/passedPlayerIds/0" }
+            ]
+        },
+        {
+            "id": "s33",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 33,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-4" },
+                { "op": "replace", "path": "/actionCount", "value": 33 },
+                { "op": "replace", "path": "/actionChecksum", "value": 340745483 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-4", "start": 27, "end": 29 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-4", "value": 4 },
+                { "op": "remove", "path": "/passedPlayerIds/1" }
+            ]
+        },
+        {
+            "id": "s34",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 34,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-1" },
+                { "op": "replace", "path": "/actionCount", "value": 34 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1441496413 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-1", "start": 28, "end": 30 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-1", "value": 5 },
+                { "op": "remove", "path": "/passedPlayerIds/2" }
+            ]
+        },
+        {
+            "id": "s35",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 35,
+            "undoPatch": [
+                { "op": "replace", "path": "/prng/invocations", "value": 57 },
+                { "op": "add", "path": "/activePlayerIds/0", "value": "player-2" },
+                { "op": "replace", "path": "/actionCount", "value": 35 },
+                { "op": "replace", "path": "/actionChecksum", "value": -2110706293 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-2", "start": 29, "end": 32 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-2", "value": 5 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "remove", "path": "/passedPlayerIds/3" }
+            ]
+        },
+        {
+            "id": "GTKHcVtLBLQZ9fhvOc25T",
+            "gameId": "scenario-partners",
+            "source": "system",
+            "type": "resolveStruggle",
+            "createdAt": "2027-01-01T03:16:10.677Z",
+            "metadata": {
+                "region": "strathclyde",
+                "outcome": "scottish",
+                "counts": { "scottish": 3, "welsh": 0, "english": 0 }
+            },
+            "index": 36,
+            "undoPatch": [
+                { "op": "remove", "path": "/activePlayerIds/0" },
+                { "op": "replace", "path": "/actionCount", "value": 36 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1398162145 },
+                { "op": "remove", "path": "/turnManager/series/4" },
+                { "op": "replace", "path": "/machineState", "value": "PowerStruggle" },
+                { "op": "replace", "path": "/followers/strathclyde", "value": [11, 3, 8] },
+                { "op": "add", "path": "/undecided/0", "value": "strathclyde" },
+                { "op": "remove", "path": "/struggles/0" },
+                {
+                    "op": "replace",
+                    "path": "/passedPlayerIds",
+                    "value": ["player-3", "player-4", "player-1", "player-2"]
+                }
+            ]
+        },
+        {
+            "id": "s37",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "scottishSupport",
+            "moves": [
+                { "followerId": 3, "to": "moray" },
+                { "followerId": 8, "to": "moray" }
+            ],
+            "metadata": {
+                "effect": "scottishSupport",
+                "transfers": [
+                    { "followerId": 3, "from": "supply", "to": "moray" },
+                    { "followerId": 8, "from": "supply", "to": "moray" }
+                ]
+            },
+            "index": 37,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 37 },
+                { "op": "replace", "path": "/actionChecksum", "value": -899382642 },
+                { "op": "add", "path": "/players/2/hand/0", "value": "scottishSupport" },
+                { "op": "remove", "path": "/players/2/played/4" },
+                { "op": "replace", "path": "/players/2/latestPlay", "value": 13 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/moray", "value": [18] },
+                {
+                    "op": "add",
+                    "path": "/latestSwap",
+                    "value": {
+                        "card": "outmanoeuvre",
+                        "playerId": "player-2",
+                        "transfers": [
+                            { "followerId": 6, "from": "devon", "to": "warwick" },
+                            { "followerId": 35, "from": "warwick", "to": "devon" },
+                            { "followerId": 28, "from": "warwick", "to": "devon" }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "s38",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 16,
+            "metadata": { "region": "gwynedd" },
+            "index": 38,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-3" },
+                { "op": "replace", "path": "/actionCount", "value": 38 },
+                { "op": "replace", "path": "/actionChecksum", "value": -2120335219 },
+                { "op": "remove", "path": "/players/2/court/6" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-3", "start": 31, "end": 33 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-3", "value": 5 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/gwynedd/7", "value": 16 }
+            ]
+        },
+        {
+            "id": "s39",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "assemble",
+            "moves": [{ "followerId": 11, "to": "essex" }],
+            "metadata": {
+                "effect": "assemble",
+                "transfers": [{ "followerId": 11, "from": "supply", "to": "essex" }]
+            },
+            "index": 39,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 39 },
+                { "op": "replace", "path": "/actionChecksum", "value": 315297463 },
+                { "op": "add", "path": "/players/3/hand/3", "value": "assemble" },
+                { "op": "remove", "path": "/players/3/played/3" },
+                { "op": "replace", "path": "/players/3/latestPlay", "value": 11 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "remove", "path": "/followers/essex/3" }
+            ]
+        },
+        {
+            "id": "s40",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 1,
+            "metadata": { "region": "lancaster" },
+            "index": 40,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-4" },
+                { "op": "replace", "path": "/actionCount", "value": 40 },
+                { "op": "replace", "path": "/actionChecksum", "value": -933002804 },
+                { "op": "remove", "path": "/players/3/court/5" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-4", "start": 32, "end": 34 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-4", "value": 5 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/lancaster/0", "value": 1 }
+            ]
+        },
+        {
+            "id": "s41",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 41,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-1" },
+                { "op": "replace", "path": "/actionCount", "value": 41 },
+                { "op": "replace", "path": "/actionChecksum", "value": 375203795 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-1", "start": 33, "end": 35 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-1", "value": 6 },
+                { "op": "remove", "path": "/passedPlayerIds/0" }
+            ]
+        },
+        {
+            "id": "s42",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 42,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-2" },
+                { "op": "replace", "path": "/actionCount", "value": 42 },
+                { "op": "replace", "path": "/actionChecksum", "value": -2085624682 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-2", "start": 34, "end": 36 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-2", "value": 6 },
+                { "op": "remove", "path": "/passedPlayerIds/1" }
+            ]
+        },
+        {
+            "id": "s43",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 43,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-3" },
+                { "op": "replace", "path": "/actionCount", "value": 43 },
+                { "op": "replace", "path": "/actionChecksum", "value": -1980614974 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-3", "start": 36, "end": 39 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-3", "value": 6 },
+                { "op": "remove", "path": "/passedPlayerIds/2" }
+            ]
+        },
+        {
+            "id": "s44",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 44,
+            "undoPatch": [
+                { "op": "replace", "path": "/prng/invocations", "value": 92 },
+                { "op": "add", "path": "/activePlayerIds/0", "value": "player-4" },
+                { "op": "replace", "path": "/actionCount", "value": 44 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1677241490 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-4", "start": 38, "end": 41 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-4", "value": 6 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "remove", "path": "/passedPlayerIds/3" }
+            ]
+        },
+        {
+            "id": "3fW1gr6mIm7570o7qnTbC",
+            "gameId": "scenario-partners",
+            "source": "system",
+            "type": "resolveStruggle",
+            "createdAt": "2027-01-01T03:16:10.715Z",
+            "metadata": {
+                "region": "moray",
+                "outcome": "scottish",
+                "counts": { "scottish": 2, "welsh": 1, "english": 0 }
+            },
+            "index": 45,
+            "undoPatch": [
+                { "op": "remove", "path": "/activePlayerIds/0" },
+                { "op": "replace", "path": "/actionCount", "value": 45 },
+                { "op": "replace", "path": "/actionChecksum", "value": -103493954 },
+                { "op": "remove", "path": "/turnManager/series/4" },
+                { "op": "replace", "path": "/machineState", "value": "PowerStruggle" },
+                { "op": "replace", "path": "/followers/moray", "value": [18, 3, 8] },
+                { "op": "add", "path": "/undecided/0", "value": "moray" },
+                { "op": "remove", "path": "/struggles/1" },
+                {
+                    "op": "replace",
+                    "path": "/passedPlayerIds",
+                    "value": ["player-1", "player-2", "player-3", "player-4"]
+                }
+            ]
+        },
+        {
+            "id": "s46",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "scottishSupport",
+            "moves": [
+                { "followerId": 3, "to": "northumbria" },
+                { "followerId": 8, "to": "northumbria" }
+            ],
+            "metadata": {
+                "effect": "scottishSupport",
+                "transfers": [
+                    { "followerId": 3, "from": "supply", "to": "northumbria" },
+                    { "followerId": 8, "from": "supply", "to": "northumbria" }
+                ]
+            },
+            "index": 46,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 46 },
+                { "op": "replace", "path": "/actionChecksum", "value": -953420786 },
+                { "op": "add", "path": "/players/0/hand/0", "value": "scottishSupport" },
+                { "op": "remove", "path": "/players/0/played/2" },
+                { "op": "replace", "path": "/players/0/latestPlay", "value": 8 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/northumbria", "value": [34, 20, 19, 48] }
+            ]
+        },
+        {
+            "id": "s47",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 34,
+            "metadata": { "region": "northumbria" },
+            "index": 47,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-1" },
+                { "op": "replace", "path": "/actionCount", "value": 47 },
+                { "op": "replace", "path": "/actionChecksum", "value": -739770875 },
+                { "op": "remove", "path": "/players/0/court/4" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-1", "start": 40, "end": 42 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-1", "value": 7 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/northumbria/0", "value": 34 }
+            ]
+        },
+        {
+            "id": "s48",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "assemble",
+            "moves": [{ "followerId": 18, "to": "gwynedd" }],
+            "metadata": {
+                "effect": "assemble",
+                "transfers": [{ "followerId": 18, "from": "supply", "to": "gwynedd" }]
+            },
+            "index": 48,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 48 },
+                { "op": "replace", "path": "/actionChecksum", "value": 658561939 },
+                { "op": "add", "path": "/players/1/hand/1", "value": "assemble" },
+                { "op": "remove", "path": "/players/1/played/5" },
+                { "op": "replace", "path": "/players/1/latestPlay", "value": 14 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "remove", "path": "/followers/gwynedd/8" }
+            ]
+        },
+        {
+            "id": "s49",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 3,
+            "metadata": { "region": "northumbria" },
+            "index": 49,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-2" },
+                { "op": "replace", "path": "/actionCount", "value": 49 },
+                { "op": "replace", "path": "/actionChecksum", "value": -2078843368 },
+                { "op": "remove", "path": "/players/1/court/7" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-2", "start": 41, "end": 43 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-2", "value": 7 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/northumbria/3", "value": 3 }
+            ]
+        },
+        {
+            "id": "s50",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 50,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-3" },
+                { "op": "replace", "path": "/actionCount", "value": 50 },
+                { "op": "replace", "path": "/actionChecksum", "value": -667474563 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-3", "start": 42, "end": 44 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-3", "value": 7 },
+                { "op": "remove", "path": "/passedPlayerIds/0" }
+            ]
+        },
+        {
+            "id": "s51",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 51,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-4" },
+                { "op": "replace", "path": "/actionCount", "value": 51 },
+                { "op": "replace", "path": "/actionChecksum", "value": 189874200 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-4", "start": 43, "end": 45 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-4", "value": 7 },
+                { "op": "remove", "path": "/passedPlayerIds/1" }
+            ]
+        },
+        {
+            "id": "s52",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 52,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-1" },
+                { "op": "replace", "path": "/actionCount", "value": 52 },
+                { "op": "replace", "path": "/actionChecksum", "value": -121630186 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-1", "start": 45, "end": 48 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-1", "value": 8 },
+                { "op": "remove", "path": "/passedPlayerIds/2" }
+            ]
+        },
+        {
+            "id": "s53",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 53,
+            "undoPatch": [
+                { "op": "replace", "path": "/prng/invocations", "value": 127 },
+                { "op": "add", "path": "/activePlayerIds/0", "value": "player-2" },
+                { "op": "replace", "path": "/actionCount", "value": 53 },
+                { "op": "replace", "path": "/actionChecksum", "value": -2020750012 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-2", "start": 47, "end": 50 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-2", "value": 8 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "remove", "path": "/passedPlayerIds/3" }
+            ]
+        },
+        {
+            "id": "a0wWoZm0nlKCn1JWyP8Gg",
+            "gameId": "scenario-partners",
+            "source": "system",
+            "type": "resolveStruggle",
+            "createdAt": "2027-01-01T03:16:10.747Z",
+            "metadata": {
+                "region": "devon",
+                "outcome": "welsh",
+                "counts": { "scottish": 3, "welsh": 4, "english": 0 }
+            },
+            "index": 54,
+            "undoPatch": [
+                { "op": "remove", "path": "/activePlayerIds/0" },
+                { "op": "replace", "path": "/actionCount", "value": 54 },
+                { "op": "replace", "path": "/actionChecksum", "value": -267524860 },
+                { "op": "remove", "path": "/turnManager/series/4" },
+                { "op": "replace", "path": "/machineState", "value": "PowerStruggle" },
+                {
+                    "op": "replace",
+                    "path": "/followers/devon",
+                    "value": [15, 22, 25, 14, 2, 35, 28]
+                },
+                { "op": "add", "path": "/undecided/0", "value": "devon" },
+                { "op": "remove", "path": "/struggles/2" },
+                {
+                    "op": "replace",
+                    "path": "/passedPlayerIds",
+                    "value": ["player-3", "player-4", "player-1", "player-2"]
+                }
+            ]
+        },
+        {
+            "id": "s55",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "assemble",
+            "moves": [
+                { "followerId": 2, "to": "warwick" },
+                { "followerId": 22, "to": "warwick" }
+            ],
+            "metadata": {
+                "effect": "assemble",
+                "transfers": [
+                    { "followerId": 2, "from": "supply", "to": "warwick" },
+                    { "followerId": 22, "from": "supply", "to": "warwick" }
+                ]
+            },
+            "index": 55,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 55 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1129785228 },
+                { "op": "add", "path": "/players/2/hand/1", "value": "assemble" },
+                { "op": "remove", "path": "/players/2/played/5" },
+                { "op": "replace", "path": "/players/2/latestPlay", "value": 15 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/warwick", "value": [51, 38, 13, 6] }
+            ]
+        },
+        {
+            "id": "s56",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 10,
+            "metadata": { "region": "essex" },
+            "index": 56,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-3" },
+                { "op": "replace", "path": "/actionCount", "value": 56 },
+                { "op": "replace", "path": "/actionChecksum", "value": -1435116677 },
+                { "op": "remove", "path": "/players/2/court/7" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-3", "start": 49, "end": 51 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-3", "value": 8 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/essex/2", "value": 10 }
+            ]
+        },
+        {
+            "id": "s57",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "welshSupport",
+            "moves": [
+                { "followerId": 25, "to": "lancaster" },
+                { "followerId": 28, "to": "lancaster" }
+            ],
+            "metadata": {
+                "effect": "welshSupport",
+                "transfers": [
+                    { "followerId": 25, "from": "supply", "to": "lancaster" },
+                    { "followerId": 28, "from": "supply", "to": "lancaster" }
+                ]
+            },
+            "index": 57,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 57 },
+                { "op": "replace", "path": "/actionChecksum", "value": -1429779045 },
+                { "op": "add", "path": "/players/3/hand/1", "value": "welshSupport" },
+                { "op": "remove", "path": "/players/3/played/4" },
+                { "op": "replace", "path": "/players/3/latestPlay", "value": 16 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/lancaster", "value": [] }
+            ]
+        },
+        {
+            "id": "s58",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 13,
+            "metadata": { "region": "warwick" },
+            "index": 58,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-4" },
+                { "op": "replace", "path": "/actionCount", "value": 58 },
+                { "op": "replace", "path": "/actionChecksum", "value": 290898088 },
+                { "op": "remove", "path": "/players/3/court/6" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-4", "start": 50, "end": 52 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-4", "value": 8 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/warwick/2", "value": 13 }
+            ]
+        },
+        {
+            "id": "s59",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "assemble",
+            "moves": [
+                { "followerId": 14, "to": "warwick" },
+                { "followerId": 35, "to": "warwick" }
+            ],
+            "metadata": {
+                "effect": "assemble",
+                "transfers": [
+                    { "followerId": 14, "from": "supply", "to": "warwick" },
+                    { "followerId": 35, "from": "supply", "to": "warwick" }
+                ]
+            },
+            "index": 59,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 59 },
+                { "op": "replace", "path": "/actionChecksum", "value": -2000546206 },
+                { "op": "add", "path": "/players/0/hand/3", "value": "assemble" },
+                { "op": "remove", "path": "/players/0/played/3" },
+                { "op": "replace", "path": "/players/0/latestPlay", "value": 17 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/warwick", "value": [51, 38, 6, 2, 22] }
+            ]
+        },
+        {
+            "id": "s60",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 20,
+            "metadata": { "region": "northumbria" },
+            "index": 60,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-1" },
+                { "op": "replace", "path": "/actionCount", "value": 60 },
+                { "op": "replace", "path": "/actionChecksum", "value": -1495713221 },
+                { "op": "remove", "path": "/players/0/court/5" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-1", "start": 51, "end": 53 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-1", "value": 9 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/northumbria/0", "value": 20 }
+            ]
+        },
+        {
+            "id": "s61",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "scottishSupport",
+            "moves": [{ "followerId": 15, "to": "northumbria" }],
+            "metadata": {
+                "effect": "scottishSupport",
+                "transfers": [{ "followerId": 15, "from": "supply", "to": "northumbria" }]
+            },
+            "index": 61,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 61 },
+                { "op": "replace", "path": "/actionChecksum", "value": 878536831 },
+                { "op": "add", "path": "/players/1/hand/0", "value": "scottishSupport" },
+                { "op": "remove", "path": "/players/1/played/6" },
+                { "op": "replace", "path": "/players/1/latestPlay", "value": 18 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "remove", "path": "/followers/northumbria/3" }
+            ]
+        },
+        {
+            "id": "s62",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 8,
+            "metadata": { "region": "northumbria" },
+            "index": 62,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-2" },
+                { "op": "replace", "path": "/actionCount", "value": 62 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1180693830 },
+                { "op": "remove", "path": "/players/1/court/8" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-2", "start": 52, "end": 54 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-2", "value": 9 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/northumbria/2", "value": 8 }
+            ]
+        },
+        {
+            "id": "s63",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 63,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-3" },
+                { "op": "replace", "path": "/actionCount", "value": 63 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1372316350 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-3", "start": 54, "end": 57 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-3", "value": 9 },
+                { "op": "remove", "path": "/passedPlayerIds/0" }
+            ]
+        },
+        {
+            "id": "s64",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 64,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-4" },
+                { "op": "replace", "path": "/actionCount", "value": 64 },
+                { "op": "replace", "path": "/actionChecksum", "value": -130225679 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-4", "start": 56, "end": 59 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-4", "value": 9 },
+                { "op": "remove", "path": "/passedPlayerIds/1" }
+            ]
+        },
+        {
+            "id": "s65",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-1",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 65,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-1" },
+                { "op": "replace", "path": "/actionCount", "value": 65 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1897362987 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-1", "start": 58, "end": 61 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-1", "value": 10 },
+                { "op": "remove", "path": "/passedPlayerIds/2" }
+            ]
+        },
+        {
+            "id": "s66",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-2",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 66,
+            "undoPatch": [
+                { "op": "replace", "path": "/prng/invocations", "value": 162 },
+                { "op": "add", "path": "/activePlayerIds/0", "value": "player-2" },
+                { "op": "replace", "path": "/actionCount", "value": 66 },
+                { "op": "replace", "path": "/actionChecksum", "value": 433000186 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-2", "start": 60, "end": 63 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-2", "value": 10 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "remove", "path": "/passedPlayerIds/3" }
+            ]
+        },
+        {
+            "id": "Kx7VgSokXvhKtPiUOnm9a",
+            "gameId": "scenario-partners",
+            "source": "system",
+            "type": "resolveStruggle",
+            "createdAt": "2027-01-01T03:16:10.791Z",
+            "metadata": {
+                "region": "warwick",
+                "outcome": "scottish",
+                "counts": { "scottish": 3, "welsh": 2, "english": 2 }
+            },
+            "index": 67,
+            "undoPatch": [
+                { "op": "remove", "path": "/activePlayerIds/0" },
+                { "op": "replace", "path": "/actionCount", "value": 67 },
+                { "op": "replace", "path": "/actionChecksum", "value": -238277065 },
+                { "op": "remove", "path": "/turnManager/series/4" },
+                { "op": "replace", "path": "/machineState", "value": "PowerStruggle" },
+                {
+                    "op": "replace",
+                    "path": "/followers/warwick",
+                    "value": [51, 38, 6, 2, 22, 14, 35]
+                },
+                { "op": "add", "path": "/undecided/0", "value": "warwick" },
+                { "op": "remove", "path": "/struggles/3" },
+                {
+                    "op": "replace",
+                    "path": "/passedPlayerIds",
+                    "value": ["player-3", "player-4", "player-1", "player-2"]
+                }
+            ]
+        },
+        {
+            "id": "s68",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-3",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "pass",
+            "index": 68,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-3" },
+                { "op": "replace", "path": "/actionCount", "value": 68 },
+                { "op": "replace", "path": "/actionChecksum", "value": 1276874150 },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-3", "start": 62, "end": 64 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-3", "value": 10 },
+                { "op": "remove", "path": "/passedPlayerIds/0" }
+            ]
+        },
+        {
+            "id": "s69",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "playCard",
+            "card": "englishSupport",
+            "moves": [
+                { "followerId": 38, "to": "northumbria" },
+                { "followerId": 51, "to": "northumbria" }
+            ],
+            "metadata": {
+                "effect": "englishSupport",
+                "transfers": [
+                    { "followerId": 38, "from": "supply", "to": "northumbria" },
+                    { "followerId": 51, "from": "supply", "to": "northumbria" }
+                ]
+            },
+            "index": 69,
+            "undoPatch": [
+                { "op": "replace", "path": "/actionCount", "value": 69 },
+                { "op": "replace", "path": "/actionChecksum", "value": -2123364922 },
+                { "op": "add", "path": "/players/3/hand/1", "value": "englishSupport" },
+                { "op": "remove", "path": "/players/3/played/5" },
+                { "op": "replace", "path": "/players/3/latestPlay", "value": 20 },
+                { "op": "replace", "path": "/machineState", "value": "TakingTurn" },
+                { "op": "replace", "path": "/followers/northumbria", "value": [19, 48, 15] },
+                { "op": "add", "path": "/passedPlayerIds/0", "value": "player-3" }
+            ]
+        },
+        {
+            "id": "s70",
+            "gameId": "scenario-partners",
+            "source": "user",
+            "playerId": "player-4",
+            "createdAt": "2027-01-01T00:00:00.000Z",
+            "type": "summonFollower",
+            "followerId": 48,
+            "metadata": { "region": "northumbria" },
+            "index": 70,
+            "undoPatch": [
+                { "op": "replace", "path": "/activePlayerIds/0", "value": "player-4" },
+                { "op": "replace", "path": "/actionCount", "value": 70 },
+                { "op": "replace", "path": "/actionChecksum", "value": -1230653662 },
+                { "op": "remove", "path": "/players/3/court/7" },
+                {
+                    "op": "add",
+                    "path": "/turnManager/series/0",
+                    "value": { "type": "turn", "playerId": "player-4", "start": 63, "end": 65 }
+                },
+                { "op": "remove", "path": "/turnManager/series/4/end" },
+                { "op": "remove", "path": "/turnManager/series/5" },
+                { "op": "replace", "path": "/turnManager/turnCounts/player-4", "value": 10 },
+                { "op": "replace", "path": "/machineState", "value": "Summoning" },
+                { "op": "add", "path": "/followers/northumbria/1", "value": 48 }
+            ]
+        }
+    ]
+}

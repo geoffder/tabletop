@@ -1,0 +1,143 @@
+{
+    "game": {
+        "id": "scenario-cunning-spy-ambush-march",
+        "isPublic": false,
+        "status": "started",
+        "typeId": "king-is-dead",
+        "deleted": false,
+        "name": "Cunning spy ambush march",
+        "ownerId": "owner",
+        "players": [
+            {
+                "id": "player-1",
+                "name": "Alice",
+                "userId": "owner",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-2",
+                "name": "Bartholomew",
+                "userId": "other-1",
+                "isHuman": true,
+                "status": "joined"
+            },
+            {
+                "id": "player-3",
+                "name": "Chen",
+                "userId": "other-2",
+                "isHuman": true,
+                "status": "joined"
+            }
+        ],
+        "config": {
+            "cunningActions": true
+        },
+        "hotseat": false,
+        "winningPlayerIds": [],
+        "seed": 3758006212,
+        "activePlayerIds": ["player-1"],
+        "createdAt": "2027-01-01T00:00:00.000Z",
+        "storage": "remote",
+        "category": "standard",
+        "startedAt": "2027-01-01T00:00:00.000Z",
+        "protectedInformation": true,
+        "progress": {
+            "fraction": 0,
+            "label": "0 of 8 regions decided"
+        }
+    },
+    "state": {
+        "systemVersion": 3,
+        "id": "I2slXhoFE1YBFxI3bj-3k",
+        "gameId": "scenario-cunning-spy-ambush-march",
+        "seed": 3758006212,
+        "prng": {
+            "seed": 3758006212,
+            "invocations": 56
+        },
+        "protectedPrng": {
+            "algorithm": "chacha20-v1",
+            "seed": "cf17c8e67e84c50e2c8b94e2c4a8f79e8287f32f4afb8767af180b666499b0a1",
+            "invocations": 11
+        },
+        "masterSeed": "00000000000000000000000000000001",
+        "activePlayerIds": ["player-1"],
+        "winningPlayerIds": [],
+        "actionCount": 0,
+        "actionChecksum": 0,
+        "players": [
+            {
+                "playerId": "player-1",
+                "color": "purple",
+                "court": [8, 42],
+                "hand": ["assemble", "assemble", "negotiate", "manoeuvre", "outmanoeuvre"],
+                "cunning": ["spy", "ambush", "march"],
+                "played": []
+            },
+            {
+                "playerId": "player-2",
+                "color": "green",
+                "court": [25, 26, 9],
+                "hand": ["assemble", "assemble", "negotiate", "manoeuvre"],
+                "cunning": ["plot", "aid", "influence"],
+                "played": ["outmanoeuvre"],
+                "latestPlay": 1
+            },
+            {
+                "playerId": "player-3",
+                "color": "orange",
+                "court": [43, 27, 44],
+                "hand": ["assemble", "negotiate", "manoeuvre", "outmanoeuvre"],
+                "cunning": ["dispute", "edict", "resist"],
+                "played": ["assemble"],
+                "latestPlay": 2
+            }
+        ],
+        "turnManager": {
+            "series": [
+                {
+                    "type": "turn",
+                    "playerId": "player-1",
+                    "start": 0
+                }
+            ],
+            "turnOrder": ["player-1", "player-2", "player-3"],
+            "turnCounts": {
+                "player-1": 0,
+                "player-2": 0,
+                "player-3": 0
+            },
+            "seriesKeeps": "latest"
+        },
+        "machineState": "TakingTurn",
+        "followers": {
+            "moray": [0, 1, 18],
+            "strathclyde": [2, 3, 36],
+            "lancaster": [19, 20, 4],
+            "northumbria": [37, 38, 5],
+            "gwynedd": [21, 22, 39],
+            "warwick": [6, 23, 40],
+            "essex": [],
+            "devon": [7, 41, 24]
+        },
+        "undecided": [
+            "moray",
+            "devon",
+            "warwick",
+            "gwynedd",
+            "lancaster",
+            "northumbria",
+            "strathclyde"
+        ],
+        "negotiated": [],
+        "struggles": [
+            {
+                "region": "essex",
+                "outcome": "english"
+            }
+        ],
+        "passedPlayerIds": []
+    },
+    "actions": []
+}
