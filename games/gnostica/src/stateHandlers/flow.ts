@@ -1,9 +1,10 @@
 import { assertExists, type GameConfig, type MachineContext } from '@tabletop/common'
 import { ChallengeOutcome, type HydratedEndTurn } from '../actions/endTurn.js'
+import { HydratedPlacePyramid } from '../actions/placePyramid.js'
 import { RollZodiac } from '../actions/rollZodiac.js'
 import { Repetition, repetitionFromConfig, targetFromConfig } from '../definition/config.js'
 import { MachineState } from '../definition/states.js'
-import { legalUses } from '../model/candidates.js'
+import { legalUses, spacesInPlay } from '../model/candidates.js'
 import { EndReason, HydratedGnosticaGameState } from '../model/gameState.js'
 import { positionKey } from '../model/position.js'
 import { pieceFaction } from '../model/pyramids.js'
@@ -29,7 +30,16 @@ export function beginTurn(state: HydratedGnosticaGameState, factionId: number): 
 
 export function afterRefresh(state: HydratedGnosticaGameState): MachineState {
     state.refreshFor = undefined
-    return state.starWheel ? MachineState.MovingZodiac : MachineState.ChoosingOption
+    return state.starWheel ? MachineState.MovingZodiac : startOption(state)
+}
+
+// The rules give a colour off the board nothing to do but place a pyramid in an empty space, so
+// with every space taken its turn has no option.
+export function startOption(state: HydratedGnosticaGameState): MachineState {
+    const canAct =
+        state.hasPyramids(state.currentTurn().factionId) ||
+        spacesInPlay(state).some(({ x, y }) => HydratedPlacePyramid.canPlaceAt(state, x, y))
+    return canAct ? MachineState.ChoosingOption : MachineState.FinishingTurn
 }
 
 // Once a card's powers are used up, the Star Wheel may give one more before the turn ends.
@@ -63,7 +73,6 @@ export function recordStartingPosition(
 
 type TurnClose = { ended: true } | { ended: false; next: number; repeated: boolean }
 
-// A turn that ended the game, which its End turn records for the history.
 function ended(state: HydratedGnosticaGameState, action?: HydratedEndTurn): TurnClose {
     if (action?.metadata) {
         action.metadata.endReason = state.endReason

@@ -3,7 +3,7 @@ import { HydratedMoveZodiac, isMoveZodiac } from '../actions/moveZodiac.js'
 import { ActionType } from '../definition/actions.js'
 import { MachineState } from '../definition/states.js'
 import { HydratedGnosticaGameState } from '../model/gameState.js'
-import { turnHolder } from './flow.js'
+import { startOption, turnHolder } from './flow.js'
 
 // The Star Wheel: place the zodiac pyramid, or move it one to three segments clockwise.
 export class MovingZodiacStateHandler implements MachineStateHandler<
@@ -30,8 +30,8 @@ export class MovingZodiacStateHandler implements MachineStateHandler<
 
     onAction(
         _action: HydratedMoveZodiac,
-        _context: MachineContext<HydratedGnosticaGameState>
+        context: MachineContext<HydratedGnosticaGameState>
     ): MachineState {
-        return MachineState.ChoosingOption
+        return startOption(context.gameState)
     }
 }

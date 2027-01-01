@@ -66,8 +66,8 @@ export const GnosticaGameConfigOptions: GameConfigOptions = [
         id: 'sides',
         type: ConfigOptionType.List,
         name: 'Sides',
-        description:
-            'Everyone for themselves; two colours each in a two-player game; or teams of two against two (4 players) or three against three (6 players).',
+        description: 'Everyone for themselves, two colours each, or two teams of equal size.',
+        playerCounts: [2, 4, 6],
         default: Sides.FreeForAll,
         options: [
             {
@@ -76,16 +76,18 @@ export const GnosticaGameConfigOptions: GameConfigOptions = [
                 description: 'Each player plays one colour and wins alone.'
             },
             {
-                name: 'Two colours each (2 players)',
+                name: 'Two colours each',
                 value: Sides.TwoColours,
+                playerCounts: [2],
                 description:
-                    'With two players, each plays two colours with two hands, seated alternately. Every colour scores and acts on its own, and you win when either of your colours wins a challenge. Other player counts play one colour each.'
+                    'Each player plays two colours with two hands, seated alternately. Every colour scores and acts on its own, and you win when either of your colours wins a challenge.'
             },
             {
-                name: 'Teams (4 or 6 players)',
+                name: 'Teams',
                 value: Sides.Teams,
+                playerCounts: [4, 6],
                 description:
-                    'Two teams, seated alternately: two against two with four players, three against three with six. Every colour scores and acts on its own, hands stay private, and a team wins when any of its colours wins a challenge. Other player counts play every colour for itself.'
+                    'Two teams, seated alternately. Every colour scores and acts on its own, hands stay private, and a team wins when any of its colours wins a challenge.'
             }
         ],
         alwaysShow: true

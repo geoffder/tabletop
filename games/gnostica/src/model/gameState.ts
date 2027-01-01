@@ -72,7 +72,6 @@ export const GnosticaProjectedState = Visibility.createProjectionSchema(Gnostica
 export type GnosticaProjectedState = Type.Static<typeof GnosticaProjectedState>
 const GnosticaProjectedStateValidator = Compile(GnosticaProjectedState)
 
-// The step a turn is on: the power to use next and the frame it belongs to.
 export type CurrentStep = {
     frame: Frame
     step: PowerStep
@@ -152,8 +151,6 @@ export class HydratedGnosticaGameState
         return this.factions.some((faction) => faction.zodiac !== undefined)
     }
 
-    // ---- Pyramids and stashes ----
-
     isOnBoard(pieceId: number): boolean {
         return this.board.pyramid(pieceId) !== undefined
     }
@@ -176,12 +173,9 @@ export class HydratedGnosticaGameState
         return this.board.piecesOf(factionId).length > 0
     }
 
-    // Pyramids in the void go back to their stashes.
     clearVoid(): Pyramid[] {
         return this.board.clearVoid()
     }
-
-    // ---- Cards ----
 
     // Draws from the top of the pile, shuffling the discards into a new one when it runs out.
     drawCards(count: number): number[] {
@@ -221,8 +215,6 @@ export class HydratedGnosticaGameState
         takeCards(this.discard, cardIds)
     }
 
-    // ---- The turn's powers ----
-
     currentFrame(): Frame | undefined {
         return this.turn?.frames.at(-1)
     }
@@ -242,7 +234,6 @@ export class HydratedGnosticaGameState
         return { frame, step, combinable, singlePip: false }
     }
 
-    // The power after the current one on a card with a shortcut, used together with it.
     combinedStep(): PowerStep | undefined {
         const current = this.currentStep()
         if (!current?.combinable || !isCardFrame(current.frame)) return undefined
@@ -296,7 +287,6 @@ export class HydratedGnosticaGameState
         if (!used.includes(minionId)) used.push(minionId)
     }
 
-    // Moves past the current power (or the current two, for a shortcut) and drops spent frames.
     advance(steps: 1 | 2 = 1) {
         const turn = this.currentTurn()
         const frame = turn.frames.at(-1)
@@ -334,8 +324,6 @@ export class HydratedGnosticaGameState
         this.currentTurn().frames.push(frame)
         this.dropSpentFrames()
     }
-
-    // ---- Scoring and winning ----
 
     scoreOf(factionId: number): number {
         return this.board.scoreOf(factionId)
