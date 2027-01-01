@@ -4,8 +4,8 @@
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
 
     // The game's end in Gnostica's own terms: the challenge won or failed, or the draws, which
-    // name every player sharing them, for tournaments; the game itself calls the one drawn and
-    // the other lost by all.
+    // name every player sharing them, for tournaments; the game itself calls a repetition drawn
+    // and the others lost by all.
     const session = getGameSession()
     const game = $derived(session.gameState)
     // The End turn that ended the game: the challenger's last turn, won or failed.
@@ -16,7 +16,8 @@
     const headline = $derived(
         game.endReason === EndReason.Repetition
             ? 'Drawn'
-            : game.endReason === EndReason.BiddingExhausted
+            : game.endReason === EndReason.BiddingExhausted ||
+                game.endReason === EndReason.BoardEmptied
               ? 'Nobody won'
               : undefined
     )
@@ -42,6 +43,8 @@
         The same position came round a third time
     {:else if game.endReason === EndReason.BiddingExhausted}
         The bids tied with a hand left empty
+    {:else if game.endReason === EndReason.BoardEmptied}
+        The last territory was destroyed
     {:else if game.endReason === EndReason.Challenge && challenger && score !== undefined}
         {@render challengerName(true)} ended the challenge's last turn with {score} points,
         {session.pointsToWin} to win

@@ -75,6 +75,7 @@ import {
     choiceKey,
     choiceLabel,
     destinationOf,
+    emptiesBoard,
     minionOf,
     minionsOf,
     overkill,
@@ -537,11 +538,13 @@ export class GnosticaGameSession extends CardTableSession<
         const chosen = this.targetedChoices.find((choice) => choice.key === key)
         if (chosen) return chosen
         const [only] = this.targetedChoices
-        // A card laid from the deck is drawn only by tapping the pile.
+        // A card laid from the deck is drawn only by tapping the pile, and the last territory
+        // destroyed only by the choice that says everyone loses.
         return this.targetedChoices.length === 1 &&
             only &&
             !only.destination &&
-            !this.fromPile(only)
+            !this.fromPile(only) &&
+            !(only.use && emptiesBoard(this.turnState, only.use))
             ? only
             : undefined
     })

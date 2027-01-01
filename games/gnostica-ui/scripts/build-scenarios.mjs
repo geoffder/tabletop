@@ -454,6 +454,23 @@ write(
     write('repetition-draw', 'Repetition draw', scenario)
 }
 
+// One territory left, a King, which a sword may shrink or destroy.
+write(
+    'last-territory',
+    'Last territory',
+    position({
+        territories: [[0, 0, C(14)]],
+        pyramids: [
+            [piece(0, 2), 0, 0, Up],
+            [piece(1, 1), 1, 0, West]
+        ],
+        hands: [
+            [S(3), C(4)],
+            [C(7), R(2)]
+        ]
+    })
+)
+
 // The bidding with one card in each hand, two Kings, so the bids must tie with the hands empty.
 write(
     'bids-run-out',

@@ -294,3 +294,53 @@ test('the discards show by suit or newest first, as last picked', async ({ page 
     await expect(newestFirst).toHaveAttribute('aria-pressed', 'true')
     await named(['Page of Rods', 'Nine of Cups'])
 })
+
+test('destroying the last territory warns that everyone loses, then ends the game', async ({
+    page
+}) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto('/', { waitUntil: 'networkidle' })
+    const entry = page.getByText('Last territory', { exact: true })
+    await expect(async () => {
+        await page.getByRole('button', { name: 'Scenarios' }).click()
+        await expect(entry).toBeVisible({ timeout: 1000 })
+    }).toPass()
+    await entry.click()
+    const panel = page.locator('.panel')
+    await expect(panel).toContainText('Play or activate a card')
+    await page.getByRole('button', { name: /Three of Swords/ }).click()
+    await page.getByRole('button', { name: 'Pyramid 5', exact: true }).click()
+    // Near the card's edge: the pyramid covers its middle.
+    await page.getByRole('button', { name: 'Space 0, 0' }).click({ position: { x: 40, y: 30 } })
+    await page.getByRole('button', { name: /everyone loses/ }).click()
+    await expect(panel).toContainText('Nobody won')
+    await expect(panel).toContainText('The last territory was destroyed')
+    await page.getByRole('tab', { name: 'History' }).click()
+    await expect(page.getByText(/the last territory: nobody wins/)).toBeVisible()
+    expect(errors).toEqual([])
+})
+
+test('a sword that can only destroy the last territory waits for that choice', async ({ page }) => {
+    const file = new URL('../src/scenarios/last-territory.json', import.meta.url)
+    const position = JSON.parse(readFileSync(file, 'utf8'))
+    const [last] = position.state.board.territories
+    const deck = position.state.deck.items
+    const TWO_OF_CUPS = last.cardId - 12
+    deck[deck.indexOf(TWO_OF_CUPS)] = last.cardId
+    last.cardId = TWO_OF_CUPS
+    await page.goto('/', { waitUntil: 'networkidle' })
+    await page.getByLabel('Scenario file').setInputFiles({
+        name: 'position.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(position))
+    })
+    const panel = page.locator('.panel')
+    await expect(panel).toContainText('Play or activate a card')
+    await page.getByRole('button', { name: /Three of Swords/ }).click()
+    await page.getByRole('button', { name: 'Pyramid 5', exact: true }).click()
+    await page.getByRole('button', { name: 'Space 0, 0' }).click({ position: { x: 40, y: 30 } })
+    await expect(panel).toContainText('Two of Cups: everyone loses')
+    await page.getByRole('button', { name: /everyone loses/ }).click()
+    await expect(panel).toContainText('Nobody won')
+})

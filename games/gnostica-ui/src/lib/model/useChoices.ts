@@ -203,7 +203,8 @@ export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): st
             const territory = state.board.territoryAt(use)
             const value = territory ? cardValue(territory.cardId) - use.damage : 0
             if (value <= 0 || use.cardId === undefined) {
-                return CHOOSE.destroyTerritory(theTerritory(state, use))
+                const destroy = CHOOSE.destroyTerritory(theTerritory(state, use))
+                return emptiesBoard(state, use) ? `${destroy}: everyone loses` : destroy
             }
             return `Shrink into ${cardName(use.cardId)}${use.fromDiscard ? ' (discard pile)' : ''}`
         }
@@ -226,6 +227,15 @@ export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): st
             return CHOOSE.use(territory ? cardName(territory.cardId) : undefined)
         }
     }
+}
+
+// Destroying the last territory, which ends the game with everyone losing.
+export function emptiesBoard(state: HydratedGnosticaGameState, use: PowerUse): boolean {
+    return (
+        use.kind === UseKind.AttackTerritory &&
+        use.cardId === undefined &&
+        state.board.territories.length === 1
+    )
 }
 
 // A sword use that destroys with more damage than it takes: it does just what the least

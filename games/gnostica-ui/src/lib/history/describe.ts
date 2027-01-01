@@ -114,6 +114,7 @@ function describeUse(
         }
         case UseKind.AttackTerritory: {
             const was = result?.discarded === undefined ? 'a territory' : cardName(result.discarded)
+            if (result?.boardEmptied) return `destroyed ${was}, the last territory: nobody wins`
             return use.cardId === undefined
                 ? DID.destroyed(was)
                 : `shrank ${was} into ${cardName(use.cardId)}`

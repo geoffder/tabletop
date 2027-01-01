@@ -72,6 +72,13 @@ Two players under **Draw on the third time**; the position Alice's turn leaves, 
 
 - Tap **Draw**, **Pass**, then **End turn**: the game is drawn. The action area reads **Drawn**, over "The same position came round a third time", and the history's last line is "Alice ended the turn in a position seen twice before: the game is drawn".
 
+## Last territory
+
+One territory left, the King of Cups, with Alice's medium pyramid on it and Bob's small one beside it.
+
+- Play the Three of Swords and tap the territory: it may be shrunk into the Four of Cups, or destroyed, which the choice warns loses the game for everyone.
+- Destroy it: the game ends at once. The action area reads **Nobody won**, over "The last territory was destroyed", and the history's last line says the same.
+
 ## Bids run out
 
 The bidding for turn order with one card in each hand: Alice the King of Cups, Bob the King of Rods.
