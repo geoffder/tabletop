@@ -67,7 +67,7 @@ function bidAll(game: GnosticaGame, state: GnosticaProjectedState) {
     return after
 }
 
-const SUITS = [Suit.Cups, Suit.Rods, Suit.Discs, Suit.Swords]
+const SUITS = [Suit.Cups, Suit.Rods, Suit.Coins, Suit.Swords]
 
 function cardOfSuit(index: number, rank: number): number {
     const suit = SUITS[index % SUITS.length]

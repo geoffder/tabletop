@@ -283,7 +283,7 @@ export class HydratedGnosticaGameState
         turn.used = {
             cup: rename(turn.used.cup),
             rod: rename(turn.used.rod),
-            disc: rename(turn.used.disc),
+            coin: rename(turn.used.coin),
             sword: rename(turn.used.sword)
         }
         for (const frame of turn.frames) {

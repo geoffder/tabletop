@@ -4,9 +4,9 @@ import { Major, majorOf, Suit, suitOf } from './cards.js'
 export enum PowerKind {
     Cup = 'cup',
     Rod = 'rod',
-    Disc = 'disc',
+    Coin = 'coin',
     Sword = 'sword',
-    // The Magician: a cup, rod, disc or sword, chosen as it is used.
+    // The Magician: a cup, rod, coin or sword, chosen as it is used.
     Any = 'any',
     // Orient one of your minions.
     OrientMinion = 'orientMinion',
@@ -21,9 +21,9 @@ export enum PowerKind {
     Copy = 'copy'
 }
 
-export type SuitPower = PowerKind.Cup | PowerKind.Rod | PowerKind.Disc | PowerKind.Sword
+export type SuitPower = PowerKind.Cup | PowerKind.Rod | PowerKind.Coin | PowerKind.Sword
 
-export const SUIT_POWERS = [PowerKind.Cup, PowerKind.Rod, PowerKind.Disc, PowerKind.Sword] as const
+export const SUIT_POWERS = [PowerKind.Cup, PowerKind.Rod, PowerKind.Coin, PowerKind.Sword] as const
 
 export type PowerStep = {
     kind: PowerKind
@@ -31,7 +31,7 @@ export type PowerStep = {
     unlimited?: boolean
     // The Wheel of Fortune's cup may create a territory from the top of the draw pile.
     fortune?: boolean
-    // The Tower's sword and the Star's disc may take the new territory from the discard pile.
+    // The Tower's sword and the Star's coin may take the new territory from the discard pile.
     fromDiscard?: boolean
     // The Moon's rod may enter a full space its sword then thins.
     moon?: boolean
@@ -39,7 +39,7 @@ export type PowerStep = {
 
 const SUIT_POWER: Record<Suit, SuitPower> = {
     [Suit.Cups]: PowerKind.Cup,
-    [Suit.Discs]: PowerKind.Disc,
+    [Suit.Coins]: PowerKind.Coin,
     [Suit.Swords]: PowerKind.Sword,
     [Suit.Rods]: PowerKind.Rod
 }
@@ -50,7 +50,7 @@ export function suitPower(suit: Suit): SuitPower {
 
 const cup: PowerStep = { kind: PowerKind.Cup }
 const rod: PowerStep = { kind: PowerKind.Rod }
-const disc: PowerStep = { kind: PowerKind.Disc }
+const coin: PowerStep = { kind: PowerKind.Coin }
 const sword: PowerStep = { kind: PowerKind.Sword }
 const orientMinion: PowerStep = { kind: PowerKind.OrientMinion }
 
@@ -63,7 +63,7 @@ const MAJOR_POWERS: Record<Major, PowerStep[]> = {
     [Major.Hierophant]: [{ kind: PowerKind.Replace }],
     [Major.Lovers]: [rod, cup],
     [Major.Chariot]: [rod, rod],
-    [Major.Strength]: [disc, disc],
+    [Major.Strength]: [coin, coin],
     [Major.Hermit]: [{ kind: PowerKind.Relocate }],
     [Major.WheelOfFortune]: [{ kind: PowerKind.Cup, fortune: true }],
     [Major.Justice]: [{ kind: PowerKind.Trade }, sword],
@@ -76,9 +76,9 @@ const MAJOR_POWERS: Record<Major, PowerStep[]> = {
         { kind: PowerKind.OrientTarget }
     ],
     [Major.Tower]: [orientMinion, { kind: PowerKind.Sword, fromDiscard: true }],
-    [Major.Star]: [orientMinion, { kind: PowerKind.Disc, fromDiscard: true }],
+    [Major.Star]: [orientMinion, { kind: PowerKind.Coin, fromDiscard: true }],
     [Major.Moon]: [{ kind: PowerKind.Rod, moon: true }, sword],
-    [Major.Sun]: [cup, disc],
+    [Major.Sun]: [cup, coin],
     [Major.Judgement]: [{ kind: PowerKind.Recall }],
     [Major.World]: [{ kind: PowerKind.Copy }]
 }
@@ -92,7 +92,7 @@ export function cardPowers(cardId: number): PowerStep[] {
 }
 
 // The cards whose first two powers may act on one target as a single use, skipping the step
-// between: the Chariot's rods, Strength's discs, Death's swords and the Sun's cup then disc.
+// between: the Chariot's rods, Strength's coins, Death's swords and the Sun's cup then coin.
 export function hasShortcut(cardId: number): boolean {
     const major = majorOf(cardId)
     return (

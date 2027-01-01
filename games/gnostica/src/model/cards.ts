@@ -43,7 +43,7 @@ export function isCardId(value: number): boolean {
     return Number.isInteger(value) && value >= 0 && value < CARD_COUNT
 }
 
-// What a territory scores, and the step a disc grows it by or a sword shrinks it by.
+// What a territory scores, and the step a coin grows it by or a sword shrinks it by.
 export function cardValue(cardId: number): 1 | 2 | 3 {
     if (isMajor(cardId)) return 3
     return isRoyalty(cardId) ? 2 : 1

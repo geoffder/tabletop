@@ -1,13 +1,8 @@
 import { assertExists } from '@tabletop/common'
-import {
-    compareStrengths,
-    type RevealedBid,
-    seatsByBid,
-    strongestBidders
-} from '@tabletop/card-territory'
+import { compareStrengths, seatsByBid, strongestBidders } from '@tabletop/card-territory'
 import { bidStrength } from './cards.js'
 
-export type BidEntry = RevealedBid & { team: number }
+export type BidEntry = { factionId: number; cardId: number; team: number }
 
 export type BidOutcome = { tie: true } | { tie: false; seats: number[] }
 

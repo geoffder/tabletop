@@ -27,7 +27,7 @@ const MASTER_SEED = '7a3e1d2b4a69788796a5b4c3d2e1f002'
 const { Up, North, East, South, West } = Facing
 const C = (rank) => minorCard(Suit.Cups, rank)
 const R = (rank) => minorCard(Suit.Rods, rank)
-const D = (rank) => minorCard(Suit.Discs, rank)
+const D = (rank) => minorCard(Suit.Coins, rank)
 const S = (rank) => minorCard(Suit.Swords, rank)
 
 // A piece id from its colour (0, 1, …), size (1–3) and which of the five.
@@ -79,7 +79,7 @@ function position({
     state.discard = [...discard]
     const deck = deckCards(config.extraCards === true).filter((id) => !used.has(id))
     state.deck = { items: deck, remaining: deck.length }
-    state.bidders = []
+    state.bidderIds = []
     state.mandatoryBids = false
     state.reshuffled = reshuffled
     const faction = state.factions[turn]
@@ -192,7 +192,7 @@ write('call-the-end', 'Ready to call the end', {
 const POWERS = [
     ['suit-cups', C(3), Up],
     ['suit-rods', R(4), South],
-    ['suit-discs', D(3), South],
+    ['suit-coins', D(3), South],
     ['suit-swords', S(3), East],
     ['suit-royalty', S(13), South],
     ['major-00-fool', Major.Fool, Up],

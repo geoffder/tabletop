@@ -52,7 +52,7 @@ export const CreatePyramidUse = Type.Object({
     // A pyramid of the targeted enemy's colour, lying as theirs does; otherwise one of yours.
     copyOf: Type.Optional(PieceId),
     facing: Type.Optional(Type.Enum(Facing)),
-    // The Sun's cup and disc together: the new pyramid is medium.
+    // The Sun's cup and coin together: the new pyramid is medium.
     grown: Type.Optional(Type.Boolean())
 })
 
@@ -61,7 +61,7 @@ export const CreateTerritoryUse = Type.Object({
     minionId: PieceId,
     x: Coordinate,
     y: Coordinate,
-    // A card from the hand: a spot card, or royalty when the Sun's disc grows it at once.
+    // A card from the hand: a spot card, or royalty when the Sun's coin grows it at once.
     cardId: Type.Optional(CardId),
     // The Wheel of Fortune: the top card of the draw pile instead.
     fromDrawPile: Type.Optional(Type.Literal(true))
@@ -368,7 +368,7 @@ function checkCreatePyramid(state: HydratedGnosticaGameState, use: UseOf<UseKind
     if (grown) {
         if (!allowsSuit(step(state), PowerKind.Cup)) return 'This power is not a cup'
         const next = state.combinedStep()
-        if (next === undefined || !allowsSuit(next, PowerKind.Disc)) {
+        if (next === undefined || !allowsSuit(next, PowerKind.Coin)) {
             return 'Only the Sun creates and grows at once'
         }
     } else {
@@ -426,7 +426,7 @@ function checkCreateTerritory(
     const value = cardValue(use.cardId)
     if (value === 1) return undefined
     const next = state.combinedStep()
-    if (value === 2 && next !== undefined && allowsSuit(next, PowerKind.Disc)) return undefined
+    if (value === 2 && next !== undefined && allowsSuit(next, PowerKind.Coin)) return undefined
     return 'A new territory is a spot card'
 }
 
@@ -535,7 +535,7 @@ function checkTerritoryLanding(state: HydratedGnosticaGameState, from: Space, to
 
 function checkGrowPyramid(state: HydratedGnosticaGameState, use: UseOf<UseKind.GrowPyramid>) {
     const problem =
-        checkSuit(state, PowerKind.Disc, use.minionIds.length === 2) ??
+        checkSuit(state, PowerKind.Coin, use.minionIds.length === 2) ??
         checkMinions(state, use.minionIds)
     if (problem) return problem
     if (!use.minionIds.every((minionId) => targetsPiece(state, minionId, use.pieceId))) {
@@ -583,7 +583,7 @@ function checkGrowTerritory(state: HydratedGnosticaGameState, use: UseOf<UseKind
     const space = { x: use.x, y: use.y }
     const problem =
         checkSpace(space) ??
-        checkSuit(state, PowerKind.Disc, use.minionIds.length === 2) ??
+        checkSuit(state, PowerKind.Coin, use.minionIds.length === 2) ??
         checkMinions(state, use.minionIds) ??
         targetedTerritory(state, use.minionIds, space)
     if (problem) return problem
@@ -809,7 +809,7 @@ function applyCreatePyramid(
     state.board.pyramids.push({ id: pieceId, x: use.x, y: use.y, facing })
     state.affect(pieceId)
     state.recordUse(PowerKind.Cup, use.minionId)
-    if (use.grown) state.recordUse(PowerKind.Disc, use.minionId)
+    if (use.grown) state.recordUse(PowerKind.Coin, use.minionId)
     return {
         removed: [],
         added: pieceId,
@@ -835,7 +835,7 @@ function applyCreateTerritory(
     state.board.territories.push({ x: use.x, y: use.y, cardId })
     state.recordUse(PowerKind.Cup, use.minionId)
     const grown = cardValue(cardId) === 2 && !use.fromDrawPile
-    if (grown) state.recordUse(PowerKind.Disc, use.minionId)
+    if (grown) state.recordUse(PowerKind.Coin, use.minionId)
     return {
         removed: [],
         to: { x: use.x, y: use.y },
@@ -889,7 +889,7 @@ function applyResize(
     change: number,
     facing?: Facing
 ): UseResult {
-    const power = change > 0 ? PowerKind.Disc : PowerKind.Sword
+    const power = change > 0 ? PowerKind.Coin : PowerKind.Sword
     for (const minionId of minionIds) state.recordUse(power, minionId)
     const piece = state.board.requirePyramid(pieceId)
     const size = sizeAfter(pieceId, change)
@@ -940,7 +940,7 @@ function applyGrowTerritory(
     state: HydratedGnosticaGameState,
     use: UseOf<UseKind.GrowTerritory>
 ): UseResult {
-    for (const minionId of use.minionIds) state.recordUse(PowerKind.Disc, minionId)
+    for (const minionId of use.minionIds) state.recordUse(PowerKind.Coin, minionId)
     const space = { x: use.x, y: use.y }
     const discarded = replaceTerritoryCard(state, space, use.cardId, use.fromDiscard === true)
     return { removed: [], discarded, steps: use.minionIds.length === 2 ? 2 : 1 }

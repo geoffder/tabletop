@@ -7,7 +7,7 @@ import { Space } from './board.js'
 export const SuitPowerKind = Type.Union([
     Type.Literal(PowerKind.Cup),
     Type.Literal(PowerKind.Rod),
-    Type.Literal(PowerKind.Disc),
+    Type.Literal(PowerKind.Coin),
     Type.Literal(PowerKind.Sword)
 ])
 
@@ -41,7 +41,7 @@ export type SuitUses = Type.Static<typeof SuitUses>
 export const SuitUses = Type.Object({
     [PowerKind.Cup]: Type.Array(PieceId),
     [PowerKind.Rod]: Type.Array(PieceId),
-    [PowerKind.Disc]: Type.Array(PieceId),
+    [PowerKind.Coin]: Type.Array(PieceId),
     [PowerKind.Sword]: Type.Array(PieceId)
 })
 
@@ -67,7 +67,7 @@ export function newTurn(factionId: number): Turn {
         factionId,
         frames: [],
         minionIds: [],
-        used: { cup: [], rod: [], disc: [], sword: [] }
+        used: { cup: [], rod: [], coin: [], sword: [] }
     }
 }
 
