@@ -9,10 +9,10 @@ import {
     ReplayNotificationAction,
     startedPlans,
     withoutHostPlanning,
-    canOutliveUndo,
-    isOtherPlayersGroupAction,
-    isSameSimultaneousGroup,
-    isUndoTargetAt,
+    undoRefusal,
+    UndoRefusalReasons,
+    reverseActions,
+    UndoAuthority,
     assert,
     assertExists,
     GameEngine,
@@ -140,7 +140,8 @@ export class HarnessHostApi extends DummyRemoteApiService {
     private async record(
         { game, actions }: StoredGame,
         result: ActionCascadeResult,
-        replayContext?: ActionReplayContext
+        replayContext?: ActionReplayContext,
+        midTurnStepIds?: ReadonlySet<string>
     ) {
         const now = new Date()
         for (const processed of result.processedActions) processed.createdAt = now
@@ -161,7 +162,8 @@ export class HarnessHostApi extends DummyRemoteApiService {
         this.host.lists.afterAction(
             withoutHostPlanning(this.runtime.planning, result.processedActions),
             result.updatedState,
-            replayContext
+            replayContext,
+            midTurnStepIds
         )
         await this.host.gameService.saveGameLocally({
             game: updatedGame,
@@ -171,6 +173,7 @@ export class HarnessHostApi extends DummyRemoteApiService {
         return {
             game: updatedGame,
             actions: projected.processedActions,
+            checksum: result.updatedState.actionChecksum,
             perspective: this.perspective
         }
     }
@@ -227,7 +230,7 @@ export class HarnessHostApi extends DummyRemoteApiService {
             (playerId) => plans.of(playerId).steps
         )
         if (!played) return
-        const data = await this.record(stored, played.result)
+        const data = await this.record(stored, played.result, undefined, played.midTurnStepIds)
         for (const [playerId, steps] of played.left) plans.write(playerId, steps)
         this.notify({
             type: NotificationCategory.Game,
@@ -267,61 +270,30 @@ export class HarnessHostApi extends DummyRemoteApiService {
         const targetIndex = actions.findIndex((action) => action.id === actionId)
         const target = actions[targetIndex]
         assertExists(target, 'Undo action is unavailable')
-        assert(isUndoTargetAt(actions, targetIndex), 'Undo cannot start partway through a turn')
         const suffix = actions.slice(targetIndex)
-        if (!this.hostView) {
-            assert(
-                this.perspective.kind === 'player' && target.playerId === this.perspective.playerId,
-                'Cannot undo another player’s action'
-            )
-            assert(!suffix.some((action) => action.revealsInfo), 'Cannot undo revealed information')
-            assert(
-                suffix.every(
-                    (action) =>
-                        action.source === ActionSource.System ||
-                        action.playerId === target.playerId ||
-                        isSameSimultaneousGroup(action, target)
-                ),
-                'Cannot undo across another player’s turn'
-            )
-        }
-        const kept = suffix.filter(({ id }) => keptActionIds.includes(id))
-        assert(
-            kept.every((action) => canOutliveUndo(action, target)),
-            'Undo can only keep later Actions of its own Player'
-        )
-        let restored = state
-        const machineStates = new Map<string, string>()
-        for (const action of suffix.toReversed()) {
-            restored = this.engine.undoProcessedAction({ state: restored, action })
-            machineStates.set(action.id, restored.machineState)
-        }
-        this.engine.validateCanonicalState(restored)
-        const retained = actions.slice(0, targetIndex)
-        const reapplied = suffix
-            .slice(1)
-            .filter((action) => isOtherPlayersGroupAction(action, target) || kept.includes(action))
-            .map((action) => {
-                const redo = structuredClone(action)
-                delete redo.index
-                delete redo.undoPatch
-                return redo
-            })
-        const afterUndo = this.engine.actionsAfterUndo({
-            undone: target,
-            state: restored,
-            game,
-            reapplied
+        assert(this.hostView || seat !== undefined, 'Only a Player has Actions to undo')
+        const kept = new Set(keptActionIds)
+        const refusal = undoRefusal({
+            actions,
+            targetPosition: targetIndex,
+            playerId: seat,
+            keptActionIds: kept
         })
-        for (const redo of afterUndo) {
-            const result = this.engine.executeCanonicalAction({
-                game,
-                state: restored,
-                action: redo
-            })
-            restored = result.updatedState
-            retained.push(...result.processedActions)
-        }
+        if (refusal) throw Error(UndoRefusalReasons[refusal])
+        const {
+            state: restored,
+            redoneActions,
+            machineStates
+        } = reverseActions({
+            engine: this.engine,
+            game,
+            state,
+            actions: suffix,
+            authority: this.hostView ? UndoAuthority.Table : UndoAuthority.Player,
+            keptActionIds: kept,
+            planOf: (playerId) => this.host.plans.of(playerId).steps
+        })
+        const retained = [...actions.slice(0, targetIndex), ...redoneActions]
         const updatedGame = this.updatedGame(game, restored, retained.at(-1))
         const history = this.hostView
             ? { actions: retained }
