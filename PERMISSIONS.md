@@ -10,8 +10,6 @@ found in this project without express permission from the rights holder.
 
 This branch runs a separate, invite-only site, not https://boardtogether.games. Nearly every permission below was given for boardtogether.games only, so none of them is taken to cover this site, and none of those games is offered here. The records stay because the games' code and assets are still in the repository.
 
-A game is offered here only once it is listed in `config/config-games/src/games.json`. Before adding one, record under this heading what allows it to be hosted on this site.
-
 ## https://boardtogether.games
 
 ### Kaivai
