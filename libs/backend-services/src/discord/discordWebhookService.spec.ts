@@ -104,7 +104,7 @@ describe('DiscordWebhookService', () => {
         expect(webhooks.execute).toHaveBeenCalledWith(
             { id: '111', token: 'token-a' },
             expect.objectContaining({
-                content: '<@99> BoardTogether will post notifications for ann here.',
+                content: '<@99> Boardgame Wasteland will post notifications for ann here.',
                 allowed_mentions: { parse: [], users: ['99'] }
             })
         )

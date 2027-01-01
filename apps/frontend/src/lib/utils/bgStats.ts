@@ -4,6 +4,7 @@ import {
     GameCategory,
     GameResult,
     GameStatus,
+    SITE_NAME,
     type Game,
     type GameMetadata,
     type User
@@ -78,10 +79,10 @@ export function bgStatsPlayUrl(
     const scores = recordedFinalScores(game, metadata)
     // BG Stats for Android rejects a play missing noPoints, highestWins, winner or startPlayer.
     const play = {
-        sourceName: 'BoardTogether',
+        sourceName: SITE_NAME,
         sourcePlayId: bgStatsPlayId(game.id),
         playDate: playDateIn(timeZone, new Date(game.finishedAt)),
-        location: 'BoardTogether',
+        location: SITE_NAME,
         game: {
             name: metadata.name,
             sourceGameId: game.typeId,

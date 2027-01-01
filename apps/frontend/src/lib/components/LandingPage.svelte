@@ -15,7 +15,7 @@
     import { m } from '$lib/paraglide/messages'
     import { getLoginModal } from '$lib/stores/loginModal'
     import { ArrowRightOutline, ArrowDownOutline } from 'flowbite-svelte-icons'
-    import PayItForwardFooter from '$lib/components/project/PayItForwardFooter.svelte'
+    import SiteFooter from '$lib/components/project/SiteFooter.svelte'
 
     let { signedIn = false, scrollTop = $bindable(0) }: { signedIn?: boolean; scrollTop?: number } =
         $props()
@@ -60,7 +60,6 @@
 {#snippet lineBreak()}<br />{/snippet}
 {#snippet highlight(text: string)}<span>{text}</span>{/snippet}
 {#snippet strong(text: string)}<strong>{text}</strong>{/snippet}
-{#snippet payItForward(text: string)}<a href="/pay-it-forward">{text}</a>{/snippet}
 
 <main class="landing collection-page" class:signed-in={signedIn}>
     {#if !signedIn}
@@ -89,9 +88,10 @@
                     </a>
                 </div>
                 <p class="small-print">
+                    <RichMessage parts={m.content_principles_free.parts()} markup={{ strong }} />
                     <RichMessage
-                        parts={m.content_landing_small_print.parts()}
-                        markup={{ strong, payItForward }}
+                        parts={m.content_principles_open_source.parts()}
+                        markup={{ strong }}
                     />
                 </p>
             </div>
@@ -186,7 +186,7 @@
                         </button>
                     {/if}
                     {#if signedIn}
-                        <PayItForwardFooter />
+                        <SiteFooter />
                     {/if}
                 {/if}
             </div>
@@ -289,13 +289,6 @@
         margin-top: 32px;
         color: var(--color-gray-400);
         font-size: 11px;
-    }
-    .small-print a {
-        color: var(--color-blue-300);
-    }
-    .small-print a:hover {
-        text-decoration: underline;
-        text-underline-offset: 3px;
     }
 
     .showcase {

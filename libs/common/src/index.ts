@@ -165,5 +165,6 @@ export * from './site/siteStats.js'
 export * from './site/bugReport.js'
 export * from './site/payItForward.js'
 export * from './site/siteInvite.js'
+export * from './site/siteName.js'
 
 export * from './game/definition/titleRequestSchemas.js'

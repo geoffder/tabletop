@@ -2,6 +2,7 @@
     import {
         ADMINISTRATOR_MESSAGE_MAX_LENGTH,
         GameStatus,
+        SITE_NAME,
         type Game,
         type User
     } from '@tabletop/common'
@@ -65,8 +66,8 @@
             </select>
         </label>
         <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Sent from Board Together to {user.email}, even if they turned off game emails. A game
-            adds a link to it. The email only says it is from an administrator, so sign it yourself.
+            Sent from {SITE_NAME} to {user.email}, even if they turned off game emails. A game adds
+            a link to it. The email only says it is from an administrator, so sign it yourself.
         </p>
         {#if submission.error}<p role="alert" class="mt-3 text-sm text-red-600 dark:text-red-300">
                 {submission.error}

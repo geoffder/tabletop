@@ -1,9 +1,8 @@
-import { UserNotification } from '@tabletop/common'
+import { SITE_NAME, UserNotification } from '@tabletop/common'
 import { MessageFlags, RESTPostAPIWebhookWithTokenJSONBody } from 'discord-api-types/v10'
 import { escapeMarkdown, truncate } from '../../discord/discordFormatting.js'
 import { siteUrl } from '../../site/siteUrl.js'
 import { userNotificationCopy } from './userNotificationCopy.js'
-import { SITE_NAME } from '../../site/siteName.js'
 import { m, type Locale } from '@tabletop/email/i18n'
 
 export type DiscordWebhookAudience = {

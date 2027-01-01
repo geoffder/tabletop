@@ -1,7 +1,7 @@
 import { Link, Section, Text } from '@react-email/components'
 import { ButtonFallback, CardButton, DarkCardEmail, darkStyles } from '../components/darkCard.js'
 import type { Locale } from '../i18n.js'
-import { timeDifferenceStartDateText } from '@tabletop/common'
+import { SITE_NAME, timeDifferenceStartDateText } from '@tabletop/common'
 
 export interface TimeDifferenceNoticeProps {
     username: string
@@ -29,7 +29,7 @@ export const TimeDifferenceNotice = ({
             preview={`From ${startDate}, other players will see your time difference from them. You can turn this off.`}
             eyebrow="A change to what other players see"
             heading="Your time difference"
-            subline={`Hi ${username}. From ${startDate}, Board Together will show other players how many hours ahead of or behind them you are, so people can find games with players whose hours suit theirs.`}
+            subline={`Hi ${username}. From ${startDate}, ${SITE_NAME} will show other players how many hours ahead of or behind them you are, so people can find games with players whose hours suit theirs.`}
             footer={
                 <>
                     The details are in our{' '}

@@ -1,0 +1,23 @@
+{
+    "name": "@tabletop/messages-config",
+    "version": "0.0.0",
+    "type": "module",
+    "exports": {
+        "import": "./esm/index.js",
+        "types": "./src/index.ts"
+    },
+    "private": true,
+    "scripts": {
+        "clean": "rimraf esm",
+        "build": "tsgo"
+    },
+    "dependencies": {
+        "@tabletop/common": "workspace:*"
+    },
+    "devDependencies": {
+        "@inlang/paraglide-js": "3.2.2",
+        "@types/node": "^24.3.1",
+        "@typescript/native-preview": "7.0.0-dev.20260707.2",
+        "typescript": "5.9.3"
+    }
+}

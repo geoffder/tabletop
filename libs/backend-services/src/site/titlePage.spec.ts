@@ -26,7 +26,7 @@ describe('titlePageHtml', () => {
         const html = titlePageHtml(SHELL, title('food-chain-magnate'), HOST)
 
         expect(html).toContain(
-            '<title>Food Chain Magnate: Play Online Free | Board Together</title>'
+            '<title>Food Chain Magnate: Play Online Free | Boardgame Wasteland</title>'
         )
         expect(html).toContain(
             '<meta name="description" content="Play Food Chain Magnate online with friends, free, at your own pace. Build a fast food chain." />'
@@ -107,7 +107,6 @@ describe('sitemapXml', () => {
                 '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
                 '<url><loc>https://site.example/</loc></url>',
                 '<url><loc>https://site.example/about</loc></url>',
-                '<url><loc>https://site.example/pay-it-forward</loc></url>',
                 '<url><loc>https://site.example/library/estates</loc></url>',
                 '<url><loc>https://site.example/library/yinsh</loc></url>',
                 '</urlset>',

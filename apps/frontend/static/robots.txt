@@ -1,19 +1,4 @@
+# Pages carry a noindex tag, which crawlers can only obey if they may load the page.
 User-agent: *
 Disallow: /api/
-Allow: /api/v1/catalog
-Disallow: /admin
-Disallow: /dashboard
-Disallow: /email/
-Disallow: /game/
-Disallow: /invitation/
-Disallow: /join/
-Disallow: /library
-Allow: /library/
-Disallow: /notifications
-Disallow: /oauth/
-Disallow: /onboarding
-Disallow: /preferences
-Disallow: /profile
-Disallow: /tournaments
-
-Sitemap: https://boardtogether.games/sitemap.xml
+Disallow: /games/

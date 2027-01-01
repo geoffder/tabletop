@@ -16,6 +16,7 @@
                 "DISCORD_LOBBY_CHANNELS",
                 "TIME_DIFFERENCE_STARTS_AT",
                 "MODERATION_EMAIL",
+                "EMAIL_FROM",
                 "PLAYER_REPLY_TO_EMAIL",
                 "TILTIFY_CLIENT_ID",
                 "TELEGRAM_BOT_TOKEN",
@@ -96,6 +97,10 @@
         },
         "check": {
             "dependsOn": ["^check"],
+            "cache": false
+        },
+        "@tabletop/frontend#check": {
+            "dependsOn": ["^build", "^check"],
             "cache": false
         },
         "test": {

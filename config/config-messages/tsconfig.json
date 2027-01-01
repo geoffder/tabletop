@@ -1,0 +1,19 @@
+{
+    "compilerOptions": {
+        "target": "es2022",
+        "lib": ["esnext"],
+        "allowJs": false,
+        "skipLibCheck": true,
+        "strict": true,
+        "forceConsistentCasingInFileNames": true,
+        "module": "nodenext",
+        "moduleResolution": "nodenext",
+        "isolatedModules": true,
+        "sourceMap": true,
+        "outDir": "esm",
+        "rootDir": "src",
+        "types": ["node"]
+    },
+    "include": ["./src"],
+    "exclude": ["node_modules", "esm", "types"]
+}

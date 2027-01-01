@@ -132,7 +132,7 @@ test('a browser tab does not show the PWA refresh for a minor frontend update', 
 test('the browser install offer exposes a one-shot PWA install control', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/dashboard')
-    await expect(page.getByRole('button', { name: 'Install BoardTogether' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Install Boardgame Wasteland' })).toHaveCount(0)
     const games = page.locator('button:has(.my-games-label)')
     const menu = page.getByRole('button', { name: 'Open account menu' })
     await expect(games).toBeVisible()
@@ -154,7 +154,7 @@ test('the browser install offer exposes a one-shot PWA install control', async (
         window.dispatchEvent(new InstallPromptEvent('beforeinstallprompt', { cancelable: true }))
     })
 
-    const install = page.getByRole('button', { name: 'Install BoardTogether' })
+    const install = page.getByRole('button', { name: 'Install Boardgame Wasteland' })
     await expect(install).toBeVisible()
     await expect(install).toHaveCSS('width', '40px')
     await expect(install).toHaveCSS('height', '40px')

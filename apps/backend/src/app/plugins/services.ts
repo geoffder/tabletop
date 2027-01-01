@@ -161,6 +161,7 @@ const BUG_REPORT_DATA_CHANNEL_ID = process.env['DISCORD_BUG_REPORT_DATA_CHANNEL_
 const LOBBY_CHANNELS = parseLobbyChannels(process.env['DISCORD_LOBBY_CHANNELS'])
 const useLobbyPosts = !!process.env['DISCORD_BOT_TOKEN'] && LOBBY_CHANNELS.length > 0
 const MODERATION_EMAIL = process.env['MODERATION_EMAIL']
+const EMAIL_FROM = process.env['EMAIL_FROM']
 const PLAYER_REPLY_TO_EMAIL = process.env['PLAYER_REPLY_TO_EMAIL']
 const useCharityTally = !!process.env['TILTIFY_CLIENT_ID']
 const useTelegram = !!process.env['TELEGRAM_BOT_TOKEN']
@@ -173,6 +174,7 @@ type ServicesOptions = Pick<LibraryServiceOptions, 'whileLoadingTitle' | 'afterT
 export default fp(async (fastify: FastifyInstance, options: ServicesOptions) => {
     const secretsService = new EnvSecretsService()
     const emailService = await ResendEmailService.createEmailService(secretsService, {
+        from: EMAIL_FROM,
         replyTo: PLAYER_REPLY_TO_EMAIL
     })
     const redisService = await RedisService.createRedisService(secretsService)
