@@ -43,6 +43,7 @@ import {
     type IssuedChallenge
 } from '../tokens/authenticationChallenge.js'
 import type { StoredUser } from '../persistence/model/storedUser.js'
+import type { TransactionParticipant } from '../persistence/stores/transaction.js'
 import { UpdateValidationResult } from '../persistence/stores/validator.js'
 import { AlreadyExistsError, InvalidIdError, NotFoundError } from '../persistence/stores/errors.js'
 import { isValidStorageId } from '../persistence/stores/storageId.js'
@@ -50,6 +51,8 @@ import {
     isSessionLiveForAccount,
     type AuthenticatedSession
 } from '../sessions/authenticatedSession.js'
+import type { SiteInvites } from '../siteInvites/siteInvites.js'
+import { SiteInviteRequiredError } from '../siteInvites/errors.js'
 import { SessionNotLiveError } from '../sessions/sessionService.js'
 import {
     hasRecentAuthentication,
@@ -68,7 +71,8 @@ export class UserService {
     constructor(
         private readonly userStore: UserStore,
         private readonly tokenService: TokenService,
-        private readonly taskService: TaskService
+        private readonly taskService: TaskService,
+        private readonly siteInvites?: SiteInvites
     ) {
         const cmp = new Intl.Collator('en').compare
         const typeAheadSort = (info: uFuzzy.Info, haystack: string[]) => {
@@ -153,6 +157,7 @@ export class UserService {
         password: string,
         options: { confirmAge?: boolean } = {}
     ): Promise<User> {
+        if (this.siteInvites) throw new SiteInviteRequiredError()
         const cleanPassword = password.trim()
         if (cleanPassword.length < 12) {
             throw new InvalidPasswordError()
@@ -483,12 +488,14 @@ export class UserService {
         service,
         externalId,
         email,
-        emailVerified
+        emailVerified,
+        inviteCode
     }: {
         service: ExternalAuthService
         externalId: string
         email?: string
         emailVerified?: boolean
+        inviteCode?: string
     }): Promise<User> {
         const linkedUser = await this.userStore.findByExternalId(externalId, service)
         if (linkedUser) {
@@ -510,14 +517,26 @@ export class UserService {
             }
         }
 
-        return await this.userStore.createUser(<User>{
+        const newUser: User = {
             id: nanoid(),
             status: UserStatus.Incomplete,
-            email: email,
-            emailVerified: emailVerified,
+            email,
+            emailVerified,
             roles: [Role.User],
             externalIds: [`${service}:${externalId}`]
+        }
+        return await this.userStore.createUser(newUser, undefined, {
+            participant: this.joiningWithInvite(newUser.id, inviteCode)
         })
+    }
+
+    private joiningWithInvite(
+        userId: string,
+        inviteCode: string | undefined
+    ): TransactionParticipant | undefined {
+        if (!this.siteInvites) return undefined
+        if (!inviteCode) throw new SiteInviteRequiredError()
+        return this.siteInvites.redeem(inviteCode, userId)
     }
 
     async verifyEmail(user: User, code: string): Promise<User> {

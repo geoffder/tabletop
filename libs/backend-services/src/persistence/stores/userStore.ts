@@ -8,6 +8,11 @@ export type PasswordUpdateOptions = {
     participant?: TransactionParticipant
 }
 
+export type UserCreationOptions = {
+    confirmAge?: boolean
+    participant?: TransactionParticipant
+}
+
 export type PasswordLogin = {
     account: User | undefined
     verifyPassword(password: string): Promise<User | undefined>
@@ -26,7 +31,8 @@ export interface UserStore {
     findAllUsernames(): Promise<string[]>
     findActiveUsernames(): Promise<string[]>
 
-    createUser(user: User, password?: string, options?: { confirmAge?: boolean }): Promise<User>
+    createUser(user: User, password?: string, options?: UserCreationOptions): Promise<User>
+    hasUsers(): Promise<boolean>
     updatePassword(userId: string, password: string, options?: PasswordUpdateOptions): Promise<User>
 
     updateUser({

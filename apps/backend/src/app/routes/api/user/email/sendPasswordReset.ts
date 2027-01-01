@@ -12,7 +12,7 @@ export default async function (fastify: FastifyInstance) {
     fastify.post<{ Body: ResetPasswordRequest }>(
         '/sendPasswordReset',
         {
-            config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
+            config: { opensToVisitors: true, rateLimit: { max: 5, timeWindow: '1 minute' } },
             schema: { body: ResetPasswordRequest },
             preHandler: operationBudget<{ Body: ResetPasswordRequest }>(fastify, {
                 operation: 'password reset',

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Card } from 'flowbite-svelte'
-    import SignupForm from '$lib/components/SignupForm.svelte'
+    import SignupPanel from '$lib/components/SignupPanel.svelte'
     import { m } from '$lib/paraglide/messages'
 </script>
 
@@ -13,6 +13,6 @@
         <h1 class="text-2xl font-medium text-gray-900 dark:text-gray-300 mb-4">
             {m.auth_title_create_account()}
         </h1>
-        <SignupForm />
+        <SignupPanel />
     </Card>
 </div>

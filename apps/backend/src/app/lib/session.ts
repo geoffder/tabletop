@@ -13,6 +13,7 @@ declare module '@fastify/secure-session' {
         sessionId: string
         userId: string
         providerAuthorization: unknown
+        siteInvite: string
     }
 }
 
@@ -35,6 +36,7 @@ export async function authSession({
     session.set('sessionId', authenticated.id)
     session.set('userId', user.id)
     session.set('providerAuthorization', undefined)
+    session.set('siteInvite', undefined)
     return authenticated
 }
 
@@ -51,4 +53,12 @@ export function heldProviderAuthorization(
 
 export function releaseProviderAuthorization(session: Session) {
     session.set('providerAuthorization', undefined)
+}
+
+export function holdSiteInvite(session: Session, code: string) {
+    session.set('siteInvite', code)
+}
+
+export function heldSiteInvite(session: Session): string | undefined {
+    return session.get('siteInvite')
 }

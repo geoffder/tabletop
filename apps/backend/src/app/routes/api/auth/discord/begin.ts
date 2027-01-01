@@ -19,7 +19,10 @@ export default async function (fastify: FastifyInstance) {
         fastify.post(
             `/begin/${purpose}`,
             {
-                config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+                config: {
+                    opensToVisitors: purpose === 'login',
+                    rateLimit: { max: 20, timeWindow: '1 minute' }
+                },
                 onRequest: guards[purpose]
             },
             async function (request) {

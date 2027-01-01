@@ -41,6 +41,7 @@ const authorizationService = new AuthorizationService(
     api,
     () => {
         void catalogService.whenReady()
+        manifestService.whenReady().catch(() => undefined)
     },
     () => {
         gameService.clear()

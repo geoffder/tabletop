@@ -22,6 +22,8 @@
                 "FRONTEND_HOST",
                 "K_SERVICE",
                 "GOOGLE_CLIENT_ID",
+                "OPEN_SITE",
+                "PUBLIC_OPEN_SITE",
                 "HOST",
                 "PORT",
                 "TASKS_HOST",

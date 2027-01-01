@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { assertExists, Role, UserStatus, type User } from '@tabletop/common'
 import { APIError, TabletopApi } from '@tabletop/frontend-components'
 import { goto, invalidateAll } from '$app/navigation'
@@ -9,6 +9,11 @@ import { signInWithGoogle } from '$lib/utils/googleSignIn'
 import { getLocale } from '$lib/paraglide/runtime'
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: vi.fn() }))
+const pageLoad = vi.hoisted(() => ({ finished: true, waiting: Array<() => void>() }))
+vi.mock('$lib/components/RunOnceMounted.svelte', () => ({
+    onceMounted: (callback: () => void) =>
+        pageLoad.finished ? callback() : pageLoad.waiting.push(callback)
+}))
 
 beforeEach(() => {
     stubLocalStorage()
@@ -238,6 +243,51 @@ describe('AuthorizationService stored session user', () => {
         expect(service.getSessionUser()).toBeUndefined()
         expect(localStorage.getItem('sessionUser')).toBeNull()
         await vi.waitFor(() => expect(invalidateAll).toHaveBeenCalledTimes(1))
+    })
+
+    it('lets the first page finish loading before rerunning its loads', async () => {
+        pageLoad.finished = false
+        onTestFinished(() => {
+            pageLoad.finished = true
+            pageLoad.waiting = []
+        })
+        storeUser(createUser([Role.User]))
+        const api = new TabletopApi()
+        const resolveSelf = pendingSelf(api)
+        const service = new AuthorizationService(api, vi.fn(), vi.fn(), vi.fn())
+        await service.initialize()
+        resolveSelf(undefined)
+        await vi.waitFor(() => expect(pageLoad.waiting).toHaveLength(1))
+        expect(invalidateAll).not.toHaveBeenCalled()
+
+        pageLoad.waiting.forEach((callback) => callback())
+        expect(invalidateAll).toHaveBeenCalledTimes(1)
+    })
+
+    it('sends a visitor to sign in and remembers where they were going', async () => {
+        const api = new TabletopApi()
+        vi.spyOn(api, 'getSelf').mockResolvedValue(undefined)
+        const service = new AuthorizationService(api, vi.fn(), vi.fn(), vi.fn())
+
+        await expect(
+            service.requireSignedIn(new URL('https://site.test/join/abc?x=1'))
+        ).rejects.toMatchObject({ status: 302, location: '/login' })
+        expect(sessionStorage.getItem('loginContinuation')).toBe('/join/abc?x=1')
+        sessionStorage.removeItem('loginContinuation')
+        await expect(service.requireSignedIn(new URL('https://site.test/'))).rejects.toMatchObject({
+            location: '/login'
+        })
+        expect(sessionStorage.getItem('loginContinuation')).toBeNull()
+    })
+
+    it('lets anyone signed in through, even before they finish signing up', async () => {
+        storeUser({ ...createUser([Role.User]), status: UserStatus.Incomplete })
+        const api = new TabletopApi()
+        pendingSelf(api)
+        const service = new AuthorizationService(api, vi.fn(), vi.fn(), vi.fn())
+        await expect(
+            service.requireSignedIn(new URL('https://site.test/about'))
+        ).resolves.toBeUndefined()
     })
 
     it('reruns route loads when the verified status differs', async () => {

@@ -20,6 +20,7 @@ If Compose is unavailable inside a devcontainer and infrastructure is down, ask 
 
 ## Exercise hosted behavior
 
+- The runner opens the site, so accounts can be created with a password. To exercise the members-only site and Site Invites, run it with `OPEN_SITE=false PUBLIC_OPEN_SITE=false`.
 - Use separate browser contexts and separate accounts for per-player behavior. Hotseat cannot validate confidentiality boundaries.
 - Create and play the Game through the Site Frontend so requests pass through the real backend, persistence, notification transport, and hosted Game Session.
 - Use the Firestore emulator UI only when canonical persistence needs inspection. Never treat canonical emulator data as proof of what a player client received.

@@ -23,10 +23,12 @@ import AuthorizationPlugin from './plugins/authorization.js'
 import FirestorePlugin from './plugins/firestore.js'
 import SensiblePlugin from './plugins/sensible.js'
 import ServicesPlugin from './plugins/services.js'
+import MembersOnlyPlugin from './plugins/membersOnly.js'
 import GamesPlugin from './plugins/games.js'
 import GameAssetRedirectPlugin from './plugins/gameAssetRedirect.js'
 import RateLimitPlugin from './plugins/rateLimit.js'
 import ResponseBodyPlugin from './plugins/responseBody.js'
+import { SITE_IS_OPEN } from './lib/siteIsOpen.js'
 import { routeAutoloadOptions } from './lib/routeAutoload.js'
 import SitePages, { SITE_PAGE_PREFIXES } from './routes/site/pages.js'
 
@@ -36,6 +38,7 @@ const API_VERSION = 1
 const API_PREFIX = `/api/v${API_VERSION}`
 
 const TASKS_PREFIX = '/tasks'
+const GAME_FILES_PREFIX = '/games/'
 
 const service: string = process.env['K_SERVICE'] ?? 'local'
 const FRONTEND_HOST = process.env['FRONTEND_HOST'] ?? ''
@@ -132,6 +135,9 @@ export async function app(fastify: FastifyInstance, opts: AppOptions) {
     })
     await fastify.register(RateLimitPlugin, { service, counter: fastify.rateLimitCounter })
     installTitleScope(fastify)
+    if (!SITE_IS_OPEN) {
+        await fastify.register(MembersOnlyPlugin, { prefixes: [API_PREFIX, GAME_FILES_PREFIX] })
+    }
 
     if (service !== 'local') {
         installManifestRefresh(fastify, [API_PREFIX, TASKS_PREFIX, ...SITE_PAGE_PREFIXES])
@@ -207,6 +213,7 @@ export async function app(fastify: FastifyInstance, opts: AppOptions) {
                     ? path.join(__dirname, 'static', 'index.html')
                     : path.join(STATIC_ROOT, 'frontend', version, 'index.html')
             ),
+            listsTitles: SITE_IS_OPEN,
             frontendHost: FRONTEND_HOST,
             frontendVersion: () => frontendVersion(fastify),
             backendRevision: process.env['K_REVISION'] ?? 'local'
@@ -218,7 +225,7 @@ export async function app(fastify: FastifyInstance, opts: AppOptions) {
 
         await fastify.register(fastifyStatic, {
             root: path.join(STATIC_ROOT, 'games'),
-            prefix: '/games/',
+            prefix: GAME_FILES_PREFIX,
             decorateReply: false, // avoid reply.sendFile collisions
             preCompressed: true,
             cacheControl: gameAssetsAreImmutable,

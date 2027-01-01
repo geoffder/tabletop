@@ -10,6 +10,7 @@ import {
 import { readStoredValue, removeStoredValue, writeStoredValue } from '$lib/utils/storedValue'
 import { browserTimeZone } from '$lib/utils/timeZones'
 import { localeForUser, pageShowsLocaleOf, startPageLocale } from '$lib/i18n/locale'
+import { onceMounted } from '$lib/components/RunOnceMounted.svelte'
 import { reauthentication } from '$lib/stores/reauthentication.svelte'
 
 /**
@@ -64,10 +65,9 @@ export class AuthorizationService {
             this.setSessionUser(storedUser)
             this.initialized = true
             this.verification = this.verifyStoredSessionUser(storedUser)
-            void this.verification.then(async (sessionChanged) => {
-                if (sessionChanged) {
-                    await invalidateAll()
-                }
+            void this.verification.then((sessionChanged) => {
+                // SvelteKit abandons a first page still loading when its data is invalidated
+                if (sessionChanged) onceMounted(() => void invalidateAll())
             })
             return
         }
@@ -118,6 +118,15 @@ export class AuthorizationService {
             return false
         }
         return true
+    }
+
+    public async requireSignedIn(intendedUrl: URL): Promise<void> {
+        await this.initialize()
+        if (this.getSessionUser()) return
+        if (intendedUrl.pathname !== '/') {
+            saveLoginContinuation(`${intendedUrl.pathname}${intendedUrl.search}`)
+        }
+        this.redirect()
     }
 
     public async whenSessionVerified(): Promise<void> {

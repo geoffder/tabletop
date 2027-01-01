@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import { ExternalAuthService } from '@tabletop/common'
-import { authSession } from '../../../../lib/session.js'
+import { authSession, heldSiteInvite } from '../../../../lib/session.js'
 import {
     completeDiscordCallback,
     DiscordCallbackRequest
@@ -10,7 +10,7 @@ export default async function (fastify: FastifyInstance) {
     fastify.post<{ Body: DiscordCallbackRequest }>(
         '/login',
         {
-            config: { rateLimit: { max: 50, timeWindow: '1 minute' } },
+            config: { opensToVisitors: true, rateLimit: { max: 50, timeWindow: '1 minute' } },
             schema: { body: DiscordCallbackRequest }
         },
         async function (request) {
@@ -18,7 +18,8 @@ export default async function (fastify: FastifyInstance) {
 
             const user = await fastify.userService.handleExternalAuth({
                 service: ExternalAuthService.Discord,
-                ...identity
+                ...identity,
+                inviteCode: heldSiteInvite(request.session)
             })
             await authSession({
                 session: request.session,

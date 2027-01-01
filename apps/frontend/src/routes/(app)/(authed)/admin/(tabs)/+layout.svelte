@@ -9,6 +9,7 @@
 
     const tabs: { id: AdminTab; label: string }[] = [
         { id: 'users', label: 'Users' },
+        { id: 'invites', label: 'Invites' },
         { id: 'games', label: 'Games' },
         { id: 'stats', label: 'Stats' }
     ]

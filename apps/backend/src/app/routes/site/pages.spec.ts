@@ -45,7 +45,7 @@ describe('site pages', () => {
         await writeFile(path.join(root, version, 'index.html'), html)
     }
 
-    async function createServer(backendRevision = 'backend-1') {
+    async function createServer(backendRevision = 'backend-1', listsTitles = true) {
         const server = Fastify()
         servers.push(server)
         Reflect.set(server, 'libraryService', { getServedManifest: async () => manifest })
@@ -53,6 +53,7 @@ describe('site pages', () => {
         await server.register(ResponseBodyPlugin)
         await server.register(sitePages, {
             frontendShell: new FrontendShell((version) => path.join(root, version, 'index.html')),
+            listsTitles,
             frontendHost: 'https://site.example',
             frontendVersion: async () => frontendVersion,
             backendRevision
@@ -102,6 +103,14 @@ describe('site pages', () => {
             expect(response.statusCode).toBe(200)
             expect(response.body).toBe(SHELL)
         }
+    })
+
+    it('names no titles on a members-only site', async () => {
+        const server = await createServer('backend-1', false)
+        const page = await server.inject({ method: 'GET', url: '/library/estates' })
+        expect(page.body).toBe(SHELL)
+        const sitemap = await server.inject({ method: 'GET', url: '/sitemap.xml' })
+        expect(sitemap.body).not.toContain('estates')
     })
 
     it('answers an unchanged page with 304 and no body', async () => {

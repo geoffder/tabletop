@@ -9,3 +9,7 @@ export function isAccountUnavailable(error: unknown): error is Error {
 export function isAlreadyExists(error: unknown): error is Error {
     return error instanceof Error && error.name === 'AlreadyExistsError'
 }
+
+export function isSiteInviteNotOpen(error: unknown): error is Error {
+    return error instanceof Error && error.name === 'SiteInviteNotOpenError'
+}
