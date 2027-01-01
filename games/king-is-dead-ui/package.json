@@ -19,7 +19,8 @@
         "lint": "eslint .",
         "test:integration": "playwright test",
         "test:unit": "vitest",
-        "render-art": "node scripts/render-art.mjs"
+        "render-art": "node scripts/render-art.mjs",
+        "render-cards": "node scripts/render-cards.mjs"
     },
     "exports": {
         ".": {

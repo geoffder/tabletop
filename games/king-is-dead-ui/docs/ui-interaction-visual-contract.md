@@ -42,9 +42,10 @@ Choices are cyan over a dark band everywhere. The player to act, and the winner,
 ## Render ownership
 
 - The map is one SVG drawn at view scale over one painted image. Names and numbers on it are outlines, not text.
-- **On trial**: a follower is a crest or a wooden cube, by the switch in the turn row (`src/lib/trial`). A crest bears its faction's charge, a saltire, chevronels or a cross, so the factions differ in shape as well as colour; cubes differ in colour and lightness alone. Banners bear the charges either way. `Follower.svelte` is the only place that draws one or the other.
-- The same piece stands for a follower everywhere: on the map, at court, on cards and among words.
+- Each follower is a crest with its faction's charge, a saltire, chevronels or a cross, so the factions differ in shape as well as colour. Banners bear the same charges.
+- The same crest stands for a follower everywhere: on the map, at court, on cards and among words.
 - A region's followers stand in lines, the strongest faction first, with a wider gap between factions than within one. They never overlap: `musterPlaces` takes whichever lines let them be drawn largest in the region's room, and draws them smaller only when a crowd needs it.
+- Each card is one painted image, drawn by `scripts/render-cards.mjs` with the crests of `heraldry.ts` and the names of `describe.ts`. A crest divided between colours stands for a follower of any of those factions, so a card that bars one leaves its colour out. Lands apart are any two regions; one land with a border across it is two that border. Every card is fetched as the table opens.
 - The supply is a pile for each faction over its count. Only the lowest in a pile casts a shadow.
 - A region decided is tinted like a map coloured by hand, its pigment gathered in three steps towards the edge.
 - The edges of light behind choosable followers are drawn beneath all of them.

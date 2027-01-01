@@ -14,7 +14,7 @@
     } from '@tabletop/king-is-dead'
     import { assertExists } from '@tabletop/common'
     import type { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
-    import { CREST, CUBE, FLEUR_PATH, TINCTURES } from '$lib/board/heraldry.js'
+    import { CREST, FLEUR_PATH, TINCTURES } from '$lib/board/heraldry.js'
     import {
         BOARD,
         type Box,
@@ -41,9 +41,8 @@
     import ground from '$lib/images/ground.webp'
     import { FACTION_ADJECTIVES, REGION_NAMES } from '$lib/model/describe.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
-    import { trial } from '$lib/trial/pieces.svelte.js'
     import Banner from './Banner.svelte'
-    import Follower from './Follower.svelte'
+    import Crest from './Crest.svelte'
     import Numeral from './Numeral.svelte'
     import Seal from './Seal.svelte'
 
@@ -114,7 +113,6 @@
     const halos = $derived(
         groupChoices.flatMap(({ ids }) => ids.flatMap((id) => animator.places.get(id) ?? []))
     )
-    const outline = $derived(trial.pieces === 'cubes' ? CUBE.edge : CREST.edge)
     const supplyChoices = $derived(
         FACTIONS.filter((faction) => session.offers({ kind: 'supply', faction }))
     )
@@ -282,7 +280,7 @@
         ></path>
         {#each supplyCounts as { faction, count } (faction)}
             {@const { x, y } = supplyPile(faction)}
-            <path class="gone" d={outline} transform={`translate(${x} ${y}) scale(1.05)`}></path>
+            <path class="gone" d={CREST.edge} transform={`translate(${x} ${y}) scale(1.05)`}></path>
             <g transform={`translate(${x} ${SUPPLY.count})`}>
                 <Numeral value={count} fill={count === 0 ? '#a98f6c' : '#33231a'} />
             </g>
@@ -290,7 +288,7 @@
 
         {#each ['halo-band', 'halo'] as edge (edge)}
             {#each halos as { x, y, size } (`${x} ${y}`)}
-                <path class={edge} d={outline} transform={`translate(${x} ${y}) scale(${size})`}
+                <path class={edge} d={CREST.edge} transform={`translate(${x} ${y}) scale(${size})`}
                 ></path>
             {/each}
         {/each}
@@ -300,11 +298,11 @@
                     <g transform={`scale(${place.size})`}>
                         {#if session.lifted.has(id)}
                             <g transform="translate(0 -9)">
-                                <path class="lifted" d={outline} transform="scale(1.24)"></path>
-                                <Follower figure={faction} />
+                                <path class="lifted" d={CREST.edge} transform="scale(1.24)"></path>
+                                <Crest {faction} />
                             </g>
                         {:else}
-                            <Follower figure={faction} shadow={!place.under || marked.has(id)} />
+                            <Crest {faction} shadow={!place.under || marked.has(id)} />
                         {/if}
                     </g>
                 </g>

@@ -101,7 +101,7 @@
         left: 0;
         width: var(--kd-card);
         aspect-ratio: 100 / 132;
-        border-radius: 8%;
+        border-radius: 7.5% / 5.7%;
         cursor: pointer;
         transition: transform 0.2s ease-out;
     }
@@ -118,7 +118,7 @@
         display: block;
         width: 100%;
         height: 100%;
-        border-radius: 8%;
+        border-radius: 7.5% / 5.7%;
         box-shadow: 0 2px 5px rgb(18 6 8 / 0.6);
         pointer-events: none;
         transition: transform 0.16s ease-out;
@@ -128,7 +128,7 @@
         content: '';
         position: absolute;
         inset: 0;
-        border-radius: 8%;
+        border-radius: 7.5% / 5.7%;
         background: rgb(34 13 16 / 0.5);
     }
 

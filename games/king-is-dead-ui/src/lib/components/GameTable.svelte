@@ -18,6 +18,7 @@
     } from '@tabletop/king-is-dead'
     import { BoardAnimator } from '$lib/animators/boardAnimator.svelte.js'
     import { CourtFlights } from '$lib/animators/courtFlights.svelte.js'
+    import { fetchCardArt } from '$lib/board/cardArt.js'
     import BodyBoldFont from '$lib/fonts/Alegreya-700.woff2'
     import BodyFont from '$lib/fonts/Alegreya-500.woff2'
     import GothicFont from '$lib/fonts/GrenzeGotisch-600.woff2'
@@ -25,7 +26,6 @@
     import { KingIsDeadGameSession } from '$lib/model/session.svelte.js'
     import { getGameSession, setGameSession } from '$lib/model/sessionContext.svelte.js'
     import Board from './Board.svelte'
-    import CubePaints from './CubePaints.svelte'
     import Dock from './Dock.svelte'
     import Header from './Header.svelte'
     import History from './History.svelte'
@@ -45,6 +45,7 @@
     const session = getGameSession()
     const courts = untrack(() => new CourtFlights(session))
     const animator = untrack(() => new BoardAnimator(session, courts))
+    fetchCardArt()
 
     // Below 40rem the columns lie side by side past the screen's edge. Only upright does the game
     // column show the small player cards: held sideways, however narrow, the map keeps the height.
@@ -112,7 +113,6 @@
     style:--kd-vellum-image={`url(${vellum})`}
     {@attach courts.attach}
 >
-    <CubePaints />
     <DefaultTableLayout
         bind:sideFolded={() => sideFolded, foldSide}
         phoneColumns={{ sidePeekVw: 0, paged: true, sideWidth: '90vw' }}

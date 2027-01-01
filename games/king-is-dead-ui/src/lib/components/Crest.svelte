@@ -1,20 +1,18 @@
 <script lang="ts">
-    import { BARE, CHARGES, CREST, type Figure, TINCTURES } from '$lib/board/heraldry.js'
+    import type { Faction } from '@tabletop/king-is-dead'
+    import { CHARGES, CREST, TINCTURES } from '$lib/board/heraldry.js'
 
     // A follower's crest about its own middle, for drawing inside an SVG.
-    let { figure, shadow = true }: { figure: Figure; shadow?: boolean } = $props()
+    let { faction, shadow = true }: { faction: Faction; shadow?: boolean } = $props()
 
-    const paint = $derived(figure === 'any' ? BARE : TINCTURES[figure])
+    const { field, deep, dark, charge, chargeShade } = $derived(TINCTURES[faction])
 </script>
 
 {#if shadow}
     <path d={CREST.edge} transform="translate(2 3.4)" fill="#2b1c10" fill-opacity="0.3"></path>
 {/if}
-<path d={CREST.edge} fill="#fbf1d8" stroke={paint.dark} stroke-width="1.7" stroke-linejoin="round"
-></path>
-<path d={CREST.field} fill={paint.field}></path>
-<path d={CREST.shade} fill={paint.deep}></path>
-{#if figure !== 'any'}
-    <path d={CHARGES[figure].whole} fill={TINCTURES[figure].charge}></path>
-    <path d={CHARGES[figure].shade} fill={TINCTURES[figure].chargeShade}></path>
-{/if}
+<path d={CREST.edge} fill="#fbf1d8" stroke={dark} stroke-width="1.7" stroke-linejoin="round"></path>
+<path d={CREST.field} fill={field}></path>
+<path d={CREST.shade} fill={deep}></path>
+<path d={CHARGES[faction].whole} fill={charge}></path>
+<path d={CHARGES[faction].shade} fill={chargeShade}></path>

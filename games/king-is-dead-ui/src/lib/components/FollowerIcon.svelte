@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Faction } from '@tabletop/king-is-dead'
-    import Follower from './Follower.svelte'
+    import Crest from './Crest.svelte'
 
     // A follower among words, as high as `size`.
     let { faction, size = 18 }: { faction: Faction; size?: number } = $props()
@@ -13,7 +13,7 @@
     style:width={`${(size * 40) / 49}px`}
     aria-hidden="true"
 >
-    <Follower figure={faction} shadow={false} />
+    <Crest {faction} shadow={false} />
 </svg>
 
 <style>

@@ -35,14 +35,6 @@ export const BANNER_CHARGES: Record<Faction, { d: string; stroke: number }> = {
 export const FLEUR_PATH =
     'M0-15c4.6 5.4 6 9.6 4 15c5.4-6.8 12.2-5.4 12.2 0c0 4-5.4 5.4-8.2 2.7c-.8 4-4 5.4-6.2 5.4l1.9 6.8h-7.4l1.9-6.8c-2.2 0-5.4-1.4-6.2-5.4c-2.8 2.7-8.2 1.3-8.2-2.7c0-5.4 6.8-6.8 12.2 0c-2-5.4-.6-9.6 4-15z'
 
-// A wooden cube seen from above one corner, its edges rounded: its outline and the three faces.
-export const CUBE = {
-    edge: 'M-2.6-21.2Q0-22.7 2.6-21.2L17-11.9Q19-10.6 19-8.2V8.2Q19 10.4 17 11.7L2.6 21.2Q0 22.8-2.6 21.2L-17 11.7Q-19 10.4-19 8.2V-8.2Q-19-10.6-17-11.9Z',
-    top: 'M-2.6-21.2Q0-22.7 2.6-21.2L17-11.9Q18.6-10.7 17-9.6L2.6-.2Q0 1.3-2.6-.2L-17-9.6Q-18.6-10.7-17-11.9Z',
-    left: 'M-19-8.4Q-18.8-9.4-17.4-8.6L-2.2 1.2Q-.4 2.4-.4 4.6V20.2Q-.4 22.2-2.6 21.1L-17 11.7Q-19 10.4-19 8.2Z',
-    right: 'M19-8.4Q18.8-9.4 17.4-8.6L2.2 1.2Q.4 2.4.4 4.6V20.2Q.4 22.2 2.6 21.1L17 11.7Q19 10.4 19 8.2Z'
-}
-
 export type Tincture = {
     field: string
     // The same turned from the light, and for edges.
@@ -96,42 +88,5 @@ export const TINCTURES: Record<Outcome, Tincture> = {
         chargeShade: '#cfab58',
         wash: '#454349',
         name: '#fdf6e4'
-    }
-}
-
-// A follower in a card's picture; `any` stands for one of whichever faction you like.
-export type Figure = Faction | 'any'
-
-// Bare wood, or an unpainted shield.
-export const BARE = { field: '#dcc79c', deep: '#c9b184', dark: '#5d4630' }
-
-// The light on a cube's faces, each from one corner or end to the other, and along its edges.
-export const CUBE_PAINTS: Record<
-    Figure,
-    { top: [string, string]; left: [string, string]; right: [string, string]; glint: string }
-> = {
-    [Faction.Scottish]: {
-        top: ['#8fb6e8', '#6797d6'],
-        left: ['#3c72bf', '#2a589d'],
-        right: ['#23498a', '#1a3868'],
-        glint: '#b4d0f2'
-    },
-    [Faction.Welsh]: {
-        top: ['#f0998a', '#dd6c5d'],
-        left: ['#cb463b', '#ab2c25'],
-        right: ['#98261f', '#771714'],
-        glint: '#f9c3b6'
-    },
-    [Faction.English]: {
-        top: ['#fdeaa6', '#f6d265'],
-        left: ['#f0bb3a', '#dc9d20'],
-        right: ['#cb8d1b', '#a96d10'],
-        glint: '#fff3c4'
-    },
-    any: {
-        top: ['#f6ead0', '#e6d3ab'],
-        left: ['#d8c195', '#c3a877'],
-        right: ['#ab9063', '#8f754b'],
-        glint: '#fff8e6'
     }
 }

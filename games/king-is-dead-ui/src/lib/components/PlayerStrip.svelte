@@ -143,7 +143,7 @@
         width: 9px;
         height: 12px;
         border-radius: 2px;
-        background: #7a2620;
+        background: #37415a;
         box-shadow: inset 0 0 0 1px #e6c471;
     }
 
