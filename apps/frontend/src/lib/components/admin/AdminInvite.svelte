@@ -10,6 +10,7 @@
         type SiteInviteOverview
     } from '@tabletop/common'
     import { getAppContext } from '$lib/stores/appContext.svelte'
+    import { minuteClock } from '$lib/utils/clock.svelte'
     import { AdminSubmission } from './adminSubmission.svelte'
 
     let {
@@ -20,7 +21,7 @@
     const { api } = getAppContext()
     const submission = new AdminSubmission('Could not cancel the invite')
     const invite = $derived(overview.invite)
-    const status = $derived(siteInviteStatus(invite, new Date()))
+    const status = $derived(siteInviteStatus(invite, minuteClock.now))
     const open = $derived(status === SiteInviteStatus.Open)
 
     const formatted = (date: Date) =>

@@ -8,7 +8,9 @@ const config: PlaywrightTestConfig = {
         env: { PUBLIC_OPEN_SITE: 'true' }
     },
     testDir: 'tests',
-    testMatch: /(.+\.)?(test|spec)\.[jt]s/
+    testMatch: /(.+\.)?(test|spec)\.[jt]s/,
+    // Needs a closed build, so it runs from playwright.membersOnly.config.ts
+    testIgnore: 'membersOnly.spec.ts'
 }
 
 export default config

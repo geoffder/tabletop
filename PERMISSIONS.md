@@ -6,6 +6,12 @@ of this project and/or hosting on https://boardtogether.games
 This means that while you may use any code or non-copyrighted assets from this project for any use per MIT license, you may _not_ use any third party copyrighted assets
 found in this project without express permission from the rights holder.
 
+## This site
+
+This branch runs a separate, invite-only site, not https://boardtogether.games. Nearly every permission below was given for boardtogether.games only, so none of them is taken to cover this site, and none of those games is offered here. The records stay because the games' code and assets are still in the repository.
+
+## https://boardtogether.games
+
 ### Kaivai
 
 Permission granted by Helge Ostertag to Justin Waugh on 2024-09-11 for non-commercial use of the name Kaivai and its graphical assets for this project only when hosted on https://boardtogether.games
@@ -50,9 +56,11 @@ Permission granted by Jan Kłos to Justin Waugh on 2026-11-10 for non-commercial
 
 Permission granted by Mark Swanson (Odd Bird Games) to Jacob Prettyman on 2026-11-03 for non-commercial use of Feudum and its graphical assets when hosted on https://boardtogether.games
 
-### Homeworlds
+### Looney Labs
 
 Permission granted by Andy Looney, on behalf of John Cooper and Looney Labs, on 2026-11-24 for non-commercial use of Homeworlds
+
+Permission granted by Andy Looney, on behalf of John Cooper and Looney Labs, to Geoff deRosenroll on 2026-12-29 for non-commercial use of Zarcana and Zark City and their graphical assets when hosted on https://boardtogether.games
 
 ### Volo
 
@@ -77,3 +85,7 @@ Permission granted by Wolfgang Kramer to Geoff deRosenroll on 2026-12-03 for a n
 ### Splotter Spellen
 
 Permission granted by Joris Wiersinga (Splotter Spellen) to Justin Waugh on 2026-12-25 for non-commercial use of Splotter Spellen's games, including Antiquity, when hosted on https://boardtogether.games. A game that Splotter asks to have excluded will be listed here.
+
+### Tak
+
+Permission granted by Carol Monahan (VP & Co-Owner, Crab Fragment LLC) to Geoff deRosenroll on 2026-12-29 for non-commercial use of Tak and its graphical assets when hosted on https://boardtogether.games
