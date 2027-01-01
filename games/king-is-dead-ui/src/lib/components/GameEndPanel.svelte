@@ -67,8 +67,8 @@
 {:else}
     <div class="ending" class:roomy>
         {#if ending.invasion}
-            <svg class="emblem" viewBox="-15 -18 30 35" aria-hidden="true">
-                <path d={FLEUR_PATH} fill="#3a383d" stroke="#1e1d21"></path>
+            <svg class="emblem" viewBox="-18 -18.5 36 37.5" aria-hidden="true">
+                <path d={FLEUR_PATH} fill="#3a383d"></path>
             </svg>
         {:else}
             <svg class="emblem crown" viewBox="0 0 64 48" aria-hidden="true">

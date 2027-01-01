@@ -124,7 +124,7 @@
     )
 
     function pileBox(faction: Faction): Box {
-        return { x: supplyPile(faction).x - 36, y: 66, width: 72, height: 112 }
+        return { x: supplyPile(faction).x - 36, y: 72, width: 72, height: 100 }
     }
 
     function leaderIn(region: Region): Struggle['outcome'] {
@@ -269,7 +269,7 @@
                 <circle cx="1.5" cy="3" r="23" fill="#0d0c0f" fill-opacity="0.6"></circle>
                 <circle r="23" fill={TINCTURES.unstable.field} stroke="#e6c471" stroke-width="2.6"
                 ></circle>
-                <path d={FLEUR_PATH} transform="scale(1.08)" fill="#e6c471"></path>
+                <path d={FLEUR_PATH} transform="scale(0.94)" fill="#e6c471"></path>
             </g>
         {/each}
 

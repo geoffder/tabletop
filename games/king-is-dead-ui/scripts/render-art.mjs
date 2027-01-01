@@ -4,6 +4,7 @@
 // or the map. The board draws coasts, borders and names itself, so they stay sharp when zoomed.
 import { readFile, writeFile } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
+import { FLEUR_PATH } from '../src/lib/board/heraldry.ts'
 import { between, castle, CROWN, hills, INK, paint, random, wood } from './drawing.mjs'
 
 const WIDTH = 920
@@ -71,9 +72,6 @@ function waves() {
     return d
 }
 
-const fleur =
-    'M0-11c3.4 4 4.4 7 3 11c4-5 9-4 9 0c0 3-4 4-6 2c-.6 3-3 4-4.6 4l1.4 5h-5.6l1.4-5c-1.6 0-4-1-4.6-4c-2 2-6 1-6-2c0-4 5-5 9 0c-1.4-4-.4-7 3-11z'
-
 // The cartouche the supply lies on: a sheet curling at both ends.
 const SHEET = 'M640 30H900V186H640z'
 
@@ -124,8 +122,8 @@ const groundPage = (
     <clipPath id="land"><path d="${LAND}"/></clipPath>
     <clipPath id="france"><path d="${FRANCE}"/></clipPath>
     <pattern id="lilies" width="46" height="46" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)">
-        <path d="${fleur}" transform="translate(12 13) scale(.72)" fill="#d9b45c"/>
-        <path d="${fleur}" transform="translate(35 36) scale(.72)" fill="#d9b45c"/>
+        <path d="${FLEUR_PATH}" transform="translate(12 13) scale(.54)" fill="#d9b45c"/>
+        <path d="${FLEUR_PATH}" transform="translate(35 36) scale(.54)" fill="#d9b45c"/>
     </pattern>
     <linearGradient id="roll"><stop stop-color="#b79a63"/><stop offset=".5" stop-color="#f4e8c9"/><stop offset="1" stop-color="#a98a54"/></linearGradient>
 </defs>
@@ -195,7 +193,7 @@ const groundPage = (
         ${windRose(206, 512, 52)}
         ${ship(820, 372, 92, '<path d="M-19-27c12-4 26-4 38 0M-4-45c-2 11-2 21 0 32M7-45c2 11 2 21 0 32" stroke="#b9634a" stroke-width="3.4"/>')}
         ${serpent(838, 520, 92)}
-        ${ship(168, 902, 52, `<path d="${fleur}" transform="translate(0 -27) scale(.9)" fill="${INK}"/>`, false)}
+        ${ship(168, 902, 52, `<path d="${FLEUR_PATH}" transform="translate(0 -27) scale(.68)" fill="${INK}"/>`, false)}
         ${serpent(176, 352, 70)}
     </g>
 </g>

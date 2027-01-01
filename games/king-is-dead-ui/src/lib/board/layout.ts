@@ -49,7 +49,7 @@ export function namePlace(region: Region, width: number, decided: boolean): Poin
 }
 
 // The supply on its sheet: a pile for each faction, with its count beneath.
-export const SUPPLY = { name: { x: 770, y: 57 }, pile: 106, count: 158, first: 690, step: 80 }
+export const SUPPLY = { name: { x: 770, y: 55.5 }, pile: 113.5, count: 154.5, first: 690, step: 80 }
 // Where the French wait to cross, the first at the back.
 export const LANDINGS: readonly Point[] = [
     { x: 892, y: 934 },

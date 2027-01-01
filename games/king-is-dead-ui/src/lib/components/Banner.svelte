@@ -20,7 +20,7 @@
 <g clip-path={`url(#${uid})`}>
     <path d={WITHIN} fill={field}></path>
     {#if outcome === UNSTABLE}
-        <path d={FLEUR_PATH} transform="translate(0 -5) scale(1.45)" fill={charge}></path>
+        <path d={FLEUR_PATH} transform="translate(0 -6) scale(1.22)" fill={charge}></path>
     {:else}
         {@const { d, stroke } = BANNER_CHARGES[outcome]}
         <path {d} fill="none" stroke={charge} stroke-width={stroke}></path>

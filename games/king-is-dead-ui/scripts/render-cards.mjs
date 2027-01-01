@@ -252,7 +252,7 @@ const gothic = await readFile(
 // A lily either side of a cunning action's name.
 const lilies = [17, 183]
     .map(
-        (x) => `<path d="${FLEUR_PATH}" transform="translate(${x} 236) scale(.62)" fill="#a9782a"/>`
+        (x) => `<path d="${FLEUR_PATH}" transform="translate(${x} 236) scale(.56)" fill="#a9782a"/>`
     )
     .join('')
 
