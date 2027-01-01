@@ -77,7 +77,7 @@ Two players under **Draw on the third time**; the position Alice's turn leaves, 
 One territory left, the King of Cups, with Alice's medium pyramid on it and Bob's small one beside it.
 
 - Play the Three of Swords and tap the territory: it may be shrunk into the Four of Cups, or destroyed, which the choice warns loses the game for everyone.
-- Destroy it: the game ends at once. The action area reads **Nobody won**, over "The last territory was destroyed", and the history's last line says the same.
+- Destroy it: the game ends at once. The action area reads **Everyone was lost to the void**, over "The last territory was destroyed", and the history's last line says the same.
 
 ## Bids run out
 

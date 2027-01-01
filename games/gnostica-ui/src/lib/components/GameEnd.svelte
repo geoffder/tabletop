@@ -16,10 +16,11 @@
     const headline = $derived(
         game.endReason === EndReason.Repetition
             ? 'Drawn'
-            : game.endReason === EndReason.BiddingExhausted ||
-                game.endReason === EndReason.BoardEmptied
+            : game.endReason === EndReason.BiddingExhausted
               ? 'Nobody won'
-              : undefined
+              : game.endReason === EndReason.BoardEmptied
+                ? 'Everyone was lost to the void'
+                : undefined
     )
     // Whether there is anything to say below the winners.
     const explained = $derived(

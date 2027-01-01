@@ -114,7 +114,9 @@ function describeUse(
         }
         case UseKind.AttackTerritory: {
             const was = result?.discarded === undefined ? 'a territory' : cardName(result.discarded)
-            if (result?.boardEmptied) return `destroyed ${was}, the last territory: nobody wins`
+            if (result?.boardEmptied) {
+                return `destroyed ${was}, the last territory: everyone was lost to the void`
+            }
             return use.cardId === undefined
                 ? DID.destroyed(was)
                 : `shrank ${was} into ${cardName(use.cardId)}`
@@ -152,6 +154,8 @@ function lostToVoid(
     actor: number,
     names: Describer
 ): Phrase {
+    // The last territory's end has already said everyone was.
+    if (result?.boardEmptied) return ''
     const lost = (result?.removed ?? []).filter(
         (pyramid: Pyramid) => pyramid.id !== namedTarget(use)
     )

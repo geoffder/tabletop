@@ -314,10 +314,10 @@ test('destroying the last territory warns that everyone loses, then ends the gam
     // Near the card's edge: the pyramid covers its middle.
     await page.getByRole('button', { name: 'Space 0, 0' }).click({ position: { x: 40, y: 30 } })
     await page.getByRole('button', { name: /everyone loses/ }).click()
-    await expect(panel).toContainText('Nobody won')
+    await expect(panel).toContainText('Everyone was lost to the void')
     await expect(panel).toContainText('The last territory was destroyed')
     await page.getByRole('tab', { name: 'History' }).click()
-    await expect(page.getByText(/the last territory: nobody wins/)).toBeVisible()
+    await expect(page.getByText(/the last territory: everyone was lost to the void$/)).toBeVisible()
     expect(errors).toEqual([])
 })
 
@@ -342,5 +342,5 @@ test('a sword that can only destroy the last territory waits for that choice', a
     await page.getByRole('button', { name: 'Space 0, 0' }).click({ position: { x: 40, y: 30 } })
     await expect(panel).toContainText('Two of Cups: everyone loses')
     await page.getByRole('button', { name: /everyone loses/ }).click()
-    await expect(panel).toContainText('Nobody won')
+    await expect(panel).toContainText('Everyone was lost to the void')
 })
