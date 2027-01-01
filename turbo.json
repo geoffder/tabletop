@@ -99,6 +99,10 @@
             "dependsOn": ["^check"],
             "cache": false
         },
+        "@tabletop/frontend#check": {
+            "dependsOn": ["^build", "^check"],
+            "cache": false
+        },
         "test": {
             "dependsOn": ["^test"],
             "env": ["FIRESTORE_EMULATOR_HOST", "CACHE_TEST_REDIS_HOST", "CACHE_TEST_REDIS_PORT"],

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
-import { siteNameFs } from '@tabletop/messages-config'
+import { siteNameFs, withSiteName } from '@tabletop/messages-config'
 import type { Plugin } from 'vite'
 import { PSEUDO_LOCALE, pseudoLocalizeMessages } from './src/lib/i18n/pseudoLocale.js'
 
@@ -36,7 +36,10 @@ function pseudoLocale(): Plugin {
 }
 
 function writePseudoMessages(pseudoStrings: boolean) {
-    const base: Record<string, unknown> = JSON.parse(fs.readFileSync(baseMessagesFile, 'utf8'))
+    // Accented letters would hide the name from siteNameFs.
+    const base: Record<string, unknown> = JSON.parse(
+        withSiteName(fs.readFileSync(baseMessagesFile, 'utf8'))
+    )
     const messages = pseudoStrings ? pseudoLocalizeMessages(base) : { $schema: base.$schema }
     const contents = `${JSON.stringify(messages, null, 4)}\n`
     if (
