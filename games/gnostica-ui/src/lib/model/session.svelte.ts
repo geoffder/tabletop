@@ -1,5 +1,5 @@
 import { hasManualStagedSelection, type TitlePreferences } from '@tabletop/frontend-components'
-import { type InPlay, inPlayOf } from './inPlay.js'
+import { inPlayOf } from './inPlay.js'
 import type { GameAction } from '@tabletop/common'
 import {
     ActionType,
@@ -57,10 +57,12 @@ import {
     alikeUses,
     type CardPool,
     distinctUses,
+    type InPlay,
     MinionChoosing,
     type PowerScene,
     type PowerShow,
     type PyramidColor,
+    spaceKey,
     spacesWon,
     type SuitOption,
     type TableBoard,
@@ -77,7 +79,6 @@ import {
     minionsOf,
     overkill,
     takenCardOf,
-    spaceKey,
     SUIT_KINDS,
     type SuitKind,
     suitOf,
@@ -162,21 +163,6 @@ const SUIT_COINS: Record<SuitKind, Pick<SuitOption, 'face' | 'name'>> = {
     [PowerKind.Sword]: { face: 'sword', name: 'Sword: attack' }
 }
 
-// A use with its minions left out, to find the uses that differ only in which minion acts. A
-// Chariot's turn between its rods goes too: it shows in where the pyramid ends, and the pyramid
-// may be turned again once there.
-function withoutMinion(use: PowerUse): PowerUse {
-    if (use.kind === UseKind.Move) {
-        return {
-            ...use,
-            legs: use.legs.map((leg) => ({ minionId: -1, distance: leg.distance }))
-        }
-    }
-    if ('minionIds' in use) return { ...use, minionIds: use.minionIds.map(() => -1) }
-    if ('minionId' in use) return { ...use, minionId: -1 }
-    return use
-}
-
 export class GnosticaGameSession extends CardTableSession<
     GnosticaProjectedState,
     HydratedGnosticaGameState
@@ -188,8 +174,6 @@ export class GnosticaGameSession extends CardTableSession<
     protected viewPreferences() {
         return this.preferences
     }
-
-    // ---- What the shared hand and piles ask ----
 
     inPlayOf(state: HydratedGnosticaGameState, actions: readonly GameAction[]): InPlay {
         return inPlayOf(state, actions)
@@ -262,8 +246,6 @@ export class GnosticaGameSession extends CardTableSession<
         return { label: 'Bid cards', cards: state.bidPool }
     }
 
-    // ---- Who is acting ----
-
     // The game waits on each of the viewer's colours still to bid, or on the one whose turn it is.
     protected awaits(faction: HydratedFaction): boolean {
         if (this.turnState.machineState === MachineState.Bidding) return faction.hasBid !== true
@@ -318,8 +300,6 @@ export class GnosticaGameSession extends CardTableSession<
 
     isChoosingOption = $derived(this.turnState.machineState === MachineState.ChoosingOption)
 
-    // ---- Selections ----
-
     private play = this.ownSelection<PlaySelectionValues>(PlayStageOrder)
     private pickSelection = this.ownSelection<PickSelectionValues>(PickStageOrder)
     private drawSelection = this.ownSelection<DrawSelectionValues>(DrawStageOrder)
@@ -332,8 +312,6 @@ export class GnosticaGameSession extends CardTableSession<
             this.turnState.machineState === MachineState.RefreshingFirst ||
             (this.canDraw && this.currentPower === PowerKind.Refresh)
     )
-
-    // ---- The power being used ----
 
     private legalOrRepeating: PowerUse[] = $derived(
         this.canUsePower ? legalUses(this.turnState) : []
@@ -419,7 +397,7 @@ export class GnosticaGameSession extends CardTableSession<
                 return [
                     targetOf(this.turnState, use),
                     destination ? spaceKey(destination) : '',
-                    choiceKey(withoutMinion(use))
+                    choiceKey(this.withoutMinion(use))
                 ].join(' ')
             },
             choiceKey,
@@ -560,7 +538,10 @@ export class GnosticaGameSession extends CardTableSession<
         if (chosen) return chosen
         const [only] = this.targetedChoices
         // A card laid from the deck is drawn only by tapping the pile.
-        return this.targetedChoices.length === 1 && only && !only.destination && !fromPile(only)
+        return this.targetedChoices.length === 1 &&
+            only &&
+            !only.destination &&
+            !this.fromPile(only)
             ? only
             : undefined
     })
@@ -595,7 +576,7 @@ export class GnosticaGameSession extends CardTableSession<
                 const destination = destinationOf(this.turnState, use)
                 return [
                     destination ? spaceKey(destination) : '',
-                    choiceKey(withoutMinion(use))
+                    choiceKey(this.withoutMinion(use))
                 ].join(' ')
             },
             choiceKey,
@@ -676,9 +657,9 @@ export class GnosticaGameSession extends CardTableSession<
         )
     })
 
-    handChoices: ReadonlyMap<number, Choice> = $derived(cardMap(this.cardChoices, false))
+    handChoices: ReadonlyMap<number, Choice> = $derived(this.cardMap(this.cardChoices, false))
     // Shown in a row of their own, as Judgement's picks are, in card order.
-    discardChoices: ReadonlyMap<number, Choice> = $derived(cardMap(this.cardChoices, true))
+    discardChoices: ReadonlyMap<number, Choice> = $derived(this.cardMap(this.cardChoices, true))
 
     // The spaces the offered cards go to, before one is tapped: each marked and tappable. Where
     // the cards a tap uses go to several, those spaces are lettered, the letter shown on the space
@@ -847,7 +828,7 @@ export class GnosticaGameSession extends CardTableSession<
     // a card.
     listedChoices: Choice[] = $derived(
         this.choices.filter(
-            (choice) => !choice.destination && !fromPile(choice) && !this.byCard(choice)
+            (choice) => !choice.destination && !this.fromPile(choice) && !this.byCard(choice)
         )
     )
 
@@ -868,7 +849,7 @@ export class GnosticaGameSession extends CardTableSession<
     )
 
     // Laying the top card of the deck on the target, chosen by tapping the pile.
-    pileChoice: Choice | undefined = $derived(this.choices.find(fromPile))
+    pileChoice: Choice | undefined = $derived(this.choices.find((choice) => this.fromPile(choice)))
 
     // The use chosen and ready to send but for its orientation.
     selectedChoice: Choice | undefined = $derived.by(() => {
@@ -1112,8 +1093,6 @@ export class GnosticaGameSession extends CardTableSession<
         const option = this.optionFacing
         if (option?.pieceId !== undefined) this.activate(option.space)
     }
-
-    // ---- Taps ----
 
     private get quiet(): boolean {
         return this.updatingVisibleState
@@ -1503,8 +1482,6 @@ export class GnosticaGameSession extends CardTableSession<
     // The discard pile as it shows, without the cards in play.
     shownDiscard: number[] = $derived(this.shownDiscardOf(this.turnState, this.inPlay))
 
-    // ---- Marks the board draws ----
-
     selectedPiece: number | undefined = $derived.by(() => {
         const target = this.selectedTarget ?? chosenTarget(this.play.current)
         if (target?.startsWith('piece:')) return Number(target.slice(6))
@@ -1591,8 +1568,6 @@ export class GnosticaGameSession extends CardTableSession<
         return this.offeredHand
     })
 
-    // ---- Playing from the hand: what the shared session asks ----
-
     protected override readonly playType = ActionType.PlayCard
 
     protected override playAction(factionId: number, cardId: number): GameAction {
@@ -1627,21 +1602,36 @@ export class GnosticaGameSession extends CardTableSession<
     isOwnPiece(pieceId: number): boolean {
         return this.myFactions.some((faction) => faction.id === pieceFaction(pieceId))
     }
-}
 
-function cardMap(choices: Choice[], fromDiscard: boolean): ReadonlyMap<number, Choice> {
-    return new Map(
-        choices
-            .filter((choice) => (choice.fromDiscard === true) === fromDiscard)
-            .flatMap((choice) =>
-                choice.card === undefined ? [] : [[choice.card, choice] as const]
-            )
-            .sort(([a], [b]) => a - b)
-    )
-}
+    // A use with its minions left out, to find the uses that differ only in which minion acts. A
+    // Chariot's turn between its rods goes too: it shows in where the pyramid ends, and the pyramid
+    // may be turned again once there.
+    private withoutMinion(use: PowerUse): PowerUse {
+        if (use.kind === UseKind.Move) {
+            return {
+                ...use,
+                legs: use.legs.map((leg) => ({ minionId: -1, distance: leg.distance }))
+            }
+        }
+        if ('minionIds' in use) return { ...use, minionIds: use.minionIds.map(() => -1) }
+        if ('minionId' in use) return { ...use, minionId: -1 }
+        return use
+    }
 
-function fromPile(choice: Choice): boolean {
-    return choice.use?.kind === UseKind.CreateTerritory && choice.use.fromDrawPile === true
+    private cardMap(choices: Choice[], fromDiscard: boolean): ReadonlyMap<number, Choice> {
+        return new Map(
+            choices
+                .filter((choice) => (choice.fromDiscard === true) === fromDiscard)
+                .flatMap((choice) =>
+                    choice.card === undefined ? [] : [[choice.card, choice] as const]
+                )
+                .sort(([a], [b]) => a - b)
+        )
+    }
+
+    private fromPile(choice: Choice): boolean {
+        return choice.use?.kind === UseKind.CreateTerritory && choice.use.fromDrawPile === true
+    }
 }
 
 // A card named in a sentence: "the Queen of Cups", or a major's own name, "The Chariot".

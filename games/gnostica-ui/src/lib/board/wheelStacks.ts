@@ -43,8 +43,8 @@ export function wheelSpots(
         }
         const empty = places.find((stack) => stack.length === 0)
         const tallest = places.reduce((most, stack) => (stack.length > most.length ? stack : most))
-        const top = tallest.length > 1 ? tallest.pop() : undefined
-        if (empty && top !== undefined) empty.push(top)
+        if (!empty || tallest.length < 2) return
+        empty.push(...tallest.splice(-1))
     }
     const arrive = (factionId: number, segment: number) => {
         leave(factionId)

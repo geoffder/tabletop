@@ -18,7 +18,7 @@
     import type { HydratedGnosticaGameState } from '@tabletop/gnostica'
     import { ANIMATED_KINDS } from '@tabletop/card-territory-ui'
     import { TEMPO } from '@tabletop/card-territory-ui'
-    import { INK } from '@tabletop/card-territory-ui'
+    import { INK, put } from '@tabletop/card-territory-ui'
     import { powerTint } from '$lib/board/cardFaces.js'
     import { zodiacGlyph } from '$lib/board/zodiac.js'
     import { asPyramidColor, poseOfFacing } from '$lib/board/placement.js'
@@ -300,17 +300,21 @@
     // A pyramid round the wheel at an angle, standing at a height up the screen, raised `up`
     // off it and larger as it nears the viewer.
     function poseMarker(node: SVGGElement, pose: Pose, up = 0, opacity = 1) {
-        node.setAttribute('transform', `rotate(${pose.angle.toFixed(2)})`)
-        node.firstElementChild?.setAttribute(
+        const spoke = node.firstElementChild
+        const lift = spoke?.firstElementChild
+        if (!(spoke instanceof SVGElement) || !(lift instanceof SVGElement)) return
+        put(node, 'transform', `rotate(${pose.angle.toFixed(2)})`)
+        put(
+            spoke,
             'transform',
             `translate(0 ${(-pose.radius).toFixed(2)}) rotate(${(-pose.angle).toFixed(2)})`
         )
-        const lift = node.firstElementChild?.firstElementChild
-        lift?.setAttribute(
+        put(
+            lift,
             'transform',
             `translate(0 ${(-pose.base - up).toFixed(2)}) scale(${(1 + up * HOP_GROW).toFixed(3)})`
         )
-        lift?.setAttribute('opacity', opacity.toFixed(2))
+        put(lift, 'opacity', opacity.toFixed(2))
     }
     function restingPose(node: SVGGElement): Pose {
         return {
@@ -536,30 +540,32 @@
             // Thrown in from above, it bounces twice: nearer, it shows larger and its shadow
             // falls further off.
             const hop = (1 - p) ** 1.6 * Math.abs(Math.cos(Math.PI * 2.5 * p))
-            tumbling.setAttribute('transform', `scale(${(1 + 0.45 * hop).toFixed(3)})`)
-            shadowNode?.setAttribute(
-                'transform',
-                `translate(${(SHADOW.x * (1 + 4 * hop)).toFixed(2)} ${(SHADOW.y * (1 + 4 * hop)).toFixed(2)}) scale(${(1 + 0.25 * hop).toFixed(3)})`
-            )
+            put(tumbling, 'transform', `scale(${(1 + 0.45 * hop).toFixed(3)})`)
+            if (shadowNode)
+                put(
+                    shadowNode,
+                    'transform',
+                    `translate(${(SHADOW.x * (1 + 4 * hop)).toFixed(2)} ${(SHADOW.y * (1 + 4 * hop)).toFixed(2)}) scale(${(1 + 0.25 * hop).toFixed(3)})`
+                )
             polygons.forEach((polygon, index) => {
                 const drawn = faces[index]
                 const glyph = glyphs[index]
                 if (!drawn) {
-                    polygon.setAttribute('display', 'none')
-                    glyph?.setAttribute('display', 'none')
+                    put(polygon, 'display', 'none')
+                    if (glyph) put(glyph, 'display', 'none')
                     return
                 }
-                polygon.setAttribute('display', 'inline')
-                polygon.setAttribute('points', drawn.points)
-                polygon.setAttribute('fill', faceFill(drawn.light))
+                put(polygon, 'display', 'inline')
+                put(polygon, 'points', drawn.points)
+                put(polygon, 'fill', faceFill(drawn.light))
                 if (!glyph) return
                 if (!drawn.glyph) {
-                    glyph.setAttribute('display', 'none')
+                    put(glyph, 'display', 'none')
                     return
                 }
-                glyph.setAttribute('display', 'inline')
-                glyph.setAttribute('d', zodiacGlyph(drawn.sign))
-                glyph.setAttribute('transform', drawn.glyph)
+                put(glyph, 'display', 'inline')
+                put(glyph, 'd', zodiacGlyph(drawn.sign))
+                put(glyph, 'transform', drawn.glyph)
             })
         }
         const begin = () => {

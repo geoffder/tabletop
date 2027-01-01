@@ -338,8 +338,9 @@
             </span>
         {/if}
     {:else if machineState === MachineState.FinishingTurn}
-        <span
-            >Score {myScore} of {target}.
+        <span>
+            {#if !game.turn?.optionTaken}No space is free for a pyramid.{/if}
+            Score {myScore} of {target}.
             {#if canEnd}{@render button('End turn', () => session.endTurn(false))}{/if}
             {#if rolling && canEnd && canCallChallenge}or{/if}
             {#if canCallChallenge}{@render button('Challenge', () => session.endTurn(true))}{/if}

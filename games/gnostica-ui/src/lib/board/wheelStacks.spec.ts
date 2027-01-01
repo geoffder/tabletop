@@ -42,6 +42,14 @@ describe('the zodiac pyramids on a Star Wheel sign', () => {
         expect(beside.get(4)).toMatchObject({ place: 0, level: 0 })
     })
 
+    it('keeps every pyramid when one of six leaves, with no place left empty', () => {
+        const five = spotsAfter([...onLeo(1, 2, 3, 4, 5, 6), { factionId: 1, segment: VIRGO }])
+        expect([...five.keys()].toSorted()).toEqual([1, 2, 3, 4, 5, 6])
+        expect(five.get(4)).toMatchObject({ segment: LEO, place: 0, level: 0 })
+        expect(five.get(2)).toMatchObject({ segment: LEO, place: 1, level: 1 })
+        expect(five.get(3)).toMatchObject({ segment: LEO, place: 2, level: 1 })
+    })
+
     it('places pyramids no move put there first, and follows the state over the moves', () => {
         const spots = wheelSpots(
             [{ factionId: 2, segment: LEO }],

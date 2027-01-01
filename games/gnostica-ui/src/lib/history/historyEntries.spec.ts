@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { GameAction } from '@tabletop/common'
+import { ActionSource, assertExists, type GameAction } from '@tabletop/common'
 import { ActionType, UseKind } from '@tabletop/gnostica'
-import { changesBoard, historyEntries, historySections, type TurnEntry } from './historyEntries.js'
+import { changesBoard, historyEntries, historySections } from './historyEntries.js'
 
 let counter = 0
 function action(type: ActionType, factionId?: number): GameAction {
     counter += 1
-    return { id: `a${counter}`, type, factionId } as unknown as GameAction
+    const built = { id: `a${counter}`, gameId: 'g', source: ActionSource.User, type, factionId }
+    return built
 }
 
 // A turn of `factionId`: the actions given, then End turn.
@@ -74,17 +75,15 @@ describe('historyEntries', () => {
             Object.assign(actions[1]!, { use: { kind } })
             return actions
         }
-        const [drew, activated, traded, moved, turned] = [
-            turn(0, ActionType.DrawCards),
-            turn(0, ActionType.ActivateCard, ActionType.SkipPower),
-            uses(UseKind.Trade),
-            uses(UseKind.Move),
-            turn(0, ActionType.Orient)
-        ].map((actions) => historyEntries(actions).find((entry) => entry.kind === 'turn'))
-        expect(changesBoard(drew as TurnEntry)).toBe(false)
-        expect(changesBoard(activated as TurnEntry)).toBe(false)
-        expect(changesBoard(traded as TurnEntry)).toBe(false)
-        expect(changesBoard(moved as TurnEntry)).toBe(true)
-        expect(changesBoard(turned as TurnEntry)).toBe(true)
+        const replays = (actions: GameAction[]) => {
+            const entry = historyEntries(actions).find((each) => each.kind === 'turn')
+            assertExists(entry, 'The actions make a turn')
+            return changesBoard(entry)
+        }
+        expect(replays(turn(0, ActionType.DrawCards))).toBe(false)
+        expect(replays(turn(0, ActionType.ActivateCard, ActionType.SkipPower))).toBe(false)
+        expect(replays(uses(UseKind.Trade))).toBe(false)
+        expect(replays(uses(UseKind.Move))).toBe(true)
+        expect(replays(turn(0, ActionType.Orient))).toBe(true)
     })
 })

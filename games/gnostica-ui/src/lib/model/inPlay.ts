@@ -1,5 +1,6 @@
 import type { GameAction } from '@tabletop/common'
 import { carriesPlay } from '@tabletop/card-territory'
+import type { InPlay } from '@tabletop/card-territory-ui'
 import {
     type HydratedGnosticaGameState,
     isActivateCard,
@@ -16,8 +17,6 @@ import {
 // it, so the stack is read from the turn's actions), and all go to the discard pile together
 // once the last is spent; the game has them there all along. A position opened without its
 // actions shows the cards the game still holds in play.
-export type InPlay = { cards: number[]; played?: number }
-
 export function inPlayOf(state: HydratedGnosticaGameState, actions: readonly GameAction[]): InPlay {
     const frames = (state.turn?.frames ?? []).filter(isCardFrame)
     const live = frames.filter((frame) => frame.allMinions)
@@ -58,9 +57,4 @@ export function inPlayOf(state: HydratedGnosticaGameState, actions: readonly Gam
         played = first.cardId
     }
     return { cards, played }
-}
-
-// The discard pile as it shows, without the cards in play.
-export function shownDiscardOf(state: HydratedGnosticaGameState, inPlay: InPlay): number[] {
-    return state.discard.filter((cardId) => !inPlay.cards.includes(cardId))
 }

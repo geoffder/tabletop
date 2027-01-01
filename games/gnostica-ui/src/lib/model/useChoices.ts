@@ -22,14 +22,9 @@ export function theCard(cardId: number): string {
     return name.startsWith('The ') ? name : `the ${name}`
 }
 
-// The card on a territory a use acts on, by name, or plain "the territory" if none is there.
 function theTerritory(state: HydratedGnosticaGameState, space: Space): string {
     const territory = state.board.territoryAt(space)
     return territory ? theCard(territory.cardId) : 'the territory'
-}
-
-export function spaceKey(space: Space): string {
-    return `${space.x},${space.y}`
 }
 
 // The minion acting in a use: the first, for uses two minions share.
@@ -166,7 +161,6 @@ export function createdColor(
         : pyramidColor(state, use.copyOf)
 }
 
-// The size and colour of the pyramid a cup adds, as "small red".
 export function createdWords(
     state: HydratedGnosticaGameState,
     use: Extract<PowerUse, { kind: UseKind.CreatePyramid }>
@@ -174,7 +168,6 @@ export function createdWords(
     return `${use.grown ? 'medium' : 'small'} ${createdColor(state, use)}`
 }
 
-// A short label for a use among others on the same target.
 export function choiceLabel(state: HydratedGnosticaGameState, use: PowerUse): string {
     switch (use.kind) {
         case UseKind.CreatePyramid:
@@ -252,7 +245,6 @@ export function overkill(state: HydratedGnosticaGameState, use: PowerUse): boole
     }
 }
 
-// The pyramid a use may turn as it acts, which the facing step orients.
 export function turnedPiece(use: PowerUse): number | undefined {
     switch (use.kind) {
         case UseKind.Move:
@@ -267,7 +259,6 @@ export function turnedPiece(use: PowerUse): number | undefined {
     }
 }
 
-// The use with a new orientation for the pyramid it turns.
 export function withFacing(use: PowerUse, facing: Facing): PowerUse {
     switch (use.kind) {
         case UseKind.Move:
@@ -312,7 +303,6 @@ export function suitOf(use: PowerUse): SuitKind | undefined {
     }
 }
 
-// Every minion a use names: both rods', coins' or swords' of a combined use.
 export function minionsOf(use: PowerUse): number[] {
     if (use.kind === UseKind.Move) return use.legs.map((leg) => leg.minionId)
     if ('minionIds' in use) return [...use.minionIds]
