@@ -102,8 +102,11 @@ function land(d, inside = '') {
 }
 const sea = (top) => `<rect y="${top}" width="200" height="${220 - top}" fill="#8fb1a3"/>
     <path d="M0 ${top}H200" stroke="#33231a" stroke-width="2"/>`
-const border = (d) =>
-    `<path d="${d}" stroke="#33231a" stroke-width="2.8" stroke-dasharray=".5 5.6"/>`
+// Where two regions of that land meet, no further than its coast.
+function border(d, coast) {
+    const id = `coast${serial++}`
+    return `<clipPath id="${id}"><path d="${coast}"/></clipPath><path d="${d}" clip-path="url(#${id})" stroke="#33231a" stroke-width="2"/>`
+}
 const TWO_TREES = [
     [0, 0],
     [0.9, 0.2]
@@ -133,7 +136,7 @@ const EAST =
     'M110 146C107 120 109 97 123 91C139 84 156 90 170 90C186 93 187 116 184 144C188 174 184 191 168 196C150 201 136 197 125 196C108 193 112 171 110 146Z'
 const BETWEEN = {
     apart: penned(sea(70) + land(WEST) + land(EAST)),
-    bordering: penned(sea(70) + land(TALL, border('M101 88Q93 108 101 132T99 198')))
+    bordering: penned(sea(70) + land(TALL, border('M101 80Q93 108 101 132T99 206', TALL)))
 }
 
 // The banner over a region a faction holds, as it hangs on the map.
@@ -162,7 +165,7 @@ function reachOf(faction, scenery) {
         <clipPath id="${id}" clip-path="url(#${id}-land)"><path d="${edge}V220H200V100H130Z"/></clipPath>
         <g clip-path="url(#${id})" stroke="none"><path d="${WIDE}" fill="${wash}" fill-opacity=".8"/>
             <path d="${WIDE}" fill="none" stroke="${deep}" stroke-width="12" stroke-opacity=".5"/></g>
-        <path d="${WIDE}" stroke="#33231a" stroke-width="2.2"/>${border(edge)}`
+        <path d="${WIDE}" stroke="#33231a" stroke-width="2.2"/>${border(edge, WIDE)}`
     return penned(sea(100) + land(WIDE, scenery + held)) + banner(faction, 157, 147, 0.62)
 }
 
@@ -202,24 +205,25 @@ function assemble(figures) {
 // The supply counted out, a row for each faction, and two of the longest row going to a region.
 function aid(rows) {
     const [size, across, apart] = [0.78, 33, 39]
-    const yOf = (row) => 35 + row * apart
     const last = rows.length - 1
+    const yOf = (row) => 34 + row * apart + (row === last ? 4 : 0)
     const { count: most } = rows[last]
     // The two who go stand a little apart from the rest.
-    const xOf = (place) => 40 + place * across + (place >= most - 2 ? 10 : 0)
+    const xOf = (place, row = last) =>
+        50 + place * across + (row === last && place >= most - 2 ? 10 : 0)
     const ring = `x="${xOf(most - 2) - 20}" y="${yOf(last) - 22}" width="${across + 40}" height="44.5" rx="9"`
     return (
-        penned(sea(158) + land(STRIP, castle(42, 190, 22) + wood(80, 188, 13, TWO_TREES))) +
+        penned(sea(158) + land(STRIP, castle(42, 190, 22) + wood(146, 187, 13, TWO_TREES))) +
         `<rect ${ring} fill="#fdeeb8" fill-opacity=".28" stroke="#3a2312" stroke-width="6.4"/>
         <rect ${ring} fill="none" stroke="#fdeeb8" stroke-width="3.4"/>` +
         rows
             .map(({ faction, count }, row) =>
                 Array.from({ length: count }, (_, place) =>
-                    crest(faction, xOf(place), yOf(row), size)
+                    crest(faction, xOf(place, row), yOf(row), size)
                 ).join('')
             )
             .join('') +
-        [most - 2, most - 1].map((place) => down(xOf(place), 142, 24, 0.86)).join('')
+        [most - 2, most - 1].map((place) => down(xOf(place), 145, 22, 0.86)).join('')
     )
 }
 
@@ -318,7 +322,7 @@ const PICTURES = {
     [CunningCard.Aid]: aid([
         { faction: Welsh, count: 1 },
         { faction: Scottish, count: 2 },
-        { faction: English, count: 4 }
+        { faction: English, count: 3 }
     ]),
     [CunningCard.Influence]: swap([English], [not(English), not(English)], 'apart'),
     [CunningCard.Dispute]: swap([Welsh], [not(Welsh)], 'apart'),

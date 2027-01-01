@@ -452,10 +452,9 @@
 
     .border {
         fill: none;
-        stroke: #4a3423;
-        stroke-width: 2.6;
-        stroke-dasharray: 1 6.5;
-        stroke-linecap: round;
+        stroke: #33231a;
+        stroke-width: 2;
+        stroke-linejoin: round;
     }
 
     .coast {

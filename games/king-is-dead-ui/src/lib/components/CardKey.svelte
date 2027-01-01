@@ -68,18 +68,11 @@
                 stroke="#33231a"
                 stroke-width="2"
             ></path>
-            <path
-                d="M1-13Q-5-5 1 1T0 13"
-                fill="none"
-                stroke="#33231a"
-                stroke-width="2.8"
-                stroke-linecap="round"
-                stroke-dasharray=".5 5"
-            ></path>
+            <path d="M1-13Q-5-5 1 1T0 13" fill="none" stroke="#33231a" stroke-width="2"></path>
         </svg>
         <span>
-            A dotted border means the two regions must be neighbours. Separate islands can be any
-            regions.
+            A border across the land means the two regions must be neighbours. Separate islands can
+            be any regions.
         </span>
     </li>
 </ul>
