@@ -13,7 +13,7 @@
         "check": "paraglide-js compile --project ./project.inlang --silent && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
         "check:watch": "paraglide-js compile --project ./project.inlang --silent && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
         "lint": "eslint .",
-        "test:integration": "playwright test",
+        "test:integration": "playwright test && playwright test --config playwright.membersOnly.config.ts",
         "test:unit": "vitest run && vitest run --config vitest.runes.config.ts"
     },
     "dependencies": {

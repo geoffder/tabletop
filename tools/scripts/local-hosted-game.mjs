@@ -332,10 +332,11 @@ const assertApplicationsAreStopped = async (backendPort, frontendPort) => {
     }
 }
 
+// A members-only site refuses these requests without a session, which still shows it is serving.
 const isHealthy = async (url) => {
     try {
         const response = await fetch(url)
-        return response.ok
+        return response.ok || response.status === 401
     } catch {
         return false
     }

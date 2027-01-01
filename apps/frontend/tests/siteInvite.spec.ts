@@ -67,6 +67,29 @@ test('someone who already joined does not take the invite', async ({ page }) => 
     expect(accepted).toBe(false)
 })
 
+test('an invite that expires while it is on screen stops offering its link', async ({ page }) => {
+    await page.clock.install()
+    const overview: SiteInviteOverview = {
+        invite: {
+            code: 'abcdefgh2345',
+            createdAt: new Date(),
+            expiresAt: new Date(Date.now() + 10 * 60_000),
+            maxUses: 1,
+            joinedUserIds: []
+        },
+        members: []
+    }
+    await signedInAs(page, admin)
+    await page.route('**/api/v1/admin/invites', (route) =>
+        route.fulfill({ json: { status: 'ok', payload: { invites: [overview] } } })
+    )
+    await page.goto('/admin/invites')
+    await expect(page.getByText('Works until')).toBeVisible()
+    await page.clock.fastForward('11:00')
+    await expect(page.getByText(/^Expired /)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Copy link' })).toBeHidden()
+})
+
 test('an administrator creates and cancels invites', async ({ page }) => {
     const overview: SiteInviteOverview = {
         invite: {
