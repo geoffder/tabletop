@@ -3,7 +3,14 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
 import { ActionCard, CunningCard, Faction } from '@tabletop/king-is-dead'
-import { CHARGES, CREST, FLEUR_PATH, TINCTURES } from '../src/lib/board/heraldry.ts'
+import {
+    BANNER,
+    BANNER_CHARGES,
+    CHARGES,
+    CREST,
+    FLEUR_PATH,
+    TINCTURES
+} from '../src/lib/board/heraldry.ts'
 import { CARD_NAMES } from '../src/lib/model/describe.ts'
 import { castle, CROWN, hills, INK, paint, wood } from './drawing.mjs'
 
@@ -97,8 +104,9 @@ function land(d, inside = '') {
         <path d="${d}" fill="none" stroke="#33231a" stroke-width="2.2"/>
         <g stroke="${INK}" stroke-width="1.5" fill="none" stroke-linecap="round">${inside}</g>`
 }
-const SEA = `<rect x="0" y="150" width="200" height="70" fill="#8fb1a3"/>
-    <path d="M0 150H200" stroke="#33231a" stroke-width="2"/>
+const sea = (top) => `<rect y="${top}" width="200" height="${220 - top}" fill="#8fb1a3"/>
+    <path d="M0 ${top}H200" stroke="#33231a" stroke-width="2"/>`
+const SEA = `${sea(150)}
     <path d="M14 160q5-4 10 0t10 0M166 158q5-4 10 0t10 0M88 163q5-4 10 0t10 0M150 205q5-4 10 0t10 0M20 206q5-4 10 0t10 0" fill="none" stroke="#56796e" stroke-width="1.6"/>`
 const ONE =
     'M27 183C24 172 38 170 46 164C58 156 74 163 88 158C106 152 120 161 136 158C152 156 160 166 172 171C182 177 174 189 164 193C150 200 134 194 118 199C98 204 82 196 64 199C48 201 30 197 27 183Z'
@@ -108,6 +116,11 @@ const EAST =
     'M114 180C113 169 126 165 138 162C150 158 166 162 174 168C186 176 182 188 172 193C158 199 146 193 134 195C122 196 114 190 114 180Z'
 const BORDER =
     '<path d="M101 158Q94 168 101 179T99 199" stroke="#33231a" stroke-width="2.6" stroke-dasharray=".5 5.6"/>'
+// A region beside one that a faction holds, and where the border between them runs.
+const REACH =
+    'M20 172C18 156 30 147 46 143C64 137 84 144 104 140C124 136 142 141 158 141C176 143 187 152 185 168C186 186 172 195 152 196C130 200 108 194 86 198C62 202 42 199 30 192C21 187 20 180 20 172Z'
+const REACH_BORDER = 'M124 136Q116 150 123 164T119 200'
+const ISLET = 'M-22 3C-23-8-13-13-2-13C9-15 22-10 22 1C23 12 11 16 0 16C-11 17-22 13-22 3Z'
 const TWO_TREES = [
     [0, 0],
     [0.9, 0.2]
@@ -115,34 +128,105 @@ const TWO_TREES = [
 const GROUNDS = {
     one: penned(SEA + land(ONE, castle(38, 188, 25) + wood(146, 185, 13, TWO_TREES))),
     apart: penned(SEA + land(WEST, hills(37, 186, 19, 2)) + land(EAST, castle(136, 188, 25))),
-    bordering: penned(SEA + land(ONE, hills(46, 187, 19, 2) + castle(130, 188, 25) + BORDER))
+    bordering: penned(SEA + land(ONE, hills(46, 187, 19, 2) + castle(130, 188, 25) + BORDER)),
+    three: penned(
+        SEA +
+            [hills(-9, 8, 19, 2), castle(-12, 9, 24), wood(-6, 8, 15, TWO_TREES)]
+                .map(
+                    (inside, index) =>
+                        `<g transform="translate(${44 + index * 56} 180)">${land(ISLET, inside)}</g>`
+                )
+                .join('')
+    )
 }
 
-// Followers coming to a region.
-function bring(figures) {
-    if (figures.length === 2) {
-        return GROUNDS.one + crests(figures, 100, 72, 1.8, 42) + down(100, 122, 24)
-    }
-    const places = [
-        { x: 46, y: 66 },
-        { x: 100, y: 74 },
-        { x: 154, y: 66 }
-    ]
+// The banner over a region a faction holds, as it hangs on the map.
+function banner(faction, x, y, scale) {
+    const { field, deep, dark, charge } = TINCTURES[faction]
+    const { d, stroke } = BANNER_CHARGES[faction]
+    const id = `cloth${serial++}`
+    return `<clipPath id="${id}"><path d="${BANNER.within}"/></clipPath>
+        <g transform="translate(${x} ${y}) scale(${scale})">
+        <path d="${BANNER.cloth}" transform="translate(4 6)" fill="#1c1008" fill-opacity=".42"/>
+        <path d="${BANNER.cloth}" fill="#fbf1d8" stroke="${dark}" stroke-width="2.4" stroke-linejoin="round"/>
+        <g clip-path="url(#${id})"><path d="${BANNER.within}" fill="${field}"/>
+            <path d="${d}" fill="none" stroke="${charge}" stroke-width="${stroke}"/>
+            <path d="${BANNER.folds}" fill="${deep}" fill-opacity=".34"/></g>
+        <path d="M-35-38H35" stroke="#3a2312" stroke-width="7.4" stroke-linecap="round"/>
+        <path d="M-35-38.6H35" stroke="#b98a55" stroke-width="3.4" stroke-linecap="round"/>
+        ${[-37, 37].map((end) => `<circle cx="${end}" cy="-38" r="5" fill="#ecb431" stroke="#3a2312" stroke-width="2"/>`).join('')}</g>`
+}
+
+// A region in reach of a faction: the one beside it is in its colour, under its banner.
+function reachOf(faction) {
+    const { wash, deep } = TINCTURES[faction]
+    const id = `held${serial++}`
+    const held = `<clipPath id="${id}-land"><path d="${REACH}"/></clipPath>
+        <clipPath id="${id}" clip-path="url(#${id}-land)"><path d="${REACH_BORDER}V220H200V120H124Z"/></clipPath>
+        <g clip-path="url(#${id})" stroke="none"><path d="${REACH}" fill="${wash}" fill-opacity=".8"/>
+        <path d="${REACH}" fill="none" stroke="${deep}" stroke-width="12" stroke-opacity=".5"/>
+</g>
+        <path d="${REACH}" stroke="#33231a" stroke-width="2.2"/>
+        <path d="${REACH_BORDER}" stroke="#33231a" stroke-width="2.8" stroke-dasharray=".5 5.6"/>`
+    const inside = castle(30, 190, 23) + wood(92, 190, 13, TWO_TREES)
+    return penned(sea(128) + land(REACH, inside + held)) + banner(faction, 152, 139, 0.7)
+}
+
+// Two followers coming to a region in a faction's reach.
+function bring(figures, faction) {
+    return reachOf(faction) + crests(figures, 75, 64, 1.4, 41) + down(75, 110, 36)
+}
+
+// A follower of each faction, each to a region of its own.
+function assemble(figures) {
+    const places = figures.map((figure, index) => ({ figure, x: 44 + index * 56 }))
+    return (
+        GROUNDS.three +
+        places.map(({ figure, x }) => crest(figure, x, 68, 1.28)).join('') +
+        places.map(({ x }) => down(x, 110, 33)).join('')
+    )
+}
+
+// Two from the tallest of the supply's piles.
+function aid(piles) {
+    const [low, high, middle] = piles.map(({ faction, count }, index) => {
+        const [x, y] = [40 + index * 60, 86]
+        const stack = Array.from({ length: count }, (_, place) => y - (count - 1 - place) * 12)
+        const edge = (stroke, width) =>
+            stack
+                .map(
+                    (at) =>
+                        `<path d="${CREST.edge}" transform="translate(${x} ${at})" fill="${stroke}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`
+                )
+                .join('')
+        const picked = index === 1 ? edge('#3a2312', 13) + edge('#fdeeb8', 9) : ''
+        return picked + stack.map((at) => crest(faction, x, at, 1)).join('')
+    })
+    const { faction } = piles[1]
     return (
         GROUNDS.one +
-        places.map(({ x, y }, index) => crest(figures[index], x, y, 1.3)).join('') +
-        places.map(({ x, y }) => down(x, y + 44, 22)).join('')
+        low +
+        middle +
+        high +
+        down(100, 120, 20) +
+        crests([faction, faction], 101, 176, 0.72, 43)
     )
 }
 
 // Followers going from a region and others coming to it, whichever is first on the left.
-function trade(left, right, leavesFirst) {
-    const side = (figures, x) => crests(figures, x, 70, figures.length > 1 ? 0.96 : 1.42, 42)
-    const [west, east] = leavesFirst ? [up, down] : [down, up]
-    const arrows = [west, east].map((way, index) =>
-        way(index === 0 ? 56 : 144, way === up ? 124 : 115, way === up ? 22 : 25)
-    )
-    return GROUNDS.one + side(left, 56) + side(right, 144) + arrows.join('')
+function trade(left, right, leavesFirst, faction) {
+    const [ground, wide, narrow, west, east] = faction
+        ? [reachOf(faction), 1.2, 0.77, left.length > 1 ? 47 : 41, left.length > 1 ? 104 : 101]
+        : [GROUNDS.one, 1.42, 0.96, 56, 144]
+    const side = (figures, x) =>
+        crests(figures, x, faction ? 62 : 70, figures.length > 1 ? narrow : wide, 42)
+    const ways = leavesFirst ? [up, down] : [down, up]
+    const arrows = ways.map((way, index) => {
+        const x = index === 0 ? west : east
+        if (faction) return way(x, way === up ? 114 : 104, 36)
+        return way(x, way === up ? 124 : 115, way === up ? 22 : 25)
+    })
+    return ground + side(left, west) + side(right, east) + arrows.join('')
 }
 
 // Followers of two regions changing places.
@@ -207,9 +291,10 @@ const SPY = `<circle cx="100" cy="88" r="62" fill="#f0e2c0"/>
         <text x="-1" y="11" font-size="37" fill="#8f241b">?</text>
     </g>`
 
-// A dagger through whichever shield it turns out to be.
-const PLOT = `${crest(ANY, 92, 114, 3)}
-    <g transform="translate(124 78) rotate(36)" stroke="#2b1c10" stroke-width="2.4" stroke-linejoin="round">
+// A dagger through whichever shield it turns out to be, and the crown it may win.
+const PLOT = `${crest(ANY, 94, 144, 2.3)}
+    <g transform="translate(95 64) scale(.31)">${CROWN}</g>
+    <g transform="translate(130 116) rotate(40) scale(.86)" stroke="#2b1c10" stroke-width="2.4" stroke-linejoin="round">
         <path d="M-9 6V82L0 102L9 82V6Z" transform="translate(4 5)" fill="#1c1008" stroke="none" opacity=".35"/>
         <path d="M-8.5 0V78L0 98L8.5 78V0Z" fill="#e6e8ea"/>
         <path d="M0 0V98L8.5 78V0Z" fill="#b6bcc2" stroke="none"/>
@@ -221,10 +306,10 @@ const PLOT = `${crest(ANY, 92, 114, 3)}
     </g>`
 
 const PICTURES = {
-    [ActionCard.ScottishSupport]: bring([Scottish, Scottish]),
-    [ActionCard.WelshSupport]: bring([Welsh, Welsh]),
-    [ActionCard.EnglishSupport]: bring([English, English]),
-    [ActionCard.Assemble]: bring([Scottish, Welsh, English]),
+    [ActionCard.ScottishSupport]: bring([Scottish, Scottish], Scottish),
+    [ActionCard.WelshSupport]: bring([Welsh, Welsh], Welsh),
+    [ActionCard.EnglishSupport]: bring([English, English], English),
+    [ActionCard.Assemble]: assemble([Scottish, Welsh, English]),
     [ActionCard.Negotiate]: NEGOTIATE,
     [ActionCard.Manoeuvre]: swap([ANY], [ANY], 'apart'),
     [ActionCard.Outmanoeuvre]: swap([ANY], [ANY, ANY], 'bordering'),
@@ -232,14 +317,18 @@ const PICTURES = {
     [CunningCard.Ambush]: trade([Scottish, Scottish], [ANY], false),
     [CunningCard.March]: march([ANY, ANY]),
     [CunningCard.Plot]: PLOT,
-    [CunningCard.Aid]: bring([ANY, ANY]),
+    [CunningCard.Aid]: aid([
+        { faction: Welsh, count: 1 },
+        { faction: English, count: 4 },
+        { faction: Scottish, count: 2 }
+    ]),
     [CunningCard.Influence]: swap([English], [not(English), not(English)], 'apart'),
     [CunningCard.Dispute]: swap([Welsh], [not(Welsh)], 'apart'),
     [CunningCard.Edict]: swap([Scottish, Scottish], [not(Scottish), not(Scottish)], 'bordering'),
-    [CunningCard.Resist]: bring([not(Scottish), not(Scottish)]),
-    [CunningCard.Quell]: trade([Welsh], [ANY, ANY], true),
-    [CunningCard.Muster]: trade([Scottish], [ANY, ANY], true),
-    [CunningCard.Suppress]: trade([English, ANY], [ANY], true)
+    [CunningCard.Resist]: bring([not(Scottish), not(Scottish)], Scottish),
+    [CunningCard.Quell]: trade([Welsh], [ANY, ANY], true, Welsh),
+    [CunningCard.Muster]: trade([Scottish], [ANY, ANY], true, Scottish),
+    [CunningCard.Suppress]: trade([English, ANY], [ANY], true, English)
 }
 const BACK = `<path d="M100 22L180 132L100 242L20 132Z" fill="#1c1f30" fill-opacity=".45" stroke="url(#gold)" stroke-width="3"/>
     <g transform="translate(100 136) scale(.4)">${CROWN}</g>`

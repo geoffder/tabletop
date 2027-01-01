@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { ActionCard, CunningCard } from '@tabletop/king-is-dead'
+import { CARD_BRIEFS, CARD_NAMES } from '../src/lib/model/describe.js'
 import {
     actionCount,
     createGame,
@@ -144,7 +146,7 @@ test('cunning actions of the others show their backs alone', async ({ page }) =>
 test('a card is read when it cannot be played', async ({ page }) => {
     await openScenario(page, 'Cunning muster suppress plot')
     await page.getByRole('button', { name: 'Read Plot' }).click()
-    await expect(page.getByText(/it wins you a tie for the crown/)).toBeVisible()
+    await expect(page.getByText(/wins you a tie for the crown/)).toBeVisible()
 })
 
 test('the last pass says what it decides, and the ending says why', async ({ page }) => {
@@ -323,5 +325,26 @@ test('the last step is told in a sentence while looking back', async ({ page }) 
         expect((await told()).replace(/\s+/g, ' ')).toMatch(
             /^(\w+(, \w+)*( and \w+)? passed|\w+: .+|\w+ took from \w+|\w+ (went to the|fell into) .+)$/
         )
+    }
+})
+
+test('the scroll has room for what any card does', async ({ page }) => {
+    for (const [width, height] of [
+        [1440, 900],
+        [393, 760],
+        [320, 640]
+    ] as const) {
+        await page.setViewportSize({ width, height })
+        await openScenario(page, 'Cunning muster suppress plot')
+        await page.getByRole('button', { name: 'Read Plot' }).click()
+        const words = page.locator('.prompt .read')
+        await expect(words).toContainText('Plot')
+        for (const card of Object.values({ ...ActionCard, ...CunningCard })) {
+            const cut = await words.evaluate((node, text) => {
+                node.textContent = text
+                return node.scrollHeight - node.clientHeight
+            }, `${CARD_NAMES[card]}. ${CARD_BRIEFS[card]}`)
+            expect(cut, `${card} at ${width}`).toBeLessThanOrEqual(1)
+        }
     }
 })

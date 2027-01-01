@@ -1,10 +1,16 @@
 <script lang="ts">
     import type { Attachment } from 'svelte/attachments'
     import { Popover } from 'flowbite-svelte'
-    import { ActionCard, CUNNING_CARDS, usesCunningActions } from '@tabletop/king-is-dead'
+    import {
+        ActionCard,
+        type Card,
+        CUNNING_CARDS,
+        usesCunningActions
+    } from '@tabletop/king-is-dead'
     import { CARD_NAMES, CARD_RULES } from '$lib/model/describe.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import CardFace from './CardFace.svelte'
+    import CardKey from './CardKey.svelte'
 
     // A (?) chip that opens a short rules reference.
     let { reference }: { reference: string } = $props()
@@ -21,11 +27,8 @@
         ActionCard.WelshSupport,
         ActionCard.EnglishSupport
     ]
-    const cards = $derived(
-        usesCunningActions(session.game.config)
-            ? [...COMMON, ...CUNNING_CARDS]
-            : [...SUPPORTS, ...COMMON]
-    )
+    const cunning = $derived(usesCunningActions(session.game.config))
+    const fourPlayers = $derived(session.gameState.players.length === 4)
 
     const uid = $props.id()
     const chipId = `legend-${uid}`
@@ -53,6 +56,20 @@
     }
 </script>
 
+{#snippet entries(cards: readonly Card[])}
+    <dl>
+        {#each cards as card (card)}
+            <div>
+                <span class="card"><CardFace {card} named={false} /></span>
+                <span>
+                    <dt>{CARD_NAMES[card]}</dt>
+                    <dd>{CARD_RULES[card]}</dd>
+                </span>
+            </div>
+        {/each}
+    </dl>
+{/snippet}
+
 <button type="button" id={chipId} class="chip" aria-label="How to play">?</button>
 <Popover
     {reference}
@@ -76,9 +93,9 @@
         <section>
             <h3>Your turn</h3>
             <p>
-                Play a card and do what it says, then summon a follower to your court from any
-                region on the map. Or pass. You have eight cards for the whole game, and a card
-                played is gone.
+                Play a card and do what it says, then summon a follower: take one from any region on
+                the map to your court. Or pass. You have eight cards for the whole game, and each
+                can be played once.
             </p>
         </section>
         <section>
@@ -105,30 +122,31 @@
                 a card last.
             </p>
         </section>
-        <section>
-            <h3>Four players</h3>
-            <p>
-                You play with the player opposite, whose colour is on your card. The crown goes to
-                one of you and you both win. In an invasion your courts count together.
-            </p>
-        </section>
+        {#if fourPlayers}
+            <section>
+                <h3>Partners</h3>
+                <p>
+                    You play with the player opposite, who is named beside you on your player card.
+                    If either of you is crowned, you both win. In an invasion your courts count
+                    together.
+                </p>
+            </section>
+        {/if}
         <section>
             <h3>Cards</h3>
-            <dl>
-                {#each cards as card (card)}
-                    <div>
-                        <span class="card"><CardFace {card} /></span>
-                        <span
-                            ><dt>{CARD_NAMES[card]}</dt>
-                            <dd>{CARD_RULES[card]}</dd></span
-                        >
-                    </div>
-                {/each}
-            </dl>
+            <CardKey />
+            {#if cunning}
+                {@render entries(COMMON)}
+                <h4>Cunning actions</h4>
+                <p class="lead">Each player has three of these twelve, dealt in secret.</p>
+                {@render entries(CUNNING_CARDS)}
+            {:else}
+                {@render entries([...SUPPORTS, ...COMMON])}
+            {/if}
             <p>
-                A card is carried out as far as it can be, and nobody ever goes into or out of a
-                region already decided. You may not undo another player’s Manoeuvre or Outmanoeuvre
-                with your own until another card has been played.
+                If a card cannot be done in full, do as much of it as you can. Regions already
+                decided are out of play. You may not undo another player’s Manoeuvre or Outmanoeuvre
+                with the same card until another card has been played.
             </p>
         </section>
     </div>
@@ -197,17 +215,29 @@
         line-height: 1.1;
     }
 
+    h4 {
+        margin-top: 14px;
+        font-family: var(--kd-gothic);
+        font-size: 19px;
+        line-height: 1.1;
+    }
+
+    .lead {
+        margin-bottom: 8px;
+    }
+
     dl div {
         display: flex;
-        gap: 10px;
-        margin-bottom: 7px;
+        gap: 12px;
+        margin-bottom: 11px;
         line-height: 1.28;
     }
 
+    /* Large enough to read the picture beside its rule. */
     .card {
         flex-shrink: 0;
-        width: 46px;
-        height: 61px;
+        width: 92px;
+        height: 96px;
     }
 
     dt {

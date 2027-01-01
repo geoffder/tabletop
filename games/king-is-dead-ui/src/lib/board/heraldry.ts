@@ -25,6 +25,13 @@ export const CHARGES: Record<Faction, { whole: string; shade: string }> = {
     }
 }
 
+// A banner's cloth, the field within its pale hem, and the two folds that fall from the pole.
+export const BANNER = {
+    cloth: 'M-28-37H28V41L14 29L0 41L-14 29L-28 41Z',
+    within: 'M-24.6-37H24.6V33.8L14 24.6L0 36.6L-14 24.6L-24.6 33.8Z',
+    folds: 'M-24.6-37H-13V25.4L-14 24.6L-24.6 33.8ZM8-37H24.6V33.8L14 24.6L8 29.7Z'
+}
+
 // The same charges for a banner's cloth, each a line to draw as broad as its stroke.
 export const BANNER_CHARGES: Record<Faction, { d: string; stroke: number }> = {
     [Faction.Scottish]: { d: 'M-30-36L30 26M30-36L-30 26', stroke: 10 },

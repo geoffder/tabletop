@@ -7,7 +7,7 @@
         UNSTABLE
     } from '@tabletop/king-is-dead'
     import { historyEntries } from '$lib/history/historyEntries.js'
-    import { CARD_NAMES, CARD_RULES, FACTION_PEOPLES, REGION_NAMES } from '$lib/model/describe.js'
+    import { CARD_BRIEFS, CARD_NAMES, FACTION_PEOPLES, REGION_NAMES } from '$lib/model/describe.js'
     import { promptFor } from '$lib/model/prompts.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import CardFace from './CardFace.svelte'
@@ -61,7 +61,10 @@
         <GameEndPanel {roomy} />
     {:else if session.cardRead}
         <div class="words">
-            <p class="sub"><b>{CARD_NAMES[session.cardRead]}.</b> {CARD_RULES[session.cardRead]}</p>
+            <p class="sub read">
+                <b>{CARD_NAMES[session.cardRead]}.</b>
+                {CARD_BRIEFS[session.cardRead]}
+            </p>
         </div>
     {:else if session.chosenCard}
         <div class="words">
@@ -87,7 +90,7 @@
                         )}
                     {/if}
                 </p>
-                {#if roomy}<p class="sub">{CARD_RULES[session.effectCard]}</p>{/if}
+                {#if roomy}<p class="sub">{CARD_BRIEFS[session.effectCard]}</p>{/if}
             {/if}
         </div>
         {#if session.choosingSpied}
@@ -183,6 +186,12 @@
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
         line-clamp: 2;
+    }
+
+    /* Nothing else is on the scroll then. */
+    .read {
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
     }
 
     small {
