@@ -193,8 +193,6 @@ export const PowerUse = Type.Union([
 
 type UseOf<K extends UseKind> = Extract<PowerUse, { kind: K }>
 
-// What a use did, for history and the board's motion.
-// A power as a card gives it, as recorded with a use.
 export const UsedPower = Type.Object({
     kind: Type.Enum(PowerKind),
     unlimited: Type.Optional(Type.Boolean()),
@@ -207,15 +205,11 @@ export type UseResult = Type.Static<typeof UseResult>
 export const UseResult = Type.Object({
     // Pyramids sent back to their stashes: destroyed, replaced, or left in the void.
     removed: Type.Array(Pyramid),
-    // A pyramid that came onto the board.
     added: Type.Optional(PieceId),
     // A pyramid exchanged for another (grown, shrunk or replaced), and what it became.
     swapped: Type.Optional(Type.Object({ from: PieceId, to: PieceId })),
-    // The space a moved pyramid or territory left.
     from: Type.Optional(Type.Object({ x: Coordinate, y: Coordinate })),
-    // Where a territory card went.
     to: Type.Optional(Type.Object({ x: Coordinate, y: Coordinate })),
-    // A territory card discarded from the board.
     discarded: Type.Optional(CardId),
     // The card a Wheel of Fortune turned over from the draw pile.
     turnedOver: Type.Optional(CardId),
@@ -232,9 +226,6 @@ export const UseResult = Type.Object({
     // The powers the use took: two for a shortcut.
     steps: Type.Union([Type.Literal(1), Type.Literal(2)])
 })
-
-// ---------------------------------------------------------------------------------------------
-// Checking
 
 type Check = string | undefined
 
@@ -359,8 +350,14 @@ function checkMinions(state: HydratedGnosticaGameState, minionIds: readonly numb
     return undefined
 }
 
-function hasRoom(state: HydratedGnosticaGameState, space: Space, unlimited: boolean): boolean {
-    return unlimited || state.board.countAt(space) < SPACE_LIMIT
+function hasRoom(
+    state: HydratedGnosticaGameState,
+    space: Space,
+    unlimited: boolean,
+    movingId?: number
+): boolean {
+    const standing = state.board.pyramidsAt(space).filter((pyramid) => pyramid.id !== movingId)
+    return unlimited || standing.length < SPACE_LIMIT
 }
 
 function checkCreatePyramid(state: HydratedGnosticaGameState, use: UseOf<UseKind.CreatePyramid>) {
@@ -430,7 +427,6 @@ function checkCreateTerritory(
     return 'A new territory is a spot card'
 }
 
-// Where each leg of a move ends, and whether the pyramid may stop at each.
 function moveEnds(
     state: HydratedGnosticaGameState,
     use: UseOf<UseKind.Move>
@@ -476,13 +472,14 @@ function checkMove(state: HydratedGnosticaGameState, use: UseOf<UseKind.Move>): 
     assertExists(end, 'A move ends somewhere')
     if (state.board.kindOf(end) === SpaceKind.Void) return 'A pyramid cannot end in the void'
     const current = step(state)
-    if (hasRoom(state, end, current.unlimited === true)) return undefined
+    if (hasRoom(state, end, current.unlimited === true, use.pieceId)) return undefined
     if (current.moon && use.legs.length === 1 && moonCanThin(state, use, end)) return undefined
     return 'That space is full'
 }
 
-// The Moon's rod may fill a space past three when its sword can then destroy a pyramid there.
+// The Moon's sword destroys one pyramid, so its rod may take a space only one past the limit.
 function moonCanThin(state: HydratedGnosticaGameState, use: UseOf<UseKind.Move>, end: Space) {
+    if (state.board.countAt(end) > SPACE_LIMIT) return false
     const trial = state.trialCopy(state.currentTurn().factionId)
     applyMove(trial, use)
     trial.advance(1)
@@ -549,7 +546,6 @@ function checkGrowPyramid(state: HydratedGnosticaGameState, use: UseOf<UseKind.G
     return checkFacing(state, use.pieceId, use.facing)
 }
 
-// The space every minion of a use targets, with a territory on it.
 function targetedTerritory(
     state: HydratedGnosticaGameState,
     minionIds: readonly number[],
@@ -649,6 +645,7 @@ function checkAttackTerritory(
     assertExists(territory, 'A targeted territory')
     const value = cardValue(territory.cardId) - use.damage
     if (value <= 0) {
+        if (state.board.territories.length === 1) return 'The last territory cannot be destroyed'
         return use.cardId === undefined ? undefined : 'A destroyed territory leaves no card'
     }
     if (use.cardId === undefined) return 'Choose the smaller card'
@@ -739,9 +736,6 @@ function checkCopy(state: HydratedGnosticaGameState, use: UseOf<UseKind.Copy>): 
     return undefined
 }
 
-// ---------------------------------------------------------------------------------------------
-// Applying
-
 export function applyUse(state: HydratedGnosticaGameState, use: PowerUse): UseResult {
     const problem = checkUse(state, use)
     if (problem) throw Error(problem)
@@ -789,7 +783,6 @@ function applyChecked(state: HydratedGnosticaGameState, use: PowerUse): UseResul
     }
 }
 
-// The territory card at a space, for the history, as a result's field.
 function cardUnder(state: HydratedGnosticaGameState, space: Space): { card?: number } {
     const card = state.board.territoryAt(space)?.cardId
     return card === undefined ? {} : { card }
@@ -881,7 +874,6 @@ function applyPushTerritory(
     return { removed: [], from, to, steps: 1, card: territory.cardId }
 }
 
-// Grows (positive change) or shrinks a pyramid, or destroys it when nothing would be left.
 function applyResize(
     state: HydratedGnosticaGameState,
     minionIds: readonly number[],

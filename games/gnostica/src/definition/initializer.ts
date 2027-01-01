@@ -70,7 +70,7 @@ export class GnosticaGameInitializer
             }
         })
         const minorBoard = minorStartingBoardFromConfig(game.config)
-        const territories = startingCards(cards, minorBoard).map((cardId, index) => ({
+        const territories = this.startingCards(cards, minorBoard).map((cardId, index) => ({
             x: (index % 3) - 1,
             y: Math.floor(index / 3) - 1,
             cardId
@@ -107,18 +107,16 @@ export class GnosticaGameInitializer
         const players = game.players.map((player) => ({ playerId: player.id, color: Color.Gray }))
         return HydratedTurnManager.generate(players, prng.random, assignment)
     }
-}
 
-// Takes the starting territories from the top of the shuffled deck: the first nine cards, or,
-// with majors kept off the board, the first nine minor cards (the deck is shuffled again after).
-function startingCards(cards: number[], minorOnly: boolean): number[] {
-    if (!minorOnly) return cards.splice(0, STARTING_TERRITORIES)
-    const taken: number[] = []
-    for (let index = 0; index < cards.length && taken.length < STARTING_TERRITORIES;) {
-        const cardId = cards[index]
-        assertExists(cardId, 'A card in the deck')
-        if (isMajor(cardId)) index += 1
-        else taken.push(...cards.splice(index, 1))
+    private startingCards(cards: number[], minorOnly: boolean): number[] {
+        if (!minorOnly) return cards.splice(0, STARTING_TERRITORIES)
+        const taken: number[] = []
+        for (let index = 0; index < cards.length && taken.length < STARTING_TERRITORIES;) {
+            const cardId = cards[index]
+            assertExists(cardId, 'A card in the deck')
+            if (isMajor(cardId)) index += 1
+            else taken.push(...cards.splice(index, 1))
+        }
+        return taken
     }
-    return taken
 }

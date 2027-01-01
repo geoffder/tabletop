@@ -1,6 +1,5 @@
 import type { HydratedGnosticaGameState } from '../model/gameState.js'
 
-// The colour taking the turn, when the player controls it.
 export function isTurnFaction(
     state: HydratedGnosticaGameState,
     playerId: string,

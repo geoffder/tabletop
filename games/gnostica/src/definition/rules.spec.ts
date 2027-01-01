@@ -1,6 +1,6 @@
-import { GameResult, type GameAction } from '@tabletop/common'
+import { assertExists, GameResult, type GameAction } from '@tabletop/common'
 import { describe, expect, it } from 'vitest'
-import { SpaceKind } from '../model/board.js'
+import { type Pyramid, SpaceKind } from '../model/board.js'
 import { cardPowers } from '../model/powers.js'
 import { Major, minorCard, Suit, KING, QUEEN } from '../model/cards.js'
 import { Facing, PyramidSize } from '../model/pyramids.js'
@@ -63,6 +63,20 @@ describe('turn options', () => {
         table.act({ type: ActionType.PlacePyramid, x: 2, y: 0, facing: Facing.West })
         expect(table.piece(0)).toEqual(pyramid(0, 2, 0, Facing.West))
         expect(table.state.machineState).toBe(MachineState.FinishingTurn)
+    })
+
+    it('leaves a colour with no empty space to place in only the end of its turn', () => {
+        const taken = [pyramid(15, 0, 0), pyramid(16, 1, 0), pyramid(17, -1, 0), pyramid(18, 0, 1)]
+        const nextTurn = (pyramids: Pyramid[]) =>
+            Table.at({ territories: [{ x: 0, y: 0, cardId: CUPS() }], pyramids, turn: 1 })
+                .draw([], 0)
+                .endTurn()
+        expect(nextTurn(taken).state.machineState).toBe(MachineState.ChoosingOption)
+        const stuck = nextTurn([...taken, pyramid(19, 0, -1)])
+        expect(stuck.state.turn?.factionId).toBe(0)
+        expect(stuck.state.machineState).toBe(MachineState.FinishingTurn)
+        stuck.endTurn()
+        expect(stuck.state.turn?.factionId).toBe(1)
     })
 
     it('passes by drawing nothing', () => {
@@ -370,6 +384,28 @@ describe('coins and swords', () => {
     })
 })
 
+describe('the last territory', () => {
+    it('may be shrunk but not destroyed, which would leave nowhere to play', () => {
+        const table = Table.at({
+            territories: [{ x: 0, y: 0, cardId: minorCard(Suit.Cups, KING) }],
+            pyramids: [pyramid(10, 0, 0)],
+            hands: [[SWORDS(), CUPS()]]
+        })
+        table.play(SWORDS())
+        const attack = (damage: number, cardId?: number): PowerUse => ({
+            kind: UseKind.AttackTerritory,
+            minionIds: [10],
+            x: 0,
+            y: 0,
+            damage,
+            cardId
+        })
+        expect(isLegalUse(table.hydrated, attack(2))).toBe(false)
+        table.use(attack(1, CUPS()))
+        expect(table.territory(0, 0)?.cardId).toBe(CUPS())
+    })
+})
+
 describe('major arcana', () => {
     it('Death kills a medium with two small swords at once, needing no small to shrink to', () => {
         const enemySmalls = [15, 16, 17, 18, 19].map((id, index) =>
@@ -436,6 +472,32 @@ describe('major arcana', () => {
             ]
         })
         expect(table.piece(0)).toEqual(pyramid(0, 0, 2, Facing.South))
+    })
+
+    it('the Chariot may return a pyramid to the full space it left, but not to a fuller one', () => {
+        const outAndBack: PowerUse = {
+            kind: UseKind.Move,
+            pieceId: 0,
+            legs: [
+                { minionId: 0, distance: 1, facing: Facing.West },
+                { minionId: 0, distance: 1 }
+            ]
+        }
+        const returning = (others: number[]) => {
+            const table = Table.at({
+                territories: grid(),
+                pyramids: [
+                    pyramid(0, 0, 0, Facing.East),
+                    ...others.map((pieceId) => pyramid(pieceId, 0, 0))
+                ],
+                hands: [[Major.Chariot]]
+            })
+            return table.play(Major.Chariot)
+        }
+        const table = returning([15, 16])
+        table.use(outAndBack)
+        expect(table.piece(0)).toEqual(pyramid(0, 0, 0, Facing.West))
+        expect(isLegalUse(returning([15, 16, 17]).hydrated, outAndBack)).toBe(false)
     })
 
     it('the Chariot turns a pyramid moving itself where the first rod leaves it', () => {
@@ -696,6 +758,25 @@ describe('major arcana', () => {
         expect(
             table.state.board.pyramids.filter((piece) => piece.x === 0 && piece.y === 0)
         ).toHaveLength(3)
+    })
+
+    it('the Moon stays out of a space holding four, which its sword would leave at four', () => {
+        const table = Table.at({
+            territories: grid(),
+            pyramids: [
+                pyramid(10, -1, 0, Facing.East),
+                ...[15, 16, 17, 18].map((pieceId) => pyramid(pieceId, 0, 0))
+            ],
+            hands: [[Major.Moon]]
+        })
+        table.play(Major.Moon)
+        expect(
+            isLegalUse(table.hydrated, {
+                kind: UseKind.Move,
+                pieceId: 10,
+                legs: [{ minionId: 10, distance: 1, facing: Facing.Up }]
+            })
+        ).toBe(false)
     })
 
     it('Judgement draws as many cards as the minion has pips', () => {
@@ -1054,7 +1135,9 @@ describe('bidding for first place', () => {
         const { game, state } = startGame(createGame())
         const kings = [minorCard(Suit.Cups, KING), minorCard(Suit.Rods, KING)]
         state.factions.forEach((faction, index) => {
-            faction.hand = [kings[index] as number]
+            const king = kings[index]
+            assertExists(king, 'A king for each colour')
+            faction.hand = [king]
             faction.handCount = 1
         })
         let after = state

@@ -1,5 +1,6 @@
 import {
     ActionSource,
+    assertExists,
     defaultGameConfig,
     GameEngine,
     type GameAction,
@@ -80,7 +81,7 @@ function sample<T>(items: readonly T[], count: number, random: () => number): T[
     const pool = [...items]
     const chosen: T[] = []
     while (chosen.length < count && pool.length > 0) {
-        chosen.push(pool.splice(Math.floor(random() * pool.length), 1)[0] as T)
+        chosen.push(...pool.splice(Math.floor(random() * pool.length), 1))
     }
     return chosen
 }
@@ -290,7 +291,9 @@ function powerAction(
     if (uses.length === 0 || (random() < 0.1 && state.currentTurn().moonSpace === undefined)) {
         return skip
     }
-    const use = withFacing(state, uses[Math.floor(random() * uses.length)] as PowerUse, random)
+    const picked = uses[Math.floor(random() * uses.length)]
+    assertExists(picked, 'A legal use')
+    const use = withFacing(state, picked, random)
     return {
         ...base,
         type: ActionType.UsePower,

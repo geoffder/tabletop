@@ -7,12 +7,12 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 - **No major arcana on the starting board** (a game option, off by default; the user's choice, 2026-12-18). The nine starting territories are the first nine minor cards from the top of the shuffled deck, after the hands are dealt; the rest of the deck, with the majors passed over, is then shuffled again, so they are not bunched near its top. Hands are dealt as usual and may hold majors.
 - **Wasteland and void.** A space without a card is wasteland when one of its four orthogonal neighbours holds a territory, and void otherwise (the user's choice, 2026-12-14). Diagonal neighbours do not count.
 - **Card orientation.** The rulebook lays cards in a basket weave and notes that a pushed territory may have to turn to fit. A card's orientation follows from its space (alternating like a chessboard), so the board does not store it.
-- **Pyramids per space.** At most three pyramids of any colour may end a move in a space or be created there. The Empress and Emperor ignore the limit, and the Moon may enter a full space when its sword leaves three.
+- **Pyramids per space.** At most three pyramids of any colour may end a move in a space or be created there. The Empress and Emperor ignore the limit, and the Moon may enter a full space when its sword leaves three, so it stays out of a space already holding more. A pyramid the Chariot brings back to the space it left does not count against itself.
 - **Void.** A pyramid left in the void returns to its owner's stash at once. Destroying, pushing or moving a territory can leave pyramids in the void.
 
 ## Turn
 
-- **No pyramids on the board.** Placing a small pyramid in any orientation on an empty territory or wasteland is the only option.
+- **No pyramids on the board.** Placing a small pyramid in any orientation on an empty territory or wasteland is the only option. If every such space is taken, the turn has no option and the player can only end it (our reading; the FAQ does not cover it).
 - **Pass.** Discarding no cards and drawing none passes the turn (FAQ #10).
 - **Ending a turn.** After the turn's option, the player ends the turn, or ends it and calls a challenge.
 - **Royalty.** Pages, knights, queens and kings have one power of their suit. The stickers give each one an icon and one blank.
@@ -26,7 +26,7 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 - **Cups.** Adding a pyramid needs a small pyramid in the stash of the colour created. Creating a territory needs a spot card in the hand and a targeted wasteland with no other colour's pyramids. Your own pyramids stay on the new card.
 - **Rods.** Only the end of a move counts: a pyramid may pass through the void or through spaces holding three or more pyramids (the user's choice, 2026-12-14, and FAQ #9). An upright minion cannot use a rod (FAQ #8). A pushed territory may pass through any space but must land on a wasteland ("an empty space next to a territory") with no other colour's pyramids (the rulebook). The landing space must be next to another territory, not just the space the pushed card leaves, so a card cannot be pushed out from the edge of the layout (the user's choice, 2026-12-18). A territory the Hermit sends lands by the same rule.
 - **Coins.** The rulebook's Discs, named as Zarcana's sixth edition names them, as the two games share a deck (the user's choice, 2026-12-31). Coins cannot grow a wasteland into a spot card; only a cup creates territory. A major arcana cannot grow, and cannot be swapped for another one (FAQ #2).
-- **Swords.** A sword can shrink a territory the player occupies (with no other colour's pyramids) as well as an empty one. A territory shrunk to nothing is removed; its space becomes wasteland or void. A victim cannot be shrunk to one or two pips when its owner has no pyramid of that size to replace it (FAQ #6).
+- **Swords.** A sword can shrink a territory the player occupies (with no other colour's pyramids) as well as an empty one. A territory shrunk to nothing is removed; its space becomes wasteland or void. The last territory on the board may be shrunk but not destroyed, since nobody could play again without one (our reading; the FAQ does not cover it). A victim cannot be shrunk to one or two pips when its owner has no pyramid of that size to replace it (FAQ #6).
 
 ## Major arcana
 
