@@ -32,7 +32,7 @@
         const invasion = standing.reason === EndReason.Invasion
         const singular = !several && who !== 'You'
         const title = invasion
-            ? `${who} ${singular ? 'leads' : 'lead'} Britain against the French`
+            ? `${who} ${singular ? 'repels' : 'repel'} the French`
             : `${who} ${singular ? 'is' : 'are'} crowned`
         return { standing, title, invasion, first }
     })
@@ -46,7 +46,7 @@
         switch (standing.decidedBy) {
             case Decider.Followers:
                 return invasion
-                    ? `The most sets of all three factions: ${setsIn(teamCourt(first)) || 'none whole'}`
+                    ? `The most sets of all three factions, ${setsIn(teamCourt(first))}`
                     : `The most support from the ${people}, who hold ${plural(strongest.regions, 'region')}`
             case Decider.SecondFaction:
                 return `Level on the ${people}, ahead on the ${second ? FACTION_PEOPLES[second.faction] : ''}`

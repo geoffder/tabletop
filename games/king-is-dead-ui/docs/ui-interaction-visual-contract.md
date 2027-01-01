@@ -61,7 +61,7 @@ Choices are cyan over a dark band everywhere. The player to act, and the winner,
 
 ## Phone held upright
 
-The columns are pages one swipe apart. Small player cards above the turn row show each court, the cards left, who has passed and, with four, the partner's colour; a press turns to the full ones. The map keeps more than half of the height. The scroll is one fixed height over a fan of the hand, in which two alike lie as one behind the other. The zoom buttons are left out, as pinching and a double tap do their work. Held sideways, the scroll and hand stand beside the map and there are no small cards.
+The columns are pages one swipe apart. Small player cards above the turn row show each court, the cards left, who has passed and, with four, the partner's colour; a press turns to the full ones. The map keeps more than half of the height. The scroll is one fixed height, until the game is over, above a fan of the hand, in which two alike lie as one behind the other. The zoom buttons are left out, as pinching and a double tap do their work. Held sideways, the scroll and hand stand beside the map and there are no small cards.
 
 ## Verification
 

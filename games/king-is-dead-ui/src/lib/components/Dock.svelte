@@ -18,7 +18,7 @@
 </script>
 
 <div class="dock" class:side class:roomy class:low {@attach animator.attach}>
-    <div class="scroll">
+    <div class="scroll" class:over={session.gameState.result !== undefined}>
         <span class="rod" aria-hidden="true"></span>
         <div class="sheet">
             <span
@@ -105,6 +105,13 @@
             inset 9px 0 9px -7px rgb(74 52 35 / 0.45),
             inset -9px 0 9px -7px rgb(74 52 35 / 0.45),
             0 0 0 1.2px #4a3423;
+    }
+
+    /* Nothing is left to hold the map still for, and the ending is told in full. */
+    .over .sheet {
+        height: auto;
+        min-height: 58px;
+        padding-block: 6px;
     }
 
     .latest {
@@ -204,6 +211,11 @@
         .roomy .sheet {
             height: 158px;
         }
+    }
+
+    .roomy .over .sheet {
+        height: auto;
+        min-height: 158px;
     }
 
     /* A phone held sideways has little height for anything. */

@@ -134,7 +134,7 @@ test('cunning actions of the others show their backs alone', async ({ page }) =>
     const cards = (name: string) =>
         page
             .locator('.player', { hasText: name })
-            .locator('.card')
+            .locator('.cards > .card')
             .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('title')))
     expect((await cards('Alice')).slice(-3)).toEqual(['Muster', 'Suppress', 'Plot'])
     expect((await cards('Bartholomew')).slice(-3)).toEqual(Array(3).fill('A cunning action'))
@@ -162,6 +162,26 @@ test('the last pass says what it decides, and the ending says why', async ({ pag
     await expect(page.getByText('Level on the Scots, ahead on the English')).toBeVisible()
 })
 
+for (const width of [1440, 393, 320]) {
+    test(`the ending is told in full at ${width} wide`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 760 })
+        await openScenario(page, 'Partners')
+        await page.evaluate(() => window.kingIsDeadSession.pass())
+        for (let step = 0; step < 40; step++) {
+            await settle(page)
+            if (await page.evaluate(() => window.kingIsDeadSession.gameState.result)) break
+            await page.evaluate(() => window.kingIsDeadSession.pass())
+        }
+        await expect(page.locator('.ending strong')).toBeVisible()
+        const spill = await page.locator('.sheet').evaluate((sheet) => {
+            const words = sheet.querySelector('.ending')?.getBoundingClientRect()
+            const room = sheet.getBoundingClientRect()
+            return words && [room.top - words.top, words.bottom - room.bottom].map(Math.round)
+        })
+        expect(Math.max(...(spill ?? [Infinity]))).toBeLessThanOrEqual(0)
+    })
+}
+
 test('a third region in unrest brings the French', async ({ page }) => {
     await openScenario(page, 'Invasion looms')
     await expect(
@@ -169,7 +189,7 @@ test('a third region in unrest brings the French', async ({ page }) => {
     ).toBeVisible()
     await passButton(page).click()
     await settle(page)
-    await expect(page.getByText('Alice leads Britain against the French')).toBeVisible()
+    await expect(page.getByText('Alice repels the French')).toBeVisible()
     await expect(
         map(page).getByRole('img', { name: 'Warwick: unstable', exact: true })
     ).toBeVisible()
