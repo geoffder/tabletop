@@ -211,6 +211,8 @@ export const UseResult = Type.Object({
     from: Type.Optional(Type.Object({ x: Coordinate, y: Coordinate })),
     to: Type.Optional(Type.Object({ x: Coordinate, y: Coordinate })),
     discarded: Type.Optional(CardId),
+    // The last territory was destroyed, which ends the game with everyone losing.
+    boardEmptied: Type.Optional(Type.Boolean()),
     // The card a Wheel of Fortune turned over from the draw pile.
     turnedOver: Type.Optional(CardId),
     // The colour whose hand was taken in a trade.
@@ -645,7 +647,6 @@ function checkAttackTerritory(
     assertExists(territory, 'A targeted territory')
     const value = cardValue(territory.cardId) - use.damage
     if (value <= 0) {
-        if (state.board.territories.length === 1) return 'The last territory cannot be destroyed'
         return use.cardId === undefined ? undefined : 'A destroyed territory leaves no card'
     }
     if (use.cardId === undefined) return 'Choose the smaller card'
@@ -945,7 +946,12 @@ function applyAttackTerritory(
     for (const minionId of use.minionIds) state.recordUse(PowerKind.Sword, minionId)
     const space = { x: use.x, y: use.y }
     const discarded = replaceTerritoryCard(state, space, use.cardId, use.fromDiscard === true)
-    return { removed: [], discarded, steps: use.minionIds.length === 2 ? 2 : 1 }
+    return {
+        removed: [],
+        discarded,
+        ...(state.board.territories.length === 0 ? { boardEmptied: true } : {}),
+        steps: use.minionIds.length === 2 ? 2 : 1
+    }
 }
 
 function applyOrient(state: HydratedGnosticaGameState, use: UseOf<UseKind.Orient>): UseResult {

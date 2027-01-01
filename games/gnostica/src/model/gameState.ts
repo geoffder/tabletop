@@ -42,7 +42,9 @@ export enum EndReason {
     Repetition = 'Repetition',
     // The bidding tied until nobody had a card left to bid: everyone loses (FAQ #15), though
     // the result is recorded as a draw that every player shares.
-    BiddingExhausted = 'BiddingExhausted'
+    BiddingExhausted = 'BiddingExhausted',
+    // The last territory was destroyed: everyone loses, recorded as the draw above is.
+    BoardEmptied = 'BoardEmptied'
 }
 
 export const DECK_SCHEMA = DrawBag(CardId)
