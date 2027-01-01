@@ -1,4 +1,14 @@
-import { Zone } from '@tabletop/card-games'
+import {
+    addToTrick,
+    cardsInTricks,
+    currentTrick,
+    dealPackets,
+    nextContributor,
+    packetForEach,
+    startTrick,
+    tricksWonBy,
+    Zone
+} from '@tabletop/card-games'
 import {
     assert,
     assertExists,
@@ -10,6 +20,7 @@ import {
     PrngState,
     RoundManager,
     shuffle,
+    turnOrderFrom,
     Visibility,
     type RandomFunction
 } from '@tabletop/common'
@@ -205,9 +216,7 @@ export class HydratedKoenigrufenGameState
 
     // Everyone in turn order from Forehand, which is also bidding priority.
     seats(): string[] {
-        const order = this.turnManager.turnOrder
-        const start = order.indexOf(this.forehandId())
-        return [...order.slice(start), ...order.slice(0, start)]
+        return turnOrderFrom(this.turnManager.turnOrder, this.forehandId())
     }
 
     beginTurn(playerId: string) {
@@ -224,22 +233,22 @@ export class HydratedKoenigrufenGameState
     dealHand(random: RandomFunction) {
         const deck = Deck.map((card) => card.id)
         shuffle(deck, random)
-        const seats = this.seats()
         for (const player of this.players) {
             player.clearCards()
         }
-        const packets = Array.from({ length: deck.length / PacketSize }, (_, index) =>
-            deck.slice(index * PacketSize, (index + 1) * PacketSize)
-        )
-        const talonPacket = seats.length
-        packets.forEach((packet, index) => {
-            if (index === talonPacket) {
-                Talon.replace(this, packet)
-                return
+        const round = packetForEach(this.seats(), PacketSize)
+        const { packets } = dealPackets<string | typeof Talon>(deck, [
+            ...round,
+            { to: Talon, size: TalonSize },
+            ...round
+        ])
+        for (const { to, cardIds } of packets) {
+            if (typeof to === 'string') {
+                this.player(to).takeIntoHand(cardIds)
+            } else {
+                to.replace(this, cardIds)
             }
-            const seat = index < talonPacket ? index : index - talonPacket - 1
-            this.player(seats[seat]).takeIntoHand(packet)
-        })
+        }
         this.talonHalves = undefined
         this.rejectedTalonHalf = undefined
         this.auction = newAuction()
@@ -604,21 +613,17 @@ export class HydratedKoenigrufenGameState
 
     startPlay() {
         const definition = this.contractDefinition()
-        this.trick = {
-            leaderId: definition.declarerLeads ? this.declarerId() : this.forehandId(),
-            plays: []
-        }
+        startTrick(this, definition.declarerLeads ? this.declarerId() : this.forehandId())
     }
 
     currentTrick(): Trick {
-        assertExists(this.trick, 'No trick is in play')
-        return this.trick
+        return currentTrick(this)
     }
 
     nextToPlay(): string {
-        const trick = this.currentTrick()
-        const last = trick.plays.at(-1)
-        return last === undefined ? trick.leaderId : this.turnManager.nextPlayer(last.playerId)
+        return nextContributor(this.currentTrick(), (playerId) =>
+            this.turnManager.nextPlayer(playerId)
+        )
     }
 
     legalPlays(playerId: string): string[] {
@@ -654,8 +659,6 @@ export class HydratedKoenigrufenGameState
     playCard(playerId: string, cardId: string, emperorTrick = false): string | undefined {
         assert(this.legalPlays(playerId).includes(cardId), `${playerId} cannot play ${cardId}`)
         this.player(playerId).removeFromHand(cardId)
-        const trick = this.currentTrick()
-        trick.plays.push({ playerId, cardId })
         // Pagat: ouvert hands are laid open once a card has been led to the second trick.
         if (this.contractDefinition().ouvert && this.tricks.length === 1) {
             this.handsShown = true
@@ -663,13 +666,19 @@ export class HydratedKoenigrufenGameState
         if (this.isCalledKing(cardId, playerId === this.declarerId())) {
             this.calledKingPlayedBy = playerId
         }
-        if (trick.plays.length < this.players.length) {
-            return undefined
+        const won = addToTrick(
+            this,
+            { playerId, cardId },
+            {
+                size: this.players.length,
+                winnerOf: (plays) =>
+                    trickWinner(plays, this.contractDefinition().trumpsWin, emperorTrick)
+            }
+        )
+        if (won !== undefined && !this.isHandOver()) {
+            startTrick(this, won.winnerId)
         }
-        const winnerId = trickWinner(trick.plays, this.contractDefinition().trumpsWin, emperorTrick)
-        this.tricks.push({ plays: trick.plays, winnerId })
-        this.trick = this.isHandOver() ? undefined : { leaderId: winnerId, plays: [] }
-        return winnerId
+        return won?.winnerId
     }
 
     // Trischaken with the talon by trick: each of the first six tricks earns its winner the next
@@ -706,8 +715,7 @@ export class HydratedKoenigrufenGameState
     }
 
     declarerTricks(): number {
-        const declarerId = this.declarerId()
-        return this.tricks.filter((trick) => trick.winnerId === declarerId).length
+        return tricksWonBy(this.tricks, [this.declarerId()]).length
     }
 
     // Hand end
@@ -738,9 +746,7 @@ export class HydratedKoenigrufenGameState
         const defenders = this.seats().filter((playerId) => !declarerSide.includes(playerId))
         const talon = Talon.knownCards(this)
         const discards = this.player(declarerId).knownDiscards()
-        const won = this.tricks
-            .filter((trick) => declarerSide.includes(trick.winnerId))
-            .flatMap((trick) => trick.plays.map((play) => play.cardId))
+        const won = cardsInTricks(tricksWonBy(this.tricks, declarerSide))
         const talonHalfToDeclarer = untouchedTalonHalfForDeclarer(talon, (cardId) =>
             this.isCalledKing(cardId, false)
         )
@@ -791,9 +797,7 @@ export class HydratedKoenigrufenGameState
         const definition = this.contractDefinition()
         const declarerId = this.declarerId()
         const defenders = this.seats().filter((playerId) => playerId !== declarerId)
-        const won = this.tricks
-            .filter((trick) => trick.winnerId === declarerId)
-            .flatMap((trick) => trick.plays.map((play) => play.cardId))
+        const won = cardsInTricks(tricksWonBy(this.tricks, [declarerId]))
         const declarerTricks = this.declarerTricks()
         const announcements = this.announcements ?? newAnnouncements()
         const result = scoreTrickGame(definition, declarerId, defenders, declarerTricks, {
@@ -824,13 +828,13 @@ export class HydratedKoenigrufenGameState
         )
         const lastWinner = this.tricks.at(-1)?.winnerId
         const piles = this.seats().map((playerId) => {
-            const won = this.tricks.filter((trick) => trick.winnerId === playerId)
+            const won = tricksWonBy(this.tricks, [playerId])
             return {
                 playerId,
                 tricks: won.length,
                 cardIds: [
                     ...won.flatMap((trick) => [
-                        ...trick.plays.map((play) => play.cardId),
+                        ...cardsInTricks([trick]),
                         ...(trick.talonCardId === undefined ? [] : [trick.talonCardId])
                     ]),
                     ...(playerId === lastWinner ? talon : [])
