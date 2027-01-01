@@ -237,7 +237,7 @@
     .card {
         flex-shrink: 0;
         width: 92px;
-        height: 96px;
+        height: 103px;
     }
 
     dt {
