@@ -99,6 +99,7 @@ import {
 import {
     chosenChoice,
     chosenCard,
+    chosenCount,
     chosenCredit,
     chosenFinish,
     chosenMinion,
@@ -116,6 +117,7 @@ import {
     PlayStageOrder,
     withChoice,
     withCard,
+    withCount,
     withCredit,
     withoutCard,
     withoutUse,
@@ -637,7 +639,12 @@ export class GnosticaGameSession extends CardTableSession<
     destinationChoices: ReadonlyMap<string, Choice> = $derived.by(() => {
         const destinations = new Map<string, Choice>()
         for (const choice of this.choices) {
-            if (choice.destination) destinations.set(spaceKey(choice.destination), choice)
+            if (!choice.destination) continue
+            const key = spaceKey(choice.destination)
+            // The Hermit or a rod may send a pyramid or the card under it to one space: what was
+            // tapped goes, listed first (MinionChoosing's targeted).
+            const held = destinations.get(key)
+            if (!held || held.target === choice.target) destinations.set(key, choice)
         }
         return destinations
     })
@@ -1360,13 +1367,34 @@ export class GnosticaGameSession extends CardTableSession<
         this.drawSelection.set(opened(this.drawSelection.current))
     }
 
-    // How many cards drawing now would bring the hand to six, after the picked discards.
-    drawRoom: number = $derived.by(() => {
+    // How many cards would bring the hand to six, after the picked discards.
+    drawMost: number = $derived.by(() => {
         const faction = this.actingFaction
         if (!faction) return 0
         const room = HAND_LIMIT - (faction.handCount - this.picks.length)
         return Math.min(room, this.turnState.drawableCount(this.picks))
     })
+
+    // How many drawing now would take: all there is room for, unless the player asks for fewer.
+    drawRoom: number = $derived(
+        Math.min(chosenCount(this.pickSelection.current) ?? this.drawMost, this.drawMost)
+    )
+
+    // With nothing discarded, drawing none is Pass or Skip.
+    canDrawFewer: boolean = $derived(this.drawRoom > (this.picks.length > 0 ? 0 : 1))
+    canDrawMore: boolean = $derived(this.drawRoom < this.drawMost)
+
+    drawFewer() {
+        if (!this.quiet && this.canDrawFewer) this.chooseCount(this.drawRoom - 1)
+    }
+
+    drawMore() {
+        if (!this.quiet && this.canDrawMore) this.chooseCount(this.drawRoom + 1)
+    }
+
+    private chooseCount(count: number) {
+        this.pickSelection.set(withCount(this.pickSelection.current, count))
+    }
 
     draw(drawCount: number) {
         const faction = this.actingFaction
@@ -1375,7 +1403,7 @@ export class GnosticaGameSession extends CardTableSession<
             this.createPlayerAction(DrawCards, {
                 factionId: faction.id,
                 discards: this.picks,
-                drawCount: Math.min(drawCount, this.drawRoom),
+                drawCount: Math.min(drawCount, this.drawMost),
                 revealsInfo: drawCount > 0
             })
         )

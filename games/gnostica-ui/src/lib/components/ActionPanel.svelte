@@ -125,6 +125,12 @@
     <button type="button" class="inline" class:quiet {onclick}>{label}</button>
 {/snippet}
 
+{#snippet counter(sign: string, label: string, able: boolean, onclick: () => void)}
+    <button type="button" class="inline quiet counter" aria-label={label} disabled={!able} {onclick}
+        >{sign}</button
+    >
+{/snippet}
+
 {#snippet skip()}
     {@render button('Skip', () => session.skipPower(), true)}
 {/snippet}
@@ -153,11 +159,15 @@
                     machineState === MachineState.RefreshingFirst
                         ? 'The last turn repeated a position. '
                         : ''
-                }Choose cards to discard${session.deckAction === 'draw' ? ',' : ''}`}
+                }Choose cards to discard${session.drawMost > 0 ? ',' : ''}`}
             />
-            {#if session.deckAction === 'draw'}<span class="piece"
-                    >then {@render button(`Draw ${session.drawRoom}`, () =>
+            {#if session.drawMost > 0}<span class="piece"
+                    >then {@render counter('−', 'Draw one fewer', session.canDrawFewer, () =>
+                        session.drawFewer()
+                    )}{@render button(`Draw ${session.drawRoom || 'none'}`, () =>
                         session.draw(session.drawRoom)
+                    )}{@render counter('+', 'Draw one more', session.canDrawMore, () =>
+                        session.drawMore()
                     )}</span
                 >{/if}
             {#if machineState === MachineState.ChoosingOption && session.picks.length === 0}{@render button(
@@ -350,3 +360,11 @@
         </span>
     {/if}
 </PromptPanel>
+
+<style>
+    /* Wide and apart from the draw between them, which cannot be taken back. */
+    .piece .inline.quiet.counter {
+        padding: 0 12px;
+        margin: 0 6px;
+    }
+</style>

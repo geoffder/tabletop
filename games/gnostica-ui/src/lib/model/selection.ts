@@ -136,11 +136,16 @@ export function withChoice(
 // the discard pile. Each tap is its own Undo step.
 export type PickSelectionValues = {
     picks: number[]
+    // How many cards to draw, where fewer than would fill the hand.
+    count: number
 }
 
 export type PickSelection = StagedSelectionState<PickSelectionValues>
 
-export const PickStageOrder = ['picks'] as const satisfies readonly (keyof PickSelectionValues)[]
+export const PickStageOrder = [
+    'picks',
+    'count'
+] as const satisfies readonly (keyof PickSelectionValues)[]
 
 export function chosenPicks(selection: PickSelection): number[] {
     return getStagedSelectionValue<PickSelectionValues, 'picks'>(selection, 'picks') ?? []
@@ -148,6 +153,14 @@ export function chosenPicks(selection: PickSelection): number[] {
 
 export function withPicks(selection: PickSelection, picks: number[]): PickSelection {
     return pushStagedSelectionValue(selection, PickStageOrder, 'picks', picks)
+}
+
+export function chosenCount(selection: PickSelection): number | undefined {
+    return getStagedSelectionValue<PickSelectionValues, 'count'>(selection, 'count')
+}
+
+export function withCount(selection: PickSelection, count: number): PickSelection {
+    return setStagedSelectionValue(selection, PickStageOrder, 'count', count, 'manual')
 }
 
 // The discard-and-draw panel opened as a turn's option, before any card is picked.

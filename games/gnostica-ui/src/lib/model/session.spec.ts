@@ -354,6 +354,40 @@ describe('using a power', () => {
         expect(session.turnState.board.pyramid(20)).toMatchObject({ x: 2, y: 0 })
     })
 
+    it('sends what was tapped, a pyramid or the card under it, where either could go', async () => {
+        const ownOnTheCard = () => {
+            const prepared = scenario('major-09-hermit')
+            const pyramids = prepared.state.board.pyramids
+            prepared.state.board.pyramids = pyramids.map((pyramid) =>
+                pyramid.id === 25 ? { ...pyramid, id: 1 } : pyramid
+            )
+            return prepared
+        }
+        const sentAfter = async (tap: (session: GnosticaGameSession) => void) => {
+            const session = await sessionFor(ownOnTheCard())
+            session.tapPiece(5)
+            session.activateUnderSelected()
+            await landed(session, 1)
+            session.tapPiece(5)
+            flushSync()
+            tap(session)
+            flushSync()
+            session.tapSpace({ x: 2, y: 0 })
+            flushSync()
+            if (session.facingFor) session.chooseFacing(undefined)
+            await landed(session, 2)
+            const sent = session.actions.at(-1)
+            return sent && 'use' in sent ? sent.use : undefined
+        }
+        expect(await sentAfter((session) => session.tapPiece(1))).toMatchObject({
+            kind: UseKind.RelocatePyramid,
+            pieceId: 1
+        })
+        expect(await sentAfter((session) => session.tapSpace({ x: 0, y: -1 }))).toMatchObject({
+            kind: UseKind.RelocateTerritory
+        })
+    })
+
     it('takes back cards for Judgement with its strongest minion, none chosen', async () => {
         const session = await autoPicking(scenario('more-major-arcana'))
         await staged(session, Major.Judgement)
@@ -478,6 +512,56 @@ describe('drawing', () => {
         session.tapDeck()
         await landed(session, 1)
         expect(session.turnState.discard).toEqual(expect.arrayContaining([first, second]))
+        expect(session.turnState.machineState).toBe(MachineState.FinishingTurn)
+    })
+
+    it('draws fewer than would fill the hand, or none, once told to', async () => {
+        const session = await sessionFor(scenario('middle-game'))
+        session.openDraw()
+        flushSync()
+        const [first, second] = session.actingFaction?.hand ?? []
+        if (first === undefined || second === undefined) throw Error('A hand to discard from')
+        session.tapHandCard(first)
+        flushSync()
+        session.drawFewer()
+        flushSync()
+        expect(session.drawRoom).toBe(0)
+        expect(session.canDrawFewer).toBe(false)
+        expect(session.deckAction).toBeUndefined()
+        // Another discard makes room for more, and starts the count again.
+        session.tapHandCard(second)
+        flushSync()
+        expect(session.drawRoom).toBe(2)
+        expect(session.canDrawMore).toBe(false)
+        session.drawFewer()
+        flushSync()
+        expect(session.drawRoom).toBe(1)
+        session.tapDeck()
+        await landed(session, 1)
+        expect(session.actions.at(-1)).toMatchObject({
+            discards: [first, second],
+            drawCount: 1,
+            revealsInfo: true
+        })
+    })
+
+    it('may discard without drawing, which Undo can take back', async () => {
+        const session = await sessionFor(scenario('middle-game'))
+        session.openDraw()
+        flushSync()
+        const [first] = session.actingFaction?.hand ?? []
+        if (first === undefined) throw Error('A hand to discard from')
+        session.tapHandCard(first)
+        flushSync()
+        session.drawFewer()
+        flushSync()
+        session.draw(session.drawRoom)
+        await landed(session, 1)
+        expect(session.actions.at(-1)).toMatchObject({
+            discards: [first],
+            drawCount: 0,
+            revealsInfo: false
+        })
         expect(session.turnState.machineState).toBe(MachineState.FinishingTurn)
     })
 
