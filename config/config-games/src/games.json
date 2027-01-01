@@ -338,5 +338,9 @@
     {
         "gameId": "zark-city",
         "packageId": "zark-city"
+    },
+    {
+        "gameId": "king-is-dead",
+        "packageId": "king-is-dead"
     }
 ]

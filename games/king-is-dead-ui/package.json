@@ -19,8 +19,7 @@
         "lint": "eslint .",
         "test:integration": "playwright test",
         "test:unit": "vitest",
-        "render-ground": "node scripts/render-ground.mjs",
-        "render-cover": "node scripts/render-cover.mjs"
+        "render-art": "node scripts/render-art.mjs"
     },
     "exports": {
         ".": {

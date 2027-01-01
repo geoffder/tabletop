@@ -11,6 +11,8 @@
     const picture = $derived(card && PICTURES[card])
     const pigment = $derived(card ? CARD_PIGMENTS[card] : '#7a2620')
     const name = $derived(card ? CARD_NAMES[card].replace(/ Support$/, '') : '')
+    // A cunning action's name stands between two lilies.
+    const nameRoom = $derived(card && isCunningCard(card) ? 61 : 87)
     const LAND = 'M-34 2Q-30-9-15-7Q-4-13 8-8Q24-12 31-3Q38 5 27 10Q12 15-4 12Q-26 16-34 2Z'
 </script>
 
@@ -191,8 +193,8 @@
             x="50"
             y="121.5"
             class="name"
-            font-size={Math.min(21, 190 / name.length)}
-            textLength={name.length > 8 ? 87 : undefined}
+            font-size={Math.min(21, (nameRoom * 2.18) / name.length)}
+            textLength={name.length * 10.6 > nameRoom ? nameRoom : undefined}
             lengthAdjust="spacingAndGlyphs">{name}</text
         >
     {/if}

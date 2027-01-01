@@ -1,6 +1,6 @@
 // Paints the map's ground, src/lib/images/ground.webp: the sea, the land and what is drawn on them,
 // under everything the board moves or colours. Also a tile of the same vellum for the panels round
-// it, src/lib/images/vellum.webp. Run with `pnpm run render-ground` after changing it
+// it, src/lib/images/vellum.webp, and the catalog's cover. Run with `pnpm run render-art` after changing it
 // or the map. The board draws coasts, borders and names itself, so they stay sharp when zoomed.
 import { readFile, writeFile } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
@@ -12,7 +12,7 @@ const DENSITY = 1.75
 
 const INK = '#4a3423'
 const source = await readFile(new URL('../src/lib/board/mapPaths.ts', import.meta.url), 'utf8')
-const pathNamed = (name) => source.match(new RegExp(`${name} = '([^']+)'`))[1]
+const pathNamed = (name) => source.match(new RegExp(`${name} =\\s*'([^']+)'`))[1]
 const LAND = pathNamed('LAND_PATH')
 const FRANCE = pathNamed('FRANCE_PATH')
 
@@ -123,7 +123,30 @@ const fleur =
 // The cartouche the supply lies on: a sheet curling at both ends.
 const SHEET = 'M640 30H900V252H640z'
 
-const page = `<!doctype html><body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg"
+const FURNITURE = `
+<path d="M634 44H906V262H634z" fill="#2c463f" opacity=".5" filter="url(#soft6)"/>
+<path d="${SHEET}" fill="#f0e2c0"/>
+<rect x="640" y="30" width="260" height="222" filter="url(#bloom)" opacity=".36"/>
+<path d="${SHEET}" fill="none" stroke="#b98e4c" stroke-width="16" filter="url(#soft6)" opacity=".5"/>
+<g stroke="${INK}" stroke-width="1.6" filter="url(#pen)">
+    <path d="M640 30V252M900 30V252"/>
+    ${[22, 244].map((y) => `<rect x="630" y="${y}" width="280" height="17" rx="8.5" fill="#dcc591"/><path d="M638 ${y + 5.5}H902" stroke="#fbf3dc" stroke-width="3" opacity=".8"/><circle cx="630" cy="${y + 8.5}" r="6" fill="#b9634a"/><circle cx="910" cy="${y + 8.5}" r="6" fill="#b9634a"/>`).join('')}
+</g>
+
+<!-- The roll the order of the struggles is kept on, down the map's edge. -->
+<path d="M4 8H124V996H4z" fill="#2c463f" opacity=".5" filter="url(#soft6)"/>
+<path d="M6 8H118V992H6z" fill="#f0e2c0"/>
+<rect x="6" y="8" width="112" height="984" filter="url(#bloom)" opacity=".36"/>
+<path d="M6 8V992M118 8V992" stroke="#b98e4c" stroke-width="12" filter="url(#soft6)" opacity=".5"/>
+<g stroke="${INK}" stroke-width="1.6" filter="url(#pen)">
+    <path d="M6 8V992M118 8V992"/>
+    ${[3, 983].map((y) => `<rect x="3" y="${y}" width="118" height="14" rx="7" fill="#dcc591"/><path d="M10 ${y + 4.5}H114" stroke="#fbf3dc" stroke-width="2.6" opacity=".8"/>`).join('')}
+</g>`
+
+// `furnished` lays out the supply and the order of the struggles on it.
+const groundPage = (
+    furnished
+) => `<!doctype html><body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg"
     width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
 <defs>
     <filter id="cloud" x="0" y="0" width="100%" height="100%">
@@ -223,24 +246,7 @@ const page = `<!doctype html><body style="margin:0"><svg xmlns="http://www.w3.or
     </g>
 </g>
 
-<path d="M634 44H906V262H634z" fill="#2c463f" opacity=".5" filter="url(#soft6)"/>
-<path d="${SHEET}" fill="#f0e2c0"/>
-<rect x="640" y="30" width="260" height="222" filter="url(#bloom)" opacity=".36"/>
-<path d="${SHEET}" fill="none" stroke="#b98e4c" stroke-width="16" filter="url(#soft6)" opacity=".5"/>
-<g stroke="${INK}" stroke-width="1.6" filter="url(#pen)">
-    <path d="M640 30V252M900 30V252"/>
-    ${[22, 244].map((y) => `<rect x="630" y="${y}" width="280" height="17" rx="8.5" fill="#dcc591"/><path d="M638 ${y + 5.5}H902" stroke="#fbf3dc" stroke-width="3" opacity=".8"/><circle cx="630" cy="${y + 8.5}" r="6" fill="#b9634a"/><circle cx="910" cy="${y + 8.5}" r="6" fill="#b9634a"/>`).join('')}
-</g>
-
-<!-- The roll the order of the struggles is kept on, down the map's edge. -->
-<path d="M4 8H124V996H4z" fill="#2c463f" opacity=".5" filter="url(#soft6)"/>
-<path d="M6 8H118V992H6z" fill="#f0e2c0"/>
-<rect x="6" y="8" width="112" height="984" filter="url(#bloom)" opacity=".36"/>
-<path d="M6 8V992M118 8V992" stroke="#b98e4c" stroke-width="12" filter="url(#soft6)" opacity=".5"/>
-<g stroke="${INK}" stroke-width="1.6" filter="url(#pen)">
-    <path d="M6 8V992M118 8V992"/>
-    ${[3, 983].map((y) => `<rect x="3" y="${y}" width="118" height="14" rx="7" fill="#dcc591"/><path d="M10 ${y + 4.5}H114" stroke="#fbf3dc" stroke-width="2.6" opacity=".8"/>`).join('')}
-</g>
+${furnished ? FURNITURE : ''}
 <rect width="100%" height="100%" filter="url(#grain)" opacity=".5"/>
 </svg>`
 
@@ -261,13 +267,95 @@ const vellum = `<!doctype html><body style="margin:0"><svg xmlns="http://www.w3.
 <rect width="100%" height="100%" filter="url(#grain)" opacity=".45"/>
 </svg>`
 
-async function paint(browser, { html, width, height, density, name, quality }) {
+const COVER = { width: 520, height: 680 }
+const REGION_COLORS = {
+    Moray: '#3c69aa',
+    Strathclyde: '#4b494e',
+    Lancaster: '#b8403a',
+    Northumbria: '#dda62f',
+    Gwynedd: '#b8403a',
+    Warwick: '#3c69aa',
+    Devon: '#3c69aa'
+}
+const gothic = await readFile(
+    new URL('../src/lib/fonts/GrenzeGotisch-600.woff2', import.meta.url),
+    'base64'
+)
+const regionPath = (region) => source.match(new RegExp(`\\[Region\\.${region}\\]:\\s*'([^']+)'`))[1]
+
+// A crown lying where it fell.
+const CROWN = `<g stroke="#4a2a10" stroke-width="5" stroke-linejoin="round">
+    <ellipse cx="6" cy="76" rx="150" ry="22" fill="#1a0c06" fill-opacity=".45" stroke="none"/>
+    <path d="M-118 44C-118 20 118 20 118 44V66C118 92-118 92-118 66Z" fill="#8a5c0c"/>
+    <path d="M-118 52L-142-52L-82 2L-58-88L-14-4L0-110L14-4L58-88L82 2L142-52L118 52C100 78-100 78-118 52Z" fill="#e3ab2c"/>
+    <path d="M-118 52L-142-52L-82 2L-58-88L-40-30C-52 8-52 40-44 68C-84 66-110 62-118 52Z" fill="#f6d274" stroke="none" opacity=".75"/>
+    <path d="M-118 52L-142-52L-82 2L-58-88L-14-4L0-110L14-4L58-88L82 2L142-52L118 52" fill="none"/>
+    <path d="M-120 42C-100 68 100 68 120 42L117 66C98 90-98 90-117 66Z" fill="#b9791a"/>
+    ${[
+        [-142, -56],
+        [-58, -92],
+        [0, -114],
+        [58, -92],
+        [142, -56]
+    ]
+        .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="#b5302a"/>`)
+        .join('')}
+    ${[
+        [-74, 63, '#2d5da3'],
+        [0, 70, '#b5302a'],
+        [74, 63, '#2d5da3']
+    ]
+        .map(
+            ([x, y, fill]) =>
+                `<path d="M${x - 15} ${y}L${x} ${y - 11}L${x + 15} ${y}L${x} ${y + 11}Z" fill="${fill}" stroke-width="4"/>`
+        )
+        .join('')}
+</g>`
+
+const coverPage = (
+    ground
+) => `<!doctype html><body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg"
+    width="${COVER.width}" height="${COVER.height}" viewBox="0 0 ${COVER.width} ${COVER.height}">
+<style>@font-face { font-family: Gothic; src: url(data:font/woff2;base64,${gothic}); }
+    text { font-family: Gothic; text-anchor: middle; }</style>
+<defs>
+    <pattern id="diaper" width="40" height="40" patternUnits="userSpaceOnUse">
+        <path d="M20 0L40 20L20 40L0 20z" fill="none" stroke="#f0cf78" stroke-opacity=".28" stroke-width="1.4"/>
+        <path d="M20 16l4 4-4 4-4-4z" fill="#f0cf78" fill-opacity=".4"/>
+    </pattern>
+</defs>
+<svg x="14" y="176" width="492" height="490" viewBox="150 214 738 735">
+    <image href="${ground}" width="${WIDTH}" height="${HEIGHT}"/>
+    ${Object.entries(REGION_COLORS)
+        .map(
+            ([region, fill]) => `<path d="${regionPath(region)}" fill="${fill}" fill-opacity=".8"/>`
+        )
+        .join('')}
+    <path d="${pathNamed('BORDERS_PATH')}" fill="none" stroke="#33231a" stroke-width="5" stroke-linejoin="round"/>
+    <path d="${LAND}" fill="none" stroke="#33231a" stroke-width="5" stroke-linejoin="round"/>
+    <g transform="translate(570 738) rotate(-21) scale(1.22)">${CROWN}</g>
+</svg>
+<path d="M0 0H520V680H0ZM14 176V666H506V176Z" fill="#341519" fill-rule="evenodd"/>
+<path d="M0 0H520V680H0ZM14 176V666H506V176Z" fill="url(#diaper)" fill-rule="evenodd"/>
+<rect x="14" y="176" width="492" height="490" fill="none" stroke="#f0cf78" stroke-width="4"/>
+<rect x="5" y="5" width="510" height="670" fill="none" stroke="#f0cf78" stroke-width="2"/>
+<g font-size="112">
+    <g fill="#16080a" stroke="#16080a" stroke-width="10" stroke-linejoin="round">
+        <text x="260" y="82">The King</text><text x="260" y="162">Is Dead</text>
+    </g>
+    <g fill="#f7ecd2"><text x="260" y="82">The King</text><text x="260" y="162">Is Dead</text></g>
+</g>
+</svg>`
+
+async function paint(browser, { html, width, height, density, quality }) {
     const context = await browser.newContext({
         viewport: { width, height },
         deviceScaleFactor: density
     })
     const tab = await context.newPage()
     await tab.setContent(html)
+    await tab.evaluate(() => document.fonts.ready)
+    await tab.waitForTimeout(200)
     const shot = await tab.screenshot({ type: 'png' })
     const url = await tab.evaluate(
         async ({ base64, quality }) => {
@@ -282,28 +370,28 @@ async function paint(browser, { html, width, height, density, name, quality }) {
         },
         { base64: shot.toString('base64'), quality }
     )
+    await context.close()
+    return url
+}
+
+function save(name, url) {
     const file = new URL(`../src/lib/images/${name}.webp`, import.meta.url)
-    await writeFile(file, Buffer.from(url.split(',')[1], 'base64'))
+    return writeFile(file, Buffer.from(url.split(',')[1], 'base64'))
 }
 
 const browser = await chromium.launch()
 try {
-    await paint(browser, {
-        html: page,
-        width: WIDTH,
-        height: HEIGHT,
-        density: DENSITY,
-        name: 'ground',
-        quality: 0.82
-    })
-    await paint(browser, {
-        html: vellum,
-        width: TILE,
-        height: TILE,
-        density: 1,
-        name: 'vellum',
-        quality: 0.8
-    })
+    const map = { width: WIDTH, height: HEIGHT, density: DENSITY, quality: 0.82 }
+    await save('ground', await paint(browser, { ...map, html: groundPage(true) }))
+    await save(
+        'vellum',
+        await paint(browser, { html: vellum, width: TILE, height: TILE, density: 1, quality: 0.8 })
+    )
+    const bare = await paint(browser, { ...map, html: groundPage(false), quality: 1 })
+    await save(
+        'king-is-dead-cover',
+        await paint(browser, { ...COVER, html: coverPage(bare), density: 1, quality: 0.86 })
+    )
 } finally {
     await browser.close()
 }

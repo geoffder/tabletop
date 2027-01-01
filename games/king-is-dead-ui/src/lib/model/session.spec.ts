@@ -242,6 +242,18 @@ describe('playing a card', () => {
         expect(session.gameState.machineState).toBe(MachineState.Summoning)
     })
 
+    it('leaves a card on its way alone when Undo is pressed before it lands', async () => {
+        const session = await openSession('invasion-looms')
+        session.chooseCard(ActionCard.Manoeuvre)
+        await pressFollower(session, Region.Warwick, 'welsh')
+        const play = pressFollower(session, Region.Strathclyde, 'scottish')
+        const undo = session.undo()
+        await settled(Promise.all([play, undo]))
+        expect(session.gameState.actionCount).toBe(1)
+        await settled(session.undo())
+        expect(session.gameState.actionCount).toBe(0)
+    })
+
     it('ignores presses while an action is still shown', async () => {
         const session = await openSession('no-effect')
         session.chooseCard(ActionCard.Assemble)

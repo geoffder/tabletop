@@ -6,7 +6,6 @@
         MachineState,
         UNSTABLE
     } from '@tabletop/king-is-dead'
-    import { PlayerName } from '@tabletop/frontend-components'
     import { historyEntries } from '$lib/history/historyEntries.js'
     import { CARD_NAMES, CARD_RULES, FACTION_PEOPLES, REGION_NAMES } from '$lib/model/describe.js'
     import { promptFor } from '$lib/model/prompts.js'
@@ -73,7 +72,9 @@
                 <p class="sub">You may play it just to summon</p>
             {:else if session.effectCard}
                 <p class="main">
-                    {#if session.effectCard === ActionCard.Assemble}
+                    {#if session.choices.size === 0}
+                        {CARD_NAMES[session.chosenCard]}
+                    {:else if session.effectCard === ActionCard.Assemble}
                         Choose where the <Shields
                             factions={session.arrivalsLeft.slice(0, 1)}
                             size={22}
@@ -133,7 +134,7 @@
         <div class="words">
             <p class="main">
                 {#if activeId}
-                    <PlayerName playerId={activeId} additionalClasses="" />
+                    {session.getPlayerName(activeId)}
                     {session.gameState.machineState === MachineState.Summoning
                         ? 'is summoning a follower'
                         : 'is to play or pass'}{#if passed > 0 && !roomy}<small

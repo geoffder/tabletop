@@ -1,6 +1,7 @@
 import { tick } from 'svelte'
 import type { Attachment } from 'svelte/attachments'
 import { prefersReducedMotion } from 'svelte/motion'
+import { gsap } from 'gsap'
 import type { AnimationContext, TransitionStep } from '@tabletop/frontend-components'
 import { type Card, type HydratedKingIsDeadGameState, isPlayCard } from '@tabletop/king-is-dead'
 import { latestPlay } from '$lib/history/historyEntries.js'
@@ -26,14 +27,22 @@ export class CardAnimator {
     })
 
     private place: HTMLElement | undefined
+    // Lays the card on its way down at once.
+    private land: (() => void) | undefined
     private readonly held = new Map<string, HTMLElement>()
     private readonly listener = (step: Step) => this.present(step)
 
     constructor(private readonly session: KingIsDeadGameSession) {}
 
     readonly attach: Attachment = () => {
+        const interrupter = { abandon: () => this.land?.() }
         this.session.addGameStateChangeListener(this.listener)
-        return () => this.session.removeGameStateChangeListener(this.listener)
+        this.session.interrupters.add(interrupter)
+        return () => {
+            this.session.removeGameStateChangeListener(this.listener)
+            this.session.interrupters.delete(interrupter)
+            this.land?.()
+        }
     }
 
     readonly placeAt: Attachment<HTMLElement> = (node) => {
@@ -92,14 +101,15 @@ export class CardAnimator {
             }
         }
         way.t = 0
-        animationContext.actionTimeline.to(
-            way,
-            { t: 1, duration: PLAY.time, ease: 'power2.inOut' },
-            0
-        )
-        animationContext.afterAnimations(() => {
+        const flight = gsap.timeline()
+        flight.to(way, { t: 1, duration: PLAY.time, ease: 'power2.inOut' }, 0)
+        this.land = () => {
+            flight.kill()
             way.t = 1
-        })
+            this.land = undefined
+        }
+        animationContext.actionTimeline.add(flight, 0)
+        animationContext.afterAnimations(() => this.land?.())
     }
 }
 

@@ -129,6 +129,18 @@ for (const scenario of [
     })
 }
 
+test('cunning actions of the others show their backs alone', async ({ page }) => {
+    await openScenario(page, 'Cunning muster suppress plot')
+    const cards = (name: string) =>
+        page
+            .locator('.player', { hasText: name })
+            .locator('.card')
+            .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('title')))
+    expect((await cards('Alice')).slice(-3)).toEqual(['Muster', 'Suppress', 'Plot'])
+    expect((await cards('Bartholomew')).slice(-3)).toEqual(Array(3).fill('A cunning action'))
+    expect((await cards('Chen')).slice(-3)).toEqual(Array(3).fill('A cunning action'))
+})
+
 test('a card is read when it cannot be played', async ({ page }) => {
     await openScenario(page, 'Cunning muster suppress plot')
     await page.getByRole('button', { name: 'Read Plot' }).click()
