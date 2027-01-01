@@ -256,8 +256,8 @@ test('a wild power is used as the suit chosen for it, and only that suit', async
     await expect(panel).toContainText('choose a minion')
     await undo.click()
     await expect(panel).toContainText('choose a suit')
-    await suit('Disc').click()
-    await expect(panel.getByRole('img', { name: 'Disc' })).toBeVisible()
+    await suit('Coin').click()
+    await expect(panel.getByRole('img', { name: 'Coin' })).toBeVisible()
     await pyramid(10).dispatchEvent('click')
     await expect(panel).toContainText("Lay the top card (can't be undone)")
     await undo.click()
@@ -330,7 +330,7 @@ test('a player with no pyramids may place one, or draw, pass or call the end', a
 test('a card may be laid from the deck itself, which stays level with the discards', async ({
     page
 }) => {
-    await openScenario(page, 'Suit discs')
+    await openScenario(page, 'Suit coins')
     const panel = page.locator('.panel')
     const pile = page.locator('.pile .back')
     const level = () =>
@@ -376,8 +376,38 @@ test.describe('with motion', () => {
         await page.getByRole('button', { name: 'Discard 2 for wild' }).click()
         await page.locator('.fan .hit[aria-label="Two of Cups"]').click()
         const staged = flown()
+        // Frame by frame, whether a card is in the air, and how many coins show where it lands.
+        const frames = page.evaluate(
+            () =>
+                new Promise<{ flying: boolean; coins: number }[]>((resolve) => {
+                    const seen: { flying: boolean; coins: number }[] = []
+                    const start = performance.now()
+                    const look = () => {
+                        const shown = (selector: string) =>
+                            [...document.querySelectorAll(selector)].filter((element) => {
+                                const { opacity, visibility } = getComputedStyle(element)
+                                return opacity !== '0' && visibility !== 'hidden'
+                            }).length
+                        if (document.querySelector('.joined .flying')) {
+                            seen.push({
+                                flying: shown('.flyer') > 0,
+                                coins: shown('.joined .flying')
+                            })
+                        }
+                        if (performance.now() - start > 2500) resolve(seen)
+                        else requestAnimationFrame(look)
+                    }
+                    requestAnimationFrame(look)
+                })
+        )
         await page.locator('.fan .hit[aria-label="Judgement"]').click()
         expect(await staged).toBe(true)
+        const seen = await frames
+        const inAir = seen.filter(({ flying }) => flying)
+        expect(inAir.length).toBeGreaterThan(0)
+        // The coin of the card in the air is on that card alone; then both show, to collide.
+        expect(inAir.every(({ coins }) => coins === 1)).toBe(true)
+        expect(seen.some(({ flying, coins }) => !flying && coins === 2)).toBe(true)
         await expect(page.locator('.flyer')).toHaveCount(0)
         await expect(page.locator('.panel')).toContainText('choose a suit')
         const back = flown()
@@ -387,11 +417,60 @@ test.describe('with motion', () => {
         await expect(page.locator('.fan .hit[aria-label="Judgement"]')).toBeVisible()
     })
 
+    test('discards taken back come without a shuffle', async ({ page }) => {
+        await openScenario(page, 'Middle game')
+        await page.locator('.fan .hit[aria-label="Judgement"]').click()
+        const cards = page.getByRole('group', { name: 'Cards to take back' })
+        const flights = page.evaluate(
+            () =>
+                new Promise<{ all: number; packed: number }>((resolve) => {
+                    const most = { all: 0, packed: 0 }
+                    const start = performance.now()
+                    const look = () => {
+                        const count = (which: string) => document.querySelectorAll(which).length
+                        most.all = Math.max(most.all, count('.flyer'))
+                        most.packed = Math.max(most.packed, count('.flyer.packed'))
+                        if (performance.now() - start > 2500) resolve(most)
+                        else requestAnimationFrame(look)
+                    }
+                    look()
+                })
+        )
+        await cards.getByRole('button', { name: 'Take 2 cards' }).click()
+        await expect(page.locator('.discard-pile .count')).toHaveText('2')
+        const { all, packed } = await flights
+        expect(all).toBeGreaterThan(0)
+        expect(packed).toBe(0)
+    })
+
+    test('a first pyramid placed replays from the history', async ({ page }) => {
+        await openScenario(page, 'Suit rods')
+        const file = new URL('../src/scenarios/suit-rods.json', import.meta.url)
+        const position = JSON.parse(readFileSync(file, 'utf8'))
+        const { board } = position.state
+        // The first player's, by their numbers.
+        board.pyramids = board.pyramids.filter(({ id }: { id: number }) => id >= 15)
+        await page.getByLabel('Scenario file').setInputFiles({
+            name: 'position.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(position))
+        })
+        await expect(page.locator('[aria-label^="Pyramid "]')).toHaveCount(board.pyramids.length)
+        await page.locator('[aria-label="Space 1, 1"]').dispatchEvent('click')
+        await page.getByText('History', { exact: true }).click()
+        const placed = page.locator('.history').getByRole('button', { name: /placed a small/ })
+        await expect(placed).toHaveCount(1)
+        await expect(page.locator('.panel')).toContainText('Play or activate a card')
+        await placed.click()
+        await expect(page.locator('.history .replaying')).toContainText('placed a small pyramid')
+        await expect(page.locator('.history .replaying')).toHaveCount(0)
+    })
+
     test('a card laid from an empty deck waits for the discards to be shuffled', async ({
         page
     }) => {
-        await openScenario(page, 'Suit discs')
-        const file = new URL('../src/scenarios/suit-discs.json', import.meta.url)
+        await openScenario(page, 'Suit coins')
+        const file = new URL('../src/scenarios/suit-coins.json', import.meta.url)
         const position = JSON.parse(readFileSync(file, 'utf8'))
         const { deck, discard } = position.state
         discard.push(...deck.items.splice(0))
@@ -497,12 +576,12 @@ test('the Moon asks which territory a minion stands on, then where to send it', 
     await space('1, 0').dispatchEvent('click')
     await expect(panel).toContainText('send the territory a minion stands on')
     await space('1, 0').dispatchEvent('click')
-    await expect(panel).toContainText('choose where to send the Nine of Discs')
+    await expect(panel).toContainText('choose where to send the Nine of Coins')
     await space('0, 2').dispatchEvent('click')
     await expect(panel).not.toContainText('choose where to send')
     await expect(page.locator('[aria-label="Pyramid 10"]')).toBeAttached()
     await page.getByText('History', { exact: true }).click()
-    await expect(page.locator('.history')).toContainText('sent Nine of Discs across the board')
+    await expect(page.locator('.history')).toContainText('sent Nine of Coins across the board')
 })
 
 test('a stack says how many cards it holds, and opens to look through', async ({ page }) => {
@@ -530,20 +609,27 @@ test('a stack says how many cards it holds, and opens to look through', async ({
     await expect(view).toBeHidden()
 })
 
-test('a discard is drawn large under the mouse, beside the view of the pile', async ({ page }) => {
+test('a discard is drawn large by a press, not as the mouse passes over it', async ({ page }) => {
     await openScenario(page, 'Middle game')
     await page.getByRole('button', { name: /^Look through the discard pile/ }).click()
     const view = page.locator('.discard-view')
     const large = page.locator('.close-look')
-    await view
-        .locator('.view-card')
-        .first()
-        .hover({ position: { x: 8, y: 40 } })
+    const cards = view.locator('.view-card')
+    const position = { x: 8, y: 40 }
+    await cards.first().hover({ position })
+    await cards.nth(1).hover({ position })
+    // Longer than a press must be held.
+    await page.waitForTimeout(500)
+    await expect(large).toHaveCount(0)
+
+    await cards.first().click({ position })
     await expect(large).toBeVisible()
     const [close, pile] = [await large.boundingBox(), await view.boundingBox()]
     if (!close || !pile) throw Error('Both are drawn')
     expect(close.x + close.width).toBeLessThanOrEqual(pile.x)
     await page.mouse.move(5, 5)
+    await expect(large).toBeVisible()
+    await large.click()
     await expect(large).toHaveCount(0)
     await expect(view).toBeVisible()
 })
@@ -593,7 +679,7 @@ test("a wild power's suit may be tapped on its coin, one card's or two discarded
     await expect(chosen('Cup')).toBeVisible()
     await undo.click()
     await tapQuarter(0.5, 0.85)
-    await expect(chosen('Disc')).toBeVisible()
+    await expect(chosen('Coin')).toBeVisible()
     await undo.click()
     await undo.click()
     await expect(panel).toContainText('Play or activate a card')

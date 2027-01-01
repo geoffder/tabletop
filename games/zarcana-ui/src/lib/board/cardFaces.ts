@@ -7,9 +7,11 @@ import {
     setCardRules,
     type BackDesign
 } from '@tabletop/card-territory-ui'
+import { BLACK_LOOKS } from '@tabletop/card-territory-ui/black'
 import { LYING_LOOKS } from '@tabletop/card-territory-ui/lying'
 import { CARD_URLS, TAROT_ART } from '@tabletop/card-territory-ui/tarot'
 import { cardName, cardPower, Power } from '@tabletop/zarcana'
+import { ZARCANA_COINS } from './coins.js'
 import { extraArtUrl, extraCard } from './extraCards.js'
 
 // A card laid face down on the board is drawn under a key of its own, past every card's id: the
@@ -25,35 +27,34 @@ export function isFaceDownKey(cardId: number): boolean {
 }
 
 // The coin a major or an extra card shows: one, as every card in Zarcana has one action, as the
-// rulebook's stickers draw it, those in perspective traced from them; the shared coin where
-// another title's power does the same (the Hierophant's replacing, the
-// Portal's winged pyramid, Justice's trade, the World's chameleon).
+// rulebook's stickers draw it (coins.ts); the shared coin where another title's power does the same
+// (the Hierophant's replacing, the Portal's winged pyramid, Justice's trade, the World's chameleon).
 const MAJOR_FACES: Partial<Record<Power, CoinFace>> = {
-    [Power.Fool]: 'playTwice',
+    [Power.Fool]: ZARCANA_COINS.playTwice,
     [Power.Wild]: 'any',
-    [Power.Magician]: 'drawWild',
-    [Power.HighPriestess]: 'drawAgain',
-    [Power.Empress]: 'cupLimitless',
-    [Power.Emperor]: 'swordDemand',
+    [Power.Magician]: ZARCANA_COINS.drawWild,
+    [Power.HighPriestess]: ZARCANA_COINS.drawAgain,
+    [Power.Empress]: ZARCANA_COINS.cupLimitless,
+    [Power.Emperor]: ZARCANA_COINS.swordDemand,
     [Power.Hierophant]: 'replace',
-    [Power.Lovers]: 'wasteland',
-    [Power.Chariot]: 'rodTwice',
-    [Power.Strength]: 'cupTwice',
-    [Power.Hermit]: 'rodLimitless',
-    [Power.WheelOfFortune]: 'hiddenTerritory',
+    [Power.Lovers]: ZARCANA_COINS.wasteland,
+    [Power.Chariot]: ZARCANA_COINS.rodTwice,
+    [Power.Strength]: ZARCANA_COINS.cupTwice,
+    [Power.Hermit]: ZARCANA_COINS.rodLimitless,
+    [Power.WheelOfFortune]: ZARCANA_COINS.hiddenTerritory,
     [Power.Justice]: 'trade',
-    [Power.HangedMan]: 'destroySpace',
-    [Power.Death]: 'swordTwice',
-    [Power.Temperance]: 'discUnlimited',
-    [Power.Devil]: 'reorientNeighbours',
-    [Power.Tower]: 'destroyTerritory',
-    [Power.Star]: 'drawFour',
-    [Power.Moon]: 'transport',
-    [Power.Sun]: 'buildFromHand',
-    [Power.Judgement]: 'resurrect',
+    [Power.HangedMan]: ZARCANA_COINS.destroySpace,
+    [Power.Death]: ZARCANA_COINS.swordTwice,
+    [Power.Temperance]: ZARCANA_COINS.coinUnlimited,
+    [Power.Devil]: ZARCANA_COINS.reorientNeighbours,
+    [Power.Tower]: ZARCANA_COINS.destroyTerritory,
+    [Power.Star]: ZARCANA_COINS.drawFour,
+    [Power.Moon]: ZARCANA_COINS.transport,
+    [Power.Sun]: ZARCANA_COINS.buildFromHand,
+    [Power.Judgement]: ZARCANA_COINS.resurrect,
     [Power.World]: 'copy',
     [Power.Portal]: 'relocate',
-    [Power.Doppelganger]: 'mimicDiscard'
+    [Power.Doppelganger]: ZARCANA_COINS.mimicDiscard
 }
 
 // The coin a card shows: its power's, royalty's its suit's alone once the Fool turns it over.
@@ -68,7 +69,7 @@ export function zarcanaCoinFaces(cardId: number, place: CoinPlace): readonly Coi
 const SUIT_FACES: Partial<Record<Power, CoinFace>> = {
     [Power.Cup]: 'cup',
     [Power.Rod]: 'rod',
-    [Power.Disc]: 'disc',
+    [Power.Coin]: 'coin',
     [Power.Sword]: 'sword'
 }
 
@@ -104,6 +105,7 @@ const LIGHTNING_BACK: BackDesign = {
 // Tells the shared drawing about Zarcana's cards: the tarot's art, their coins, the Portal and the
 // Doppelganger, and those laid face down; and gives it the pictures of its pyramids lying down.
 export function useZarcanaCards() {
+    addLooks(BLACK_LOOKS)
     addLooks(LYING_LOOKS)
     setCardRules({
         ...TAROT_ART,

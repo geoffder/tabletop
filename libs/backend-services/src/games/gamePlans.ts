@@ -109,6 +109,12 @@ export class PlanKeeper {
         return this.planning.planningRole(action) === PlanningRole.Fails
     }
 
+    /** Those whose turn came back to them, among these Actions, because their plan had failed. */
+    handedBack(actions: readonly GameAction[]): string[] {
+        const failures = actions.filter((action) => this.isFailure(action))
+        return [...new Set(failures.flatMap(({ playerId }) => playerId ?? []))]
+    }
+
     writesFor(changes: Parameters<typeof startedPlans>[1]): PlanWrites {
         const plans = startedPlans(this.planning, changes)
         return new Map([...plans].map(([playerId, steps]) => [playerId, { steps }]))
@@ -131,7 +137,9 @@ export class PlanKeeper {
         game: Game
         state: GameState
         documents: PlanDocuments
-    }): { result: ActionCascadeResult; writes: PlanWrites } | undefined {
+    }):
+        | { result: ActionCascadeResult; writes: PlanWrites; midTurnStepIds: ReadonlySet<string> }
+        | undefined {
         const seats = seatsOf(game)
         const planOf = (playerId: string) =>
             planOfUser(playerId, documents.get(playerId), seats.get(playerId))
@@ -146,7 +154,11 @@ export class PlanKeeper {
             if (userId === undefined) return []
             return [[playerId, { steps, basis: { userId, revision: planOf(playerId).revision } }]]
         })
-        return { result: played.result, writes: new Map(writes) }
+        return {
+            result: played.result,
+            writes: new Map(writes),
+            midTurnStepIds: played.midTurnStepIds
+        }
     }
 
     /** Keeps a plan small and its owner's. Whether it is any good shows when it is played. */

@@ -100,7 +100,7 @@ test('a number card is offered only where it can be built', async ({ page }) => 
     const card = (name: string) => page.locator(`.fan button.hit[aria-label="${name}"]`)
     await expect(card('King of Hearts')).toHaveCount(1)
     await card('Nine of Hearts').dispatchEvent('click')
-    await expect(page.locator('.panel')).not.toContainText('Build')
+    await expect(page.locator('.panel')).not.toContainText('build')
     await card('King of Hearts').dispatchEvent('click')
     await expect(page.locator('.panel')).toContainText('Attack')
 })
@@ -133,6 +133,36 @@ test('the cards turn dark and light from the view menu, and stay as left', async
     await menu.click()
     await dark.click()
     await expect(stock('#1d2029')).toHaveCount(0)
+})
+
+test('the last turn is marked in its player’s color, in the colorblind palette too', async ({
+    page
+}) => {
+    await openScenario(page, 'Attack every size')
+    await expect(page.locator('.panel')).toContainText('Choose a card')
+    await page.locator('.fan button.hit[aria-label="King of Stars"]').dispatchEvent('click')
+    await expect(page.locator('.panel')).toContainText('Attack a')
+    await page.locator('[aria-label="Pyramid 9"]').dispatchEvent('click')
+    await page.getByRole('button', { name: 'Demolish' }).click()
+    await expect(page.locator('.panel')).toContainText('1 card down to six')
+    const discard = page.locator('.panel').getByRole('button', { name: 'Discard' })
+    // A press goes unheard while the attack still plays.
+    await expect(async () => {
+        const queen = page.locator('.fan button.hit[aria-label="Queen of Hearts"]')
+        if (await discard.isDisabled()) await queen.dispatchEvent('click')
+        await expect(discard).toBeEnabled({ timeout: 1000 })
+    }).toPass()
+    await discard.click()
+    const marks = page.locator('.recent .recent-line')
+    await expect(marks.first()).toBeAttached()
+    const strokes = () =>
+        marks.evaluateAll((lines) => lines.map((line) => getComputedStyle(line).stroke))
+    const usual = await strokes()
+    expect(usual).not.toContain('none')
+    await page.locator('#harness-options').click()
+    await page.locator('label', { hasText: 'Colorblind palette' }).first().click()
+    await expect.poll(strokes).not.toEqual(usual)
+    expect(await strokes()).not.toContain('none')
 })
 
 test.describe('with motion', () => {
@@ -214,6 +244,53 @@ test.describe('with motion', () => {
         await expect(page.locator('.panel')).toContainText('Draw a card to begin your turn')
     })
 
+    test('a shuffle that leaves the deck as large as it was is shown', async ({ page }) => {
+        await openScenario(page, 'Reshuffle')
+        const counts = page.locator('.piles .count')
+        await expect(counts).toHaveText(['1', '56'])
+        const file = new URL('../src/scenarios/reshuffle.json', import.meta.url)
+        const position = JSON.parse(readFileSync(file, 'utf8'))
+        position.state.discard.splice(3)
+        await page.getByLabel('Scenario file').setInputFiles({
+            name: 'position.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(position))
+        })
+        const pack = page.locator('.flyer.packed')
+        await expect(counts).toHaveText(['1', '3'])
+        const draw = page.locator('.panel').getByRole('button', { name: 'Draw 3' })
+        await draw.click()
+        await draw.click()
+        await expect(pack).toHaveCount(3)
+        await expect(counts).toHaveText(['1', '0'])
+        await expect(pack).toHaveCount(0)
+    })
+
+    test('a starting card laid replays from the history', async ({ page }) => {
+        await openScenario(page, 'Opening bids')
+        // Choosing the card is the bid, and the next player's hand follows. A press goes unheard
+        // while the last bid still plays.
+        for (const name of ['Two of Stars', 'Four of Spades', 'Ten of Stars']) {
+            const card = page.locator(`.fan button.hit[aria-label="${name}"]`)
+            await expect(card).toHaveCount(1)
+            await expect(async () => {
+                if ((await card.count()) > 0) await card.dispatchEvent('click')
+                await expect(card).toHaveCount(0, { timeout: 1000 })
+            }).toPass()
+        }
+        await expect(page.locator('.panel')).toContainText('lay your starting card')
+        const opening = page.locator('[aria-label^="Space "][aria-disabled="false"]')
+        await opening.first().dispatchEvent('click')
+        await page.getByText('History', { exact: true }).click()
+        const laid = page.locator('.history').getByRole('button', { name: /started on/ })
+        await expect(laid).toHaveCount(1)
+        await expect(page.locator('.flyer')).toHaveCount(0)
+        await laid.click()
+        await expect(page.locator('.history .replaying')).toContainText('started on')
+        await expect(page.locator('.history .replaying')).toHaveCount(0)
+        await expect(laid).toHaveCount(1)
+    })
+
     test('History takes a reshuffle back at once, and plays it again if asked', async ({
         page
     }) => {
@@ -224,6 +301,8 @@ test.describe('with motion', () => {
         const counts = page.locator('.piles .count')
         await expect(counts).toHaveText(['54', '0'])
         const back = page.getByRole('button', { name: 'step backwards' })
+        // Its presses go unheard while the cards still fly.
+        await expect(page.locator('.flyer')).toHaveCount(0)
         await back.click()
         await expect(counts).toHaveText(['1', '56'])
         await expect(page.locator('.flyer')).toHaveCount(0)
@@ -241,7 +320,7 @@ test.describe('with motion', () => {
         page
     }) => {
         await openScenario(page, 'Attack every size')
-        await expect(page.locator('.panel')).toContainText('Play a card')
+        await expect(page.locator('.panel')).toContainText('Choose a card')
         const file = new URL('../src/scenarios/attack-every-size.json', import.meta.url)
         const position = JSON.parse(readFileSync(file, 'utf8'))
         const { deck, discard } = position.state
@@ -296,6 +375,6 @@ test.describe('with motion', () => {
         // Long before the crane would have swung its ball and gone.
         await expect(pyramids).toHaveCount(4, { timeout: 600 })
         await expect(page.locator('.fx path')).toHaveCount(0, { timeout: 600 })
-        await expect(page.locator('.panel')).toContainText('Play a card, use a pyramid')
+        await expect(page.locator('.panel')).toContainText('Choose a card or a pyramid')
     })
 })
