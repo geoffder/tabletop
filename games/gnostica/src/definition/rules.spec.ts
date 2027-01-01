@@ -385,24 +385,40 @@ describe('coins and swords', () => {
 })
 
 describe('the last territory', () => {
-    it('may be shrunk but not destroyed, which would leave nowhere to play', () => {
-        const table = Table.at({
+    const attack = (damage: number, cardId?: number): PowerUse => ({
+        kind: UseKind.AttackTerritory,
+        minionIds: [10],
+        x: 0,
+        y: 0,
+        damage,
+        cardId
+    })
+    const struck = (use: PowerUse) =>
+        Table.at({
             territories: [{ x: 0, y: 0, cardId: minorCard(Suit.Cups, KING) }],
-            pyramids: [pyramid(10, 0, 0)],
+            pyramids: [pyramid(10, 0, 0), pyramid(15, 1, 0)],
             hands: [[SWORDS(), CUPS()]]
         })
-        table.play(SWORDS())
-        const attack = (damage: number, cardId?: number): PowerUse => ({
-            kind: UseKind.AttackTerritory,
-            minionIds: [10],
-            x: 0,
-            y: 0,
-            damage,
-            cardId
-        })
-        expect(isLegalUse(table.hydrated, attack(2))).toBe(false)
-        table.use(attack(1, CUPS()))
+            .play(SWORDS())
+            .use(use)
+
+    it('may be shrunk, and the game goes on', () => {
+        const table = struck(attack(1, CUPS()))
         expect(table.territory(0, 0)?.cardId).toBe(CUPS())
+        expect(table.state.machineState).toBe(MachineState.FinishingTurn)
+    })
+
+    it('ends the game at once when destroyed, with everyone losing', () => {
+        const table = struck(attack(2))
+        expect(table.state.machineState).toBe(MachineState.EndOfGame)
+        expect(table.state.endReason).toBe(EndReason.BoardEmptied)
+        expect(table.state.result).toBe(GameResult.Draw)
+        expect(table.state.winningPlayerIds).toEqual(
+            table.state.players.map((player) => player.playerId)
+        )
+        expect(table.state.activePlayerIds).toEqual([])
+        expect(table.state.board.pyramids).toEqual([])
+        expect(table.actions.at(-1)).toMatchObject({ metadata: { boardEmptied: true } })
     })
 })
 

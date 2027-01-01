@@ -12,7 +12,7 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 
 ## Turn
 
-- **No pyramids on the board.** Placing a small pyramid in any orientation on an empty territory or wasteland is the only option. If every such space is taken, the turn has no option and the player can only end it (our reading; the FAQ does not cover it).
+- **No pyramids on the board.** Placing a small pyramid in any orientation on an empty territory or wasteland is the only option. If every such space is taken, the turn has no option and the player can only end it (the user's choice, 2027-01-01; the FAQ does not cover it).
 - **Pass.** Discarding no cards and drawing none passes the turn (FAQ #10).
 - **Ending a turn.** After the turn's option, the player ends the turn, or ends it and calls a challenge.
 - **Royalty.** Pages, knights, queens and kings have one power of their suit. The stickers give each one an icon and one blank.
@@ -26,7 +26,7 @@ Rules base: the Looney Labs _Gnostica & Star Wheel_ rulebook (Gnostica by John C
 - **Cups.** Adding a pyramid needs a small pyramid in the stash of the colour created. Creating a territory needs a spot card in the hand and a targeted wasteland with no other colour's pyramids. Your own pyramids stay on the new card.
 - **Rods.** Only the end of a move counts: a pyramid may pass through the void or through spaces holding three or more pyramids (the user's choice, 2026-12-14, and FAQ #9). An upright minion cannot use a rod (FAQ #8). A pushed territory may pass through any space but must land on a wasteland ("an empty space next to a territory") with no other colour's pyramids (the rulebook). The landing space must be next to another territory, not just the space the pushed card leaves, so a card cannot be pushed out from the edge of the layout (the user's choice, 2026-12-18). A territory the Hermit sends lands by the same rule.
 - **Coins.** The rulebook's Discs, named as Zarcana's sixth edition names them, as the two games share a deck (the user's choice, 2026-12-31). Coins cannot grow a wasteland into a spot card; only a cup creates territory. A major arcana cannot grow, and cannot be swapped for another one (FAQ #2).
-- **Swords.** A sword can shrink a territory the player occupies (with no other colour's pyramids) as well as an empty one. A territory shrunk to nothing is removed; its space becomes wasteland or void. The last territory on the board may be shrunk but not destroyed, since nobody could play again without one (our reading; the FAQ does not cover it). A victim cannot be shrunk to one or two pips when its owner has no pyramid of that size to replace it (FAQ #6).
+- **Swords.** A sword can shrink a territory the player occupies (with no other colour's pyramids) as well as an empty one. A territory shrunk to nothing is removed; its space becomes wasteland or void. Destroying the last territory on the board ends the game at once and everyone loses, since nobody could play again (the user's choice, 2027-01-01; the FAQ does not cover it). As with exhausted bids, the result is recorded as a draw every player still in shares. A victim cannot be shrunk to one or two pips when its owner has no pyramid of that size to replace it (FAQ #6).
 
 ## Major arcana
 

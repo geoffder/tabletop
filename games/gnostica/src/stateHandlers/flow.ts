@@ -42,8 +42,14 @@ export function startOption(state: HydratedGnosticaGameState): MachineState {
     return canAct ? MachineState.ChoosingOption : MachineState.FinishingTurn
 }
 
-// Once a card's powers are used up, the Star Wheel may give one more before the turn ends.
+// Once a card's powers are used up, the Star Wheel may give one more before the turn ends. With
+// the last territory destroyed nobody can play again, and the game ends there.
 export function afterPowers(state: HydratedGnosticaGameState): MachineState {
+    if (state.board.territories.length === 0) {
+        state.turnManager.endTurn(state.actionCount)
+        state.declareDraw(EndReason.BoardEmptied)
+        return MachineState.EndOfGame
+    }
     const turn = state.currentTurn()
     if (turn.frames.length > 0) return MachineState.UsingPowers
     if (state.starWheel && turn.optionTaken && turn.bonusOffered !== true) {
