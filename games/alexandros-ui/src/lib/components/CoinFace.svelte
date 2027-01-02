@@ -15,20 +15,26 @@
     <circle r={PIECE_RADIUS - 2} class="planned"></circle>
     <path d={number} class="planned-number"></path>
 {:else}
-    {#if tone === 'open'}<circle r={PIECE_RADIUS - 1.9} class="open"></circle>{/if}
-    <!-- Its edge below, then its raised rim and the field the number is struck on. -->
-    <circle r="18.6" cy="0.5" fill="#9a6415"></circle>
-    <circle r="18.2" cy="-0.7" fill="#ffe08c"></circle>
-    <circle r="15.6" cy="-0.7" fill="#b87a1e"></circle>
-    <circle r="15.5" cy="0" fill="#f4c04a"></circle>
-    <path d={number} transform="translate(0 -0.3)" fill="#1d1512"></path>
+    {#if tone === 'open'}<circle r={PIECE_RADIUS - 1} class="open"></circle>{/if}
+    <!-- Smaller within its ring: its edge below, then its raised rim and the field the number is
+         struck on. -->
+    <g transform={tone === 'open' ? 'scale(0.86)' : undefined}>
+        <circle r="19.8" fill={INK}></circle>
+        <circle r="18.6" cy="0.5" fill="#9a6415"></circle>
+        <circle r="18.2" cy="-0.7" fill="#ffe08c"></circle>
+        <circle r="15.6" cy="-0.7" fill="#b87a1e"></circle>
+        <circle r="15.5" cy="0" fill="#f4c04a"></circle>
+    </g>
+    <path
+        d={number}
+        transform={tone === 'open' ? 'translate(0 -0.3) scale(0.94)' : 'translate(0 -0.3)'}
+        fill="#1d1512"
+    ></path>
 {/if}
 
 <style>
     .open {
-        fill: none;
-        stroke: var(--sx-mark);
-        stroke-width: 2.8;
+        fill: #16dcf7;
     }
 
     .planned {

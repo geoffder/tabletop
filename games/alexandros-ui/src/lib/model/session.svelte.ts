@@ -45,7 +45,8 @@ import {
     planWith,
     pressedSpace,
     type Shortfall,
-    shortfall
+    shortfall,
+    spared
 } from './occupationPlan.js'
 import { linesOnShortestRoutes, nextRoute, routeThrough, straightestRoute } from './routes.js'
 import {
@@ -89,6 +90,10 @@ export type ProvinceView = {
 export type ChosenProvince = ProvinceView & {
     plan: OccupationPlan | undefined
     lacking: Shortfall | undefined
+    // The cards of the hand it would cost, or would go towards it.
+    wanted: readonly CardId[]
+    // The emblems whose card could stay in the hand, a guard standing there instead.
+    spared: ReadonlyMap<Emblem, SpaceId>
     given: readonly CardId[]
     // Whether the player turned out could keep cards of other emblems instead.
     canSwap: boolean
@@ -352,6 +357,8 @@ export class AlexandrosGameSession extends GameSession<
                 ...view,
                 plan: undefined,
                 lacking: undefined,
+                wanted: [],
+                spared: new Map(),
                 given: [],
                 canSwap: false,
                 canAddGuard: false,
@@ -362,11 +369,14 @@ export class AlexandrosGameSession extends GameSession<
             this.ownSelection.guards?.value ?? fewestGuards(province, garrison, means.hand)
         const plan = planWith(province, garrison, means, guards)
         const given = this.ownSelection.given?.value ?? plan?.cards.slice(0, plan.owed) ?? []
+        const lacking = plan ? undefined : shortfall(province, garrison, means)
         const discarded = plan?.cards.filter((card) => !given.includes(card)) ?? []
         return {
             ...view,
             plan,
-            lacking: plan ? undefined : shortfall(province, garrison, means),
+            lacking,
+            wanted: plan?.cards ?? (lacking?.noGuard ? [] : (lacking?.held ?? [])),
+            spared: plan ? spared(province, garrison, means, plan) : new Map(),
             given,
             canSwap: given.some((card) =>
                 discarded.some((other) => emblemOf(other) !== emblemOf(card))
@@ -401,6 +411,12 @@ export class AlexandrosGameSession extends GameSession<
         const guards = pressedSpace(province, garrison, this.means, plan.guards, spaceId)
         if (guards === plan.guards) return
         this.select(setAlexandrosSelection(this.ownSelection, 'guards', guards))
+    }
+
+    // Keeps a card a province would cost by standing the guard on its emblem.
+    spareCard(cardId: CardId) {
+        const space = this.chosenProvince?.spared.get(emblemOf(cardId))
+        if (space !== undefined) this.pressGuardSpace(space)
     }
 
     addGuard() {

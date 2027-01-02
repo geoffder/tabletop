@@ -26,10 +26,13 @@
     }
     const drawing = $derived(session.choicesShown && session.canDraw)
     const left = $derived(session.gameState.deck.count())
-    // The cards seen round the top one, each laid down a little turned, fewer as the deck runs out.
-    const LEANS = [-3, 7, -6]
-    const under = $derived(
-        LEANS.slice(LEANS.length - Math.min(LEANS.length, Math.max(0, left - 1)))
+    // The edges of the cards under the top one, fewer as the deck runs out.
+    const under = $derived(left > 20 ? 3 : left > 8 ? 2 : left > 1 ? 1 : 0)
+    const edges = $derived(
+        Array.from({ length: under }, (_, index) => {
+            const foot = (index + 1) * 2.2
+            return `0 ${foot - 0.7}px 0 var(--sx-slip), 0 ${foot}px 0 var(--sx-ink), `
+        }).join('')
     )
 </script>
 
@@ -44,10 +47,11 @@
         onclick={() => session.drawCard()}
     >
         <span class="face pile" {@attach animator.deckAt}>
-            {#each under as lean (lean)}
-                <span class="under" style:--lean={`${lean}deg`}><Card /></span>
-            {/each}
-            {#if left > 0}<span class="top"><Card /></span>{/if}
+            {#if left > 0}<span
+                    class="top"
+                    style:box-shadow={`${edges}0 ${under * 2.2 + 2}px 4px rgb(29 21 18 / 0.5)`}
+                    ><Card /></span
+                >{/if}
         </span>
         <span class="count"><Count value={left} /></span>
     </button>
@@ -103,16 +107,11 @@
         position: relative;
     }
 
-    .top,
-    .under {
+    /* Squared up, so the cards under the top one show as their edges along its foot. */
+    .top {
         position: absolute;
         inset: 0;
         border-radius: 10%;
-        box-shadow: 0 1px 2px rgb(29 21 18 / 0.5);
-    }
-
-    .under {
-        transform: rotate(var(--lean));
     }
 
     .gap {

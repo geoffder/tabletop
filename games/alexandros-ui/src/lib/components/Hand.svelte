@@ -6,7 +6,8 @@
     import Card from './Card.svelte'
 
     // The hand, held up in a fan with each emblem bunched together. A card chosen leaves it for the
-    // place beside the prompt; cards about to be paid are raised.
+    // place beside the prompt. Those the province chosen would cost are raised, and those among them a
+    // guard could stand in for are ringed: a press keeps one and moves the guard.
     let { animator }: { animator: DockAnimator } = $props()
 
     const session = getGameSession()
@@ -15,7 +16,7 @@
     let cardWidth = $state(0)
     const fan = $derived(width > 0 && cardWidth > 0 ? fanOf(animator.hand, width, cardWidth) : [])
 
-    const paying = $derived(new Set(session.chosenProvince?.plan?.cards ?? []))
+    const wanted = $derived(new Set(session.chosenProvince?.wanted ?? []))
 
     function use(cardId: CardId): { press: () => void; does: string } | undefined {
         if (!session.choicesShown) return undefined
@@ -24,6 +25,12 @@
         }
         if (session.levying && session.canLevyWith(cardId)) {
             return { press: () => session.chooseLevyCard(cardId), does: 'Levy taxes with it' }
+        }
+        if (wanted.has(cardId) && session.chosenProvince?.spared.has(emblemOf(cardId))) {
+            return {
+                press: () => session.spareCard(cardId),
+                does: 'Keep it and stand the guard there'
+            }
         }
         return undefined
     }
@@ -41,7 +48,7 @@
             class:away={animator.isAway(cardId)}
             class:ready={usable !== undefined}
             class:dim={choosing && usable === undefined}
-            class:paying={paying.has(cardId)}
+            class:wanted={wanted.has(cardId)}
             style:transform={`translate(${x - cardWidth / 2}px, ${y}px) rotate(${turn}deg)`}
             disabled={usable === undefined}
             aria-label={usable ? `${held}. ${usable.does}` : held}
@@ -111,9 +118,17 @@
         background: rgb(29 21 18 / 0.42);
     }
 
-    .paying .face {
-        box-shadow: 0 0 0 2.5px var(--sx-mark);
+    .wanted .face {
+        box-shadow:
+            0 0 0 2px var(--sx-slip),
+            -2px 1px 5px 1px rgb(29 21 18 / 0.6);
         transform: translateY(var(--sx-raise, -14%));
+    }
+
+    .wanted.ready .face {
+        box-shadow:
+            0 0 0 2.5px var(--sx-mark),
+            -2px 1px 5px 1px rgb(29 21 18 / 0.6);
     }
 
     .held:focus-visible {

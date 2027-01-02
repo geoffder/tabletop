@@ -27,8 +27,15 @@ export type OccupationPlan = {
     owed: number
 }
 
-// What stops a player from taking a province: cards still wanted by emblem, and guards.
-export type Shortfall = { cards: readonly Emblem[]; guards: number }
+// What stops a player from taking a province: cards they lack whatever they do; `anyOf` more of some
+// others, the guards they have standing in for the rest; or a guard, with none to post.
+export type Shortfall = {
+    cards: readonly Emblem[]
+    anyOf: { count: number; emblems: readonly Emblem[] } | undefined
+    noGuard: boolean
+    // The cards of the hand that would go towards it.
+    held: readonly CardId[]
+}
 
 function oustedSpaces(garrison: Garrison | undefined): SpaceId[] {
     return garrison?.guards.map((guard) => guard.spaceId) ?? []
@@ -77,17 +84,51 @@ export function shortfall(
     garrison: Garrison | undefined,
     means: Means
 ): Shortfall {
-    const guards = fewestGuards(province, garrison, means.hand)
-    const lacking = EMBLEMS.flatMap((emblem) => {
-        const turnedOut = oustedSpaces(garrison).filter((space) => emblemAt(space) === emblem)
-        const wanting = turnedOut.length * CARDS_TO_TURN_OUT - cardsOf(means.hand, emblem).length
-        return Array<Emblem>(Math.max(0, wanting)).fill(emblem)
-    })
-    const beyond = guards.slice(means.guards).flatMap((space) => emblemAt(space) ?? [])
-    return {
-        cards: [...lacking, ...beyond],
-        guards: means.guards === 0 ? 1 : 0
+    const cards: Emblem[] = []
+    const open: Emblem[] = []
+    const held: CardId[] = []
+    for (const emblem of EMBLEMS) {
+        const count = (spaces: readonly SpaceId[]) =>
+            spaces.filter((space) => emblemAt(space) === emblem).length
+        const turnOut = count(oustedSpaces(garrison)) * CARDS_TO_TURN_OUT
+        const spaces = count(province.emblemSpaces)
+        const own = cardsOf(means.hand, emblem).toSorted((a, b) => a - b)
+        held.push(...own.slice(0, turnOut + spaces))
+        cards.push(...Array<Emblem>(Math.max(0, turnOut - own.length)).fill(emblem))
+        const left = Math.max(0, own.length - turnOut)
+        open.push(...Array<Emblem>(Math.max(0, spaces - left)).fill(emblem))
     }
+    // A guard stands in for any card but those that turn another out.
+    const count = Math.max(0, open.length - means.guards)
+    const noChoice = count === open.length || new Set(open).size === 1
+    if (noChoice) cards.push(...open.slice(0, count))
+    return {
+        cards,
+        anyOf: count > 0 && !noChoice ? { count, emblems: open } : undefined,
+        noGuard: means.guards === 0,
+        held
+    }
+}
+
+// The emblems whose card a player could keep by standing a guard there instead, each with the space
+// to stand it on. Another card is paid where the guard now stands.
+export function spared(
+    province: Province,
+    garrison: Garrison | undefined,
+    means: Means,
+    plan: OccupationPlan
+): Map<Emblem, SpaceId> {
+    const spaces = new Map<Emblem, SpaceId>()
+    const paid = (cards: readonly CardId[], emblem: Emblem) => cardsOf(cards, emblem).length
+    for (const space of province.emblemSpaces) {
+        const emblem = emblemAt(space)
+        if (emblem === undefined || plan.guards.includes(space) || spaces.has(emblem)) continue
+        const guards = pressedSpace(province, garrison, means, plan.guards, space)
+        const cards = planWith(province, garrison, means, guards)?.cards
+        if (cards === undefined || guards.length !== plan.guards.length) continue
+        if (paid(cards, emblem) < paid(plan.cards, emblem)) spaces.set(emblem, space)
+    }
+    return spaces
 }
 
 // Stands a guard on a space. One that a card can stand in for comes away, so a single guard moves;

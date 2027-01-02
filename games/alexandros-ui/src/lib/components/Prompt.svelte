@@ -34,6 +34,10 @@
         return playerId === me ? 'You' : session.getPlayerName(playerId)
     }
 
+    function holds(emblem: Emblem): boolean {
+        return session.handOf(emblem).length > 0
+    }
+
     function chips(cards: readonly CardId[], kept: boolean, given: readonly CardId[]) {
         return cards.filter((card) => given.includes(card) === kept)
     }
@@ -165,7 +169,11 @@
         <span class="line">
             {#if garrison}
                 <span class="row">
-                    Pays <Coin value={pays} size={26} /><span class="wide">{' per levy'}</span>
+                    {#if pays === 0}
+                        Pays nothing
+                    {:else}
+                        Pays <Coin value={pays} size={26} /><span class="wide">{' per levy'}</span>
+                    {/if}
                 </span>
             {/if}
             <span class="row">
@@ -223,11 +231,20 @@
             >
         </span>
     {:else if chosen?.lacking}
+        {@const { cards, anyOf, noGuard } = chosen.lacking}
         <span class="line">
             Pays <Coin value={chosen.province.value} size={26} /> per levy, but
-            {#if chosen.lacking.guards > 0}all your guards are posted{:else}you still need {@render emblems(
-                    chosen.lacking.cards
-                )}{/if}
+            {#if noGuard}
+                all your guards are posted
+            {:else}
+                you lack
+                {cards.length === 1 && cards[0] && holds(cards[0]) ? 'another' : ''}
+                {#if cards.length > 0}{@render emblems(cards)}{/if}
+                {#if anyOf}
+                    {cards.length > 0 ? 'and' : ''}
+                    {anyOf.count === 1 ? 'one' : anyOf.count} of {@render emblems(anyOf.emblems)}
+                {/if}
+            {/if}
         </span>
     {:else}
         <span class="line">

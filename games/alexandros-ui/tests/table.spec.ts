@@ -272,3 +272,19 @@ test('Restart turn is not offered for the turn of the player before', async ({ p
     await expect(undoButton(page)).toBeEnabled()
     await expect(page.getByRole('button', { name: 'Restart turn' })).toHaveCount(0)
 })
+
+test('a card a guard could stand in for is kept with a press', async ({ page }) => {
+    await openScenario(page, 'Four governors')
+    const land = page.locator('.land-target')
+    const kept = page.getByRole('button', { name: /Keep it and stand the guard there$/ })
+    // The first province where the guard could stand on either emblem.
+    for (let index = 0; index < (await land.count()); index++) {
+        await land.nth(index).press('Enter')
+        if ((await kept.count()) > 0) break
+    }
+    const emblem = (await kept.first().getAttribute('aria-label'))?.split(' ')[0] ?? ''
+    await kept.first().press('Enter')
+    await expect(
+        page.getByRole('button', { name: `Guard on the ${emblem}`, exact: true })
+    ).toHaveCount(1)
+})

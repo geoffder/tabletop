@@ -13,7 +13,14 @@ import {
     type SpaceId
 } from '@tabletop/alexandros'
 import { assertExists } from '@tabletop/common'
-import { anotherGuard, fewestGuards, planWith, pressedSpace, shortfall } from './occupationPlan.js'
+import {
+    anotherGuard,
+    fewestGuards,
+    planWith,
+    pressedSpace,
+    shortfall,
+    spared
+} from './occupationPlan.js'
 
 const at = (x: number, y: number): SpaceId => y * 32 + x
 // Five open spaces with a helmet at one end and a temple at the other.
@@ -85,12 +92,39 @@ describe('planning to occupy a province', () => {
     })
 
     it('says what is wanting', () => {
-        expect(shortfall(province, rival, means(hand(Emblem.Temple)))).toEqual({
+        // No guard stands in for the two cards that turn the rival's out.
+        const temple = hand(Emblem.Temple)
+        expect(shortfall(province, rival, means(temple))).toEqual({
             cards: [Emblem.Temple],
-            guards: 0
+            anyOf: undefined,
+            noGuard: false,
+            held: temple
         })
-        expect(shortfall(province, undefined, means(hand(), 1)).cards).toEqual([Emblem.Helmet])
-        expect(shortfall(province, undefined, means(hand(Emblem.Temple), 0)).guards).toBe(1)
+        expect(shortfall(province, undefined, means(temple, 0)).noGuard).toBe(true)
         expect(emblemAt(HELMET)).toBe(Emblem.Helmet)
+    })
+
+    it('leaves open which card is wanting where a guard could stand in for either', () => {
+        const { cards, anyOf } = shortfall(province, undefined, means(hand(), 1))
+        expect(cards).toEqual([])
+        expect(anyOf).toEqual({ count: 1, emblems: [Emblem.Temple, Emblem.Helmet] })
+    })
+
+    it('counts towards a province no more cards than it takes', () => {
+        const cards = hand(Emblem.Helmet, Emblem.Helmet, Emblem.Temple, Emblem.Lyre)
+        const { held } = shortfall(province, rival, means(cards))
+        expect(held.map(emblemOf).toSorted()).toEqual([Emblem.Helmet, Emblem.Temple])
+    })
+
+    it('spares a card where a guard could stand instead and the other be paid', () => {
+        const both = means(hand(Emblem.Temple, Emblem.Helmet))
+        const plan = planWith(province, undefined, both, [HELMET])
+        assertExists(plan, 'Either card pays')
+        expect([...spared(province, undefined, both, plan)]).toEqual([[Emblem.Temple, TEMPLE]])
+        // With no helmet to pay, the guard cannot leave it.
+        const one = means(hand(Emblem.Temple))
+        const only = planWith(province, undefined, one, [HELMET])
+        assertExists(only, 'The temple is paid')
+        expect(spared(province, undefined, one, only).size).toBe(0)
     })
 })
