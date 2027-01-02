@@ -13,7 +13,7 @@
         pointAt,
         spacePath,
         tilesOf,
-        WALL_WIDTH
+        towerPoints
     } from '$lib/board/layout.js'
     import { EMBLEM_COLORS, SLIP } from '$lib/board/palette.js'
 
@@ -44,7 +44,6 @@
 
 <script lang="ts">
     import { untrack } from 'svelte'
-    import type { Point } from '@tabletop/common'
     import {
         DARK_WALLS,
         emblemAt,
@@ -61,6 +60,7 @@
         type ShownGuard
     } from '$lib/animators/boardAnimator.svelte.js'
     import { numberPath } from '$lib/board/numbers.js'
+    import { builtPart, towerPicture, type WallKind, wallPicture } from '$lib/board/wallImages.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import { describeProvince } from '$lib/model/describe.js'
     import slipTexture from '$lib/images/slip.webp'
@@ -76,32 +76,39 @@
     const colorOf = (playerId: string) => session.colors.getPlayerBgColorValue(playerId)
     const inkOf = (playerId: string) => session.colors.getPlayerTextColorValue(playerId)
 
+    const plan = $derived(session.choicesShown ? session.marchPlan : undefined)
+
     // Walls
 
     const standing = $derived.by(() => {
         const going = new Set(animator.goingWalls)
-        const recent = new Set(session.lastTurn.walls)
-        const dark: string[] = []
-        const red: string[] = []
-        const latest: string[] = []
-        session.gameState.walls.forEach((id, index) => {
-            if (going.has(id)) return
-            const path = linePath(id)
-            ;(index < DARK_WALLS ? dark : red).push(path)
-            if (recent.has(id)) latest.push(path)
+        // While a march is weighed the latest one is left unmarked.
+        const recent = new Set(plan === undefined ? session.lastTurn.walls : [])
+        const walls = session.gameState.walls.flatMap((id, index) => {
+            if (going.has(id)) return []
+            const color = index < DARK_WALLS ? 'dark' : 'red'
+            const kind: WallKind = recent.has(id) ? `${color} latest` : color
+            return [{ id, kind }]
         })
-        return { dark: dark.join(''), red: red.join(''), latest: latest.join('') }
+        const ends = new Map(
+            walls.flatMap(({ id, kind }) => {
+                const { from, to } = lineOf(id)
+                return [[from, kind] as const, [to, kind] as const]
+            })
+        )
+        // Those further down the map stand in front.
+        return {
+            walls: walls
+                .map(({ id, kind }) => ({ id, ...wallPicture(id, kind) }))
+                .toSorted((a, b) => a.y - b.y),
+            towers: towerPoints(walls.map((wall) => wall.id))
+                .map((id) => ({ id, ...towerPicture(pointAt(id), ends.get(id) ?? 'dark') }))
+                .toSorted((a, b) => a.y - b.y)
+        }
     })
-    const going = $derived(
-        animator.goingWalls.map((id) => {
-            const { from, to } = lineOf(id)
-            return { id, start: pointAt(from), end: pointAt(to) }
-        })
-    )
 
     // Provinces
 
-    const plan = $derived(session.choicesShown ? session.marchPlan : undefined)
     const chosen = $derived(session.choicesShown ? session.chosenProvince : undefined)
     const levying = $derived(session.choicesShown && session.levying)
 
@@ -231,15 +238,14 @@
     }
 </script>
 
-{#snippet wallLine({ start, end: to }: { start: Point; end: Point }, kind: string)}
-    <line x1={start.x} y1={start.y} x2={to.x} y2={to.y} class={kind}></line>
+{#snippet picture({ href, x, y, width, height }: ReturnType<typeof wallPicture>)}
+    <image {href} {x} {y} {width} {height} preserveAspectRatio="none"></image>
 {/snippet}
 
 <!-- Tapping the sea lets go of the latest choice; Undo does the same from the keyboard. -->
 <div class="tap-off" role="presentation" onclick={tapOff}>
     <svg
         class="board"
-        style:--wall={WALL_WIDTH}
         role="group"
         aria-label="Map of the empire"
         viewBox={`${FRAME.x} ${FRAME.y} ${FRAME.width} ${FRAME.height}`}
@@ -305,25 +311,23 @@
                 </g>
             {/each}
 
-            <path d={standing.dark} class="wall"></path>
-            <path d={standing.dark} class="stones"></path>
-            <path d={standing.red} class="wall red"></path>
-            <path d={standing.red} class="stones red"></path>
-            {#if plan === undefined}
-                <path d={standing.latest} class="stones latest"></path>
-            {/if}
+            {#each standing.walls as wall (wall.id)}{@render picture(wall)}{/each}
+            {#each animator.goingWalls as id (id)}
+                <g {@attach animator.wallAt(id)}>{@render picture(wallPicture(id, 'dark'))}</g>
+            {/each}
             {#each animator.newWalls as wall (wall.id)}
+                {@const kind = wall.red ? 'red latest' : 'dark latest'}
                 <g {@attach animator.wallAt(wall.id)}>
-                    {@render wallLine(wall, `wall${wall.red ? ' red' : ''}`)}
-                    {@render wallLine(wall, 'stones latest')}
+                    <clipPath id={`${uid}-wall-${wall.id}`}>
+                        <polygon points={builtPart(wall.start, wall.end)}></polygon>
+                    </clipPath>
+                    <g clip-path={`url(#${uid}-wall-${wall.id})`}>
+                        {@render picture(wallPicture(wall.id, kind))}
+                    </g>
+                    {@render picture(towerPicture(wall.start, kind))}
                 </g>
             {/each}
-            {#each going as wall (wall.id)}
-                <g {@attach animator.wallAt(wall.id)}>
-                    {@render wallLine(wall, 'wall')}
-                    {@render wallLine(wall, 'stones')}
-                </g>
-            {/each}
+            {#each standing.towers as tower (tower.id)}{@render picture(tower)}{/each}
         </g>
 
         {#each choosable as view (view.province.id)}
@@ -391,7 +395,7 @@
                 {#if plan}
                     <path d={otherWays} class="ways under"></path>
                     <path d={otherWays} class="ways"></path>
-                    <path d={newWalls} class="wall"></path>
+                    <path d={newWalls} class="ghost under"></path>
                     <path d={newWalls} class="ghost" class:red={plan.red}></path>
                 {:else}
                     <path d={targetPath} class="mark under"></path>
@@ -487,35 +491,6 @@
         stroke-opacity: 0.42;
     }
 
-    /* A wall seen from above: dressed stones in a row, dark round the edge and at the joints. */
-    .wall {
-        fill: none;
-        stroke: #21140e;
-        stroke-width: var(--wall);
-        stroke-linecap: round;
-    }
-
-    .stones {
-        fill: none;
-        stroke: #8d7a69;
-        stroke-width: 7.5;
-        stroke-dasharray: 30.33 3;
-        stroke-dashoffset: -1.5;
-    }
-
-    .wall.red {
-        stroke: #5e0f0a;
-    }
-
-    .stones.red {
-        stroke: #d2402f;
-    }
-
-    /* The walls of the latest march. */
-    .stones.latest {
-        stroke: #ffc27d;
-    }
-
     .shade {
         fill: #1a0f0a;
         fill-opacity: 0.3;
@@ -553,8 +528,17 @@
     .ghost {
         fill: none;
         stroke: var(--sx-mark);
-        stroke-width: 7.5;
+        stroke-width: 7;
         stroke-linecap: round;
+    }
+
+    .ghost.under {
+        stroke: #0d0806;
+        stroke-width: 12;
+    }
+
+    .ghost.red {
+        stroke: #ff6a52;
     }
 
     /* The ways he could go instead, as short as this one. */
@@ -571,10 +555,6 @@
         stroke-opacity: 0.45;
         stroke-width: 7.5;
         stroke-dasharray: none;
-    }
-
-    .ghost.red {
-        stroke: #ff6a52;
     }
 
     .origin {

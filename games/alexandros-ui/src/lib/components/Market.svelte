@@ -3,8 +3,9 @@
     import type { DockAnimator } from '$lib/animators/dockAnimator.svelte.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import Card from './Card.svelte'
+    import Count from './Count.svelte'
 
-    // The deck and the two cards face up beside it, laid flat and squared up.
+    // The deck and the two cards face up beside it, laid flat.
     let { animator }: { animator: DockAnimator } = $props()
 
     const session = getGameSession()
@@ -25,8 +26,11 @@
     }
     const drawing = $derived(session.choicesShown && session.canDraw)
     const left = $derived(session.gameState.deck.count())
-    // The cards drawn under the top one: a thicker pile the more are left.
-    const under = $derived(Math.max(0, Math.min(left - 1, left > 15 ? 3 : 2)))
+    // The cards seen round the top one, each laid down a little turned, fewer as the deck runs out.
+    const LEANS = [-3, 7, -6]
+    const under = $derived(
+        LEANS.slice(LEANS.length - Math.min(LEANS.length, Math.max(0, left - 1)))
+    )
 </script>
 
 <div class="market">
@@ -40,12 +44,12 @@
         onclick={() => session.drawCard()}
     >
         <span class="face pile" {@attach animator.deckAt}>
-            {#each { length: under }, index (index)}
-                <span class="edge" style:--under={under - index}></span>
+            {#each under as lean (lean)}
+                <span class="under" style:--lean={`${lean}deg`}><Card /></span>
             {/each}
             {#if left > 0}<span class="top"><Card /></span>{/if}
         </span>
-        <span class="left">{left}</span>
+        <span class="count"><Count value={left} /></span>
     </button>
     {#each animator.market as cardId, place (place)}
         {@const shown = cardId !== null && !animator.isAway(cardId)}
@@ -86,6 +90,10 @@
         transition: transform 0.14s ease-out;
     }
 
+    .face:not(.pile) {
+        box-shadow: 0 2px 4px rgb(29 21 18 / 0.5);
+    }
+
     /* A pile apart from the two cards that lie singly beside it. */
     .deck {
         margin-right: var(--sx-pile-room, 14px);
@@ -96,17 +104,15 @@
     }
 
     .top,
-    .edge {
+    .under {
         position: absolute;
         inset: 0;
         border-radius: 10%;
+        box-shadow: 0 1px 2px rgb(29 21 18 / 0.5);
     }
 
-    /* The cards under the top one, seen by their edges. */
-    .edge {
-        background: #dd9259;
-        box-shadow: inset 0 0 0 1px var(--sx-ink);
-        transform: translate(calc(var(--under) * 3.5px), calc(var(--under) * 1.3px));
+    .under {
+        transform: rotate(var(--lean));
     }
 
     .gap {
@@ -114,26 +120,29 @@
         background: rgb(29 21 18 / 0.14);
     }
 
-    .left {
+    .count {
         position: absolute;
-        inset: auto 0 6%;
-        color: var(--sx-slip);
-        font-size: max(13px, calc(var(--sx-card) * 0.27));
-        font-weight: 700;
-        line-height: 1;
-        text-align: center;
-        text-shadow: 0 1px 2px var(--sx-ink);
+        top: -7px;
+        right: -9px;
     }
 
     .ready {
         cursor: pointer;
     }
 
-    .ready .face:not(.pile),
-    .ready .top {
+    .ready .face:not(.pile) {
         box-shadow:
-            0 0 0 1px var(--sx-ink),
-            0 0 0 3px var(--sx-mark);
+            0 0 0 2px var(--sx-mark),
+            0 2px 5px 2px rgb(29 21 18 / 0.55);
+    }
+
+    /* Ringed on its own edge, so the pile still shows round it. */
+    .ready .top::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border: 2.5px solid var(--sx-mark);
+        border-radius: 10%;
     }
 
     .slot:focus-visible {

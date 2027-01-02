@@ -20,6 +20,7 @@
         "test:integration": "playwright test",
         "test:unit": "vitest",
         "render-textures": "node scripts/render-textures.mjs",
+        "render-walls": "node scripts/render-walls.mjs",
         "render-cover": "node scripts/render-cover.mjs"
     },
     "exports": {

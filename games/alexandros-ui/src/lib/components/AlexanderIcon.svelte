@@ -5,7 +5,7 @@
     let { size = 28 }: { size?: number } = $props()
 </script>
 
-<svg class="alexander-icon" viewBox="-36 -36 73 74" width={size} height={size} aria-hidden="true"
+<svg class="alexander-icon" viewBox="-38 -37 76 76" width={size} height={size} aria-hidden="true"
     ><Alexander /></svg
 >
 
@@ -13,6 +13,7 @@
     svg {
         display: inline-block;
         flex-shrink: 0;
+        margin: 0 2px;
         vertical-align: -0.36em;
     }
 </style>

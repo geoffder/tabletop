@@ -18,6 +18,7 @@ import {
     type SpaceId
 } from '@tabletop/alexandros'
 import { labelSpace, pointAt } from '$lib/board/layout.js'
+import { builtPart } from '$lib/board/wallImages.js'
 import type { AlexandrosGameSession } from '$lib/model/session.svelte.js'
 import { type Pose, poseOf, REST, setPose } from './svgPose.js'
 
@@ -30,6 +31,8 @@ export type Payment = { spaceId: SpaceId; playerId: string; value: number }
 // A march takes this long a line, and no longer than this in all.
 const LINE_TIME = 0.24
 const MARCH_TIME = 1
+// His horse rocks this far either way at each line, in degrees.
+const CANTER = 5
 const LIFT = { time: 0.3, height: 46 }
 const DROP = { time: 0.32, height: 52 }
 const PAY = { time: 1, rise: 34 }
@@ -218,7 +221,9 @@ export class BoardAnimator {
         const walls = this.newWalls.flatMap((wall) => {
             const node = this.wallNodes.get(wall.id)
             const at = points.findIndex(({ x, y }) => x === wall.start.x && y === wall.start.y)
-            return node === undefined ? [] : [{ wall, node, lines: [...node.children], at }]
+            return node === undefined
+                ? []
+                : [{ wall, node, part: node.querySelector('polygon'), at }]
         })
         const walk = {
             along: 0,
@@ -232,14 +237,14 @@ export class BoardAnimator {
                 if (a === undefined || b === undefined) return
                 pose.x = a.x + (b.x - a.x) * (along - step) - origin.x
                 pose.y = a.y + (b.y - a.y) * (along - step) - origin.y
-                for (const { wall, node, lines: courses, at } of walls) {
+                pose.angle = Math.sin(along * Math.PI * 2) * CANTER
+                for (const { wall, node, part, at } of walls) {
                     const grown = Math.min(1, Math.max(0, along - at))
-                    const x = `${wall.start.x + (wall.end.x - wall.start.x) * grown}`
-                    const y = `${wall.start.y + (wall.end.y - wall.start.y) * grown}`
-                    for (const course of courses) {
-                        course.setAttribute('x2', x)
-                        course.setAttribute('y2', y)
+                    const end = {
+                        x: wall.start.x + (wall.end.x - wall.start.x) * grown,
+                        y: wall.start.y + (wall.end.y - wall.start.y) * grown
                     }
+                    part?.setAttribute('points', builtPart(wall.start, end))
                     node.style.visibility = grown > 0.04 ? '' : 'hidden'
                 }
             }
@@ -248,7 +253,7 @@ export class BoardAnimator {
         const time = Math.min(MARCH_TIME, LINE_TIME * lines + 0.12)
         timeline.to(walk, { u: lines, duration: time, ease: 'power1.inOut' }, 0)
         const { to } = change.alexander
-        timeline.set(pose, { x: to.x - origin.x, y: to.y - origin.y }, time)
+        timeline.set(pose, { x: to.x - origin.x, y: to.y - origin.y, angle: 0 }, time)
     }
 
     // A step with no march to show slides Alexander straight and fades the walls.

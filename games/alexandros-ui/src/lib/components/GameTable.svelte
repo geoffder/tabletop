@@ -32,6 +32,7 @@
     import PlayersPanel from './PlayersPanel.svelte'
     import PlayerStrip from './PlayerStrip.svelte'
     import SideRail from './SideRail.svelte'
+    import ValuesToggle from './ValuesToggle.svelte'
 
     let {
         gameSession
@@ -82,13 +83,19 @@
 <CustomFont fontFamily="Alexandros Inscribed" url={InscribedFont} format="woff2" />
 
 {#snippet below()}
-    {#if !sideways.current}<Dock />{/if}
+    {#if !sideways.current}
+        <div class="on-map"><ValuesToggle /></div>
+        <Dock />
+    {/if}
 {/snippet}
 
 {#snippet beside()}
-    <div class="beside">
-        <Header />
-        <Dock side />
+    <div class="beside-map">
+        <div class="on-map side"><ValuesToggle /></div>
+        <div class="beside">
+            <Header />
+            <Dock side />
+        </div>
     </div>
 {/snippet}
 
@@ -201,6 +208,30 @@
         flex: 1;
         min-height: 0;
         overflow: hidden;
+    }
+
+    /* In the map's lower right corner, out over it from the dock. */
+    .on-map {
+        position: relative;
+        z-index: 2;
+        height: 0;
+    }
+
+    .on-map > :global(.toggle) {
+        position: absolute;
+        right: 4px;
+        bottom: 4px;
+    }
+
+    .on-map.side {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+    }
+
+    .beside-map {
+        position: relative;
+        height: 100%;
     }
 
     .beside {

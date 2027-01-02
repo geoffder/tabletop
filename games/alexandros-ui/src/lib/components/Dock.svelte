@@ -3,11 +3,11 @@
     import { DockAnimator } from '$lib/animators/dockAnimator.svelte.js'
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import Card from './Card.svelte'
+    import Count from './Count.svelte'
     import Hand from './Hand.svelte'
     import Market from './Market.svelte'
     import PlayPlace from './PlayPlace.svelte'
     import Prompt from './Prompt.svelte'
-    import WallIcon from './WallIcon.svelte'
 
     // The painted band under the map: the cards on offer, what to do now, and your hand.
     let { side = false }: { side?: boolean } = $props()
@@ -23,12 +23,12 @@
             <Market {animator} />
             <span
                 class="walls"
-                class:low={dark <= 10}
+                role="img"
+                aria-label={session.onLastTurn ? 'Last turn' : `${dark} dark walls left`}
                 title={`${dark} dark walls left. The turn that first needs a red one is the last of the game`}
             >
-                <WallIcon red={dark === 0} />
-                {#if session.onLastTurn}<b>Last turn</b>{:else}<span><b>{dark}</b> walls left</span
-                    >{/if}
+                {#if dark > 0}<Count value={dark} low={dark <= 10} />{/if}
+                {session.onLastTurn ? 'Last turn' : dark > 0 ? 'walls left' : 'no walls left'}
             </span>
         </div>
         <div class="say" class:alone={!session.hand}>
@@ -74,15 +74,12 @@
         font-family: var(--sx-face);
     }
 
-    /* The cards that belong to nobody lie in a tray sunk into the clay; the hand is held over it. */
+    /* The cards that belong to nobody, and how long the walls will last. */
     .offer {
         display: flex;
         align-items: center;
         gap: 14px;
-        padding: 7px 12px 9px 10px;
-        border-radius: 8px;
-        background: rgb(29 21 18 / 0.2);
-        box-shadow: inset 0 0 0 1.5px rgb(29 21 18 / 0.45);
+        padding: 9px 4px 9px 6px;
     }
 
     .say {
@@ -126,10 +123,6 @@
         white-space: nowrap;
     }
 
-    .walls.low b {
-        color: #7a1410;
-    }
-
     .flier {
         position: absolute;
         top: 0;
@@ -161,6 +154,7 @@
             --sx-pile-room: 11px;
             --sx-card: clamp(36px, 10.2cqw, 52px);
             --sx-play: 30px;
+            --sx-count: 18px;
             --sx-raise: -8%;
             --sx-prompt-height: 41px;
             grid-template-columns: auto minmax(0, 1fr);
@@ -198,11 +192,6 @@
             font-size: 13px;
             text-align: center;
             white-space: normal;
-        }
-
-        .walls b {
-            display: block;
-            font-size: 17px;
         }
     }
 
@@ -243,10 +232,5 @@
         flex-direction: row;
         width: auto;
         white-space: nowrap;
-    }
-
-    .side .walls b {
-        display: inline;
-        font-size: inherit;
     }
 </style>

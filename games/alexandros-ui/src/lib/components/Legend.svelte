@@ -52,7 +52,7 @@
                 levies, every open space in a province you govern with a single guard brings you one
                 point. Nothing more is scored at the end. The coin <Coin value={8} size={22} /> on a province
                 is what it pays its governor each levy, and the one on a player is what all theirs pay.
-                A blue coin marks a province you could take now.
+                A coin ringed in blue lies on a province you could take now.
             </p>
         </section>
         <section>

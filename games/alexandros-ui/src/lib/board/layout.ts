@@ -61,6 +61,22 @@ export function linePath(id: LineId): string {
     return `M${at(pointAt(from))}L${at(pointAt(to))}`
 }
 
+// Where a tower stands on a wall: at its ends, where it bends and where walls meet, but not where it
+// runs straight on.
+export function towerPoints(walls: readonly LineId[]): PointId[] {
+    const ways = new Map<PointId, Point[]>()
+    for (const id of walls) {
+        const { from, to } = lineOf(id)
+        const [a, b] = [pointOf(from), pointOf(to)]
+        ways.set(from, [...(ways.get(from) ?? []), { x: b.x - a.x, y: b.y - a.y }])
+        ways.set(to, [...(ways.get(to) ?? []), { x: a.x - b.x, y: a.y - b.y }])
+    }
+    return [...ways].flatMap(([point, [one, other, more]]) => {
+        const straight = one && other && !more && one.x + other.x === 0 && one.y + other.y === 0
+        return straight ? [] : [point]
+    })
+}
+
 // The outline of a group of spaces, each ring drawn in from its edge by `inset`, with holes wound
 // the other way.
 export function outlinePath(spaces: readonly SpaceId[], inset = 0): string {

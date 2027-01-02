@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emblemAt, provincesWithin, SPACES } from '@tabletop/alexandros'
+import { emblemAt, LINES, provincesWithin, SPACES } from '@tabletop/alexandros'
 import { EMBLEM_FIGURES, placedPath } from './emblems.js'
 import {
     centreOf,
@@ -10,6 +10,7 @@ import {
     outlinePath,
     PIECE_RADIUS,
     pointAt,
+    towerPoints,
     WALL_WIDTH
 } from './layout.js'
 import { coinNumberHeight, numberPath } from './numbers.js'
@@ -20,10 +21,10 @@ describe('the map as drawn', () => {
     it('keeps the land and a figure standing on any corner inside the frame', () => {
         for (const space of SPACES) {
             for (const { x, y } of space.points.map(pointAt)) {
-                expect(x - 34).toBeGreaterThanOrEqual(FRAME.x)
-                expect(y - 34).toBeGreaterThanOrEqual(FRAME.y)
-                expect(x + 34).toBeLessThanOrEqual(FRAME.x + FRAME.width)
-                expect(y + 34).toBeLessThanOrEqual(FRAME.y + FRAME.height)
+                expect(x - 35.5).toBeGreaterThanOrEqual(FRAME.x)
+                expect(y - 35.5).toBeGreaterThanOrEqual(FRAME.y)
+                expect(x + 35.5).toBeLessThanOrEqual(FRAME.x + FRAME.width)
+                expect(y + 35.5).toBeLessThanOrEqual(FRAME.y + FRAME.height)
             }
         }
     })
@@ -53,6 +54,30 @@ describe('the map as drawn', () => {
 
     it('keeps guards and coins clear of the walls round their space', () => {
         expect(PIECE_RADIUS + WALL_WIDTH / 2).toBeLessThanOrEqual(INRADIUS)
+    })
+
+    it('stands towers at the ends of a wall and where it bends, but not where it runs on', () => {
+        const [first] = LINES
+        const { from, to } = first!
+        const [start, end] = [pointAt(from), pointAt(to)]
+        const onward = LINES.filter(
+            (line) => line.id !== first!.id && [line.from, line.to].includes(to)
+        )
+        const farEnd = (line: (typeof LINES)[number]) => (line.from === to ? line.to : line.from)
+        const isOn = (line: (typeof LINES)[number]) => {
+            const far = pointAt(farEnd(line))
+            return (
+                Math.abs(far.x - end.x - (end.x - start.x)) < 0.01 &&
+                Math.abs(far.y - end.y - (end.y - start.y)) < 0.01
+            )
+        }
+        const on = onward.find(isOn)!
+        const bend = onward.find((line) => !isOn(line))!
+        const sorted = (points: readonly number[]) => points.toSorted((a, b) => a - b)
+        expect(sorted(towerPoints([first!.id, on.id]))).toEqual(sorted([from, farEnd(on)]))
+        expect(sorted(towerPoints([first!.id, bend.id]))).toEqual(sorted([from, to, farEnd(bend)]))
+        expect(towerPoints([first!.id, on.id, bend.id])).toContain(to)
+        expect(towerPoints([])).toEqual([])
     })
 
     it('keeps every number inside its coin', () => {

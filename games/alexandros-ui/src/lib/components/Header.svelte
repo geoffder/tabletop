@@ -3,7 +3,6 @@
     import { getGameSession } from '$lib/model/sessionContext.svelte.js'
     import Legend from './Legend.svelte'
     import ReversalControls from './ReversalControls.svelte'
-    import ValuesToggle from './ValuesToggle.svelte'
 
     const session = getGameSession()
     // Full screen draws a second header in its dialog; each anchors its own rules summary.
@@ -27,7 +26,6 @@
     </div>
     <div class="controls">
         <ReversalControls />
-        <ValuesToggle />
         <Legend reference={`#${headerId}`} />
     </div>
 </div>
