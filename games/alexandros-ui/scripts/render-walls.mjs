@@ -101,10 +101,10 @@ function normalAt(shape, x, y, z) {
     ])
 }
 // How much of the sun reaches a place, its shadows softer further from what casts them.
-function sunAt(shape, x, y, z) {
+function sunAt(shape, x, y, z, [a, b, c] = SUN) {
     let light = 1
     for (let way = 0.35; way < 34;) {
-        const near = shape.distance(x + SUN[0] * way, y + SUN[1] * way, z + SUN[2] * way)
+        const near = shape.distance(x + a * way, y + b * way, z + c * way)
         if (near < 0.01) return 0
         light = Math.min(light, (9 * near) / way)
         way += clamp(near * 0.8, 0.15, 2)
@@ -127,18 +127,21 @@ function skyAt(shape, x, y, z, [a, b, c]) {
 }
 
 // What the ray through a place on the picture meets: [red, green, blue, cover].
-function look(shape, color, px, py) {
-    for (let z = TOP; z > 0;) {
-        const y = py + z * RISE
+function look(shape, color, px, py, { rise = RISE, top = TOP, sun: from = SUN } = {}) {
+    for (let z = top; z > 0;) {
+        const y = py + z * rise
         const near = shape.distance(px, y, z)
         if (near < 0.02) {
             const normal = normalAt(shape, px, y, z)
-            const { joint, tone } = shape.stone(px, y)
+            const { joint, tone } = shape.stone(px, y, z)
             const groove = clamp(joint / 0.5, 0, 1)
-            const facing = Math.max(0, normal[0] * SUN[0] + normal[1] * SUN[1] + normal[2] * SUN[2])
+            const facing = Math.max(
+                0,
+                normal[0] * from[0] + normal[1] * from[1] + normal[2] * from[2]
+            )
             const sun =
                 facing *
-                sunAt(shape, px + normal[0] * 0.1, y + normal[1] * 0.1, z + normal[2] * 0.1)
+                sunAt(shape, px + normal[0] * 0.1, y + normal[1] * 0.1, z + normal[2] * 0.1, from)
             const sky = skyAt(shape, px, y, z, normal) * (0.62 + 0.38 * normal[2])
             const grain =
                 (chance(Math.round(px * 3), Math.round(y * 3), Math.round(z * 3)) - 0.5) * 0.07
@@ -153,7 +156,7 @@ function look(shape, color, px, py) {
         z -= Math.max(0.03, near * 0.62)
     }
     // Open ground, darkened by the shadow on it.
-    const sun = sunAt(shape, px, py, 0.02)
+    const sun = sunAt(shape, px, py, 0.02, from)
     const sky = skyAt(shape, px, py, 0.02, [0, 0, 1])
     return [0.09, 0.05, 0.03, 1 - (1 - 0.4 * (1 - sun)) * (0.45 + 0.55 * sky)]
 }
@@ -209,6 +212,83 @@ for (const [stone, color] of Object.entries(STONES)) {
     pictures.push({
         name: `tower-${stone}`,
         ...draw(size, size, (x, y) => look(TOWER, color, x, y))
+    })
+}
+
+// Against the clay, a little paler than on the map.
+const PALER = [0.42, 0.34, 0.28]
+// Two lengths of wall meeting at a post, for the count of the walls left. Drawn by itself and
+// larger than on the map, so it is seen from lower down and has room for its courses.
+const CORNER = {
+    posts: [
+        [-27, -8],
+        [0, 7],
+        [27, -8]
+    ],
+    tall: 12,
+    width: 86,
+    height: 46,
+    view: { rise: 0.85, top: 20, sun: unit([-0.6, 0.3, 0.9]) }
+}
+const courses = (along, up) => {
+    const row = Math.floor(up / 4.1)
+    const { joint, tone } = block(along + (mod(row, 2) === 0 ? 0 : 4.4), 8.8, 7)
+    const bed = (0.5 - Math.abs(up / 4.1 - row - 0.5)) * 4.1
+    return { joint: Math.min(joint, bed), tone: mod(tone + row * 0.37, 1) }
+}
+const corner = (() => {
+    const { posts, tall } = CORNER
+    const runs = [
+        [posts[0], posts[1]],
+        [posts[1], posts[2]]
+    ].map(([from, to]) => {
+        const long = Math.hypot(to[0] - from[0], to[1] - from[1])
+        const [c, s] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long]
+        return {
+            long,
+            at: (x, y) => [
+                (x - from[0]) * c + (y - from[1]) * s,
+                (y - from[1]) * c - (x - from[0]) * s
+            ]
+        }
+    })
+    const wall = ({ long, at }, x, y, z) => {
+        const [u, v] = at(x, y)
+        return Math.min(
+            box(u - long / 2, v, z - tall / 2, long / 2, 3.9, tall / 2, 0.3),
+            box(u - long / 2, v, z - tall - 0.6, long / 2, 4.9, 1.5, 0.6)
+        )
+    }
+    const post = ([a, b], x, y, z) => {
+        const [dx, dy] = [x - a, y - b]
+        const inset = Math.max(0, z - tall - 4.4) * 0.9
+        return Math.min(
+            Math.max(hexagon(dx, dy, 5.2), z - tall - 2),
+            Math.max(hexagon(dx, dy, 6.3 - inset), tall + 1.6 - z, z - tall - 6) * 0.8
+        )
+    }
+    return {
+        distance: (x, y, z) =>
+            Math.min(
+                ...runs.map((run) => wall(run, x, y, z)),
+                ...posts.map((at) => post(at, x, y, z))
+            ),
+        stone(x, y, z) {
+            if (Math.min(...posts.map((at) => post(at, x, y, z))) < 0.1)
+                return { joint: z > tall + 1.4 ? 9 : courses(0, z).joint + 0.1, tone: 0.6 }
+            const run = runs.toSorted((a, b) => wall(a, x, y, z) - wall(b, x, y, z))[0]
+            const [u] = run.at(x, y)
+            return z > tall - 1 ? block(u, 8.8, 7) : courses(u, z)
+        }
+    }
+})()
+for (const stone of ['dark', 'red']) {
+    const [across, down] = [CORNER.width / 2 - 4 - MARGIN, CORNER.height * 0.68 - MARGIN]
+    pictures.push({
+        name: `corner-${stone}`,
+        ...draw(CORNER.width * SCALE, CORNER.height * SCALE, (x, y) =>
+            look(corner, stone === 'dark' ? PALER : STONES.red, x - across, y - down, CORNER.view)
+        )
     })
 }
 

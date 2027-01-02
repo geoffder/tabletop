@@ -8,6 +8,7 @@
     import Market from './Market.svelte'
     import PlayPlace from './PlayPlace.svelte'
     import Prompt from './Prompt.svelte'
+    import WallCorner from './WallCorner.svelte'
 
     // The painted band under the map: the cards on offer, what to do now, and your hand.
     let { side = false }: { side?: boolean } = $props()
@@ -27,7 +28,10 @@
                 aria-label={session.onLastTurn ? 'Last turn' : `${dark} dark walls left`}
                 title={`${dark} dark walls left. The turn that first needs a red one is the last of the game`}
             >
-                {#if dark > 0}<Count value={dark} low={dark <= 10} />{/if}
+                <span class="stone">
+                    <WallCorner useRed={dark === 0} />
+                    {#if dark > 0}<span class="many"><Count value={dark} /></span>{/if}
+                </span>
                 {session.onLastTurn ? 'Last turn' : dark > 0 ? 'walls left' : 'no walls left'}
             </span>
         </div>
@@ -116,11 +120,21 @@
         display: inline-flex;
         flex-direction: column;
         align-items: center;
-        gap: 6px;
+        gap: 1px;
         min-width: 78px;
         font-size: 15px;
         line-height: 1;
         white-space: nowrap;
+    }
+
+    .stone {
+        position: relative;
+    }
+
+    .many {
+        position: absolute;
+        top: -14px;
+        right: -4px;
     }
 
     .flier {
@@ -154,6 +168,7 @@
             --sx-pile-room: 11px;
             --sx-card: clamp(36px, 10.2cqw, 52px);
             --sx-play: 30px;
+            --sx-wall: 50px;
             --sx-count: 18px;
             --sx-raise: -8%;
             --sx-prompt-height: 41px;
@@ -226,6 +241,16 @@
         flex-direction: column;
         gap: 6px;
         padding: 5px 6px 4px;
+    }
+
+    .side .many {
+        position: static;
+    }
+
+    .side .stone {
+        display: flex;
+        align-items: center;
+        gap: 4px;
     }
 
     .side .walls {

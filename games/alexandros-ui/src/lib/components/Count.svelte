@@ -1,9 +1,9 @@
 <script lang="ts">
-    // How many of a thing are left, on its corner; `low` when they are about to run out.
-    let { value, low = false }: { value: number; low?: boolean } = $props()
+    // How many of a thing are left, on its corner.
+    let { value }: { value: number } = $props()
 </script>
 
-<span class="count" class:low aria-hidden="true">{value}</span>
+<span class="count" aria-hidden="true">{value}</span>
 
 <style>
     .count {
@@ -20,9 +20,5 @@
         font-weight: 700;
         font-variant-numeric: lining-nums tabular-nums;
         line-height: 1;
-    }
-
-    .low {
-        background: #a3201a;
     }
 </style>
